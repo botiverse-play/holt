@@ -30,18 +30,18 @@ const subpaths = [
     <title>HOLT — The Fun &amp; Open-Source 2D Stage for HTML5 Worlds &amp; Video</title>
     <meta
       name="description"
-      content="Holt.js (@holtjs/stage) is a zero-dependency TypeScript 2D game & UI library powered by WebGL2 batching, Canvas2D, procedural audio, and 60 FPS headless Node video."
+      content="Holt.js (@holtjs/stage, @holtjs/craft, @holtjs/live) is an open-source TypeScript engine suite for 2D games, GPU SDF UI, procedural sprites/maps, and 60 FPS headless video."
     />
     <link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;600;700;800&family=Rubik+Bubbles&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;600;700;800;900&family=Rubik+Bubbles&display=swap"
       rel="stylesheet"
     />
   </head>
   <body class="kp-body">
-    <!-- Mobile Compact Bar (<1120px) -->
+    <!-- Mobile Compact Bar (<1100px) -->
     <header class="kp-mobile-bar">
       <a href={url('')} class="kp-brand-link" aria-label="HOLT Home">
         <svg width="112" height="34" viewBox="0 0 132 40" fill="none" aria-hidden="true">
@@ -137,6 +137,17 @@ const subpaths = [
 
           <div class="kp-pkg-group">
             <div class="kp-pkg-title">
+              <span>@holtjs/craft</span>
+              <span class="kp-pkg-tag orange">sprites &amp; maps</span>
+            </div>
+            <a href={url('agents/')} class="kp-tree-link">
+              <span class="kp-tree-dot"></span>
+              <span>Pixel, Rig3D &amp; Autotile</span>
+            </a>
+          </div>
+
+          <div class="kp-pkg-group">
+            <div class="kp-pkg-title">
               <span>@holtjs/live</span>
               <span class="kp-pkg-tag sky">25 subpaths</span>
             </div>
@@ -177,137 +188,84 @@ const subpaths = [
 
       <!-- Main Workspace -->
       <main class="kp-main">
-        <!-- HERO FUSION: Left KAPLAY Pitch + Rightmost Full-Bleed Spring-Lime Interactive Canvas -->
-        <section class="kp-hero-fusion">
-          <div class="kp-hero-copy">
-            <div>
-              <div class="kp-release-pill">
-                <span class="kp-hud-dot"></span>
-                <span><b>@holtjs/stage v0.3</b> · Pure Node 60 FPS Video Ready!</span>
-              </div>
+        <!-- ONE SINGLE FULL-BLEED KAPLAY-GREEN INTERACTIVE CANVAS COVERING THE ENTIRE RIGHT HERO! -->
+        <section class="kp-hero-single">
+          <!-- Full-width interactive WebGL2 canvas spanning 100% of .kp-hero-single -->
+          <div
+            class="kp-green-stage-host"
+            id="kp-green-stage-host"
+            aria-label="Full-bleed interactive KAPLAY-green WebGL2 playground powered by @holtjs/stage"
+          ></div>
 
-              <h1 class="kp-h1" style="margin-top:18px;">
-                The <span class="kp-fun-word kp-w-lime">fun</span> and open<br />
-                source 2D <span class="kp-fun-word kp-w-yellow">stage</span><br />
-                for <span class="kp-fun-word kp-w-orange">HTML5</span>{' '}
-                <span class="kp-fun-word kp-w-purple">Worlds</span>
-              </h1>
-
-              <p class="kp-desc" style="margin-top:16px;">
-                <strong>HOLT</strong> is a <strong>44.7 kB</strong>, zero-dependency TypeScript
-                engine for 2D games, retro SDF UIs, procedural audio, and deterministic 60 FPS
-                headless video — powered by <strong>WebGL2 batching</strong> and{' '}
-                <strong>isomorphic Canvas2D</strong>.
-              </p>
+          <!-- Top HUD Pills -->
+          <div class="kp-green-hud-top">
+            <div class="kp-hud-badge">
+              <span class="kp-hud-dot"></span>
+              <span id="kp-hero-stat">WebGL2 · 32 Physics Stickers · frame #1</span>
             </div>
-
-            <div style="display:flex;flex-direction:column;gap:11px;">
-              <div class="kp-hero-btns">
-                <a href={url('stage/')} class="kp-cta-lime">Explore Docs</a>
-                <a href="#live-blocks" class="kp-cta-sage">Play Code Blocks ↓</a>
-              </div>
-
-              <button
-                type="button"
-                class="kp-cta-copy"
-                data-copy-text="pnpm add @holtjs/stage"
-                aria-label="Copy pnpm install command"
-              >
-                <span>$ pnpm add @holtjs/stage</span>
-                <span data-copy-label>Copy</span>
-              </button>
-            </div>
-
-            <div class="kp-mini-feats">
-              <div class="kp-mini-feat">
-                <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                  <circle cx="14" cy="14" r="10" fill="#4ade80" stroke="#171921" stroke-width="2.2" />
-                  <circle cx="11" cy="12.5" r="1.5" fill="#171921" />
-                  <circle cx="17" cy="12.5" r="1.5" fill="#171921" />
-                  <path d="M10 16.5c1.6 2 6.4 2 8 0" stroke="#171921" stroke-width="2" stroke-linecap="round" />
-                </svg>
-                <div>
-                  <strong>WebGL2 + Canvas2D</strong>
-                  <span>Fast batching, 0 deps</span>
-                </div>
-              </div>
-
-              <div class="kp-mini-feat">
-                <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                  <rect x="4" y="6" width="20" height="16" rx="5" fill="#fde047" stroke="#171921" stroke-width="2.2" />
-                  <path d="M11 10v8l7-4-7-4Z" fill="#171921" />
-                </svg>
-                <div>
-                  <strong>Headless 60 FPS</strong>
-                  <span>Node PNG &amp; MP4 video</span>
-                </div>
-              </div>
-
-              <div class="kp-mini-feat">
-                <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                  <rect x="5" y="5" width="18" height="18" rx="5" fill="#c084fc" stroke="#171921" stroke-width="2.2" />
-                  <circle cx="14" cy="14" r="4" fill="#ffffff" stroke="#171921" stroke-width="2" />
-                </svg>
-                <div>
-                  <strong>Tracing-Native</strong>
-                  <span>Zero-PII SceneDigest</span>
-                </div>
-              </div>
-
-              <div class="kp-mini-feat">
-                <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                  <path
-                    d="M14 23S5 17.5 5 11.5C5 8 7.8 5.5 10.8 5.5c1.8 0 3.2 1.2 3.2 2.6 0-1.4 1.4-2.6 3.2-2.6 3 0 5.8 2.5 5.8 6 0 6-9 11.5-9 11.5Z"
-                    fill="#fb7185"
-                    stroke="#171921"
-                    stroke-width="2.2"
-                  />
-                </svg>
-                <div>
-                  <strong>13 Subpaths</strong>
-                  <span>ECS, Nav, SDF &amp; Audio</span>
-                </div>
-              </div>
+            <div class="kp-hud-hint" id="kp-hero-combo">
+              Sweep mouse, drag-slingshot stickers, or boop the HOLT otter!
             </div>
           </div>
 
-          <!-- RIGHTMOST FULL-BLEED VIBRANT KAPLAY-GREEN INTERACTIVE STAGE -->
-          <div class="kp-green-stage-wrap">
-            <div class="kp-green-hud-top">
-              <div class="kp-hud-badge">
-                <span class="kp-hud-dot"></span>
-                <span id="kp-hero-stat">60 FPS · WebGL2 · 26 Interactive Toys</span>
-              </div>
-              <div class="kp-hud-hint" id="kp-hero-combo">Move, drag-fling &amp; click anywhere!</div>
+          <!-- Floating Headline & Tactile Keycap CTAs directly on the single green canvas -->
+          <div class="kp-hero-overlay">
+            <h1 class="kp-h1-on-green">
+              The <span class="kp-sticker-word kp-sw-white">fun</span> &amp; open<br />
+              source 2D <span class="kp-sticker-word kp-sw-yellow">stage</span><br />
+              for <span class="kp-sticker-word kp-sw-orange">HTML5</span>{' '}
+              <span class="kp-sticker-word kp-sw-purple">Worlds</span>
+            </h1>
+
+            <p class="kp-desc-on-green">
+              <strong>HOLT</strong> (<strong>@holtjs/stage</strong>) is a <strong>44.7 kB</strong>,
+              zero-dependency TypeScript engine for 2D games, GPU SDF UIs, procedural audio, and
+              60 FPS Node video.
+            </p>
+
+            <div class="kp-hero-btns">
+              <a href={url('stage/')} class="kp-cta-dark">Explore Docs →</a>
+              <a href="#live-blocks" class="kp-cta-cream">Play Code Blocks ↓</a>
             </div>
 
-            <div
-              class="kp-green-stage-host"
-              id="kp-green-stage-host"
-              aria-label="Interactive KAPLAY-green WebGL2 toy playground powered by @holtjs/stage"
-            ></div>
+            <button
+              type="button"
+              class="kp-cta-copy-green"
+              data-copy-text="pnpm add @holtjs/stage"
+              aria-label="Copy pnpm install command"
+            >
+              <span>$ pnpm add @holtjs/stage</span>
+              <span data-copy-label>Copy</span>
+            </button>
 
-            <div class="kp-green-dock">
-              <div class="kp-mode-group" role="tablist" aria-label="Playground physics modes">
-                <button type="button" class="kp-mode-btn is-active" data-hero-mode="magnet">
-                  Magnet Toys
-                </button>
-                <button type="button" class="kp-mode-btn" data-hero-mode="gravity">
-                  Gravity Bounce
-                </button>
-                <button type="button" class="kp-mode-btn" data-hero-mode="swarm">
-                  180 Otter Swarm
-                </button>
-              </div>
+            <div class="kp-pill-strip">
+              <span class="kp-sticker-pill">WebGL2 + Canvas2D</span>
+              <span class="kp-sticker-pill">60 FPS Node Video</span>
+              <span class="kp-sticker-pill">Zero-PII SceneDigest</span>
+            </div>
+          </div>
 
-              <div class="kp-dock-actions">
-                <button type="button" class="kp-action-btn" id="kp-hero-burst">
-                  Party Burst!
-                </button>
-                <button type="button" class="kp-action-btn" id="kp-hero-sfx">
-                  8-Bit SFX: OFF
-                </button>
-              </div>
+          <!-- Bottom Mode & SFX Dock -->
+          <div class="kp-green-dock">
+            <div class="kp-mode-group" role="tablist" aria-label="Playground physics modes">
+              <button type="button" class="kp-mode-btn is-active" data-hero-mode="magnet">
+                Magnet Toys
+              </button>
+              <button type="button" class="kp-mode-btn" data-hero-mode="gravity">
+                Gravity Bounce
+              </button>
+              <button type="button" class="kp-mode-btn" data-hero-mode="swarm">
+                180 Otter Swarm
+              </button>
+            </div>
+
+            <div class="kp-dock-actions">
+              <button type="button" class="kp-action-btn" id="kp-hero-burst">
+                Party Burst!
+              </button>
+              <button type="button" class="kp-action-btn" id="kp-hero-sfx">
+                8-Bit SFX: OFF
+              </button>
             </div>
           </div>
         </section>
