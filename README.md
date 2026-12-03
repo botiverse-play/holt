@@ -1,6 +1,6 @@
 # Holt.js (`holt.js.org`)
 
-[![@holtjs/stage](https://img.shields.io/npm/v/@holtjs/stage.svg?label=%40holtjs%2Fstage2d)](https://www.npmjs.com/package/@holtjs/stage)
+[![@holtjs/stage](https://img.shields.io/npm/v/@holtjs/stage.svg?label=%40holtjs%2Fstage)](https://www.npmjs.com/package/@holtjs/stage)
 [![@holtjs/live](https://img.shields.io/npm/v/@holtjs/live.svg?label=%40holtjs%2Flive)](https://www.npmjs.com/package/@holtjs/live)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
@@ -14,7 +14,7 @@ Official public documentation hub, live WebGL2 showcase, and AI Agent Skills rep
 
 | Package | Version | Runtime Deps | Description |
 |---|---:|:---:|---|
-| [`@holtjs/stage`](https://www.npmjs.com/package/@holtjs/stage) | `0.2.2` | `0` | Tracing-first WebGL2 / Canvas2D 2D game & UI engine (12 tree-shakeable subpaths: GPU SDF, Pixel-AA, MTSDF, Flex/Wrap, Tween/Spring, VirtualJoystick, SurfaceTree, Tracing, SpatialHash, Hit, FlowField/A* Nav, Particles/Juice, Procedural Foley Audio, SoA ECS) |
+| [`@holtjs/stage`](https://www.npmjs.com/package/@holtjs/stage) | `0.4.1` | `0` | Tracing-first WebGPU / WebGL2 / Canvas2D 2D game, UI & programmable 60 FPS video engine (15 tree-shakeable subpaths: WebGPU WGSL, Headless 60 FPS Video, StageKernel & InputTimeline, GPU SDF, InstancedBatch, RenderTarget, Flex/Wrap, Tween/Spring, VirtualJoystick, SurfaceTree, Tracing, SpatialHash, Hit, FlowField/A* Nav, Particles/Juice, Procedural Foley Audio, SoA ECS) |
 | [`@holtjs/live`](https://www.npmjs.com/package/@holtjs/live) | `0.1.3` | `0` | Browser voice rooms (`/client`), web/desktop dictation (`/dictation`, `/dictation-worklet`), server voice permits (`/server`), anti-howling (`/howl`), WebGL2 camera effects (`/camera-fx`), and realtime provider bridges |
 
 ## Local Development

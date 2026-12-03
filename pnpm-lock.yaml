@@ -12,8 +12,8 @@ importers:
         specifier: ^0.43.2
         version: 0.43.2(astro@7.4.14(@types/node@26.6.11)(yaml@2.9.1))
       '@holtjs/stage':
-        specifier: 0.3.0
-        version: 0.3.0
+        specifier: 0.4.1
+        version: 0.4.1
       astro:
         specifier: ^7.4.14
         version: 7.4.14(@types/node@26.6.11)(yaml@2.9.1)
@@ -307,8 +307,8 @@ packages:
   '@expressive-code/plugin-text-markers@0.44.4':
     resolution: {integrity: sha512-cfjqsNh4oYikxFeylXKhZ0BxvrwIIztu+g5JFFObYMO3YTmHwv66DrHCh91wTgTGz0q4+Tj/iTIYkngqCpX0Cg==}
 
-  '@holtjs/stage@0.3.0':
-    resolution: {integrity: sha512-lkyv2DWIuz//KwkyVUj8jHQC1o7OnSXxClMJIfTpdVLI9rZ8XLjInGNfaJOVQSB3+ZBcjZsChbXObL21jjaPTg==}
+  '@holtjs/stage@0.4.1':
+    resolution: {integrity: sha512-HiP6QvJZSLxUy/xgCMum8Y1e9th+0xcKxCaLnEMHPpxJBodsJDmPHEewjyncgewl3WqFzeCf3kTt7p9mCRvexg==}
     engines: {node: '>=22.0.0'}
 
   '@img/colour@1.1.0':
@@ -1925,7 +1925,7 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.4
 
-  '@holtjs/stage@0.3.0': {}
+  '@holtjs/stage@0.4.1': {}
 
   '@img/colour@1.1.0':
     optional: true

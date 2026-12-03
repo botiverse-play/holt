@@ -6,19 +6,21 @@ const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
 
 const subpaths = [
-  ['.', '44.7kB'],
+  ['.', '48.2kB'],
+  ['/webgpu', '7.4kB'],
+  ['/kernel', '4.8kB'],
   ['/headless', '3.2kB'],
-  ['/ecs', '1.7kB'],
-  ['/nav', '4.4kB'],
-  ['/spatial', '1.3kB'],
-  ['/hit', '1.2kB'],
-  ['/particles', '2.6kB'],
-  ['/audio', '4.1kB'],
-  ['/tween', '2.3kB'],
-  ['/flex', '1.9kB'],
-  ['/surfaces', '2.8kB'],
-  ['/trace', '1.4kB'],
-  ['/ui-anim', '0.9kB'],
+  ['/ecs', '3.5kB'],
+  ['/nav', '2.3kB'],
+  ['/spatial', '1.2kB'],
+  ['/hit', '1.1kB'],
+  ['/particles', '3.0kB'],
+  ['/audio', '4.0kB'],
+  ['/joystick', '4.4kB'],
+  ['/tween', '1.4kB'],
+  ['/flex', '2.3kB'],
+  ['/surfaces', '2.2kB'],
+  ['/trace', '1.9kB'],
 ];
 ---
 
@@ -109,7 +111,7 @@ const subpaths = [
               </text>
             </svg>
           </a>
-          <span class="kp-ver-pill">v0.3.0</span>
+          <span class="kp-ver-pill">v0.4.1</span>
         </div>
 
         <a href={url('stage/')} class="kp-search-jump">
@@ -121,7 +123,7 @@ const subpaths = [
           <div class="kp-pkg-group">
             <div class="kp-pkg-title">
               <span>@holtjs/stage</span>
-              <span class="kp-pkg-tag lime">13 subpaths</span>
+              <span class="kp-pkg-tag lime">15 subpaths</span>
             </div>
             <a href={url('')} class="kp-tree-link is-active">
               <span class="kp-tree-dot"></span>
@@ -257,9 +259,9 @@ const subpaths = [
             </button>
 
             <div class="kp-pill-strip">
-              <span class="kp-sticker-pill">WebGL2 + Canvas2D</span>
+              <span class="kp-sticker-pill">WebGPU + WebGL2 + 2D</span>
               <span class="kp-sticker-pill">60 FPS Node Video</span>
-              <span class="kp-sticker-pill">Zero-PII SceneDigest</span>
+              <span class="kp-sticker-pill">StageKernel + Digest</span>
             </div>
           </div>
 
@@ -433,7 +435,7 @@ stage.<span class="cf">step</span>(<span class="cn">240</span>); <span class="cc
           <!-- Bottom Ecosystem Bento -->
           <section class="kp-eco-row">
             <article class="kp-card kp-eco-box">
-              <h3>@holtjs/stage · 13 Tree-Shakeable Subpaths</h3>
+              <h3>@holtjs/stage · 15 Tree-Shakeable Subpaths</h3>
               <p>Import the full engine or cherry-pick zero-DOM modules:</p>
               <div class="kp-chips">
                 {
