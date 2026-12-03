@@ -5,12 +5,12 @@ description: Why Stage2D builds zero-PII structural tracing (EngineClock, buildS
 
 Canvas applications have no native DOM tree — without structured telemetry built directly into the engine, debugging layout collapse, stuck modal barriers, draw-call spikes, or leaked listeners becomes guesswork for both humans and AI coding agents.
 
-## Zero-PII `buildSceneDigest()` (`@holtjs/stage2d/trace`)
+## Zero-PII `buildSceneDigest()` (`@holtjs/stage/trace`)
 
 Attach static semantic tokens (`trackId`, `role`, `alt`, `surface`) to key display objects and call `buildSceneDigest(scene)` from devtools, CI assertions, RUM reporters, or AI coding agents:
 
 ```ts
-import { buildSceneDigest } from '@holtjs/stage2d/trace';
+import { buildSceneDigest } from '@holtjs/stage/trace';
 
 const digest = buildSceneDigest(scene, {
   traceId: 'session-playtest-01',

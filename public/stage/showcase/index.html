@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Stage2D (@holtjs/stage2d) — Interactive Showcase</title>
+  <title>Stage2D (@holtjs/stage) — Interactive Showcase</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131b23'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23ffd866'/%3E%3C/svg%3E" />
   <style>
     * { box-sizing: border-box; }
@@ -211,7 +211,7 @@
     <header>
       <div class="brand">
         <span class="brand-title">Stage2D</span>
-        <span class="badge hide-sm">@holtjs/stage2d@0.2</span>
+        <span class="badge hide-sm">@holtjs/stage@0.2</span>
         <span id="backendBadge" class="badge ok">booting...</span>
         <span id="frameBadge" class="badge hide-sm">frame 0</span>
       </div>
@@ -297,7 +297,7 @@
     const surfaces = createSurfaceTree();
     let disposeModalSurface = null;
 
-    // Zero-asset procedural WebAudio foley/chime player powered by @holtjs/stage2d/audio
+    // Zero-asset procedural WebAudio foley/chime player powered by @holtjs/stage/audio
     let audioCtx = null;
     let audioEnabled = true;
     let splashBuf = null;
@@ -346,7 +346,7 @@
       }
     }
 
-    // ECS component schemas (@holtjs/stage2d/ecs)
+    // ECS component schemas (@holtjs/stage/ecs)
     const Pos = defineComponent('Pos', { x: 'f32', y: 'f32', depth: 'f32' });
     const Vel = defineComponent('Vel', { vx: 'f32', vy: 'f32' });
     const Knock = defineComponent('Knock', { kx: 'f32', ky: 'f32' });
@@ -496,7 +496,7 @@
         pill.role = 'status';
         this.gameRoot.add([pill, this.hudBanner]);
 
-        // 4 circular island obstacles baked into FlowFieldGrid (@holtjs/stage2d/nav)
+        // 4 circular island obstacles baked into FlowFieldGrid (@holtjs/stage/nav)
         const rBase = Math.max(24, Math.min(44, Math.min(vw, vh) * 0.085));
         this.obstacles = [
           { x: vw * 0.27, y: vh * 0.36, r: rBase },
@@ -517,7 +517,7 @@
         this.lastBeaconCell = '';
         this.setBeacon(this.beacon.x, this.beacon.y);
 
-        // Ambient fireflies floating around the 4 islands (@holtjs/stage2d/particles)
+        // Ambient fireflies floating around the 4 islands (@holtjs/stage/particles)
         this.ambient.setEmitters(
           this.obstacles.map((ob, idx) => ({
             id: `island-${idx}`,
@@ -904,7 +904,7 @@
             let vy = this.vel.vy[s];
             const rad = this.agent.radius[s];
 
-            // 2. FlowField multi-agent obstacle navigation (@holtjs/stage2d/nav)
+            // 2. FlowField multi-agent obstacle navigation (@holtjs/stage/nav)
             // sample() returns next BFS waypoint [wx, wy] when an island blocks LOS, or null when clear
             const wp = this.flowField.sample(0, x, y, this.beacon.x, this.beacon.y, undefined, { out: this.flowOut });
             const gx = wp ? wp[0] : this.beacon.x;
@@ -918,7 +918,7 @@
               vy += (dgy / dg) * 280 * pull * dt;
             }
 
-            // 3. SpatialHash neighborhood flock separation (@holtjs/stage2d/spatial)
+            // 3. SpatialHash neighborhood flock separation (@holtjs/stage/spatial)
             this.sepOut.x = 0;
             this.sepOut.y = 0;
             grid.accumulateSeparation(s, x, y, rad * 3.0, this.pos.x, this.pos.y, this.sepOut);
@@ -935,7 +935,7 @@
               vy = (vy / spd) * 135;
             }
 
-            // 4. Deterministic knockback decay (@holtjs/stage2d/hit)
+            // 4. Deterministic knockback decay (@holtjs/stage/hit)
             this.tmpVel.x = this.knock.kx[s];
             this.tmpVel.y = this.knock.ky[s];
             if (stepKnockback(this.tmpVel, kbDecay, 4)) {
@@ -949,7 +949,7 @@
             x += (vx + this.knock.kx[s]) * dt;
             y += (vy + this.knock.ky[s]) * dt;
 
-            // 5. Circle obstacle push-out + arena clamp (@holtjs/stage2d/hit)
+            // 5. Circle obstacle push-out + arena clamp (@holtjs/stage/hit)
             this.tmpPos.x = x;
             this.tmpPos.y = y;
             resolveCircleObstacles(this.tmpPos, rad, this.obstacles);

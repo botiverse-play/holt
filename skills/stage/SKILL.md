@@ -1,43 +1,44 @@
 ---
-name: stage2d
-description: Build zero-dependency WebGL2/Canvas2D 2D games, simulations, and canvas UIs with @holtjs/stage2d (GPU SDF panels, Flex/Wrap layout, damped springs, VirtualJoystick, SurfaceTree barriers, SoaWorld ECS, SpatialHashGrid, FlowFieldGrid/A* nav, deterministic hit/knockback, ParticlePool/JuiceController, procedural WebAudio foley, and privacy-safe buildSceneDigest tracing).
+name: stage
+description: Build zero-dependency WebGL2/Canvas2D 2D games, GPU SDF UIs, simulations, and zero-browser 60 FPS programmable videos/images with @holtjs/stage (PanelObject, Flex/Wrap layout, damped springs, VirtualJoystick, SurfaceTree barriers, SoaWorld ECS, SpatialHashGrid, FlowFieldGrid/A* nav, deterministic hit/knockback, ParticlePool/JuiceController, procedural audio DSP, headless 60 FPS frame/video recorder, and zero-PII buildSceneDigest tracing).
 ---
 
-# Building 2D Games & UI with `@holtjs/stage2d`
+# Building Games, UI & Programmable 60 FPS Video with `@holtjs/stage`
 
-Use this skill whenever creating or modifying a browser 2D game, canvas UI, interactive simulation, or headless Node game tick built on `@holtjs/stage2d`.
+Use this skill whenever creating or modifying a browser 2D game, canvas UI, interactive simulation, or pure-Node headless image/storyboard/60 FPS video pipeline built on `@holtjs/stage`.
 
-For the exhaustive exported symbol list across all 12 subpaths, see [references/subpaths.md](references/subpaths.md).
+For the exhaustive exported symbol list across all 13 subpaths, see [references/subpaths.md](references/subpaths.md).
 
 ## 1. Install & Choose the Right Subpaths
 
 ```bash
-pnpm add @holtjs/stage2d
+pnpm add @holtjs/stage
 ```
 
-`@holtjs/stage2d` is pure ESM, `sideEffects: false`, zero runtime dependencies. Import only what you need:
+`@holtjs/stage` is pure ESM, `sideEffects: false`, zero runtime dependencies. Import only what you need:
 
 | Need | Import path | Works in Node/Worker (no DOM)? |
 |---|---|---|
-| Canvas engine, `Game`, `Scene`, `Panel`, `Graphics`, `Container`, `Text`, `InputPlugin` | `@holtjs/stage2d` | Browser |
-| Pure Flexbox & Wrap layout | `@holtjs/stage2d/flex` | Yes |
-| Deterministic tweens & damped springs | `@holtjs/stage2d/tween` | Yes |
-| Multi-touch joystick & 4/8-way D-pad math | `@holtjs/stage2d/joystick` | Math helpers: Yes |
-| Godot-style input barrier & DOM `z-index` tree | `@holtjs/stage2d/surfaces` | Yes |
-| Zero-PII scene diagnostics (`buildSceneDigest`) | `@holtjs/stage2d/trace` | Yes |
-| O(N) CSR spatial hash grid & crowd separation | `@holtjs/stage2d/spatial` | Yes |
-| Swept circles, melee arcs, obstacle push-out, knockback | `@holtjs/stage2d/hit` | Yes |
-| Multi-target FlowField & bounded A* + LOS string-pull | `@holtjs/stage2d/nav` | Yes |
-| Zero-GC particles, ambient emitters, hitstop + trauma shake | `@holtjs/stage2d/particles` | Yes |
-| Procedural WebAudio foley DSP, stereo pan, sfxr voices, WAV | `@holtjs/stage2d/audio` | Yes |
-| Dense TypedArray `SoaWorld` ECS, depth sort, 2.5D `DepthBand`s | `@holtjs/stage2d/ecs` | Yes |
+| Canvas engine, `Game`, `Scene`, `Panel`, `Graphics`, `Container`, `Text`, `InputPlugin` | `@holtjs/stage` | Browser |
+| Pure Flexbox & Wrap layout | `@holtjs/stage/flex` | Yes |
+| Deterministic tweens & damped springs | `@holtjs/stage/tween` | Yes |
+| Multi-touch joystick & 4/8-way D-pad math | `@holtjs/stage/joystick` | Math helpers: Yes |
+| Godot-style input barrier & DOM `z-index` tree | `@holtjs/stage/surfaces` | Yes |
+| Zero-PII scene diagnostics (`buildSceneDigest`) | `@holtjs/stage/trace` | Yes |
+| O(N) CSR spatial hash grid & crowd separation | `@holtjs/stage/spatial` | Yes |
+| Swept circles, melee arcs, obstacle push-out, knockback | `@holtjs/stage/hit` | Yes |
+| Multi-target FlowField & bounded A* + LOS string-pull | `@holtjs/stage/nav` | Yes |
+| Zero-GC particles, ambient emitters, hitstop + trauma shake | `@holtjs/stage/particles` | Yes |
+| Procedural WebAudio foley DSP, stereo pan, sfxr voices, WAV | `@holtjs/stage/audio` | Yes |
+| Dense TypedArray `SoaWorld` ECS, depth sort, 2.5D `DepthBand`s | `@holtjs/stage/ecs` | Yes |
+| Deterministic 60 FPS headless Node PNG, storyboard & stereo video | `@holtjs/stage/headless` | Yes (with `@napi-rs/canvas`) |
 
 ## 2. HiDPI / DPR Camera Setup Recipe (Logical CSS Pixels)
 
 Always run game/UI coordinates in logical CSS pixels while backing the canvas at `dpr` (`Math.min(2, window.devicePixelRatio || 1)` for WebGL2, `1` for Canvas2D fallback):
 
 ```ts
-import { AUTO, Game, Scene, Scale, WEBGL } from '@holtjs/stage2d';
+import { AUTO, Game, Scene, Scale, WEBGL } from '@holtjs/stage';
 
 class MyScene extends Scene {
   dpr = 1;
@@ -83,10 +84,10 @@ Pointer coordinates in `this.input.on('pointerdown', (p) => ...)` are in backing
 ## 3. Zero-GC 2D Game Loop Recipe (`ecs` + `spatial` + `nav` + `hit` + `particles`)
 
 ```ts
-import { SoaWorld, defineComponent, sortSlotsByDepth } from '@holtjs/stage2d/ecs';
-import { resolveCircleObstacles, knockbackDecay, stepKnockback } from '@holtjs/stage2d/hit';
-import { FlowFieldGrid, buildCircleObstacleGrid } from '@holtjs/stage2d/nav';
-import { ParticlePool, JuiceController, drawParticlePool, PARTICLE_SPARKLE, FADE_PUNCH } from '@holtjs/stage2d/particles';
+import { SoaWorld, defineComponent, sortSlotsByDepth } from '@holtjs/stage/ecs';
+import { resolveCircleObstacles, knockbackDecay, stepKnockback } from '@holtjs/stage/hit';
+import { FlowFieldGrid, buildCircleObstacleGrid } from '@holtjs/stage/nav';
+import { ParticlePool, JuiceController, drawParticlePool, PARTICLE_SPARKLE, FADE_PUNCH } from '@holtjs/stage/particles';
 
 const Pos = defineComponent('Pos', { x: 'f32', y: 'f32', depth: 'f32' });
 const Vel = defineComponent('Vel', { vx: 'f32', vy: 'f32' });
@@ -152,7 +153,7 @@ sortSlotsByDepth(sortBuf, world.count, pos.depth);
 ## 4. Canvas UI, Layout, Springs & SurfaceTree Barrier Recipe
 
 ```ts
-import { computeFlexLayout, createSurfaceTree } from '@holtjs/stage2d';
+import { computeFlexLayout, createSurfaceTree } from '@holtjs/stage';
 
 const surfaces = createSurfaceTree();
 
@@ -195,7 +196,7 @@ const disposeModal = surfaces.register({
 ## 5. Procedural WebAudio Foley Recipe (Zero Audio Asset Files)
 
 ```ts
-import { renderFoley, buildStepWoodFoley, renderVoices, hz, spatialMix } from '@holtjs/stage2d/audio';
+import { renderFoley, buildStepWoodFoley, renderVoices, hz, spatialMix } from '@holtjs/stage/audio';
 
 const ac = new AudioContext();
 const pcm = renderFoley(buildStepWoodFoley(0), ac.sampleRate);
@@ -214,7 +215,7 @@ const mix = spatialMix(dx, dy, 2, 12); // { vol, pan } | null when out of hearin
 Always attach semantic `trackId` and `role` to key panels/actors/dialogs, and inspect runtime state via `buildSceneDigest()` instead of ad-hoc DOM queries:
 
 ```ts
-import { buildSceneDigest } from '@holtjs/stage2d/trace';
+import { buildSceneDigest } from '@holtjs/stage/trace';
 
 const digest = buildSceneDigest(scene, {
   traceId: 'playtest-01',
@@ -228,7 +229,42 @@ const digest = buildSceneDigest(scene, {
 // Contains clock.frameSeq, renderer.{type,drawCalls,tris,sdfPanels}, tweens.active, surfaces, and sanitized nodes (zero PII).
 ```
 
-## 7. High-Value Gotchas (Avoid These Mistakes!)
+## 7. Zero-Browser 60 FPS Image, Storyboard & Video Rendering (`@holtjs/stage/headless`)
+
+AI agents and CI jobs can draw scenes, inspect `buildSceneDigest()` bounds, export multi-frame storyboard contact sheets, and pipe 60 FPS raw RGBA + stereo WAV audio into `ffmpeg` in pure Node (`pnpm add -D @napi-rs/canvas`) — **zero Chromium / zero DOM required**:
+
+```ts
+import { createCanvas, Path2D } from '@napi-rs/canvas';
+import { Scene } from '@holtjs/stage';
+import { createHeadlessStage, renderStoryboard, createAudioTimeline } from '@holtjs/stage/headless';
+import { renderFoley, buildStepWoodFoley } from '@holtjs/stage/audio';
+
+const stage = createHeadlessStage({
+  createCanvas,
+  Path2D,
+  width: 1280,
+  height: 720,
+  fps: 60,
+  backgroundColor: '#131722',
+  scene: MyMotionScene,
+});
+
+// 1. Export a 3x2 keyframe storyboard PNG + paired zero-PII SceneDigest array for visual self-review
+const board = renderStoryboard(stage, {
+  frames: [0, 30, 60, 90, 120, 150],
+  columns: 3,
+  tileScale: 0.5,
+  createCanvas,
+});
+
+// 2. Mix frame-accurate stereo WAV audio & stream raw 60 FPS RGBA frames to ffmpeg
+const audio = createAudioTimeline({ sampleRate: 44100 });
+audio.addAtFrame(12, 60, renderFoley(buildStepWoodFoley(0), 44100), { pan: -0.4, gain: 0.7 });
+const wavBytes = audio.toWav(4000);
+stage.destroy();
+```
+
+## 8. High-Value Gotchas (Avoid These Mistakes!)
 
 1. **`FlowFieldGrid.sample()` returns world coordinates `[wx, wy] | null`, NOT a unit direction vector**:
    - When an obstacle blocks line-of-sight, it returns `[wx, wy]` (center of the next BFS cell). Compute `dx = wx - x; dy = wy - y;` and normalize!

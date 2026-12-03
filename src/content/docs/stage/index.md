@@ -1,9 +1,9 @@
 ---
-title: "@holtjs/stage2d — Getting Started"
+title: "@holtjs/stage — Getting Started"
 description: Zero-dependency, tracing-native WebGL2 / Canvas2D 2D game & UI engine in strict TypeScript (44.7 kB gzipped core + 12 tree-shakeable subpaths).
 ---
 
-`@holtjs/stage2d` (`v0.2.2`) is a **zero-dependency, tracing-native WebGL2 / Canvas2D 2D game & UI engine** written in strict TypeScript. Extracted from production interactive 2D multiplayer worlds and canvas-native UI suites, it pairs high-FPS GPU rendering with deterministic simulation primitives and zero-PII structural observability.
+`@holtjs/stage` (`v0.2.2`) is a **zero-dependency, tracing-native WebGL2 / Canvas2D 2D game & UI engine** written in strict TypeScript. Extracted from production interactive 2D multiplayer worlds and canvas-native UI suites, it pairs high-FPS GPU rendering with deterministic simulation primitives and zero-PII structural observability.
 
 :::tip[Try it live in WebGL2]
 Launch the full 2-tab interactive <a href="./showcase/index.html"><strong>2D Game Engine Lab &amp; UI Showcase</strong></a> running directly in your browser.
@@ -12,9 +12,9 @@ Launch the full 2-tab interactive <a href="./showcase/index.html"><strong>2D Gam
 ## Installation
 
 ```bash
-pnpm add @holtjs/stage2d
-# or: npm install @holtjs/stage2d
-# or: bun add @holtjs/stage2d
+pnpm add @holtjs/stage
+# or: npm install @holtjs/stage
+# or: bun add @holtjs/stage
 ```
 
 ## Subpath Exports (12 Modular Subpaths)
@@ -23,18 +23,18 @@ Every subpath declares `"sideEffects": false` with zero runtime dependencies. Pu
 
 | Import Path | Minified | Gzip | Zero DOM? | What it provides |
 |---|---:|---:|:---:|---|
-| `@holtjs/stage2d` | `164.8 kB` | `44.7 kB` | Browser | WebGL2 / Canvas2D renderers, `Game`, `Scene`, `Panel`, `Graphics`, `Container`, `Text`, `InputPlugin`, `EngineClock`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
-| `@holtjs/stage2d/flex` | `5.8 kB` | `2.3 kB` | Yes | `computeFlexLayout`, `computeWrapLayout`, `resolvePadding` |
-| `@holtjs/stage2d/tween` | `3.9 kB` | `1.4 kB` | Yes | `TweenManager`, `Easings`, sub-stepped damped springs |
-| `@holtjs/stage2d/joystick` | `15.1 kB` | `4.4 kB` | Math: Yes | Multi-touch `VirtualJoystick` + 4/8-way D-pad quantization |
-| `@holtjs/stage2d/surfaces` | `7.4 kB` | `2.2 kB` | Yes | Godot-inspired `SurfaceTree` input barrier & DOM `z-index` solver |
-| `@holtjs/stage2d/trace` | `4.4 kB` | `1.9 kB` | Yes | Zero-PII `buildSceneDigest()` & `sanitizeTrackToken()` |
-| `@holtjs/stage2d/spatial` | `3.0 kB` | `1.2 kB` | Yes | Zero-GC CSR uniform `SpatialHashGrid` for broadphase queries & separation |
-| `@holtjs/stage2d/hit` | `2.4 kB` | `1.1 kB` | Yes | IEEE-754 swept circles, melee arcs, capsules, AABB/circle push-out, knockback |
-| `@holtjs/stage2d/nav` | `5.0 kB` | `2.3 kB` | Yes | Multi-target `FlowFieldGrid`, bounded 8-neighbor A* + LOS string-pulling |
-| `@holtjs/stage2d/particles` | `7.8 kB` | `3.0 kB` | Yes | Zero-GC `ParticlePool`, `AmbientEmitterPool`, `JuiceController` (hitstop + trauma shake) |
-| `@holtjs/stage2d/audio` | `9.4 kB` | `4.0 kB` | Yes | Procedural foley DSP (`renderFoley`), `spatialMix`, sfxr voices, PCM16 WAV |
-| `@holtjs/stage2d/ecs` | `9.9 kB` | `3.5 kB` | Yes | Dense `TypedArray` `SoaWorld` ECS, spatial sync, depth sort (`tieCol`), 2.5D `DepthBand`s |
+| `@holtjs/stage` | `164.8 kB` | `44.7 kB` | Browser | WebGL2 / Canvas2D renderers, `Game`, `Scene`, `Panel`, `Graphics`, `Container`, `Text`, `InputPlugin`, `EngineClock`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
+| `@holtjs/stage/flex` | `5.8 kB` | `2.3 kB` | Yes | `computeFlexLayout`, `computeWrapLayout`, `resolvePadding` |
+| `@holtjs/stage/tween` | `3.9 kB` | `1.4 kB` | Yes | `TweenManager`, `Easings`, sub-stepped damped springs |
+| `@holtjs/stage/joystick` | `15.1 kB` | `4.4 kB` | Math: Yes | Multi-touch `VirtualJoystick` + 4/8-way D-pad quantization |
+| `@holtjs/stage/surfaces` | `7.4 kB` | `2.2 kB` | Yes | Godot-inspired `SurfaceTree` input barrier & DOM `z-index` solver |
+| `@holtjs/stage/trace` | `4.4 kB` | `1.9 kB` | Yes | Zero-PII `buildSceneDigest()` & `sanitizeTrackToken()` |
+| `@holtjs/stage/spatial` | `3.0 kB` | `1.2 kB` | Yes | Zero-GC CSR uniform `SpatialHashGrid` for broadphase queries & separation |
+| `@holtjs/stage/hit` | `2.4 kB` | `1.1 kB` | Yes | IEEE-754 swept circles, melee arcs, capsules, AABB/circle push-out, knockback |
+| `@holtjs/stage/nav` | `5.0 kB` | `2.3 kB` | Yes | Multi-target `FlowFieldGrid`, bounded 8-neighbor A* + LOS string-pulling |
+| `@holtjs/stage/particles` | `7.8 kB` | `3.0 kB` | Yes | Zero-GC `ParticlePool`, `AmbientEmitterPool`, `JuiceController` (hitstop + trauma shake) |
+| `@holtjs/stage/audio` | `9.4 kB` | `4.0 kB` | Yes | Procedural foley DSP (`renderFoley`), `spatialMix`, sfxr voices, PCM16 WAV |
+| `@holtjs/stage/ecs` | `9.9 kB` | `3.5 kB` | Yes | Dense `TypedArray` `SoaWorld` ECS, spatial sync, depth sort (`tieCol`), 2.5D `DepthBand`s |
 
 ## Quick Start
 
@@ -46,7 +46,7 @@ import {
   Scale,
   buildSceneDigest,
   computeFlexLayout,
-} from '@holtjs/stage2d';
+} from '@holtjs/stage';
 
 class DemoScene extends Scene {
   create() {

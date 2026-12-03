@@ -1,9 +1,9 @@
 ---
 title: Interactive Showcase & Runnable Examples
-description: Try @holtjs/stage2d live in WebGL2 or run deterministic headless simulations in Node.js.
+description: Try @holtjs/stage live in WebGL2 or run deterministic headless simulations in Node.js.
 ---
 
-Every browser demo below runs directly on `@holtjs/stage2d@0.2.2` pure ESM modules with zero runtime dependencies.
+Every browser demo below runs directly on `@holtjs/stage@0.2.2` pure ESM modules with zero runtime dependencies.
 
 ## 1. Full 2-Tab Interactive Showcase
 
@@ -20,9 +20,9 @@ Every browser demo below runs directly on `@holtjs/stage2d@0.2.2` pure ESM modul
 ## 3. Zero-DOM Headless Node Simulation
 
 ```ts
-import { SoaWorld, defineComponent, sortSlotsByDepth, partitionDepthBands } from '@holtjs/stage2d/ecs';
-import { resolveCircleObstacles, sweptCircleHit } from '@holtjs/stage2d/hit';
-import { FlowFieldGrid, buildCircleObstacleGrid } from '@holtjs/stage2d/nav';
+import { SoaWorld, defineComponent, sortSlotsByDepth, partitionDepthBands } from '@holtjs/stage/ecs';
+import { resolveCircleObstacles, sweptCircleHit } from '@holtjs/stage/hit';
+import { FlowFieldGrid, buildCircleObstacleGrid } from '@holtjs/stage/nav';
 
 const Pos = defineComponent('Pos', { x: 'f32', y: 'f32', depth: 'f32' });
 const world = new SoaWorld(64);

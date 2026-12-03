@@ -8,7 +8,7 @@ body:
     attributes:
       label: Target package
       options:
-        - "@holtjs/stage2d"
+        - "@holtjs/stage"
         - "@holtjs/live"
         - "New @holtjs/* library or docs"
     validations:

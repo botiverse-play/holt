@@ -26,10 +26,10 @@ const pixelArt = scene.add.panel(212, 20, 180, 76, {
 });
 ```
 
-## Pure Flex & Wrap Layout (`@holtjs/stage2d/flex`)
+## Pure Flex & Wrap Layout (`@holtjs/stage/flex`)
 
 ```ts
-import { computeFlexLayout, computeWrapLayout } from '@holtjs/stage2d/flex';
+import { computeFlexLayout, computeWrapLayout } from '@holtjs/stage/flex';
 
 const row = computeFlexLayout(
   { dir: 'row', w: 560, h: 96, gap: 12, padding: 12, align: 'stretch' },
@@ -45,7 +45,7 @@ const chips = computeWrapLayout(
 );
 ```
 
-## Damped Springs & Tweens (`@holtjs/stage2d/tween`)
+## Damped Springs & Tweens (`@holtjs/stage/tween`)
 
 ```ts
 scene.tweens.spring({
@@ -58,10 +58,10 @@ scene.tweens.spring({
 });
 ```
 
-## Multi-Touch `VirtualJoystick` (`@holtjs/stage2d/joystick`)
+## Multi-Touch `VirtualJoystick` (`@holtjs/stage/joystick`)
 
 ```ts
-import { VirtualJoystick, quantizeJoystickDpad } from '@holtjs/stage2d/joystick';
+import { VirtualJoystick, quantizeJoystickDpad } from '@holtjs/stage/joystick';
 
 const joystick = new VirtualJoystick(scene, {
   mode: 'floating',
@@ -74,10 +74,10 @@ const joystick = new VirtualJoystick(scene, {
 });
 ```
 
-## Unified Visual Stacking = Input Barrier (`@holtjs/stage2d/surfaces`)
+## Unified Visual Stacking = Input Barrier (`@holtjs/stage/surfaces`)
 
 ```ts
-import { createSurfaceTree, computeSurfaceDomZ } from '@holtjs/stage2d/surfaces';
+import { createSurfaceTree, computeSurfaceDomZ } from '@holtjs/stage/surfaces';
 
 const surfaces = createSurfaceTree();
 

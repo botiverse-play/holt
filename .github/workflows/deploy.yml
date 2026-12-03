@@ -31,8 +31,8 @@ jobs:
         run: |
           test -f dist/index.html
           test -f dist/llms.txt
-          test -f dist/stage2d/SKILL.md
-          test -f dist/stage2d/showcase/index.html
+          test -f dist/stage/SKILL.md
+          test -f dist/stage/showcase/index.html
       - name: Publish orphan gh-pages branch
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |

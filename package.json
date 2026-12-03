@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.2",
-    "@holtjs/stage2d": "^0.2.2",
+    "@holtjs/stage": "0.3.0",
     "astro": "^7.4.14"
   }
 }

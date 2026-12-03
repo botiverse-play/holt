@@ -5,8 +5,8 @@ Public documentation, live WebGL2 showcase, and AI Agent Skills hub for the `@ho
 ## Architecture
 
 - Built with **Astro + Starlight** (`astro.config.mjs`): bespoke interactive flagship homepage (`src/pages/index.astro`, `src/scripts/home-labs.ts`, `src/styles/home.css`) + Starlight documentation pages (`src/content/docs/`).
-- Zero private-repository coupling: `scripts/build-demos.mjs` copies pure-ESM browser modules and `skills/stage2d/` directly from the public npm package `@holtjs/stage2d` in `node_modules/`.
-- Interactive homepage labs run real `@holtjs/stage2d` WebGL2 (`SoaWorld` ECS, `SpatialHashGrid`, `FlowFieldGrid`, `ParticlePool`, `PanelObject` GPU SDF, `buildSceneDigest()` + `SurfaceTree`, and `@holtjs/stage2d/audio` procedural foley synthesis).
+- Zero private-repository coupling: `scripts/build-demos.mjs` copies pure-ESM browser modules and `skills/stage/` directly from the public npm package `@holtjs/stage` in `node_modules/`.
+- Interactive homepage labs run real `@holtjs/stage` WebGL2 (`SoaWorld` ECS, `SpatialHashGrid`, `FlowFieldGrid`, `ParticlePool`, `PanelObject` GPU SDF, `buildSceneDigest()` + `SurfaceTree`, and `@holtjs/stage/audio` procedural foley synthesis).
 - Base path & custom domain: `astro.config.mjs` defines `BASE` (`'/holt'` for GitHub Pages preview; `'/'` with `public/CNAME = holt.js.org` once custom domain routing is enabled).
 
 ## Verification Gate

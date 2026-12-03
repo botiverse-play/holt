@@ -1,10 +1,10 @@
 node_modules/
 dist/
 .astro/
-public/stage2d/assets/
-public/stage2d/references/
-public/stage2d/SKILL.md
-public/stage2d/subpaths.md
+public/stage/assets/
+public/stage/references/
+public/stage/SKILL.md
+public/stage/subpaths.md
 public/references/
 public/SKILL.md
 .DS_Store

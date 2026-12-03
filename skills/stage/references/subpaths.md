@@ -1,8 +1,8 @@
-# `@holtjs/stage2d` Subpath API Quick Reference
+# `@holtjs/stage` Subpath API Quick Reference
 
-All symbols verified against `src/*.ts` (`@holtjs/stage2d@0.2.2`).
+All symbols verified against `src/*.ts` (`@holtjs/stage@0.2.2`).
 
-## `@holtjs/stage2d` (Core Engine Barrel)
+## `@holtjs/stage` (Core Engine Barrel)
 - **Bootstrap & Lifecycle**: `Stage2D` (namespace), `AUTO`, `WEBGL`, `CANVAS`, `Scale`, `Scenes`, `Game`, `Scene`, `SceneManager`, `ScaleManager`, `GameLoop`, `EngineClock`, `LoaderPlugin`, `JsonCache`, `GameObjectFactory`
 - **Display Graph**: `DisplayList`, `DisplayObject`, `Container`, `ImageObject`, `NineSliceObject`, `TileSpriteObject`, `RectangleObject`, `PanelObject`, `MsdfIconObject`, `TextObject`, `Graphics`, `BlitterObject`, `CustomPassObject`
 - **Renderers & GPU Batchers**: `RendererGl`, `Renderer2D`, `SdfPanelBatcher`, `MsdfIconBatcher`, `PixelAaBatcher`, `Camera`, `Texture`, `CanvasTexture`, `TextureSource`, `Frame`, `TextureManager`
@@ -10,60 +10,65 @@ All symbols verified against `src/*.ts` (`@holtjs/stage2d@0.2.2`).
 - **Math & Color**: `BlendModes`, `TintModes`, `FilterMode`, `WHITE_RGB`, `BLACK_RGB`, `HEX_MASK`, `createMatrix2D`, `parseColor`, `rgbToCss`, `packColorAbgr`
 - **Bundled UI/Observability Re-exports**: `computeFlexLayout`, `computeWrapLayout`, `resolvePadding`, `Easings`, `TweenManager`, `VirtualJoystick`, `clampJoystickOrigin`, `computeJoystickVector`, `isInJoystickZone`, `pullJoystickOrigin`, `quantizeJoystickDpad`, `SURFACE_BAND`, `createSurfaceTree`, `resolveSurfacePriority`, `surfacePriorityToDomZ`, `computeSurfaceDomZ`, `buildSceneDigest`, `sanitizeTrackToken`
 
-## `@holtjs/stage2d/flex` (~2.3 kB gz · zero DOM)
+## `@holtjs/stage/flex` (~2.3 kB gz · zero DOM)
 - `resolvePadding(p)`
 - `computeFlexLayout(container, items)` -> `FlexResult` (`{ w, h, rects }`)
 - `computeWrapLayout(container, items)` -> `WrapResult` (`{ w, h, rects }`)
 - Types: `FlexDir`, `FlexAlign`, `FlexJustify`, `FlexPadding`, `FlexContainerSpec`, `FlexItemSpec`, `FlexItemRect`, `FlexResult`, `WrapJustify`, `WrapContainerSpec`, `WrapItemSpec`, `WrapItemRect`, `WrapResult`
 
-## `@holtjs/stage2d/tween` (~1.4 kB gz · zero DOM)
+## `@holtjs/stage/tween` (~1.4 kB gz · zero DOM)
 - `TweenManager`: `.add(opts)`, `.spring(opts)`, `.step(deltaMs)`, `.cancelOwner(owner)`, `.clear()`, `.stats()`
 - `Easings`: standard easing functions (`linear`, `quadOut`, `cubicOut`, `backOut`, etc.)
 - Types: `EasingFn`, `EasingName`, `DisposableOwner`, `TweenOptions`, `SpringOptions`, `TweenHandle`, `SpringHandle`, `TweenStats`
 
-## `@holtjs/stage2d/joystick` (~4.4 kB gz)
+## `@holtjs/stage/joystick` (~4.4 kB gz)
 - `VirtualJoystick` (multi-touch `pointer.id`-isolated floating/fixed joystick)
 - Pure math helpers (zero DOM): `computeJoystickVector`, `isInJoystickZone`, `clampJoystickOrigin`, `pullJoystickOrigin`, `quantizeJoystickDpad`
 - Types: `VirtualJoystickMode`, `JoystickVector`, `JoystickState`, `JoystickZoneRect`, `JoystickZonePredicate`, `JoystickZone`, `JoystickViewport`, `VirtualJoystickStyle`, `JoystickDpad`, `JoystickDpadOptions`, `VirtualJoystickOptions`
 
-## `@holtjs/stage2d/surfaces` (~2.2 kB gz · zero DOM)
+## `@holtjs/stage/surfaces` (~2.2 kB gz · zero DOM)
 - `SURFACE_BAND`: ordered layer bands (`world`, `hud`, `panel`, `sheet`, `modal`, `popover`, `toast`, `fullscreen`, `system`)
 - `createSurfaceTree()` -> `SurfaceTree` (`.register()`, `.active()`, `.topBarrier()`, `.isWorldBlocked()`, `.dispatchCancel()`, `.dispatchKey()`, `.dispatchFocus()`)
 - DOM z-index projection: `resolveSurfacePriority`, `surfacePriorityToDomZ`, `computeSurfaceDomZ`
 - Types: `SurfaceBandName`, `SurfaceBand`, `SurfaceScope`, `SurfaceBarrier`, `SurfaceNodeInput`, `SurfaceNodeInfo`, `SurfaceDomEntry`, dispatch context & result types
 
-## `@holtjs/stage2d/trace` (~1.9 kB gz · zero DOM)
+## `@holtjs/stage/trace` (~1.9 kB gz · zero DOM)
 - `buildSceneDigest(scene, opts?)` -> `SceneDigest` (PII-free snapshot: `clock`, `viewport`, `renderer`, `lifecycle`, `tweens`, `overlays`, `surfaces`, `sandbox`, `nodes`)
 - `sanitizeTrackToken(token)`
 
-## `@holtjs/stage2d/spatial` (~1.2 kB gz · zero DOM)
+## `@holtjs/stage/spatial` (~1.2 kB gz · zero DOM)
 - `SpatialHashGrid`: `.rebuild(count, xs, ys)`, `.queryRect(minX, minY, maxX, maxY, visitor)`, `.queryRadius(cx, cy, r, xs, ys, visitor)`, `.accumulateSeparation(selfIdx, x, y, minDist, xs, ys, out)`
 - Functional helpers: `createSpatialHashBuffers`, `rebuildSpatialHash`, `querySpatialNeighborhood`, `querySpatialRadius`, `querySpatialRect`, `accumulateSpatialSeparation`
 - Types: `Vec2`, `SpatialHashBuffers`, `SpatialHashOptions`
 
-## `@holtjs/stage2d/hit` (~1.1 kB gz · zero DOM)
+## `@holtjs/stage/hit` (~1.1 kB gz · zero DOM)
 - Continuous & geometric hit tests: `sweptCircleHit(ax, ay, sx, sy, cx, cy, radius)` (displacement `(sx, sy)`, returns `t in [0, 1]` or `-1`), `arcSweepFirstContact`, `arcSweepTouches`, `circleOverlapsCircle`, `aabbOverlapsAabb`, `circleOverlapsAabb`, `pointToSegmentDistSq`, `segmentHitsCircle`, `capsuleHitsCircle`
 - Collision push-out & knockback: `resolveCircleObstacles`, `resolveCircleAabb`, `knockbackDecay`, `knockbackInitialSpeed`, `stepKnockback`
 - Types: `Point2`, `CircleObstacle`, `RectBounds`
 
-## `@holtjs/stage2d/nav` (~2.3 kB gz · zero DOM)
+## `@holtjs/stage/nav` (~2.3 kB gz · zero DOM)
 - Multi-target FlowField: `buildCircleObstacleGrid`, `buildTileWalkGrid`, `computeFlowField`, `isFlowLineClear`, `sampleFlowStep`, `FlowFieldGrid` (`.compute(slot, tx, ty)`, `.sample(slot, x, y, tx, ty, dist?, opts?)` -> `[wx, wy] | null`)
 - Point-to-point grid pathfinding: `hasGridLineOfSight`, `findGridPath`, `steerToward`
 - Types: `TileWalkable`, `CircleGridOptions`, `FlowSampleOptions`, `GridLosOptions`, `GridPathOptions`
 
-## `@holtjs/stage2d/particles` (~3.0 kB gz · zero DOM)
+## `@holtjs/stage/particles` (~3.0 kB gz · zero DOM)
 - Shapes & fade curves: `PARTICLE_RECT`, `PARTICLE_SPARKLE`, `PARTICLE_BUBBLE`, `PARTICLE_WAKE`, `FADE_PUNCH`, `FADE_SINE`, `FADE_FLICKER`, `FADE_EASE`, `FADE_LINEAR`, `FLAG_SIZE_POP`
 - `ParticlePool`: `.spawn(opts)`, `.burst(x, y, opts)`, `.sparks(x, y, opts)`, `.puff(x, y, opts)`, `.step(dt, nowMs)`, `.activeCount`
 - `drawParticlePool(gfx, pool)`
 - `AmbientEmitterPool`: `.setEmitters(specs)`, `.step(dt, nowMs, view, opts?)`
 - `JuiceController`: `.hitstop(ms, nowMs, cooldownMs?)`, `.shake(trauma)`, `.tick(deltaMs, nowMs)` -> effective `dt` (updates `.ox`, `.oy`, `.trauma`)
 
-## `@holtjs/stage2d/audio` (~4.0 kB gz · zero DOM)
+## `@holtjs/stage/audio` (~4.0 kB gz · zero DOM)
 - Procedural Foley DSP: `renderFoley`, `renderFoleyVariants`, `createVariantPicker`, `buildSwimStrokeFoley`, `buildDiveInFoley`, `buildClimbOutFoley`, `buildStepWoodFoley`, `buildStepGrassFoley`, `buildStepSandFoley`, `buildStepStoneFoley`, `buildStepSoftFoley`
 - Synth & Spatial Audio: `midi`, `noteNum`, `hz`, `synthVoice`, `tune`, `renderVoices`, `spatialMix`, `encodeWavPcm16`, `mulberry32`, `onePoleAlpha`, `softClipSample`
 
-## `@holtjs/stage2d/ecs` (~3.5 kB gz · zero DOM)
+## `@holtjs/stage/ecs` (~3.5 kB gz · zero DOM)
 - Entity & Schema: `defineComponent(name, schema)`, `entityIndex(id)`, `entityGeneration(id)`
 - `SoaWorld`: `.spawn()`, `.despawn(e)`, `.alive(e)`, `.slotOf(e)`, `.entityAt(slot)`, `.register(def)`, `.store(def)`, `.maskOf(...defs)`, `.add(e, def, init?)`, `.remove(e, def)`, `.has(e, def)`, `.query(includeMask, outSlots, excludeMask?)`, `.syncSpatial(xCol, yCol, opts)`, `.queryRadius(...)`, `.queryRect(...)`, `.clear()`, `.stats()`
 - 2.5D Sorting & Instanced Bands: `sortSlotsByDepth(slots, count, depthCol, tieCol?)`, `cullAndSortSlots(...)`, `partitionDepthBands(sortedSlots, sortedCount, depthCol, blockerDepths, blockerCount, outBands)`
 - Types: `ComponentFieldType`, `ComponentSchema`, `ComponentColumns`, `ComponentDef`, `EntityId`, `DepthBand`, `EcsSpatialOptions`, `SoaWorldStats`
+
+## `@holtjs/stage/headless`
+
+- Functions: `createHeadlessStage`, `renderStoryboard`, `createAudioTimeline`
+- Types: `HeadlessCanvasLike`, `CreateHeadlessCanvas`, `HeadlessStageOptions`, `HeadlessRecordedFrame`, `RecordFramesOptions`, `HeadlessStage`, `StoryboardOptions`, `StoryboardResult`, `AudioCueOptions`, `AudioTimelineOptions`, `AudioTimeline`

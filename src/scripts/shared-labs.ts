@@ -9,9 +9,9 @@ import {
   type Graphics,
   type PanelObject,
   type TextObject,
-} from '@holtjs/stage2d';
-import { buildSceneDigest } from '@holtjs/stage2d/trace';
-import { createSurfaceTree, computeSurfaceDomZ } from '@holtjs/stage2d/surfaces';
+} from '@holtjs/stage';
+import { buildSceneDigest } from '@holtjs/stage/trace';
+import { createSurfaceTree, computeSurfaceDomZ } from '@holtjs/stage/surfaces';
 import {
   renderFoley,
   buildStepWoodFoley,
@@ -21,7 +21,7 @@ import {
   buildDiveInFoley,
   renderVoices,
   tune,
-} from '@holtjs/stage2d/audio';
+} from '@holtjs/stage/audio';
 
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -380,7 +380,7 @@ export interface SubsystemLabOptions {
  * Initializes the 3-tab Interactive Engine Proof Deck:
  *  - Tab "sdf": Analytical GPU SDF PanelObject shader lab (radius, border, pixel-step, spring bounce)
  *  - Tab "trace": Live SurfaceTree + buildSceneDigest() X-Ray with interactive Modal Barrier & zero-PII proof
- *  - Tab "foley": Zero-asset @holtjs/stage2d/audio procedural foley & chiptune soundboard + PCM waveform
+ *  - Tab "foley": Zero-asset @holtjs/stage/audio procedural foley & chiptune soundboard + PCM waveform
  * Uses a SINGLE shared Stage2D WebGL2 Game for the SDF + Trace canvases so GPU usage stays feather-light.
  */
 export function initTabbedSubsystemDeck(opts: SubsystemLabOptions): void {

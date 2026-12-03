@@ -1,6 +1,6 @@
 # Contributing to Holt.js Docs (`botiverse-play/holt`)
 
-Welcome! This repository hosts the public documentation website (`https://holt.js.org`), live `@holtjs/stage2d` demos, public issue tracker, and installable AI Agent Skills (`skills/stage2d/`) for the `@holtjs/*` family of zero-dependency TypeScript libraries.
+Welcome! This repository hosts the public documentation website (`https://holt.js.org`), live `@holtjs/stage` demos, public issue tracker, and installable AI Agent Skills (`skills/stage/`) for the `@holtjs/*` family of zero-dependency TypeScript libraries.
 
 ## Local Setup
 
