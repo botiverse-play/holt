@@ -1,7 +1,7 @@
-/* Official HOLT Homepage — Fusion of Persistent Multi-Package Sidebar,
-   Full-Bleed Interactive KAPLAY Spring-Lime Green WebGL2 Toy Playground,
-   and Sticky Live Stage Window <-> Composable Code Blocks.
-   Strict visual rule: zero outside brutal offset drop-shadows; tactile keycaps use internal bottom bevels only. */
+/* Official HOLT Homepage — Pixi-style Left Multi-Package Sidebar +
+   ONE Single Full-Bleed KAPLAY Spring-Lime Green (#a6e236) Interactive WebGL2 Stage
+   covering the entire right viewport, flowing into Sticky Stage <-> Code Blocks below.
+   Strict visual rule: zero outside brutal offset drop-shadows; internal keycap bevels only. */
 
 :root {
   --kp-sidebar-w: 252px;
@@ -48,7 +48,7 @@ body.kp-body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* App Layout: Left Persistent Multi-Package Tree Sidebar + Right Main Stage */
+/* App Layout: Left Persistent Multi-Package Tree Sidebar + Right Full-Bleed Main */
 .kp-layout {
   display: flex;
   min-height: 100vh;
@@ -136,14 +136,14 @@ body.kp-body {
   margin-top: 14px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 15px;
   flex: 1;
 }
 
 .kp-pkg-group {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .kp-pkg-title {
@@ -171,6 +171,11 @@ body.kp-body {
   color: var(--kp-lime-bright);
 }
 
+.kp-pkg-tag.orange {
+  background: rgba(251, 146, 60, 0.16);
+  color: var(--kp-orange);
+}
+
 .kp-pkg-tag.sky {
   background: rgba(96, 165, 250, 0.15);
   color: var(--kp-sky);
@@ -185,7 +190,7 @@ body.kp-body {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px 6px 14px;
+  padding: 5.5px 10px 5.5px 14px;
   border-radius: 8px;
   color: var(--kp-soft);
   text-decoration: none;
@@ -233,7 +238,6 @@ body.kp-body {
   color: var(--kp-muted);
 }
 
-/* Mobile Top Header (shown below 1060px) */
 .kp-mobile-bar {
   display: none;
   align-items: center;
@@ -246,7 +250,6 @@ body.kp-body {
   z-index: 35;
 }
 
-/* Main Workspace to the Right of Sidebar */
 .kp-main {
   margin-left: var(--kp-sidebar-w);
   flex: 1;
@@ -255,116 +258,308 @@ body.kp-body {
   flex-direction: column;
 }
 
-/* HERO FUSION: Left KAPLAY Editorial Pitch + Rightmost Full-Bleed Spring-Lime Interactive Canvas */
-.kp-hero-fusion {
-  display: grid;
-  grid-template-columns: minmax(380px, 468px) minmax(0, 1fr);
-  min-height: 620px;
-  border-bottom: 1px solid var(--kp-line);
+/* ==========================================================================
+   HERO: ONE SINGLE FULL-BLEED KAPLAY-GREEN INTERACTIVE CANVAS ON THE RIGHT!
+   Zero split columns: the green canvas fills 100% of .kp-main's hero viewport,
+   and the headline + CTA keycaps float directly on the left of the canvas!
+   ========================================================================== */
+.kp-hero-single {
+  position: relative;
+  width: 100%;
+  min-height: clamp(640px, 84vh, 780px);
+  background: #a6e236;
+  border-bottom: 3px solid #13151c;
+  overflow: hidden;
+  user-select: none;
 }
 
-.kp-hero-copy {
-  padding: 36px 34px 34px;
-  background: linear-gradient(180deg, #1d202b 0%, #181b24 100%);
-  border-right: 1px solid var(--kp-line);
+.kp-green-stage-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  cursor: grab;
+}
+
+.kp-green-stage-host:active {
+  cursor: grabbing;
+}
+
+.kp-green-stage-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Top HUD bar floating cleanly across the top of the green canvas */
+.kp-green-hud-top {
+  position: absolute;
+  top: 18px;
+  left: 28px;
+  right: 24px;
+  z-index: 4;
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 10px;
+  pointer-events: none;
 }
 
-.kp-release-pill {
+.kp-hud-badge {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  align-self: flex-start;
-  padding: 5px 12px;
+  padding: 6px 14px;
   border-radius: 999px;
-  background: #252937;
-  border: 1px solid rgba(166, 226, 54, 0.35);
+  background: #151821;
+  border: 2.5px solid #ffffff;
+  color: #ffffff;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 12px;
   font-weight: 700;
-  color: var(--kp-soft);
 }
 
-.kp-release-pill b {
-  color: var(--kp-lime-bright);
+.kp-hud-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
 }
 
-.kp-h1 {
+.kp-hud-hint {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #151821;
+  border: 2.5px solid #ffffff;
+  color: #fde047;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Floating Hero Typography & Keycap Overlay directly on the single green canvas!
+   pointer-events: none lets mouse sweeps & clicks pass straight into the canvas! */
+.kp-hero-overlay {
+  position: relative;
+  z-index: 3;
+  max-width: 540px;
+  padding: 84px 28px 98px 42px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  pointer-events: none;
+}
+
+.kp-h1-on-green {
   margin: 0;
-  font-size: clamp(2.05rem, 2.75vw, 2.75rem);
-  font-weight: 800;
-  line-height: 1.14;
-  letter-spacing: -0.02em;
+  font-size: clamp(2.4rem, 3.6vw, 3.45rem);
+  font-weight: 900;
+  line-height: 1.09;
+  letter-spacing: -0.025em;
+  color: #14171f;
 }
 
-.kp-fun-word {
+/* Sticker-outlined bubble display words popping directly off #a6e236 green! */
+.kp-sticker-word {
   font-family: 'Rubik Bubbles', 'Fredoka', cursive;
   font-weight: 400;
   letter-spacing: 0.02em;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 7px #14171f;
 }
 
-.kp-w-lime { color: var(--kp-lime-bright); }
-.kp-w-yellow { color: var(--kp-yellow); }
-.kp-w-orange { color: var(--kp-orange); }
-.kp-w-purple { color: var(--kp-purple); }
-.kp-w-pink { color: var(--kp-pink); }
+.kp-sw-white { color: #ffffff; }
+.kp-sw-yellow { color: #fde047; }
+.kp-sw-orange { color: #fb923c; }
+.kp-sw-purple { color: #d8b4fe; }
 
-.kp-desc {
+.kp-desc-on-green {
   margin: 0;
-  font-size: 15.5px;
-  color: var(--kp-soft);
-  line-height: 1.62;
+  max-width: 470px;
+  font-size: 16.5px;
+  font-weight: 600;
+  color: #1a2408;
+  line-height: 1.55;
 }
 
-.kp-desc strong {
-  color: #ffffff;
+.kp-desc-on-green strong {
+  color: #0e1304;
+  font-weight: 800;
 }
 
 .kp-hero-btns {
   display: flex;
   flex-wrap: wrap;
+  gap: 11px;
+  pointer-events: auto;
+}
+
+/* High-contrast game keycap buttons on green (internal bottom lip only — zero brutal outer shadow!) */
+.kp-cta-dark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 22px 17px;
+  border-radius: 13px;
+  background: #151821;
+  border: 2.5px solid #ffffff;
+  box-shadow: inset 0 -4px 0 #090a0f;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 0.1s ease;
+}
+
+.kp-cta-dark:hover {
+  transform: translateY(-1px);
+  color: var(--kp-lime-bright);
+}
+
+.kp-cta-cream {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 20px 17px;
+  border-radius: 13px;
+  background: #ffffff;
+  border: 2.5px solid #151821;
+  box-shadow: inset 0 -4px 0 #cbd5e1;
+  color: #151821;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 0.1s ease;
+}
+
+.kp-cta-cream:hover {
+  transform: translateY(-1px);
+}
+
+.kp-cta-copy-green {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  max-width: 390px;
+  padding: 11px 16px 14px;
+  border-radius: 12px;
+  background: rgba(21, 24, 33, 0.94);
+  border: 2.5px solid #ffffff;
+  box-shadow: inset 0 -4px 0 #0b0d13;
+  color: #f1f5f9;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kp-cta-copy-green span[data-copy-label] {
+  color: var(--kp-lime-bright);
+  font-weight: 800;
+}
+
+.kp-pill-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kp-sticker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 2px solid #151821;
+  color: #151821;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* Bottom Interactive Mode Dock inside the single green canvas */
+.kp-green-dock {
+  position: absolute;
+  left: 28px;
+  right: 24px;
+  bottom: 18px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
+  pointer-events: none;
 }
 
-/* Tactile 3D Game Keycaps (internal bottom bevel only — zero outer drop-shadow) */
-.kp-cta-lime {
+.kp-mode-group {
   display: inline-flex;
-  align-items: center;
-  padding: 12px 20px 16px;
-  border-radius: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 14px;
+  background: #151821;
+  border: 2.5px solid #ffffff;
+  pointer-events: auto;
+}
+
+.kp-mode-btn {
+  border: 0;
+  padding: 7px 14px 9px;
+  border-radius: 9px;
+  background: transparent;
+  color: #d5dce9;
+  font-family: 'Outfit', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.kp-mode-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.kp-mode-btn.is-active {
   background: var(--kp-lime-bright);
-  box-shadow: inset 0 -4px 0 var(--kp-lime-lip);
-  border: 2px solid #d9f99d;
+  box-shadow: inset 0 -3px 0 var(--kp-lime-lip);
   color: #151e06;
-  font-size: 14.5px;
-  font-weight: 800;
-  text-decoration: none;
-  transition: transform 0.1s ease;
 }
 
-.kp-cta-lime:hover {
-  transform: translateY(-1px);
-}
-
-.kp-cta-sage {
+.kp-dock-actions {
   display: inline-flex;
-  align-items: center;
-  padding: 12px 18px 16px;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.kp-action-btn {
+  border: 2.5px solid #ffffff;
+  padding: 8px 14px 11px;
   border-radius: 12px;
-  background: #314b45;
-  box-shadow: inset 0 -4px 0 #1e302c;
-  border: 1px solid rgba(167, 243, 208, 0.22);
-  color: #f0fdf4;
-  font-size: 14.5px;
-  font-weight: 800;
-  text-decoration: none;
+  background: #151821;
+  box-shadow: inset 0 -3px 0 #090a0f;
+  color: #ffffff;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
   transition: transform 0.1s ease;
 }
 
-.kp-cta-sage:hover {
+.kp-action-btn:hover {
   transform: translateY(-1px);
+}
+
+.kp-action-btn.is-on {
+  background: #fde047;
+  border-color: #151821;
+  box-shadow: inset 0 -3px 0 #ca8a04;
+  color: #151821;
 }
 
 .kp-key-slate {
@@ -409,190 +604,12 @@ body.kp-body {
   font-weight: 700;
 }
 
-.kp-mini-feats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-}
-
-.kp-mini-feat {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: #232734;
-  border: 1px solid var(--kp-line);
-  font-size: 12.5px;
-  color: var(--kp-soft);
-  line-height: 1.35;
-}
-
-.kp-mini-feat strong {
-  display: block;
-  color: #ffffff;
-  font-size: 13px;
-}
-
-/* RIGHTMOST FULL-BLEED SPRING-LIME INTERACTIVE CANVAS */
-.kp-green-stage-wrap {
-  position: relative;
-  min-height: 620px;
-  background: #a6e236;
-  overflow: hidden;
-  user-select: none;
-}
-
-.kp-green-stage-host {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  cursor: grab;
-}
-
-.kp-green-stage-host:active {
-  cursor: grabbing;
-}
-
-.kp-green-stage-host canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-/* Crisp dark KAPLAY HUD overlays floating cleanly inside the green canvas */
-.kp-green-hud-top {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  right: 16px;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  pointer-events: none;
-}
-
-.kp-hud-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 13px;
-  border-radius: 999px;
-  background: #171921;
-  border: 2px solid #ffffff;
-  color: #ffffff;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 11.5px;
-  font-weight: 700;
-}
-
-.kp-hud-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #4ade80;
-}
-
-.kp-hud-hint {
-  padding: 6px 13px;
-  border-radius: 999px;
-  background: rgba(23, 25, 33, 0.92);
-  border: 2px solid #171921;
-  color: #fde047;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 11.5px;
-  font-weight: 700;
-}
-
-.kp-green-dock {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 16px;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.kp-mode-group {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 5px;
-  border-radius: 14px;
-  background: rgba(23, 25, 33, 0.94);
-  border: 2px solid #ffffff;
-  pointer-events: auto;
-}
-
-.kp-mode-btn {
-  border: 0;
-  padding: 7px 13px 9px;
-  border-radius: 9px;
-  background: transparent;
-  color: #d5dce9;
-  font-family: 'Outfit', sans-serif;
-  font-size: 12.5px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease, transform 0.1s ease;
-}
-
-.kp-mode-btn:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.kp-mode-btn.is-active {
-  background: var(--kp-lime-bright);
-  box-shadow: inset 0 -3px 0 var(--kp-lime-lip);
-  color: #151e06;
-}
-
-.kp-dock-actions {
-  display: inline-flex;
-  gap: 7px;
-  pointer-events: auto;
-}
-
-.kp-action-btn {
-  border: 2px solid #ffffff;
-  padding: 7px 13px 10px;
-  border-radius: 11px;
-  background: #171921;
-  box-shadow: inset 0 -3px 0 #0c0d12;
-  color: #ffffff;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 11.5px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: transform 0.1s ease;
-}
-
-.kp-action-btn:hover {
-  transform: translateY(-1px);
-}
-
-.kp-action-btn.is-on {
-  background: #fde047;
-  border-color: #171921;
-  box-shadow: inset 0 -3px 0 #ca8a04;
-  color: #171921;
-}
-
 /* Below-the-Fold Content Container */
 .kp-content-wrap {
   max-width: 1120px;
   width: 100%;
   margin: 0 auto;
-  padding: 58px 32px 64px;
+  padding: 64px 32px 64px;
 }
 
 .kp-card {
@@ -600,6 +617,15 @@ body.kp-body {
   border: 1px solid var(--kp-line);
   border-radius: 18px;
 }
+
+.kp-fun-word {
+  font-family: 'Rubik Bubbles', 'Fredoka', cursive;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.kp-w-lime { color: var(--kp-lime-bright); }
+.kp-w-pink { color: var(--kp-pink); }
 
 /* Section 2: Sticky Live Window <-> Stacked Composable Code Blocks */
 .kp-blocks-sec {
@@ -864,7 +890,7 @@ body.kp-body {
   font-weight: 700;
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1100px) {
   .kp-sidebar {
     display: none;
   }
@@ -874,19 +900,16 @@ body.kp-body {
   .kp-main {
     margin-left: 0;
   }
-  .kp-hero-fusion {
-    grid-template-columns: 1fr;
-  }
-  .kp-hero-copy {
-    border-right: 0;
-    border-bottom: 1px solid var(--kp-line);
-  }
-  .kp-green-stage-wrap {
-    min-height: 520px;
-  }
 }
 
 @media (max-width: 920px) {
+  .kp-hero-single {
+    min-height: 760px;
+  }
+  .kp-hero-overlay {
+    padding: 74px 20px 340px;
+    max-width: 100%;
+  }
   .kp-split-shell,
   .kp-eco-row {
     grid-template-columns: 1fr;
@@ -902,14 +925,5 @@ body.kp-body {
   }
   .kp-content-wrap {
     padding: 40px 18px 48px;
-  }
-}
-
-@media (max-width: 560px) {
-  .kp-mini-feats {
-    grid-template-columns: 1fr;
-  }
-  .kp-hero-copy {
-    padding: 24px 20px;
   }
 }

@@ -434,7 +434,7 @@ function initGreenHeroPlayground() {
   let interactions = 0;
   const { splash, coin, chime } = synthSplashAndChime();
 
-  const TOY_COUNT = 26;
+  const TOY_COUNT = 32;
   const SWARM_COUNT = 180;
 
   class GreenHeroScene extends Scene {
@@ -585,8 +585,9 @@ function initGreenHeroPlayground() {
 
       const vw = this.vw;
       const vh = this.vh;
-      const cx = Math.round(vw * 0.5);
-      const cy = Math.round(vh * 0.46);
+      const isWide = vw >= 860;
+      const cx = isWide ? Math.round(vw * 0.71) : Math.round(vw * 0.5);
+      const cy = isWide ? Math.round(vh * 0.46) : Math.round(vh * 0.72);
       this.pointerX = cx + 90;
       this.pointerY = cy - 70;
 
@@ -597,7 +598,9 @@ function initGreenHeroPlayground() {
 
       // Centerpiece interactive HOLT Sea-Otter Mascot
       this.mascotGroup = this.add.container(cx, cy);
-      const mascotBaseScale = Math.min(0.76, Math.max(0.52, vw / 920));
+      const mascotBaseScale = isWide
+        ? Math.min(0.86, Math.max(0.68, vw / 1320))
+        : Math.min(0.66, Math.max(0.48, vw / 760));
       this.mascotScale = mascotBaseScale;
       this.mascotImg = this.add.image(0, 0, 'kp-hero-mascot');
       this.mascotImg.trackId = 'holt.hero.mascot';
@@ -619,12 +622,20 @@ function initGreenHeroPlayground() {
         this.particleGfx,
       ]);
 
-      // Spawn 26 crisp double-outlined physics sticker toys around the green stage!
+      // Spawn 32 crisp double-outlined physics sticker toys across the full-bleed green canvas!
       for (let i = 0; i < TOY_COUNT; i++) {
-        const ang = (i / TOY_COUNT) * Math.PI * 2 + (i % 3) * 0.22;
-        const ring = i % 2 === 0 ? 0.34 : 0.44;
-        const tx = Math.max(54, Math.min(vw - 54, cx + Math.cos(ang) * vw * ring));
-        const ty = Math.max(66, Math.min(vh - 78, cy + Math.sin(ang) * vh * ring));
+        const ang = (i / TOY_COUNT) * Math.PI * 2 + (i % 3) * 0.19;
+        const rx = isWide ? (i % 2 === 0 ? vw * 0.22 : vw * 0.27) : vw * 0.36;
+        const ry = isWide ? (i % 2 === 0 ? vh * 0.31 : vh * 0.39) : vh * 0.22;
+        let tx = cx + Math.cos(ang) * rx;
+        let ty = cy + Math.sin(ang) * ry;
+        if (isWide && i < 8) {
+          // Sprinkle playful stickers along the bottom-left & top-center lanes of the full-bleed canvas too!
+          tx = 70 + i * 58;
+          ty = i % 2 === 0 ? vh - 108 : 66;
+        }
+        tx = Math.max(52, Math.min(vw - 52, tx));
+        ty = Math.max(66, Math.min(vh - 82, ty));
         const frame = i % 8;
         const spr = this.add.image(tx, ty, 'kp-hero-toys', frame);
         const baseScale = 0.56 + (i % 3) * 0.07;
@@ -919,7 +930,8 @@ function initGreenHeroPlayground() {
       const lookDy = this.pointerY - mCy;
       const lookAng = Math.atan2(lookDy, lookDx);
       const pupilDist = Math.min(4.2, Math.hypot(lookDx, lookDy) * 0.025);
-      this.mascotGroup.y = Math.round(vh * 0.46) + Math.sin(t * 2.4) * 4;
+      const baseCy = vw >= 860 ? Math.round(vh * 0.46) : Math.round(vh * 0.72);
+      this.mascotGroup.y = baseCy + Math.sin(t * 2.4) * 4;
       this.mascotGroup.rotation = Math.sin(t * 1.6) * 0.022 + Math.max(-0.04, Math.min(0.04, lookDx * 0.0001));
 
       // Draw live pupils inside the baked white eye sockets (-25, -42) and (+25, -42) in 520x300 local coords
@@ -964,6 +976,10 @@ function initGreenHeroPlayground() {
             const od = Math.hypot(ox, oy) || 1;
             a.vx += (-oy / od) * 14 * dt + Math.cos(t * 1.4 + a.phase) * 12 * dt;
             a.vy += (ox / od) * 14 * dt + Math.sin(t * 1.7 + a.phase) * 12 * dt;
+            // Soft nudge so idle floating stickers frame the hero headline rather than obscuring words
+            if (vw >= 860 && a.x < 520 && a.y > 84 && a.y < 525) {
+              a.vx += 135 * dt;
+            }
             const spd = Math.hypot(a.vx, a.vy);
             if (spd > 68) {
               a.vx *= Math.pow(0.965, dt * 60);
@@ -1136,12 +1152,13 @@ function initGreenHeroPlayground() {
       bg.fillStyle(0xa6e236, 1);
       bg.fillRect(0, 0, vw, vh);
 
-      // Playful darker-lime organic contour patches
+      // Playful darker-lime organic contour patches across the full-bleed stage
       bg.fillStyle(0x96d326, 0.72);
-      bg.fillCircle(vw * 0.14, vh * 0.2, 130);
-      bg.fillCircle(vw * 0.86, vh * 0.26, 155);
-      bg.fillCircle(vw * 0.8, vh * 0.82, 145);
-      bg.fillCircle(vw * 0.18, vh * 0.84, 120);
+      bg.fillCircle(vw * 0.08, vh * 0.16, 150);
+      bg.fillCircle(vw * 0.52, vh * 0.18, 130);
+      bg.fillCircle(vw * 0.9, vh * 0.24, 175);
+      bg.fillCircle(vw * 0.84, vh * 0.82, 165);
+      bg.fillCircle(vw * 0.38, vh * 0.86, 140);
 
       // Crisp game-turf grid lines
       bg.lineStyle(1, 0x82be19, 0.42);
