@@ -1,9 +1,9 @@
 ---
 title: "@holtjs/stage — Getting Started"
-description: Zero-dependency, tracing-native WebGL2 / Canvas2D 2D game & UI engine in strict TypeScript (44.7 kB gzipped core + 12 tree-shakeable subpaths).
+description: Zero-dependency, tracing-native WebGPU / WebGL2 / Canvas2D 2D game, UI & 60 FPS video engine in strict TypeScript (15 tree-shakeable subpaths).
 ---
 
-`@holtjs/stage` (`v0.2.2`) is a **zero-dependency, tracing-native WebGL2 / Canvas2D 2D game & UI engine** written in strict TypeScript. Extracted from production interactive 2D multiplayer worlds and canvas-native UI suites, it pairs high-FPS GPU rendering with deterministic simulation primitives and zero-PII structural observability.
+`@holtjs/stage` (`v0.4.1`) is a **zero-dependency, tracing-native WebGPU / WebGL2 / Canvas2D 2D game, UI & 60 FPS headless video engine** written in strict TypeScript. Extracted from production interactive 2D multiplayer worlds and canvas-native UI suites, it pairs high-FPS GPU rendering (`InstancedBatch`, `RenderTarget`, analytical SDF) with `StageKernel` plugins, `InputTimeline` semantic automation, deterministic simulation primitives, and zero-PII structural observability.
 
 :::tip[Try it live in WebGL2]
 Launch the full 2-tab interactive <a href="./showcase/index.html"><strong>2D Game Engine Lab &amp; UI Showcase</strong></a> running directly in your browser.
@@ -17,15 +17,18 @@ pnpm add @holtjs/stage
 # or: bun add @holtjs/stage
 ```
 
-## Subpath Exports (12 Modular Subpaths)
+## Subpath Exports (15 Modular Subpaths)
 
 Every subpath declares `"sideEffects": false` with zero runtime dependencies. Pure simulation and math subpaths run identically in browsers, Web Workers, Cloudflare Workers, and Node.js (`>= 22`).
 
 | Import Path | Minified | Gzip | Zero DOM? | What it provides |
 |---|---:|---:|:---:|---|
-| `@holtjs/stage` | `164.8 kB` | `44.7 kB` | Browser | WebGL2 / Canvas2D renderers, `Game`, `Scene`, `Panel`, `Graphics`, `Container`, `Text`, `InputPlugin`, `EngineClock`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
+| `@holtjs/stage` | `176.4 kB` | `48.2 kB` | Browser | WebGL2 / Canvas2D renderers, `Game`, `Scene`, `InstancedBatch`, `RenderTarget`, `Panel`, `Graphics`, `Container`, `Text`, `StageKernel`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
+| `@holtjs/stage/webgpu` | `25.6 kB` | `7.4 kB` | Browser | Zero-dependency `RendererWebGpu` + `requestWebGpuDevice()` (WGSL batch + WGSL analytical SDF) |
+| `@holtjs/stage/kernel` | `15.4 kB` | `4.8 kB` | Yes | `StageKernel`, `StagePlugin`, `ActionMap`, `createInputTimeline()`, `createInputRecorder()`, `createInputReplay()` |
+| `@holtjs/stage/headless` | `9.8 kB` | `3.2 kB` | Yes | Zero-browser Node `createHeadlessStage()`, `fastForward()`, `renderStoryboard()`, 60 FPS video/audio timeline |
 | `@holtjs/stage/flex` | `5.8 kB` | `2.3 kB` | Yes | `computeFlexLayout`, `computeWrapLayout`, `resolvePadding` |
-| `@holtjs/stage/tween` | `3.9 kB` | `1.4 kB` | Yes | `TweenManager`, `Easings`, sub-stepped damped springs |
+| `@holtjs/stage/tween` | `3.9 kB` | `1.4 kB` | Yes | `TweenManager` (`to` / `add` / `spring`), `Easings`, sub-stepped damped springs |
 | `@holtjs/stage/joystick` | `15.1 kB` | `4.4 kB` | Math: Yes | Multi-touch `VirtualJoystick` + 4/8-way D-pad quantization |
 | `@holtjs/stage/surfaces` | `7.4 kB` | `2.2 kB` | Yes | Godot-inspired `SurfaceTree` input barrier & DOM `z-index` solver |
 | `@holtjs/stage/trace` | `4.4 kB` | `1.9 kB` | Yes | Zero-PII `buildSceneDigest()` & `sanitizeTrackToken()` |

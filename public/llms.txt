@@ -4,7 +4,7 @@
 
 ## Packages
 
-- **`@holtjs/stage`** (`v0.2.2`, Apache-2.0, 0 runtime deps, ~44.7 kB gz core): WebGL2 / Canvas2D 2D game & UI engine with GPU SDF panels, Sharp-Bilinear Pixel-AA, MTSDF vector icons, Flex/Wrap layout, damped springs, VirtualJoystick, SurfaceTree barriers, zero-PII `buildSceneDigest()`, plus 6 zero-DOM tree-shakeable game primitives (`./spatial`, `./hit`, `./nav`, `./particles`, `./audio`, `./ecs`).
+- **`@holtjs/stage`** (`v0.4.1`, Apache-2.0, 0 runtime deps, 15 subpaths): WebGPU / WebGL2 / Canvas2D 2D game, GPU SDF UI & zero-browser 60 FPS video engine with `StageKernel` plugins, `createInputTimeline()` (`trackId` semantic input), `InstancedBatch`, `RenderTarget` FBOs, Sharp-Bilinear Pixel-AA, MTSDF vector icons, Flex/Wrap layout, damped springs, VirtualJoystick, SurfaceTree barriers, zero-PII `buildSceneDigest()`, plus zero-DOM tree-shakeable subpaths (`./webgpu`, `./kernel`, `./headless`, `./spatial`, `./hit`, `./nav`, `./particles`, `./audio`, `./ecs`).
   - npm: https://www.npmjs.com/package/@holtjs/stage
   - Docs: https://holt.js.org/stage/
   - Live WebGL2 Showcase: https://holt.js.org/stage/showcase/index.html
@@ -17,7 +17,7 @@
 ## Documentation Pages
 
 - [Homepage](https://holt.js.org/): Ecosystem overview and live WebGL2 `@holtjs/stage` demo.
-- [Stage2D Getting Started](https://holt.js.org/stage/): Install, 12-subpath size table, Quick Start, DPR HiDPI camera setup.
+- [Stage Getting Started](https://holt.js.org/stage/): Install, 15-subpath size table, Quick Start, DPR HiDPI camera setup.
 - [Stage2D 2D Game Primitives](https://holt.js.org/stage/game-primitives): `SoaWorld` ECS, `SpatialHashGrid`, `FlowFieldGrid` & A*, `sweptCircleHit` & knockback, `ParticlePool` & `JuiceController`, procedural WebAudio foley.
 - [Stage2D Canvas UI & SurfaceTree](https://holt.js.org/stage/ui-and-surfaces): GPU SDF panels, Flex/Wrap layout, damped springs, `VirtualJoystick`, Godot-inspired `SurfaceTree` barriers.
 - [Stage2D Tracing & Observability](https://holt.js.org/stage/tracing): `EngineClock`, zero-PII `buildSceneDigest()`, LIFO `onDispose()`.

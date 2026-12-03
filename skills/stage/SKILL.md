@@ -32,13 +32,15 @@ pnpm add @holtjs/stage
 | Procedural WebAudio foley DSP, stereo pan, sfxr voices, WAV | `@holtjs/stage/audio` | Yes |
 | Dense TypedArray `SoaWorld` ECS, depth sort, 2.5D `DepthBand`s | `@holtjs/stage/ecs` | Yes |
 | Deterministic 60 FPS headless Node PNG, storyboard & stereo video | `@holtjs/stage/headless` | Yes (with `@napi-rs/canvas`) |
+| `StageKernel` plugins, `ActionMap`, `createInputTimeline`, replay | `@holtjs/stage/kernel` | Yes |
+| Native WebGPU WGSL batch & SDF renderer (`RendererWebGpu`) | `@holtjs/stage/webgpu` | Browser WebGPU |
 
-## 2. HiDPI / DPR Camera Setup Recipe (Logical CSS Pixels)
+## 2. One-Line HiDPI / DPR Camera & Follow Setup
 
-Always run game/UI coordinates in logical CSS pixels while backing the canvas at `dpr` (`Math.min(2, window.devicePixelRatio || 1)` for WebGL2, `1` for Canvas2D fallback):
+Use `camera.configureHiDpi()` to map logical CSS pixels `(0, 0)..(vw, vh)` onto crisp physical `vw * dpr` pixels without manual origin/scroll math:
 
 ```ts
-import { AUTO, Game, Scene, Scale, WEBGL } from '@holtjs/stage';
+import { AUTO, Game, Scene, Scale, WEBGL, WEBGPU } from '@holtjs/stage';
 
 class MyScene extends Scene {
   dpr = 1;
@@ -46,25 +48,13 @@ class MyScene extends Scene {
   vh = 480;
 
   create() {
-    this.applyDprCamera(document.getElementById('stage')!);
-  }
-
-  applyDprCamera(parentEl: HTMLElement) {
-    const cap = this.game.renderer?.type === WEBGL ? 2 : 1;
-    this.dpr = Math.min(cap, Math.max(1, window.devicePixelRatio || 1));
+    const parentEl = document.getElementById('stage')!;
+    const maxDpr = this.game.renderer?.type === WEBGL || this.game.renderer?.type === WEBGPU ? 2 : 1;
     this.vw = Math.max(300, Math.round(parentEl.clientWidth || 640));
     this.vh = Math.max(280, Math.round(parentEl.clientHeight || 480));
-    this.game.scale.zoom = 1 / this.dpr;
-    this.game.scale.resize(Math.round(this.vw * this.dpr), Math.round(this.vh * this.dpr));
-    if (this.game.canvas) {
-      this.game.canvas.style.width = `${this.vw}px`;
-      this.game.canvas.style.height = `${this.vh}px`;
-    }
-    const cam = this.cameras.main;
-    const ox = cam.width / 2;
-    const oy = cam.height / 2;
-    cam.setZoom(this.dpr);
-    cam.setScroll(ox / this.dpr - ox, oy / this.dpr - oy);
+    this.dpr = this.cameras.main.configureHiDpi(this.scale, this.vw, this.vh, window.devicePixelRatio || 1, maxDpr);
+    // Optional smooth camera follow:
+    // this.cameras.main.startFollow(player, { lerpX: 0.12, lerpY: 0.12, deadzoneWidth: 64, deadzoneHeight: 48 });
   }
 }
 
@@ -274,7 +264,7 @@ stage.destroy();
    - Growing `SoaWorld` reallocates its TypedArray backing stores. After bulk `spawn()` calls that may grow capacity, re-bind `pos = world.store(Pos)` and resize any parallel `sortBuf`.
 3. **Push spawned entities and FlowField targets out of obstacles**:
    - Call `resolveCircleObstacles(pt, radius, obstacles)` on spawn positions and interactive targets so `flowField.compute()` always seeds from a walkable cell.
-4. **Always register cleanup via `node.onDispose(fn)` and pass `owner` to `tweens.add()` / `tweens.spring()`**:
+4. **Always register cleanup via `node.onDispose(fn)` and pass `owner` to `tweens.to()` (or `tweens.add()`) / `tweens.spring()`**:
    - Destroying a parent `Container` unwinds children and disposers in strict LIFO order, preventing zombie callbacks on screen transitions.
 5. **Respect `SurfaceTree` barriers everywhere**:
    - Pass `canCapture: () => !surfaces.isWorldBlocked()` to `VirtualJoystick` and check `!surfaces.isWorldBlocked()` in world pointer handlers. Never invent parallel `isModalOpen` flags or hardcoded CSS `z-index` values — use `computeSurfaceDomZ()`.
