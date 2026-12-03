@@ -199,208 +199,84 @@ export function drawPixelGrid(
 }
 
 /**
- * Bakes a 6-frame pastel 3D + pixel-art sprite sheet (each frame 96x96 at 2x resolution)
- * matching PixiJS v8's cheerful blend of glossy 3D geometric shapes + crisp pixel critters.
- * Frame 0: Pixel-Art Holt Sea Otter (crisp integer scale + soft drop shadow)
- * Frame 1: Glossy Violet 3D Sphere
- * Frame 2: Coral-Pink 3D Torus Ring
- * Frame 3: Sky-Blue 3D Rounded Pill / Cylinder
- * Frame 4: Rose-Berry Isometric Rounded Cube
- * Frame 5: Lavender-Mint Faceted 3D Octahedron Gem
+ * Bakes a 4-frame coastal fleet sprite sheet (64x64 per frame) for Holt's Sunlit Archipelago stage:
+ * Frame 0: Crisp top-down / 2.5D sailboat with cream hull & sunlit amber sail
+ * Frame 1: Crisp sailboat with ocean-teal jib sail
+ * Frame 2: Swimming Holt sea otter
+ * Frame 3: Golden harbor buoy
  */
-export function bakePixiToySpriteSheet(doc: Document = document): {
+export function bakeCoastalFleetSheet(doc: Document = document): {
   canvas: HTMLCanvasElement;
   frameSize: number;
 } {
-  const frameSize = 96;
-  const cols = 6;
+  const frameSize = 64;
   const canvas = doc.createElement('canvas');
-  canvas.width = frameSize * cols;
+  canvas.width = frameSize * 4;
   canvas.height = frameSize;
   const ctx = canvas.getContext('2d')!;
 
-  const drawSoftShadow = (cx: number, cy: number, rx: number, ry: number, tint = 'rgba(30, 22, 58, 0.13)') => {
+  const drawBoat = (ox: number, sailMain: string, sailShade: string) => {
+    const cx = ox + 32;
+    const cy = 32;
     ctx.save();
-    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rx);
-    g.addColorStop(0, tint);
-    g.addColorStop(1, 'rgba(30, 22, 58, 0)');
-    ctx.fillStyle = g;
+    // Soft water wake / contact shadow
+    ctx.fillStyle = 'rgba(12, 74, 110, 0.16)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx - 2, cy + 3, 18, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wooden cedar hull pointing +X
+    ctx.fillStyle = '#fefce8';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + 18, cy);
+    ctx.quadraticCurveTo(cx + 4, cy - 10, cx - 14, cy - 7);
+    ctx.lineTo(cx - 16, cy);
+    ctx.lineTo(cx - 14, cy + 7);
+    ctx.quadraticCurveTo(cx + 4, cy + 10, cx + 18, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cedar deck trim
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.roundRect(cx - 11, cy - 4, 18, 8, 3);
+    ctx.fill();
+
+    // Billowing sail
+    ctx.fillStyle = sailMain;
+    ctx.beginPath();
+    ctx.moveTo(cx + 6, cy - 1);
+    ctx.quadraticCurveTo(cx - 2, cy - 15, cx - 9, cy - 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = sailShade;
+    ctx.beginPath();
+    ctx.moveTo(cx + 6, cy + 1);
+    ctx.quadraticCurveTo(cx - 2, cy + 13, cx - 8, cy + 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Mast dot
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(cx + 2, cy, 2.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   };
 
-  // Frame 0: Crisp Pixel-Art Holt Sea Otter (16x17 * 4px = 64x68)
-  {
-    const ox = 0;
-    drawSoftShadow(ox + 48, 84, 24, 7);
-    ctx.imageSmoothingEnabled = false;
-    drawPixelGrid(ctx, OTTER_FRAME_A, ox + 16, 12, 4);
-  }
+  drawBoat(0, '#ffffff', '#f59e0b');
+  drawBoat(frameSize, '#ffffff', '#0ea5e9');
 
-  // Frame 1: Glossy Lavender-Violet 3D Sphere
-  {
-    const ox = frameSize * 1;
-    const cx = ox + 48;
-    const cy = 46;
-    const r = 30;
-    drawSoftShadow(cx + 2, 83, 24, 6, 'rgba(88, 28, 135, 0.16)');
-    const g = ctx.createRadialGradient(cx - 11, cy - 12, 4, cx, cy, r);
-    g.addColorStop(0, '#e9d5ff');
-    g.addColorStop(0.28, '#a855f7');
-    g.addColorStop(0.76, '#7e22ce');
-    g.addColorStop(1, '#581c87');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Soft specular highlight
-    const spec = ctx.createRadialGradient(cx - 11, cy - 12, 1, cx - 11, cy - 12, 11);
-    spec.addColorStop(0, 'rgba(255,255,255,0.82)');
-    spec.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = spec;
-    ctx.beginPath();
-    ctx.arc(cx - 11, cy - 12, 11, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Frame 2: Coral-Pink 3D Torus Donut
-  {
-    const ox = frameSize * 2;
-    const cx = ox + 48;
-    const cy = 46;
-    drawSoftShadow(cx + 2, 83, 25, 6, 'rgba(190, 24, 93, 0.15)');
-    ctx.save();
-    ctx.lineWidth = 17;
-    const ringGrad = ctx.createLinearGradient(cx - 26, cy - 26, cx + 26, cy + 26);
-    ringGrad.addColorStop(0, '#fda4af');
-    ringGrad.addColorStop(0.45, '#f43f5e');
-    ringGrad.addColorStop(1, '#be123c');
-    ctx.strokeStyle = ringGrad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 21, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Top-left rim sheen on torus
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = 'rgba(255, 241, 242, 0.55)';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 22, -Math.PI * 0.88, -Math.PI * 0.25);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Frame 3: Sky-Cyan 3D Capsule / Cylinder
-  {
-    const ox = frameSize * 3;
-    const cx = ox + 48;
-    const cy = 46;
-    drawSoftShadow(cx + 2, 83, 24, 6, 'rgba(3, 105, 161, 0.14)');
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-0.42);
-    const pillGrad = ctx.createLinearGradient(-26, -18, 26, 18);
-    pillGrad.addColorStop(0, '#bae6fd');
-    pillGrad.addColorStop(0.45, '#38bdf8');
-    pillGrad.addColorStop(1, '#0284c7');
-    ctx.fillStyle = pillGrad;
-    ctx.beginPath();
-    ctx.roundRect(-27, -16, 54, 32, 16);
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(255,255,255,0.48)';
-    ctx.beginPath();
-    ctx.roundRect(-20, -11, 30, 7, 4);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Frame 4: Isometric 3D Soft Coral-Rose Cube
-  {
-    const ox = frameSize * 4;
-    const cx = ox + 48;
-    const cy = 47;
-    drawSoftShadow(cx + 1, 84, 24, 6, 'rgba(225, 29, 72, 0.15)');
-    const w = 26;
-    const h = 15;
-    const depth = 27;
-
-    // Top face
-    ctx.fillStyle = '#fda4af';
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - depth);
-    ctx.lineTo(cx + w, cy - depth + h);
-    ctx.lineTo(cx, cy - depth + h * 2);
-    ctx.lineTo(cx - w, cy - depth + h);
-    ctx.closePath();
-    ctx.fill();
-
-    // Left face
-    ctx.fillStyle = '#fb7185';
-    ctx.beginPath();
-    ctx.moveTo(cx - w, cy - depth + h);
-    ctx.lineTo(cx, cy - depth + h * 2);
-    ctx.lineTo(cx, cy + h);
-    ctx.lineTo(cx - w, cy);
-    ctx.closePath();
-    ctx.fill();
-
-    // Right face
-    ctx.fillStyle = '#e11d48';
-    ctx.beginPath();
-    ctx.moveTo(cx + w, cy - depth + h);
-    ctx.lineTo(cx, cy - depth + h * 2);
-    ctx.lineTo(cx, cy + h);
-    ctx.lineTo(cx + w, cy);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Frame 5: Faceted Mint-Teal & Lavender 3D Gem
-  {
-    const ox = frameSize * 5;
-    const cx = ox + 48;
-    const cy = 46;
-    drawSoftShadow(cx, 83, 22, 6, 'rgba(13, 148, 136, 0.15)');
-
-    // Top-left facet
-    ctx.fillStyle = '#99f6e4';
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - 30);
-    ctx.lineTo(cx - 26, cy);
-    ctx.lineTo(cx, cy + 4);
-    ctx.closePath();
-    ctx.fill();
-
-    // Top-right facet
-    ctx.fillStyle = '#2dd4bf';
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - 30);
-    ctx.lineTo(cx + 26, cy);
-    ctx.lineTo(cx, cy + 4);
-    ctx.closePath();
-    ctx.fill();
-
-    // Bottom-left facet
-    ctx.fillStyle = '#14b8a6';
-    ctx.beginPath();
-    ctx.moveTo(cx - 26, cy);
-    ctx.lineTo(cx, cy + 30);
-    ctx.lineTo(cx, cy + 4);
-    ctx.closePath();
-    ctx.fill();
-
-    // Bottom-right facet
-    ctx.fillStyle = '#0f766e';
-    ctx.beginPath();
-    ctx.moveTo(cx + 26, cy);
-    ctx.lineTo(cx, cy + 30);
-    ctx.lineTo(cx, cy + 4);
-    ctx.closePath();
-    ctx.fill();
-  }
+  // Frame 2: Crisp Holt Sea Otter (16x17 * 3px = 48x51)
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  drawPixelGrid(ctx, OTTER_FRAME_A, frameSize * 2 + 8, 6, 3);
+  drawPixelGrid(ctx, SHELL_GRID, frameSize * 3 + 8, 17, 3);
+  ctx.restore();
 
   return { canvas, frameSize };
 }
@@ -668,8 +544,8 @@ export function initTabbedSubsystemDeck(opts: SubsystemLabOptions): void {
       this.piiPanel = this.add.panel(14, probeY, probeW, 30, {
         fillColor: isLight ? 0xffffff : 0x181c24,
         fillAlpha: 0.95,
-        borderColor: isLight ? 0xe11d48 : 0xa3e635,
-        borderAlpha: 0.45,
+        borderColor: isLight ? 0x0d9488 : 0xa3e635,
+        borderAlpha: 0.55,
         borderWidth: 1.5,
         radius: 9,
       });
@@ -693,10 +569,10 @@ export function initTabbedSubsystemDeck(opts: SubsystemLabOptions): void {
       this.popoverGroup = this.add.container(vw - 14 - pw / 2, 14 + ph / 2);
       this.popoverGroup.visible = popoverOpen;
       const popPanel = this.add.panel(-pw / 2, -ph / 2, pw, ph, {
-        fillColor: isLight ? 0x18181b : 0x262b38,
+        fillColor: isLight ? 0x0f172a : 0x262b38,
         fillAlpha: 0.95,
-        borderColor: isLight ? 0xec4899 : 0x38bdf8,
-        borderAlpha: 0.8,
+        borderColor: isLight ? 0x0ea5e9 : 0x38bdf8,
+        borderAlpha: 0.85,
         borderWidth: 1.5,
         radius: 11,
       });
@@ -718,9 +594,9 @@ export function initTabbedSubsystemDeck(opts: SubsystemLabOptions): void {
       this.modalGroup = this.add.container(Math.round(vw / 2), Math.round(vh / 2 - 8));
       this.modalGroup.visible = modalOpen;
       const modPanel = this.add.panel(-mw / 2, -mh / 2, mw, mh, {
-        fillColor: isLight ? 0x18181b : 0x151821,
+        fillColor: isLight ? 0x0f172a : 0x151821,
         fillAlpha: 0.96,
-        borderColor: isLight ? 0xf43f5e : 0xb5e853,
+        borderColor: isLight ? 0x2dd4bf : 0xb5e853,
         borderAlpha: 0.95,
         borderWidth: 2,
         radius: 14,
@@ -732,7 +608,7 @@ export function initTabbedSubsystemDeck(opts: SubsystemLabOptions): void {
         fontFamily: 'JetBrains Mono, ui-monospace, monospace',
         fontSize: '11.5px',
         fontStyle: 'bold',
-        color: isLight ? '#fda4af' : '#b5e853',
+        color: isLight ? '#5eead4' : '#b5e853',
         resolution: this.dpr,
       });
       modTitle.trackId = 'holt.demo.modal.title';
@@ -771,7 +647,7 @@ export function initTabbedSubsystemDeck(opts: SubsystemLabOptions): void {
       this.mainPanel = this.add.panel(-cw / 2, -ch / 2, cw, ch, {
         fillColor: isLight ? 0xffffff : 0x202532,
         fillAlpha: 0.98,
-        borderColor: isLight ? 0xe11d68 : 0xb5e853,
+        borderColor: isLight ? 0x0d9488 : 0xb5e853,
         borderAlpha: 0.92,
         borderWidth: curBorder,
         radius: curRadius,
@@ -779,9 +655,9 @@ export function initTabbedSubsystemDeck(opts: SubsystemLabOptions): void {
       });
 
       this.badgeA = this.add.panel(-cw / 2 + 18, ch / 2 - 42, 118, 26, {
-        fillColor: isLight ? 0xfdf2f8 : 0x2b3244,
+        fillColor: isLight ? 0xf0f9ff : 0x2b3244,
         fillAlpha: 0.98,
-        borderColor: isLight ? 0xec4899 : 0x38bdf8,
+        borderColor: isLight ? 0x0284c7 : 0x38bdf8,
         borderAlpha: 0.75,
         borderWidth: 1.5,
         radius: Math.min(13, curRadius),
@@ -816,7 +692,7 @@ export function initTabbedSubsystemDeck(opts: SubsystemLabOptions): void {
       const bAText = this.add.text(-cw / 2 + 28, ch / 2 - 35, '0 UI textures', {
         fontFamily: 'JetBrains Mono, ui-monospace, monospace',
         fontSize: '11px',
-        color: isLight ? '#be185d' : '#7dd3fc',
+        color: isLight ? '#0369a1' : '#7dd3fc',
         resolution: this.dpr,
       });
       const bBText = this.add.text(-cw / 2 + 156, ch / 2 - 35, '1 SDF draw', {
@@ -868,8 +744,8 @@ export function initTabbedSubsystemDeck(opts: SubsystemLabOptions): void {
       const isLight = opts.theme === 'light';
       const accent = isLight
         ? curStep > 0
-          ? 0x7c3aed
-          : 0xe11d68
+          ? 0xd97706
+          : 0x0d9488
         : curStep > 0
           ? 0xfde047
           : 0xb5e853;
@@ -879,7 +755,7 @@ export function initTabbedSubsystemDeck(opts: SubsystemLabOptions): void {
       this.badgeA
         .setRadius(smallR)
         .setPixelStep(curStep)
-        .setBorderStyle(smallB, isLight ? 0xec4899 : 0x38bdf8, 0.78);
+        .setBorderStyle(smallB, isLight ? 0x0284c7 : 0x38bdf8, 0.78);
       this.badgeB
         .setRadius(smallR)
         .setPixelStep(curStep)
@@ -931,9 +807,9 @@ export function initTabbedSubsystemDeck(opts: SubsystemLabOptions): void {
         const angle = surfaces.isWorldBlocked() ? 0.9 : timeMs * 0.0026;
         const px = cx + Math.cos(angle) * r;
         const py = cy + Math.sin(angle) * r;
-        g.fillStyle(isLight ? 0xe11d68 : 0xb5e853, 0.95);
+        g.fillStyle(isLight ? 0x0d9488 : 0xb5e853, 0.95);
         g.fillCircle(px, py, 8);
-        g.fillStyle(isLight ? 0x8b5cf6 : 0x38bdf8, 0.85);
+        g.fillStyle(isLight ? 0xd97706 : 0x38bdf8, 0.88);
         g.fillCircle(cx - Math.cos(angle) * (r * 0.62), cy - Math.sin(angle) * (r * 0.62), 6);
       }
 
@@ -1160,7 +1036,7 @@ function initFoleyWaveform(theme: 'light' | 'kaplay'): void {
 
   let variant = 0;
   let lastSamples: Float32Array = new Float32Array(0);
-  let lastColor = theme === 'light' ? '#e11d68' : '#b5e853';
+  let lastColor = theme === 'light' ? '#0d9488' : '#b5e853';
 
   const builders: Record<string, { label: string; color: string; synth: (v: number) => Float32Array }> = {
     wood: {
@@ -1243,7 +1119,7 @@ function initFoleyWaveform(theme: 'light' | 'kaplay'): void {
     const buckets = Math.max(64, Math.floor(usableW));
     const step = samples.length / buckets;
 
-    ctx.fillStyle = isLight ? 'rgba(225, 29, 104, 0.10)' : 'rgba(181, 232, 83, 0.12)';
+    ctx.fillStyle = isLight ? 'rgba(13, 148, 136, 0.11)' : 'rgba(181, 232, 83, 0.12)';
     ctx.beginPath();
     for (let i = 0; i < buckets; i++) {
       const start = Math.floor(i * step);

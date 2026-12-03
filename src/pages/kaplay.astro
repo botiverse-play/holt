@@ -7,6 +7,7 @@ const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
 
 const subpaths = [
   ['.', '44.7kB'],
+  ['/headless', '3.2kB'],
   ['/ecs', '1.7kB'],
   ['/nav', '4.4kB'],
   ['/spatial', '1.3kB'],
@@ -17,7 +18,6 @@ const subpaths = [
   ['/flex', '1.9kB'],
   ['/surfaces', '2.8kB'],
   ['/trace', '1.4kB'],
-  ['/joystick', '1.1kB'],
 ];
 ---
 
@@ -26,156 +26,145 @@ const subpaths = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Holt.js — The Fun &amp; Open-Source Stage Engine for 2D Worlds, Games &amp; Agents</title>
+    <title>HOLT — The Fun &amp; Open-Source Stage Library for 2D Games &amp; Video</title>
     <meta
       name="description"
-      content="Holt.js (@holtjs/stage + @holtjs/live) is a fun, zero-dependency TypeScript library for 2D WebGL2 games, GPU SDF UI, procedural audio, and deterministic 60 FPS motion."
+      content="Holt.js (@holtjs/stage) is a fun, zero-dependency TypeScript library for HTML5 2D games, GPU SDF UI, procedural audio, and 60 FPS programmable video."
     />
     <link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Nunito:wght@600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;600;700;800&family=Rubik+Bubbles&display=swap"
       rel="stylesheet"
     />
   </head>
   <body class="kp-body">
-    <!-- Celebratory Top Ribbon (KAPLAY Style) -->
-    <div class="kp-ribbon">
-      <span class="kp-ribbon-badge">@holtjs/stage v0.2</span>
+    <!-- Celebratory Top Lime Banner -->
+    <div class="kp-top-banner">
+      <span class="kp-fire-pill">v0.3</span>
       <span>
-        Zero runtime dependencies · 44.7 kB gzipped · Deterministic 60 FPS clock &amp;{' '}
-        <a href={url('agents/')}>AI Agent Skills</a> ready!
+        It&apos;s time to try out <a href={url('stage2d/')}>@holtjs/stage</a> — 44.7 kB gzipped &amp;
+        60 FPS headless video ready!
       </span>
     </div>
 
-    <div class="kp-wrap">
-      <!-- Friendly Rounded Game Navbar -->
-      <header class="kp-navbar">
-        <nav class="kp-nav-left" aria-label="Left navigation">
-          <a href={url('kaplay/')} class="kp-nav-link">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" fill="#4ade80" stroke="#181b22" stroke-width="2" />
-              <circle cx="9" cy="10.5" r="1.4" fill="#181b22" />
-              <circle cx="15" cy="10.5" r="1.4" fill="#181b22" />
-              <path d="M8.5 14.5c1.5 1.8 5.5 1.8 7 0" stroke="#181b22" stroke-width="2" stroke-linecap="round" />
+    <div class="kp-shell">
+      <!-- Rounded Game Navbar -->
+      <header class="kp-header">
+        <nav class="kp-nav-side" aria-label="Left navigation">
+          <a href={url('kaplay/')} class="kp-nav-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="#4ade80" stroke="#14161d" stroke-width="2.2" />
+              <circle cx="9" cy="10.5" r="1.4" fill="#14161d" />
+              <circle cx="15" cy="10.5" r="1.4" fill="#14161d" />
+              <path d="M8.5 14.5c1.6 1.8 5.4 1.8 7 0" stroke="#14161d" stroke-width="2" stroke-linecap="round" />
             </svg>
             <span>Home</span>
           </a>
 
-          <a href={url('stage2d/showcase/index.html')} class="kp-nav-link">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect x="3" y="6" width="18" height="12" rx="6" fill="#c084fc" stroke="#181b22" stroke-width="2" />
-              <path d="M8 12h3M9.5 10.5v3" stroke="#181b22" stroke-width="2" stroke-linecap="round" />
-              <circle cx="15.5" cy="11" r="1.2" fill="#fde047" />
-              <circle cx="17.5" cy="13" r="1.2" fill="#f472b6" />
-            </svg>
-            <span>Playground</span>
-          </a>
-
-          <a href={url('stage2d/examples/')} class="kp-nav-link">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="m12 3 2.4 5.2 5.6.7-4.1 3.9 1.1 5.6L12 15.6 7 18.4l1.1-5.6L4 8.9l5.6-.7L12 3Z" fill="#fde047" stroke="#181b22" stroke-width="2" stroke-linejoin="round" />
+          <a href={url('stage2d/examples/')} class="kp-nav-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="4" y="5" width="16" height="14" rx="4" fill="#fb923c" stroke="#14161d" stroke-width="2.2" />
+              <circle cx="9.5" cy="10.5" r="2" fill="#fde047" />
+              <path d="m6 17 4.5-4 3.5 3 4-3.5" stroke="#14161d" stroke-width="2" stroke-linecap="round" />
             </svg>
             <span>Examples</span>
           </a>
+
+          <a href={url('stage2d/showcase/index.html')} class="kp-nav-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3" y="6" width="18" height="12" rx="6" fill="#c084fc" stroke="#14161d" stroke-width="2.2" />
+              <path d="M8 12h3M9.5 10.5v3" stroke="#14161d" stroke-width="2" stroke-linecap="round" />
+              <circle cx="15.5" cy="11" r="1.3" fill="#fde047" />
+              <circle cx="17.5" cy="13" r="1.3" fill="#b5ea48" />
+            </svg>
+            <span>Playground</span>
+          </a>
         </nav>
 
-        <!-- Custom Illustrated Sticker Logo: HOLT with cute Sea Otter peeking on top -->
-        <a href={url('kaplay/')} class="kp-sticker-logo" aria-label="Holt.js Home">
-          <svg width="172" height="54" viewBox="0 0 184 58" fill="none" aria-hidden="true">
-            <!-- Cute Sea Otter peeking above the O & L -->
-            <circle cx="82" cy="8" r="4" fill="#854d2c" stroke="#14171f" stroke-width="2.4" />
-            <circle cx="102" cy="8" r="4" fill="#854d2c" stroke="#14171f" stroke-width="2.4" />
-            <circle cx="92" cy="15" r="12" fill="#a8643b" stroke="#14171f" stroke-width="2.6" />
-            <ellipse cx="92" cy="17.5" rx="8" ry="5.5" fill="#fdecc8" />
-            <circle cx="88" cy="13.5" r="1.5" fill="#14171f" />
-            <circle cx="96" cy="13.5" r="1.5" fill="#14171f" />
-            <ellipse cx="92" cy="16" rx="2" ry="1.3" fill="#14171f" />
-            <!-- Sticker Outline Backdrop -->
-            <rect x="22" y="21" width="140" height="32" rx="11" fill="#14171f" stroke="#fde047" stroke-width="2.5" />
-            <!-- Chunky Playful HOLT Letters -->
+        <!-- Compact Illustrated Bubble Sticker Header Mark -->
+        <a href={url('kaplay/')} class="kp-mini-brand" aria-label="HOLT Home">
+          <svg width="144" height="44" viewBox="0 0 160 48" fill="none" aria-hidden="true">
+            <rect x="10" y="6" width="140" height="36" rx="14" fill="#171920" stroke="#f8b4a6" stroke-width="2.5" />
             <text
-              x="92"
-              y="44"
+              x="80"
+              y="32"
               text-anchor="middle"
-              font-family="Fredoka, Plus Jakarta Sans, sans-serif"
-              font-size="24"
-              font-weight="700"
-              letter-spacing="2.5"
-              fill="#b5e853"
-              style="paint-order: stroke fill;"
-              stroke="#14171f"
-              stroke-width="3"
+              font-family="Rubik Bubbles, Fredoka, sans-serif"
+              font-size="25"
+              letter-spacing="2"
+              fill="#a9e33b"
             >
               HOLT
             </text>
-            <circle cx="151" cy="28" r="3.5" fill="#fb923c" />
           </svg>
         </a>
 
-        <div class="kp-nav-right">
-          <div class="kp-variant-pill" aria-label="Switch homepage style">
-            <a href={url('')}>3 · PixiJS 风</a>
-            <a href={url('kaplay/')} class="is-current">4 · KAPLAY 风</a>
+        <div class="kp-nav-side right">
+          <div class="kp-style-switch" aria-label="Switch homepage direction">
+            <a href={url('')}>3 · 清爽多包工作台</a>
+            <a href={url('kaplay/')} class="is-current">4 · 独立游戏游乐场</a>
           </div>
 
           <a
             href="https://github.com/botiverse-play/holt"
             target="_blank"
             rel="noreferrer"
-            class="kp-btn-slate"
+            class="kp-key-slate"
           >
             <span>GitHub</span>
           </a>
 
-          <a href={url('stage2d/')} class="kp-btn-lime">
-            <span>DOCS</span>
+          <a href={url('stage2d/')} class="kp-key-lime">
+            <span>Docs</span>
           </a>
         </div>
       </header>
 
-      <!-- Signature KAPLAY Asymmetric Hero Bento -->
-      <section class="kp-hero-bento">
+      <!-- Signature KAPLAY Hero Bento Grid -->
+      <section class="kp-hero-grid">
         <!-- Left Tall Bento Card -->
-        <div class="kp-bento-card kp-hero-left">
-          <div>
-            <h1 class="kp-h1">
-              The <span class="kp-kw-lime">fun</span> and open<br />
-              source <span class="kp-kw-yellow">stage</span> for<br />
-              <span class="kp-kw-orange">2D Games</span> &amp; <span class="kp-kw-purple">Agents</span>
-            </h1>
-          </div>
+        <div class="kp-card kp-hero-left">
+          <h1 class="kp-h1">
+            The <span class="kp-fun-word kp-w-lime">fun</span> and open<br />
+            source game <span class="kp-fun-word kp-w-yellow">stage</span><br />
+            for <span class="kp-fun-word kp-w-orange">HTML5</span>{' '}
+            <span class="kp-fun-word kp-w-purple">Worlds</span>
+          </h1>
 
-          <div class="kp-news-box">
-            <svg width="34" height="34" viewBox="0 0 36 36" fill="none" style="flex-shrink:0;" aria-hidden="true">
-              <circle cx="18" cy="10" r="5" fill="#f9fafb" stroke="#14171f" stroke-width="2.2" />
-              <circle cx="26" cy="16" r="5" fill="#f9fafb" stroke="#14171f" stroke-width="2.2" />
-              <circle cx="23" cy="25" r="5" fill="#f9fafb" stroke="#14171f" stroke-width="2.2" />
-              <circle cx="13" cy="25" r="5" fill="#f9fafb" stroke="#14171f" stroke-width="2.2" />
-              <circle cx="10" cy="16" r="5" fill="#f9fafb" stroke="#14171f" stroke-width="2.2" />
-              <circle cx="18" cy="18" r="5.5" fill="#fde047" stroke="#14171f" stroke-width="2.2" />
+          <div class="kp-callout">
+            <svg width="36" height="36" viewBox="0 0 38 38" fill="none" style="flex-shrink:0;" aria-hidden="true">
+              <circle cx="19" cy="10" r="5.5" fill="#ffffff" stroke="#171920" stroke-width="2.4" />
+              <circle cx="27.5" cy="16" r="5.5" fill="#ffffff" stroke="#171920" stroke-width="2.4" />
+              <circle cx="24" cy="26" r="5.5" fill="#ffffff" stroke="#171920" stroke-width="2.4" />
+              <circle cx="14" cy="26" r="5.5" fill="#ffffff" stroke="#171920" stroke-width="2.4" />
+              <circle cx="10.5" cy="16" r="5.5" fill="#ffffff" stroke="#171920" stroke-width="2.4" />
+              <circle cx="19" cy="18.5" r="6" fill="#fde047" stroke="#171920" stroke-width="2.4" />
+              <circle cx="17" cy="17.5" r="1.1" fill="#171920" />
+              <circle cx="21" cy="17.5" r="1.1" fill="#171920" />
             </svg>
             <span>
-              Hey! <strong>@holtjs/stage</strong> (with deterministic 60 FPS frame stepping &amp; AI
-              Agent skills) is out — click the otter lagoon on the right to toss shells!
+              Hey! <b>@holtjs/stage v0.3</b> is out! Check out deterministic 60 FPS headless Node
+              video rendering &amp; zero-PII AI Agent skills!
             </span>
           </div>
 
-          <p class="kp-lead">
-            <strong>Holt.js</strong> is a <strong>TypeScript</strong> game, UI, and programmable
-            motion library that makes it <strong>easy</strong> to craft crisp WebGL2 worlds on the
-            web. It&apos;s <strong>44.7 kB</strong>, zero-dependency, open-source, and fun.
+          <p class="kp-desc">
+            <strong>HOLT</strong> (<em>/hoʊlt/</em>) is a <strong>JavaScript</strong> and{' '}
+            <strong>TypeScript</strong> stage library that makes it <strong>easy</strong> to create
+            2D games, retro SDF UIs, and 60 FPS animations for the web. It&apos;s{' '}
+            <strong>44.7 kB</strong>, zero-dependency, open-source, and fun.
           </p>
 
-          <div class="kp-cta-wrap">
-            <a href={url('stage2d/')} class="kp-btn-hero-lime">Explore Docs</a>
-            <a href={url('stage2d/showcase/index.html')} class="kp-btn-hero-sage">Play in 2-Tab Lab</a>
+          <div class="kp-hero-btns">
+            <a href={url('stage2d/')} class="kp-cta-lime">Explore Docs</a>
+            <a href="#live-blocks" class="kp-cta-sage">Play in HOLTGround</a>
             <button
               type="button"
-              class="kp-copy-pill"
+              class="kp-cta-copy"
               data-copy-text="pnpm add @holtjs/stage"
-              aria-label="Copy install command"
+              aria-label="Copy pnpm install command"
             >
               <span>$ pnpm add @holtjs/stage</span>
               <span data-copy-label>Copy</span>
@@ -183,328 +172,432 @@ const subpaths = [
           </div>
         </div>
 
-        <!-- Right Column: Playable Otter Lagoon Mini-Game + 2x2 Feature Bento -->
+        <!-- Right Column: Giant Hand-Illustrated Mascot Sticker Card + 2x2 Bento -->
         <div class="kp-hero-right">
-          <!-- Playable Stage2D Mini-Game Bento -->
-          <div class="kp-game-card">
-            <div class="kp-game-hud-top">
-              <span class="kp-score-pill" id="kp-shell-score">Shells: 0</span>
-              <span class="kp-score-pill" style="color:#b5e853;">
-                <span id="kp-otter-count">24 otters</span> · <span id="kp-fps">60 FPS</span>
-              </span>
-            </div>
+          <div class="kp-mascot-card" id="kp-mascot-card" title="Click to boop the Holt Sea Otter!">
+            <!-- Organic Hand-Drawn Contour Waves matching kaplay.png -->
+            <svg class="kp-contour-bg" viewBox="0 0 600 320" preserveAspectRatio="none" fill="none" aria-hidden="true">
+              <path d="M360 -20 C340 70, 395 140, 350 230 C325 280, 350 320, 340 340" stroke="#252935" stroke-width="8" stroke-linecap="round" />
+              <path d="M425 -20 C400 85, 455 150, 410 240 C385 290, 415 320, 405 340" stroke="#252935" stroke-width="10" stroke-linecap="round" />
+              <path d="M495 -20 C465 80, 525 160, 475 245 C450 295, 480 325, 470 340" stroke="#252935" stroke-width="9" stroke-linecap="round" />
+              <path d="M560 -20 C535 75, 585 155, 545 240 C520 290, 545 325, 535 340" stroke="#252935" stroke-width="8" stroke-linecap="round" />
+            </svg>
 
-            <div
-              class="kp-game-stage"
-              id="kaplay-hero-game"
-              aria-label="Playable Otter Lagoon Stage2D mini-game"
-            ></div>
+            <!-- Giant Custom Double-Outlined Mascot + Striped Bubble-Letter Illustration -->
+            <svg
+              id="kp-mascot-svg"
+              class="kp-mascot-art"
+              viewBox="0 0 480 265"
+              fill="none"
+              aria-label="Illustrated Holt Sea Otter peeking over chunky HOLT sticker letters"
+            >
+              <defs>
+                <linearGradient id="kpLetterFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#c9f255" />
+                  <stop offset="52%" stop-color="#9ad932" />
+                  <stop offset="53%" stop-color="#7bc42b" />
+                  <stop offset="100%" stop-color="#d9f968" />
+                </linearGradient>
+              </defs>
 
-            <div class="kp-game-bar">
-              <span>Click water to toss shells · BFS FlowField + SoA ECS</span>
-              <div class="kp-game-btns">
-                <button type="button" class="kp-mini-btn" id="kp-party-btn">+140 Otter Party!</button>
-                <button type="button" class="kp-mini-btn" id="kp-sound-btn">SFX: OFF</button>
-              </div>
-            </div>
+              <!-- Outer Salmon-Cream Sticker Halo -->
+              <!-- Cute Sea Otter Mascot Crown & Head -->
+              <g>
+                <!-- Coral-pink dorsal spikes / party crown -->
+                <path
+                  d="M196 54 L208 26 L225 44 L244 20 L262 43 L282 27 L290 56 Z"
+                  fill="#fb7185"
+                  stroke="#f8b4a6"
+                  stroke-width="8"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M196 54 L208 26 L225 44 L244 20 L262 43 L282 27 L290 56 Z"
+                  fill="#f43f5e"
+                  stroke="#171920"
+                  stroke-width="4.5"
+                  stroke-linejoin="round"
+                />
+
+                <!-- Otter Round Ears (Double Sticker Border) -->
+                <circle cx="188" cy="72" r="16" fill="#8b4f2f" stroke="#f8b4a6" stroke-width="8" />
+                <circle cx="298" cy="72" r="16" fill="#8b4f2f" stroke="#f8b4a6" stroke-width="8" />
+                <circle cx="188" cy="72" r="16" fill="#8b4f2f" stroke="#171920" stroke-width="4.5" />
+                <circle cx="298" cy="72" r="16" fill="#8b4f2f" stroke="#171920" stroke-width="4.5" />
+                <circle cx="188" cy="72" r="7" fill="#fde68a" />
+                <circle cx="298" cy="72" r="7" fill="#fde68a" />
+
+                <!-- Otter Plump Head Dome -->
+                <ellipse cx="243" cy="92" rx="60" ry="48" fill="#a8643b" stroke="#f8b4a6" stroke-width="9" />
+                <ellipse cx="243" cy="92" rx="60" ry="48" fill="#a8643b" stroke="#171920" stroke-width="5" />
+                <!-- Warm Fur Highlight -->
+                <path d="M198 76 C215 54, 270 54, 288 76" stroke="#c87f52" stroke-width="8" stroke-linecap="round" />
+
+                <!-- Cream Snout & Cheeks -->
+                <ellipse cx="243" cy="104" rx="40" ry="26" fill="#fef3c7" stroke="#171920" stroke-width="3.5" />
+                <circle cx="209" cy="104" r="6.5" fill="#fb7185" opacity="0.65" />
+                <circle cx="277" cy="104" r="6.5" fill="#fb7185" opacity="0.65" />
+
+                <!-- Expressive Glossy Eyes + Cute Nose -->
+                <ellipse cx="222" cy="88" rx="6.5" ry="7.5" fill="#171920" />
+                <circle cx="220" cy="85.5" r="2.5" fill="#ffffff" />
+                <ellipse cx="264" cy="88" rx="6.5" ry="7.5" fill="#171920" />
+                <circle cx="262" cy="85.5" r="2.5" fill="#ffffff" />
+
+                <ellipse cx="243" cy="98" rx="7.5" ry="5.2" fill="#171920" />
+                <path d="M233 107 Q243 115 253 107" stroke="#171920" stroke-width="3.2" stroke-linecap="round" />
+                <path d="M243 103 V109" stroke="#171920" stroke-width="3" stroke-linecap="round" />
+              </g>
+
+              <!-- Floating Sticker Doodles around the Banner (Lightning, Coin, Ghost, Heart) -->
+              <!-- Left Lightning Spark -->
+              <path
+                d="M148 84 L138 102 H149 L142 118 L161 98 H149 L156 84 Z"
+                fill="#fde047"
+                stroke="#171920"
+                stroke-width="4"
+                stroke-linejoin="round"
+              />
+              <!-- Right Golden Coin -->
+              <ellipse cx="342" cy="94" rx="11" ry="13" fill="#fde047" stroke="#f8b4a6" stroke-width="6" />
+              <ellipse cx="342" cy="94" rx="11" ry="13" fill="#fde047" stroke="#171920" stroke-width="4" />
+              <path d="M342 87 V101" stroke="#ca8a04" stroke-width="3" stroke-linecap="round" />
+
+              <!-- Tightly Contoured Double-Outlined Bubble Wordmark Backing -->
+              <rect x="74" y="114" width="332" height="104" rx="34" fill="#f8b4a6" />
+              <rect x="80" y="120" width="320" height="92" rx="29" fill="#171920" />
+
+              <!-- Chunky Bubble Letters HOLT -->
+              <text
+                x="240"
+                y="194"
+                text-anchor="middle"
+                font-family="Rubik Bubbles, Fredoka, sans-serif"
+                font-size="90"
+                letter-spacing="6"
+                fill="url(#kpLetterFill)"
+                style="paint-order: stroke fill;"
+                stroke="#171920"
+                stroke-width="10"
+              >
+                HOLT
+              </text>
+
+              <!-- Cute Otter Paws gripping top of the H & T! -->
+              <ellipse cx="174" cy="124" rx="14" ry="10" fill="#8b4f2f" stroke="#171920" stroke-width="4" />
+              <ellipse cx="312" cy="124" rx="14" ry="10" fill="#8b4f2f" stroke="#171920" stroke-width="4" />
+
+              <!-- Cute Little Pixel Ghost on Bottom Right -->
+              <g transform="translate(388, 174)">
+                <path
+                  d="M4 22 V12 C4 5, 24 5, 24 12 V22 L20 19 L16 22 L12 19 L8 22 Z"
+                  fill="#ffffff"
+                  stroke="#f8b4a6"
+                  stroke-width="6"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M4 22 V12 C4 5, 24 5, 24 12 V22 L20 19 L16 22 L12 19 L8 22 Z"
+                  fill="#ffffff"
+                  stroke="#171920"
+                  stroke-width="3.5"
+                  stroke-linejoin="round"
+                />
+                <circle cx="11" cy="13" r="1.8" fill="#171920" />
+                <circle cx="18" cy="13" r="1.8" fill="#171920" />
+              </g>
+
+              <!-- Cute Bottom Pink Heart Sticker -->
+              <g transform="translate(222, 212)">
+                <path
+                  d="M18 32 S4 23 4 13 C4 7.5 8.5 4 13 4 C15.8 4 18 5.8 18 8 C18 5.8 20.2 4 23 4 C27.5 4 32 7.5 32 13 C32 23 18 32 18 32 Z"
+                  fill="#f472b6"
+                  stroke="#f8b4a6"
+                  stroke-width="6"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M18 32 S4 23 4 13 C4 7.5 8.5 4 13 4 C15.8 4 18 5.8 18 8 C18 5.8 20.2 4 23 4 C27.5 4 32 7.5 32 13 C32 23 18 32 18 32 Z"
+                  fill="#f472b6"
+                  stroke="#171920"
+                  stroke-width="3.8"
+                  stroke-linejoin="round"
+                />
+              </g>
+            </svg>
+
+            <span class="kp-boop-pill" id="kp-boop-pill">Click HOLT otter for boop!</span>
           </div>
 
-          <!-- 2x2 Friendly Feature Bento Grid -->
-          <div class="kp-mini-bento">
-            <article class="kp-feat-tile">
-              <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-                <path d="M19 6c3-3 7-2 8 1-4 1-6 3-8 2Z" fill="#84cc16" stroke="#14171f" stroke-width="2" />
-                <circle cx="18" cy="21" r="10" fill="#fb7185" stroke="#14171f" stroke-width="2.4" />
-                <path d="M13 17c1-2 3-3 5-3" stroke="#ffe4e6" stroke-width="2" stroke-linecap="round" />
+          <!-- 2x2 Cozy Feature Bento -->
+          <div class="kp-feat-grid">
+            <article class="kp-card kp-feat-card">
+              <svg width="36" height="36" viewBox="0 0 38 38" fill="none" aria-hidden="true">
+                <path d="M20 7c3-3.5 7.5-2.5 8.5 1-4 1.2-6.5 3-8.5 2Z" fill="#84cc16" stroke="#171920" stroke-width="2.4" />
+                <circle cx="19" cy="22" r="10.5" fill="#e11d48" stroke="#ffffff" stroke-width="3" />
+                <circle cx="19" cy="22" r="10.5" fill="#f43f5e" stroke="#171920" stroke-width="2.4" />
+                <path d="M13.5 18c1.2-2.2 3.2-3.2 5.5-3.2" stroke="#ffe4e6" stroke-width="2.2" stroke-linecap="round" />
               </svg>
               <p>
-                <strong>44.7 kB &amp; Zero Dependencies.</strong> Friendly TypeScript API, easy to
-                learn and a breeze to bundle.
+                <strong>Friendly API.</strong> Easy to learn, joyful to hack on, and structured for
+                AI coding agents.
               </p>
             </article>
 
-            <article class="kp-feat-tile">
-              <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-                <rect x="6" y="10" width="24" height="16" rx="8" fill="#c084fc" stroke="#14171f" stroke-width="2.4" />
-                <path d="M12 18h4M14 16v4" stroke="#14171f" stroke-width="2.2" stroke-linecap="round" />
-                <circle cx="22.5" cy="16.5" r="1.6" fill="#fde047" />
-                <circle cx="25.5" cy="19.5" r="1.6" fill="#b5e853" />
-              </svg>
-              <p>
-                <strong>12 Game Primitives Included.</strong> ECS, FlowField, swept collision,
-                particles, SDF UI &amp; chiptune synth.
-              </p>
-            </article>
-
-            <article class="kp-feat-tile">
-              <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-                <circle cx="18" cy="18" r="11" fill="#4ade80" stroke="#14171f" stroke-width="2.4" />
-                <circle cx="14" cy="16" r="1.8" fill="#14171f" />
-                <circle cx="22" cy="16" r="1.8" fill="#14171f" />
-                <path d="M13.5 21.5c2 2.2 7 2.2 9 0" stroke="#14171f" stroke-width="2.2" stroke-linecap="round" />
-              </svg>
-              <p>
-                <strong>AI Agent &amp; 60 FPS Video Ready.</strong> Deterministic clock + zero-PII{' '}
-                <code>buildSceneDigest()</code>.
-              </p>
-            </article>
-
-            <article class="kp-feat-tile">
-              <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <article class="kp-card kp-feat-card">
+              <svg width="36" height="36" viewBox="0 0 38 38" fill="none" aria-hidden="true">
                 <path
-                  d="M18 29s-10-6.2-10-13.2C8 11.8 11.2 9 14.6 9c2 0 3.4 1.1 3.4 2.4 0-1.3 1.4-2.4 3.4-2.4C24.8 9 28 11.8 28 15.8 28 22.8 18 29 18 29Z"
+                  d="M9 24 V16 C9 11, 29 11, 29 16 V24 H25 V20 H21 V24 H17 V20 H13 V24 Z"
+                  fill="#c084fc"
+                  stroke="#ffffff"
+                  stroke-width="3.2"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M9 24 V16 C9 11, 29 11, 29 16 V24 H25 V20 H21 V24 H17 V20 H13 V24 Z"
+                  fill="#c084fc"
+                  stroke="#171920"
+                  stroke-width="2.2"
+                  stroke-linejoin="round"
+                />
+                <circle cx="24" cy="15.5" r="1.6" fill="#171920" />
+              </svg>
+              <p>
+                <strong>13 Subpaths Ready.</strong> ECS, FlowField, Hit, Particles, GPU SDF UI &amp;
+                Procedural Audio.
+              </p>
+            </article>
+
+            <article class="kp-card kp-feat-card">
+              <svg width="36" height="36" viewBox="0 0 38 38" fill="none" aria-hidden="true">
+                <circle cx="19" cy="19" r="11" fill="#4ade80" stroke="#ffffff" stroke-width="3" />
+                <circle cx="19" cy="19" r="11" fill="#4ade80" stroke="#171920" stroke-width="2.4" />
+                <circle cx="15" cy="17" r="1.8" fill="#171920" />
+                <circle cx="23" cy="17" r="1.8" fill="#171920" />
+                <path d="M14 22c2 2.5 8 2.5 10 0" stroke="#171920" stroke-width="2.2" stroke-linecap="round" />
+              </svg>
+              <p>
+                <strong>Strong TypeScript &amp; Tracing.</strong> Zero-PII{' '}
+                <code>buildSceneDigest()</code> &amp; 60 FPS headless video.
+              </p>
+            </article>
+
+            <article class="kp-card kp-feat-card">
+              <svg width="36" height="36" viewBox="0 0 38 38" fill="none" aria-hidden="true">
+                <path
+                  d="M19 30 S8 23 8 15 C8 10.5 11.5 7.5 15 7.5 C17.2 7.5 19 9 19 10.8 C19 9 20.8 7.5 23 7.5 C26.5 7.5 30 10.5 30 15 C30 23 19 30 19 30 Z"
                   fill="#f472b6"
-                  stroke="#14171f"
+                  stroke="#ffffff"
+                  stroke-width="3"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M19 30 S8 23 8 15 C8 10.5 11.5 7.5 15 7.5 C17.2 7.5 19 9 19 10.8 C19 9 20.8 7.5 23 7.5 C26.5 7.5 30 10.5 30 15 C30 23 19 30 19 30 Z"
+                  fill="#f472b6"
+                  stroke="#171920"
                   stroke-width="2.4"
                   stroke-linejoin="round"
                 />
               </svg>
               <p>
-                <strong>Apache-2.0 Open Source.</strong> Free forever, paired with{' '}
-                <code>@holtjs/live</code> spatial voice rooms.
+                <strong>It&apos;s Open Source,</strong> Apache-2.0 licensed, 44.7 kB, and always
+                will be free.
               </p>
             </article>
           </div>
         </div>
       </section>
 
-      <!-- Interactive Playground Section -->
-      <section class="kp-section" id="engine-labs">
-        <div class="kp-sec-head">
-          <h2 class="kp-sec-title">Poke the engine right here</h2>
-          <div class="kp-tab-pills" role="tablist" aria-label="Engine playground tabs">
-            <button
-              type="button"
-              class="kp-tab is-active"
-              role="tab"
-              aria-selected="true"
-              data-lab-tab="sdf"
-            >
-              Retro Pixel SDF UI
-            </button>
-            <button
-              type="button"
-              class="kp-tab"
-              role="tab"
-              aria-selected="false"
-              data-lab-tab="foley"
-            >
-              Chiptune &amp; Foley Synth
-            </button>
-            <button
-              type="button"
-              class="kp-tab"
-              role="tab"
-              aria-selected="false"
-              data-lab-tab="trace"
-            >
-              Tracing-Native X-Ray
-            </button>
-          </div>
+      <!-- Signature Section 2: Sticky Live Window <-> Stacked Composable Code Blocks -->
+      <section class="kp-blocks-sec" id="live-blocks">
+        <div class="kp-blocks-header">
+          <h2 class="kp-blocks-h2">
+            An enjoyable <span class="kp-fun-word kp-w-pink">API</span> based<br />
+            on
+            <svg class="kp-inline-cube" width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <rect x="5" y="5" width="30" height="30" rx="6" transform="rotate(-6 20 20)" fill="#a78bfa" stroke="#ffffff" stroke-width="3" />
+              <rect x="7" y="7" width="26" height="26" rx="5" transform="rotate(-6 20 20)" fill="#8b5cf6" stroke="#171920" stroke-width="2.4" />
+              <path d="M11 12 L29 28 M29 12 L11 28" stroke="#ddd6fe" stroke-width="2" opacity="0.55" />
+            </svg>
+            <span class="kp-fun-word kp-w-lime">blocks</span>
+          </h2>
+          <p class="kp-blocks-sub">
+            <strong>HOLT</strong> is designed around small, zero-dependency primitives that compose
+            together cleanly. Click or scroll through the blocks on the right — and poke the live
+            WebGL2 window on the left!
+          </p>
         </div>
 
-        <div class="kp-lab-bento">
-          <!-- Left Bento: Live Canvas / Oscilloscope -->
-          <div class="kp-bento-card" style="padding:22px;">
-            <div id="deck-stage-wrap">
-              <div class="kp-viewport" id="deck-stage-host"></div>
-            </div>
+        <div class="kp-split-shell">
+          <!-- Cute Sea Otter Paws gripping the left & bottom-right frame edges! -->
+          <svg class="kp-paw-left" width="66" height="82" viewBox="0 0 70 86" fill="none" aria-hidden="true">
+            <path
+              d="M44 12 C14 14, 8 56, 38 72 C48 64, 56 42, 44 12 Z"
+              fill="#a8643b"
+              stroke="#f8b4a6"
+              stroke-width="8"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M44 12 C14 14, 8 56, 38 72 C48 64, 56 42, 44 12 Z"
+              fill="#a8643b"
+              stroke="#171920"
+              stroke-width="5"
+              stroke-linejoin="round"
+            />
+            <path d="M40 30 L56 44 M36 44 L52 58" stroke="#fef3c7" stroke-width="6" stroke-linecap="round" />
+          </svg>
 
-            <div id="deck-foley-wrap" hidden>
-              <div class="kp-viewport">
-                <canvas id="foley-wave-canvas" aria-label="Synthesized PCM audio waveform"></canvas>
-                <div class="kp-wave-top">
-                  <strong id="foley-wave-title">buildSwimStrokeFoley()</strong>
-                  <span id="foley-wave-meta">44.1 kHz PCM</span>
-                </div>
+          <svg class="kp-paw-right" width="66" height="82" viewBox="0 0 70 86" fill="none" aria-hidden="true">
+            <path
+              d="M26 74 C56 72, 62 30, 32 14 C22 22, 14 44, 26 74 Z"
+              fill="#a8643b"
+              stroke="#f8b4a6"
+              stroke-width="8"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M26 74 C56 72, 62 30, 32 14 C22 22, 14 44, 26 74 Z"
+              fill="#a8643b"
+              stroke="#171920"
+              stroke-width="5"
+              stroke-linejoin="round"
+            />
+            <path d="M30 56 L14 42 M34 42 L18 28" stroke="#fef3c7" stroke-width="6" stroke-linecap="round" />
+          </svg>
+
+          <!-- Sticky Left macOS Game Window -->
+          <div class="kp-win-col">
+            <div class="kp-win-bar">
+              <div class="kp-dots" aria-hidden="true">
+                <span class="kp-dot r"></span>
+                <span class="kp-dot y"></span>
+                <span class="kp-dot g"></span>
               </div>
+              <span class="kp-win-label" id="kp-win-title">step 1 · Start stage (click to hop!)</span>
+              <button type="button" class="kp-sfx-pill" id="kp-win-sfx">SFX: OFF</button>
             </div>
 
-            <div class="kp-badges-row">
-              <span class="kp-status-chip" id="trace-pii-badge">0 leaks · TextObject.text never read</span>
-              <span class="kp-status-chip" id="trace-world-badge">OPEN (world interactive)</span>
-            </div>
+            <div
+              class="kp-win-stage"
+              id="kp-sticky-stage"
+              aria-label="Live interactive Stage2D game window"
+            ></div>
           </div>
 
-          <!-- Right Bento: Active Controls -->
-          <div class="kp-bento-card" style="padding:24px;">
-            <!-- SDF Pane (default active in KAPLAY so pixel-step shines right away!) -->
-            <div data-lab-pane="sdf">
-              <h3 class="kp-pane-h3">Pixel-art or smooth UI cards with zero PNGs!</h3>
-              <p class="kp-pane-p">
-                Slide radius &amp; border or flip <code>pixelStep</code> between crisp retro pixel
-                corners and smooth analytic AA in 1 GPU SDF draw call.
-              </p>
-
-              <label class="kp-slider-row">
-                <span>Radius</span>
-                <input type="range" id="sdf-radius" min="0" max="36" value="14" />
-                <span id="sdf-radius-val">14px</span>
-              </label>
-
-              <label class="kp-slider-row">
-                <span>Border</span>
-                <input type="range" id="sdf-border" min="0" max="6" step="0.5" value="3" />
-                <span id="sdf-border-val">3px</span>
-              </label>
-
-              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:14px 0;">
-                <div class="kp-game-btns" role="group" aria-label="Pixel corner step">
-                  <button type="button" class="kp-mini-btn" data-sdf-step="0">0 AA</button>
-                  <button type="button" class="kp-mini-btn" data-sdf-step="1">1px</button>
-                  <button type="button" class="kp-mini-btn is-active" data-sdf-step="2">2px Pixel</button>
-                  <button type="button" class="kp-mini-btn" data-sdf-step="3">3px Pixel</button>
-                </div>
-
-                <button type="button" class="kp-btn-lime" id="sdf-bounce-btn">
-                  Spring Bounce!
-                </button>
+          <!-- Right Stacked Code Blocks -->
+          <div class="kp-code-col">
+            <!-- Step 1 -->
+            <article class="kp-code-step is-active" data-kp-step="0">
+              <div class="kp-step-head">
+                <span><span style="color:var(--kp-lime);">Start</span> stage</span>
+                <span class="kp-step-pill">Click to run</span>
               </div>
+              <pre class="kp-pre"><code><span class="ck">new</span> <span class="cf">Game</span>(&#123;
+  width: <span class="cn">480</span>,
+  height: <span class="cn">410</span>,
+  pixelArt: <span class="cn">true</span>,
+  backgroundColor: <span class="cs">"#262936"</span>,
+  scene: OtterScene, <span class="cc">// zero runtime deps!</span>
+&#125;);
 
-              <div class="kp-status-chip" id="sdf-stat-pill">3 SDF panels · 1 draw · 0 UI tex</div>
-            </div>
+<span class="cc">// Click inside the game window on the left to hop!</span></code></pre>
+            </article>
 
-            <!-- Foley Pane -->
-            <div data-lab-pane="foley" hidden>
-              <h3 class="kp-pane-h3">Make sound effects with 0 KB of audio files!</h3>
-              <p class="kp-pane-p">
-                Tap any pad to synthesize footsteps, splashes, and chiptune chords in ~1 ms via
-                <code>@holtjs/stage2d/audio</code>.
-              </p>
-
-              <div class="kp-pads">
-                <button type="button" class="kp-pad" data-foley-id="wood">
-                  <strong>Wood Step</strong>
-                  <span>modal + noise</span>
-                </button>
-                <button type="button" class="kp-pad" data-foley-id="grass">
-                  <strong>Grass Step</strong>
-                  <span>pink SVF</span>
-                </button>
-                <button type="button" class="kp-pad" data-foley-id="stone">
-                  <strong>Stone Tap</strong>
-                  <span>pebble tap</span>
-                </button>
-                <button type="button" class="kp-pad is-hit" data-foley-id="swim">
-                  <strong>Swim Splash</strong>
-                  <span>bubbles</span>
-                </button>
-                <button type="button" class="kp-pad" data-foley-id="chime">
-                  <strong>Chiptune Chord</strong>
-                  <span>tune()</span>
-                </button>
+            <!-- Step 2 -->
+            <article class="kp-code-step" data-kp-step="1">
+              <div class="kp-step-head">
+                <span>Add <span style="color:var(--kp-sky);">FlowField &amp; SoA crowd</span></span>
+                <span class="kp-step-pill">Step 2</span>
               </div>
+              <pre class="kp-pre"><code><span class="ck">const</span> world = <span class="ck">new</span> <span class="cf">SoaWorld</span>(<span class="cn">1000</span>);
+<span class="ck">const</span> flow = <span class="ck">new</span> <span class="cf">FlowFieldGrid</span>(
+  <span class="cf">buildCircleObstacleGrid</span>(islets, &#123; cellSize: <span class="cn">24</span> &#125;),
+);
 
-              <label class="kp-slider-row">
-                <span>Stereo Pan</span>
-                <input type="range" id="foley-pan" min="-1" max="1" step="0.1" value="0" />
-                <span id="foley-pan-val">0.0 C</span>
-              </label>
-            </div>
+input.<span class="cf">on</span>(<span class="cs">"pointerdown"</span>, (p) =&gt; &#123;
+  flow.<span class="cf">compute</span>(<span class="cn">0</span>, p.x, p.y); <span class="cc">// steers 32 otters!</span>
+&#125;);</code></pre>
+            </article>
 
-            <!-- Trace Pane -->
-            <div data-lab-pane="trace" hidden>
-              <h3 class="kp-pane-h3">Give AI Agents X-ray vision into your game!</h3>
-              <p class="kp-pane-p">
-                Pop a modal barrier or inject secret PII on the left — <code>buildSceneDigest()</code>
-                streams live bounds while never leaking <code>TextObject.text</code>.
-              </p>
-
-              <div class="kp-toggle-list">
-                <button type="button" class="kp-toggle-btn" id="trace-toggle-modal">
-                  <span>
-                    <strong>Toggle Modal Barrier (band 600)</strong>
-                    <small>Pauses world steering &amp; updates topBarrier</small>
-                  </span>
-                  <span class="kp-tag" id="trace-modal-state">OFF</span>
-                </button>
-
-                <button type="button" class="kp-toggle-btn" id="trace-toggle-pii">
-                  <span>
-                    <strong>Inject Secret PII into Canvas Text</strong>
-                    <small>Proves 0 bytes of secret text enter JSON</small>
-                  </span>
-                  <span class="kp-tag" id="trace-pii-state">CLEAN</span>
-                </button>
-
-                <button type="button" class="kp-toggle-btn" id="trace-toggle-popover">
-                  <span>
-                    <strong>Stack Popover Surface (band 700)</strong>
-                    <small>Monotonic computeSurfaceDomZ() priority</small>
-                  </span>
-                  <span class="kp-tag" id="trace-popover-state">OFF</span>
-                </button>
+            <!-- Step 3 -->
+            <article class="kp-code-step" data-kp-step="2">
+              <div class="kp-step-head">
+                <span>Pop <span style="color:var(--kp-coral);">retro SDF UI &amp; audio</span></span>
+                <span class="kp-step-pill">Step 3</span>
               </div>
+              <pre class="kp-pre"><code><span class="ck">const</span> dialog = scene.add.<span class="cf">panel</span>(<span class="cn">0</span>, <span class="cn">0</span>, <span class="cn">380</span>, <span class="cn">76</span>, &#123;
+  borderColor: <span class="cn">0xb5e853</span>,
+  radius: <span class="cn">12</span>,
+  pixelStep: <span class="cn">2</span>, <span class="cc">// crisp pixel corners, 0 PNGs</span>
+&#125;);
+scene.tweens.<span class="cf">spring</span>(&#123; from: <span class="cn">0.84</span>, to: <span class="cn">1</span> &#125;);
+juice.<span class="cf">shake</span>(<span class="cn">0.32</span>);
+<span class="cf">renderFoley</span>(<span class="cf">buildDiveInFoley</span>(<span class="cn">0</span>)); <span class="cc">// 0 KB audio</span></code></pre>
+            </article>
 
-              <div class="kp-json-card">
-                <div class="kp-json-bar">
-                  <span>buildSceneDigest() · <strong id="trace-frame-seq">frame #0</strong></span>
-                  <button type="button" class="kp-mini-btn" id="trace-copy-btn">Copy JSON</button>
-                </div>
-                <pre class="kp-json-pre" id="trace-json-pre"></pre>
+            <!-- Step 4 -->
+            <article class="kp-code-step" data-kp-step="3">
+              <div class="kp-step-head">
+                <span><span style="color:var(--kp-purple);">Trace</span> &amp; record 60 FPS video</span>
+                <span class="kp-step-pill">Step 4</span>
               </div>
-            </div>
+              <pre class="kp-pre"><code><span class="cc">// 1. Zero-PII X-Ray for Playwright &amp; AI Agents</span>
+<span class="ck">const</span> snap = <span class="cf">buildSceneDigest</span>(scene, &#123; surfaces &#125;);
+
+<span class="cc">// 2. Render 60 FPS PNGs / MP4 in Node without Chrome!</span>
+<span class="ck">const</span> stage = <span class="cf">createHeadlessStage</span>(&#123; createCanvas, fps: <span class="cn">60</span>, scene &#125;);
+stage.<span class="cf">step</span>(<span class="cn">240</span>); <span class="cc">// 4.0s simulated in ~90ms</span></code></pre>
+            </article>
           </div>
         </div>
       </section>
 
-      <!-- Ecosystem Bento Row -->
-      <section class="kp-section">
-        <div class="kp-eco-bento">
-          <article class="kp-bento-card" style="padding:24px;">
-            <h3 class="kp-pane-h3">@holtjs/stage · 12 Tree-Shakeable Subpaths</h3>
-            <p class="kp-pane-p">
-              Take the full WebGL2 stage or cherry-pick pure zero-DOM math modules for servers &amp;
-              Workers:
-            </p>
-            <div class="kp-chip-cloud">
-              {
-                subpaths.map(([name, sz]) => (
-                  <span class="kp-sub-chip">
-                    <b>{name}</b> {sz}
-                  </span>
-                ))
-              }
-            </div>
-          </article>
+      <!-- Bottom Ecosystem Bento -->
+      <section class="kp-eco-row">
+        <article class="kp-card kp-eco-box">
+          <h3>@holtjs/stage · 13 Tree-Shakeable Subpaths</h3>
+          <p>Import the full engine or pick individual zero-DOM modules:</p>
+          <div class="kp-chips">
+            {
+              subpaths.map(([name, sz]) => (
+                <span class="kp-chip">
+                  <b>{name}</b> {sz}
+                </span>
+              ))
+            }
+          </div>
+        </article>
 
-          <article class="kp-bento-card" style="padding:24px;display:flex;flex-direction:column;justify-content:space-between;">
-            <div>
-              <h3 class="kp-pane-h3" style="color:var(--kp-sky);">@holtjs/live</h3>
-              <p class="kp-pane-p">
-                Add proximity voice rooms, AudioWorklet speech dictation, and anti-howling DSP to
-                multiplayer worlds — 25 subpaths, 0 dependencies.
-              </p>
-            </div>
-            <a href={url('live/')} class="kp-btn-slate" style="align-self:flex-start;">Explore Live SDK →</a>
-          </article>
+        <article class="kp-card kp-eco-box">
+          <h3 style="color:var(--kp-sky);">@holtjs/live</h3>
+          <p>
+            Proximity voice rooms, AudioWorklet speech dictation, and anti-howling DSP in 25
+            zero-dependency subpaths.
+          </p>
+          <a href={url('live/')} class="kp-key-slate">Explore Live SDK →</a>
+        </article>
 
-          <article class="kp-bento-card" style="padding:24px;display:flex;flex-direction:column;justify-content:space-between;">
-            <div>
-              <h3 class="kp-pane-h3" style="color:var(--kp-purple);">AI Agent Skill</h3>
-              <p class="kp-pane-p">
-                Teach Claude Code, Codex, and Cursor how to build games &amp; 60 FPS animations with
-                Holt in one command:
-              </p>
-            </div>
-            <button
-              type="button"
-              class="kp-copy-pill"
-              data-copy-text="npx skills add botiverse-play/holt"
-              style="width:100%;justify-content:space-between;"
-            >
-              <span>npx skills add botiverse-play/holt</span>
-              <span data-copy-label>Copy</span>
-            </button>
-          </article>
-        </div>
+        <article class="kp-card kp-eco-box">
+          <h3 style="color:var(--kp-purple);">AI Agent Skill</h3>
+          <p>Let Claude Code, Codex, and Cursor draw scenes &amp; render 60 FPS videos:</p>
+          <button
+            type="button"
+            class="kp-cta-copy"
+            data-copy-text="npx skills add botiverse-play/holt"
+            style="width:100%;justify-content:space-between;"
+          >
+            <span>npx skills add botiverse-play/holt</span>
+            <span data-copy-label>Copy</span>
+          </button>
+        </article>
       </section>
 
-      <footer class="kp-footer">
-        <div><strong>Holt.js</strong> · Apache-2.0 Open Source · Made with love by Botiverse Play</div>
+      <footer class="kp-card kp-footer">
+        <div><strong>HOLT</strong> · Apache-2.0 Open Source · Botiverse Play</div>
         <div class="kp-footer-links">
-          <a href={url('')}>Style 3 (PixiJS)</a>
-          <a href={url('kaplay/')}>Style 4 (KAPLAY)</a>
+          <a href={url('')}>3 · 清爽多包工作台</a>
+          <a href={url('kaplay/')}>4 · 独立游戏游乐场</a>
           <a href={url('stage2d/')}>Docs</a>
           <a href={url('live/')}>Live SDK</a>
           <a href={url('llms.txt')}>llms.txt</a>
