@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Holt.js Docs & Live Showcase
+    url: https://holt.js.org/
+    about: Documentation, interactive WebGL2 showcase, and AI Agent Skills.
+  - name: Security Vulnerability
+    url: https://github.com/botiverse-play/holt/blob/main/SECURITY.md
+    about: Please report security issues privately via SECURITY.md instead of public issues.

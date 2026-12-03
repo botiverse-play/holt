@@ -1,0 +1,29 @@
+name: Feature Request
+description: Propose a new capability for @holtjs/* or holt.js.org
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: pkg
+    attributes:
+      label: Target package
+      options:
+        - "@holtjs/stage2d"
+        - "@holtjs/live"
+        - "New @holtjs/* library or docs"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Use Case
+      description: What 2D game, canvas UI, or real-time voice problem are you solving?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or design
+      description: Sketch your proposed API. Holt.js libraries prioritize zero runtime dependencies and tree-shakeable subpaths.
+    validations:
+      required: true
