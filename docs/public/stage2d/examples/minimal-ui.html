@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stage2D — Minimal GPU SDF UI & SurfaceTree Example</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131b23'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%239be5aa'/%3E%3C/svg%3E" />
+  <style>
+    html, body { margin: 0; height: 100%; background: #131b23; color: #f6efe2; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+    #stage { width: 100%; height: 100%; }
+    .bar { position: fixed; left: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(19,27,35,0.88); border: 1px solid rgba(255,248,231,0.18); }
+    button { border: 1px solid rgba(255,248,231,0.22); background: #22303e; color: #f6efe2; border-radius: 8px; padding: 6px 10px; font: 600 12px/1.2 system-ui, sans-serif; cursor: pointer; }
+    button.primary { background: #ffd866; color: #241d17; border-color: #ffd866; }
+    code { font: 11px/1.3 ui-monospace, Menlo, monospace; color: #b7e0f7; }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <div class="bar">
+    <button id="btnBounce" class="primary">Spring Cards</button>
+    <button id="btnModal">Toggle Modal (Esc)</button>
+    <code id="status">Booting...</code>
+  </div>
+  <script type="module">
+    import { AUTO, Game, Scene, Scale, WEBGL, buildSceneDigest, computeFlexLayout, createSurfaceTree } from '../assets/index.js';
+
+    const surfaces = createSurfaceTree();
+    let disposeModal = null;
+
+    class MinimalUi extends Scene {
+      constructor() {
+        super({ key: 'minimal-ui' });
+        this.cards = [];
+      }
+
+      create() {
+        const el = document.getElementById('stage');
+        const cap = this.game.renderer?.type === WEBGL ? 2 : 1;
+        this.dpr = Math.min(cap, Math.max(1, window.devicePixelRatio || 1));
+        this.vw = Math.max(360, Math.round(el.clientWidth || 640));
+        this.vh = Math.max(280, Math.round(el.clientHeight || 480));
+        this.game.scale.zoom = 1 / this.dpr;
+        this.game.scale.resize(Math.round(this.vw * this.dpr), Math.round(this.vh * this.dpr));
+        this.game.canvas.style.width = `${this.vw}px`;
+        this.game.canvas.style.height = `${this.vh}px`;
+        const cam = this.cameras.main;
+        cam.setZoom(this.dpr);
+        cam.setScroll(cam.width / 2 / this.dpr - cam.width / 2, cam.height / 2 / this.dpr - cam.height / 2);
+
+        const trayW = Math.min(this.vw - 48, 620);
+        const trayX = Math.round((this.vw - trayW) / 2);
+        const trayY = Math.round(this.vh * 0.28);
+        const trayH = 128;
+
+        const tray = this.add.panel(trayX, trayY, trayW, trayH, {
+          fillColor: 0xfff8e7, borderColor: 0x2c241d, borderWidth: 2.5, radius: 18,
+        });
+        tray.trackId = 'minimal.tray';
+        tray.role = 'panel';
+
+        const row = computeFlexLayout(
+          { dir: 'row', w: trayW, h: trayH, gap: 12, padding: 14, align: 'stretch' },
+          [{ w: 0, h: 100, grow: 1 }, { w: 0, h: 100, grow: 1 }, { w: 0, h: 100, grow: 1 }],
+        );
+
+        const specs = [
+          { fill: 0xffd866, title: 'GPU SDF Smooth', sub: 'Analytic AA · 0 tex', radius: 14, pixelStep: 0 },
+          { fill: 0x9be5aa, title: 'Pixel-Stepped', sub: 'pixelStep: 2', radius: 10, pixelStep: 2 },
+          { fill: 0xffc2d1, title: 'Damped Spring', sub: 'Click any card', radius: [22, 8, 22, 8], pixelStep: 0 },
+        ];
+
+        row.rects.forEach((r, idx) => {
+          const spec = specs[idx];
+          const box = this.add.container(trayX + r.x, trayY + r.y);
+          box.trackId = `minimal.card.${idx}`;
+          box.role = 'button';
+          const bg = this.add.panel(0, 0, r.w, r.h, {
+            fillColor: spec.fill, borderColor: 0x2c241d, borderWidth: 2, radius: spec.radius, pixelStep: spec.pixelStep,
+          });
+          const t1 = this.add.text(14, 18, spec.title, { fontFamily: 'system-ui, sans-serif', fontSize: '14px', fontStyle: 'bold', color: '#241d17', resolution: this.dpr });
+          const t2 = this.add.text(14, 44, spec.sub, { fontFamily: 'system-ui, sans-serif', fontSize: '12px', color: '#4e4137', resolution: this.dpr });
+          box.add([bg, t1, t2]);
+          this.cards.push({ box, baseY: box.y, w: r.w, h: r.h });
+        });
+
+        const mw = Math.min(340, this.vw - 40), mh = 128;
+        this.modal = this.add.container(0, 0).setDepth(500).setVisible(false);
+        this.modal.trackId = 'minimal.modal';
+        this.modal.role = 'dialog';
+        const scrim = this.add.rectangle(0, 0, this.vw, this.vh, 0x131b23, 0.55).setOrigin(0, 0);
+        const card = this.add.container(Math.round((this.vw - mw) / 2), Math.round((this.vh - mh) / 2));
+        card.add([
+          this.add.panel(0, 0, mw, mh, { fillColor: 0xfff8e7, borderColor: 0x2c241d, borderWidth: 3, radius: 18 }),
+          this.add.text(20, 18, 'SurfaceTree Modal Barrier', { fontFamily: 'system-ui, sans-serif', fontSize: '16px', fontStyle: 'bold', color: '#241d17', resolution: this.dpr }),
+          this.add.text(20, 48, 'Cards underneath are input-blocked.\nPress Escape or click Toggle Modal.', { fontFamily: 'system-ui, sans-serif', fontSize: '13px', color: '#4e4137', resolution: this.dpr }),
+        ]);
+        this.modal.add([scrim, card]);
+
+        this.input.on('pointerdown', (p) => {
+          if (surfaces.isWorldBlocked()) return;
+          const x = p.x / this.dpr, y = p.y / this.dpr;
+          for (const c of this.cards) {
+            if (x >= c.box.x && x <= c.box.x + c.w && y >= c.box.y && y <= c.box.y + c.h) this.bounce(c);
+          }
+        });
+
+        window.__minimalUi = this;
+        this.updateStatus();
+        requestAnimationFrame(() => this.updateStatus());
+      }
+
+      bounce(c, offset = 20) {
+        c.box.y = c.baseY + offset;
+        this.tweens.spring({ from: c.baseY + offset, to: c.baseY, stiffness: 280, damping: 15, owner: c.box, onUpdate: (y) => { c.box.y = y; } });
+      }
+
+      toggleModal() {
+        const next = !this.modal.visible;
+        this.modal.setVisible(next);
+        if (next) {
+          disposeModal = surfaces.register({ id: 'minimal.modal', band: 'modal', barrier: 'modal', onCancel: () => { this.toggleModal(); return true; } });
+        } else if (disposeModal) {
+          disposeModal();
+          disposeModal = null;
+        }
+        this.updateStatus();
+      }
+
+      updateStatus() {
+        const d = buildSceneDigest(this, { traceId: 'minimal-ui', dpr: this.dpr, surfaces: { active: () => surfaces.active(), topBarrier: () => surfaces.topBarrier(), isWorldBlocked: () => surfaces.isWorldBlocked() } });
+        document.getElementById('status').textContent = `${d.renderer.type} · ${d.renderer.sdfPanels ?? 0} sdf · barrier=${d.surfaces?.topBarrier?.id ?? 'none'}`;
+      }
+    }
+
+    document.getElementById('btnBounce').addEventListener('click', () => window.__minimalUi?.cards.forEach((c, i) => window.__minimalUi.bounce(c, 18 + i * 6)));
+    document.getElementById('btnModal').addEventListener('click', () => window.__minimalUi?.toggleModal());
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') surfaces.dispatchCancel({ inEditable: false, hasModifier: false, repeat: e.repeat, event: e }); });
+
+    const parent = document.getElementById('stage');
+    new Game({ type: AUTO, parent, width: parent.clientWidth || 640, height: parent.clientHeight || 480, backgroundColor: '#236e9c', scale: { mode: Scale.NONE }, scene: [MinimalUi] });
+  </script>
+</body>
+</html>

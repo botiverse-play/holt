@@ -1,0 +1,12 @@
+node_modules/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+docs/public/stage2d/assets/
+docs/public/stage2d/references/
+docs/public/stage2d/SKILL.md
+docs/public/stage2d/subpaths.md
+docs/public/references/
+docs/public/SKILL.md
+.DS_Store
+
+.vitepress/

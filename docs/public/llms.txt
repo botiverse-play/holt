@@ -1,0 +1,27 @@
+# Holt.js (`@holtjs/*`)
+
+> Zero-dependency, tracing-first JavaScript & TypeScript building blocks for interactive 2D worlds, games, canvas UI, and real-time voice. Official documentation hub at https://holt.js.org.
+
+## Packages
+
+- **`@holtjs/stage2d`** (`v0.2.2`, Apache-2.0, 0 runtime deps, ~44.7 kB gz core): WebGL2 / Canvas2D 2D game & UI engine with GPU SDF panels, Sharp-Bilinear Pixel-AA, MTSDF vector icons, Flex/Wrap layout, damped springs, VirtualJoystick, SurfaceTree barriers, zero-PII `buildSceneDigest()`, plus 6 zero-DOM tree-shakeable game primitives (`./spatial`, `./hit`, `./nav`, `./particles`, `./audio`, `./ecs`).
+  - npm: https://www.npmjs.com/package/@holtjs/stage2d
+  - Docs: https://holt.js.org/stage2d/
+  - Live WebGL2 Showcase: https://holt.js.org/stage2d/showcase/index.html
+  - Agent Skill: https://holt.js.org/stage2d/SKILL.md
+  - Subpath Symbol Reference: https://holt.js.org/stage2d/subpaths.md
+- **`@holtjs/live`** (`v0.1.3`, Apache-2.0, 0 runtime deps, 25 subpaths): Browser voice rooms (`/client`), web/desktop voice dictation (`/dictation`, `/dictation-worklet`), server voice permits (`/server`), anti-howling co-location (`/howl`), WebGL2 camera effects (`/camera-fx`), and streaming provider bridges.
+  - npm: https://www.npmjs.com/package/@holtjs/live
+  - Docs: https://holt.js.org/live/
+
+## Documentation Pages
+
+- [Homepage](https://holt.js.org/): Ecosystem overview and live WebGL2 `@holtjs/stage2d` demo.
+- [Stage2D Getting Started](https://holt.js.org/stage2d/): Install, 12-subpath size table, Quick Start, DPR HiDPI camera setup.
+- [Stage2D 2D Game Primitives](https://holt.js.org/stage2d/game-primitives): `SoaWorld` ECS, `SpatialHashGrid`, `FlowFieldGrid` & A*, `sweptCircleHit` & knockback, `ParticlePool` & `JuiceController`, procedural WebAudio foley.
+- [Stage2D Canvas UI & SurfaceTree](https://holt.js.org/stage2d/ui-and-surfaces): GPU SDF panels, Flex/Wrap layout, damped springs, `VirtualJoystick`, Godot-inspired `SurfaceTree` barriers.
+- [Stage2D Tracing & Observability](https://holt.js.org/stage2d/tracing): `EngineClock`, zero-PII `buildSceneDigest()`, LIFO `onDispose()`.
+- [Stage2D Architecture](https://holt.js.org/stage2d/architecture): GPU batching invariants, coordinate contracts, VBO orphaning, SDF shader math.
+- [Stage2D Examples](https://holt.js.org/stage2d/examples): Interactive Showcase, Minimal 2D Game, Minimal GPU SDF UI, Headless Node simulation.
+- [Holt Live SDK](https://holt.js.org/live/): Voice rooms, dictation, anti-howling, camera-fx, server permits, and origin adapters.
+- [AI Agent Skills](https://holt.js.org/agents/): `npx skills add botiverse-play/holt`, `llms.txt`, `SKILL.md`.

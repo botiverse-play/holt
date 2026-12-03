@@ -1,0 +1,244 @@
+/* Holt.js custom VitePress theme — Sunlit Amber & Maritime Cyan */
+:root {
+  --vp-c-brand-1: #c47d00;
+  --vp-c-brand-2: #a96900;
+  --vp-c-brand-3: #8c5600;
+  --vp-c-brand-soft: rgba(245, 184, 46, 0.16);
+
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #b87300 0%, #e09f1f 48%, #1d74ad 100%);
+
+  --vp-home-hero-image-background-image: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 216, 102, 0.22) 0%,
+    rgba(45, 138, 196, 0.14) 48%,
+    transparent 74%
+  );
+  --vp-home-hero-image-filter: blur(44px);
+
+  --holt-surface: #ffffff;
+  --holt-surface-subtle: #f7f4ec;
+  --holt-border: rgba(28, 36, 46, 0.12);
+  --holt-accent: #c47d00;
+  --holt-cyan: #1c72a8;
+  --holt-badge-bg: rgba(245, 184, 46, 0.14);
+  --holt-badge-text: #8c5600;
+}
+
+.dark {
+  --vp-c-bg: #0f161f;
+  --vp-c-bg-alt: #0b1118;
+  --vp-c-bg-elv: #151f2b;
+  --vp-c-bg-soft: #16212e;
+
+  --vp-c-brand-1: #ffd866;
+  --vp-c-brand-2: #ffca3a;
+  --vp-c-brand-3: #e8b326;
+  --vp-c-brand-soft: rgba(255, 216, 102, 0.14);
+
+  --vp-home-hero-name-background: linear-gradient(120deg, #ffd866 0%, #ffe9a8 45%, #7ad3ff 100%);
+  --vp-home-hero-image-background-image: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 216, 102, 0.24) 0%,
+    rgba(92, 200, 255, 0.20) 50%,
+    transparent 74%
+  );
+
+  --holt-surface: #141e29;
+  --holt-surface-subtle: #111923;
+  --holt-border: rgba(255, 248, 231, 0.11);
+  --holt-accent: #ffd866;
+  --holt-cyan: #7ad3ff;
+  --holt-badge-bg: rgba(255, 216, 102, 0.12);
+  --holt-badge-text: #ffd866;
+}
+
+/* Give the live Stage2D hero demo crisp breathing room beside the hero text */
+.VPHero.has-image .image-container {
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  transform: none;
+}
+
+.VPHero.has-image .image-src {
+  max-width: none;
+  max-height: none;
+}
+
+@media (min-width: 960px) {
+  .VPHero.has-image .main {
+    max-width: 540px;
+  }
+  .VPHero.has-image .image {
+    flex-grow: 1;
+    margin: -16px 0 -16px 24px;
+  }
+}
+
+.VPButton.brand {
+  font-weight: 700;
+}
+
+.dark .VPButton.brand {
+  color: #171e26;
+}
+
+/* Subtle feature card polish — zero hard-offset brutal shadows */
+.VPFeature {
+  border-radius: 14px !important;
+  border: 1px solid var(--holt-border) !important;
+  transition: border-color 0.2s ease, transform 0.2s ease !important;
+}
+
+.VPFeature:hover {
+  border-color: var(--vp-c-brand-1) !important;
+  transform: translateY(-2px);
+}
+
+/* Ecosystem library cards section */
+.holt-section {
+  max-width: 1152px;
+  margin: 40px auto 24px;
+  padding: 0 24px;
+}
+
+@media (min-width: 640px) {
+  .holt-section {
+    padding: 0 48px;
+  }
+}
+
+@media (min-width: 960px) {
+  .holt-section {
+    padding: 0 64px;
+  }
+}
+
+.holt-section-eyebrow {
+  font: 700 12px/1.2 var(--vp-font-family-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--holt-accent);
+  margin-bottom: 8px;
+}
+
+.vp-doc h2.holt-section-title,
+.holt-section-title {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  margin: 0 0 8px;
+  padding-top: 0;
+  border-top: none;
+  color: var(--vp-c-text-1);
+}
+
+.holt-section-sub {
+  margin: 0 0 24px;
+  color: var(--vp-c-text-2);
+  font-size: 15px;
+  max-width: 680px;
+}
+
+.holt-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+@media (min-width: 820px) {
+  .holt-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.holt-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px;
+  border-radius: 16px;
+  background: var(--holt-surface);
+  border: 1px solid var(--holt-border);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.holt-card:hover {
+  border-color: var(--vp-c-brand-1);
+  transform: translateY(-2px);
+}
+
+.holt-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.holt-card-name {
+  font: 700 15.5px/1.3 var(--vp-font-family-mono);
+  color: var(--vp-c-text-1);
+}
+
+.holt-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font: 600 11px/1.4 var(--vp-font-family-mono);
+  background: var(--holt-badge-bg);
+  color: var(--holt-badge-text);
+  border: 1px solid rgba(245, 184, 46, 0.28);
+  white-space: nowrap;
+}
+
+.holt-pill.cyan {
+  background: rgba(92, 200, 255, 0.12);
+  color: var(--holt-cyan);
+  border-color: rgba(92, 200, 255, 0.28);
+}
+
+.holt-card-desc {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--vp-c-text-2);
+}
+
+.holt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.holt-chip {
+  font: 600 11px/1.3 var(--vp-font-family-mono);
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--holt-surface-subtle);
+  border: 1px solid var(--holt-border);
+  color: var(--vp-c-text-2);
+}
+
+.holt-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--holt-border);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.holt-card-links a {
+  color: var(--vp-c-brand-1);
+  text-decoration: none;
+}
+
+.holt-card-links a:hover {
+  text-decoration: underline;
+}
