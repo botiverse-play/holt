@@ -1,0 +1,41 @@
+name: Bug Report
+description: Report a bug in @holtjs/stage2d, @holtjs/live, or holt.js.org
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: pkg
+    attributes:
+      label: Package / Area
+      options:
+        - "@holtjs/stage2d"
+        - "@holtjs/live"
+        - "holt.js.org docs / showcase"
+        - "AI Agent Skills / llms.txt"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      placeholder: "e.g. @holtjs/stage2d@0.2.2 or @holtjs/live@0.1.3"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      render: ts
+  - type: textarea
+    id: digest
+    attributes:
+      label: Optional buildSceneDigest() snapshot (Stage2D, zero PII)
+      description: Paste JSON from buildSceneDigest(scene) plus browser/DPR if visual or input-related.
+      render: json
