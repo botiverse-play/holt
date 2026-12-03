@@ -4,12 +4,12 @@ export default defineConfig({
   title: 'Holt.js',
   description:
     'Zero-dependency, tracing-first JavaScript & TypeScript building blocks for 2D worlds, games, canvas UI, and real-time voice.',
-  base: '/',
+  base: '/holt/',
   cleanUrls: true,
   lastUpdated: false,
   srcExclude: ['**/public/**'],
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/holt/favicon.svg' }],
     ['meta', { name: 'theme-color', content: '#131b23' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'Holt.js — Zero-Dependency 2D Game, Canvas UI & Live Voice Building Blocks' }],

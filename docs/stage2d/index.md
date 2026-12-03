@@ -3,7 +3,7 @@
 `@holtjs/stage2d` (`v0.2.2`) is a **zero-dependency, tracing-first WebGL2 / Canvas2D 2D game & UI engine** written in strict TypeScript. Extracted from production interactive 2D multiplayer worlds and canvas-native UI suites, it combines high-FPS GPU rendering with deterministic simulation primitives and privacy-safe observability.
 
 ::: tip Try it live right now
-Open the full 2-tab interactive <a href="/stage2d/showcase/index.html" target="_self"><strong>2D Game Engine Lab &amp; UI Showcase</strong></a> running WebGL2 directly in your browser.
+Open the full 2-tab interactive <a href="./showcase/index.html" target="_self"><strong>2D Game Engine Lab &amp; UI Showcase</strong></a> running WebGL2 directly in your browser.
 :::
 
 ## Installation
