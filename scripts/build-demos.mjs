@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Syncs pure-ESM browser assets and Agent Skills from installed @holtjs/stage2d into docs/public/
-// so standalone HTML demos (Showcase + minimal examples) and /stage2d/SKILL.md work with zero private-repo dependencies.
+// Syncs pure-ESM browser modules and Agent Skills from installed @holtjs/stage2d into public/
+// so standalone HTML demos and /stage2d/SKILL.md work with zero private-repo coupling.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -11,7 +11,7 @@ const require = createRequire(path.join(root, 'package.json'));
 const stage2dIndex = require.resolve('@holtjs/stage2d');
 const distDir = path.dirname(stage2dIndex);
 const stage2dPkgDir = path.dirname(distDir);
-const assetsOut = path.join(root, 'docs/public/stage2d/assets');
+const assetsOut = path.join(root, 'public/stage2d/assets');
 
 fs.rmSync(assetsOut, { recursive: true, force: true });
 fs.mkdirSync(assetsOut, { recursive: true });
@@ -27,15 +27,15 @@ if (jsCount === 0) throw new Error('build-demos: no .js files found in @holtjs/s
 const skillSrc = path.join(stage2dPkgDir, 'skills/stage2d/SKILL.md');
 const subpathsSrc = path.join(stage2dPkgDir, 'skills/stage2d/references/subpaths.md');
 if (fs.existsSync(skillSrc)) {
-  fs.copyFileSync(skillSrc, path.join(root, 'docs/public/SKILL.md'));
-  fs.copyFileSync(skillSrc, path.join(root, 'docs/public/stage2d/SKILL.md'));
+  fs.copyFileSync(skillSrc, path.join(root, 'public/SKILL.md'));
+  fs.copyFileSync(skillSrc, path.join(root, 'public/stage2d/SKILL.md'));
 }
 if (fs.existsSync(subpathsSrc)) {
-  fs.copyFileSync(subpathsSrc, path.join(root, 'docs/public/stage2d/subpaths.md'));
-  fs.mkdirSync(path.join(root, 'docs/public/stage2d/references'), { recursive: true });
-  fs.copyFileSync(subpathsSrc, path.join(root, 'docs/public/stage2d/references/subpaths.md'));
-  fs.mkdirSync(path.join(root, 'docs/public/references'), { recursive: true });
-  fs.copyFileSync(subpathsSrc, path.join(root, 'docs/public/references/subpaths.md'));
+  fs.copyFileSync(subpathsSrc, path.join(root, 'public/stage2d/subpaths.md'));
+  fs.mkdirSync(path.join(root, 'public/stage2d/references'), { recursive: true });
+  fs.copyFileSync(subpathsSrc, path.join(root, 'public/stage2d/references/subpaths.md'));
+  fs.mkdirSync(path.join(root, 'public/references'), { recursive: true });
+  fs.copyFileSync(subpathsSrc, path.join(root, 'public/references/subpaths.md'));
 }
 
-console.log(`build-demos: copied ${jsCount} ESM modules + Agent Skills from @holtjs/stage2d`);
+console.log(`build-demos: copied ${jsCount} ESM modules + Agent Skills from @holtjs/stage2d into public/`);

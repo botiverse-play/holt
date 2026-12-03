@@ -1,4 +1,8 @@
-# Stage2D Architecture (Rendering · Lifecycle · Tracing)
+---
+title: Architecture Deep Dive
+description: GPU batching invariants, VBO orphaning, SDF shader math, coordinate contracts, LIFO disposal, and tracing-native observability.
+---
+
 
 Stage2D (`@holtjs/stage2d`) is a zero-dependency WebGL2/Canvas2D 2D engine designed around five first-principles pillars:
 

@@ -1,0 +1,558 @@
+---
+import '../styles/home.css';
+
+const rawBase = import.meta.env.BASE_URL;
+const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
+
+const stage2dSubpaths = [
+  { path: '.', size: '44.7 kB', role: 'WebGL2 renderer, Scene, SDF Panel, Text' },
+  { path: '/ecs', size: '1.7 kB', role: 'TypedArray SoaWorld + depth sort' },
+  { path: '/spatial', size: '1.3 kB', role: 'Zero-GC CSR SpatialHashGrid' },
+  { path: '/nav', size: '4.4 kB', role: 'BFS FlowFieldGrid + A* pathfinder' },
+  { path: '/hit', size: '1.2 kB', role: 'Swept circle-wall & knockback physics' },
+  { path: '/particles', size: '2.6 kB', role: '2.5D SoA ParticlePool & camera juice' },
+  { path: '/audio', size: '4.1 kB', role: 'Procedural foley DSP & chiptune synth' },
+  { path: '/tween', size: '2.3 kB', role: 'Sub-stepped springs & eased tweens' },
+  { path: '/flex', size: '1.9 kB', role: 'Pure flex & wrap layout solvers' },
+  { path: '/surfaces', size: '2.8 kB', role: 'Priority stack, modal barriers & domZ' },
+  { path: '/trace', size: '1.4 kB', role: 'Zero-PII buildSceneDigest() snapshots' },
+  { path: '/joystick', size: '1.1 kB', role: 'Virtual twin-stick & 8-way D-pad' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Holt.js — Zero-Dependency, Tracing-Native 2D Worlds &amp; Voice Engines</title>
+    <meta
+      name="description"
+      content="Modular TypeScript runtimes for 2D worlds, games, GPU SDF canvas UI, procedural foley audio, and real-time voice. 44.7 kB gzipped, zero runtime dependencies, tracing-native by construction."
+    />
+    <link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="h-grid-bg" aria-hidden="true"></div>
+
+    <div class="h-shell">
+      <!-- Topbar -->
+      <header class="h-nav-wrap">
+        <div class="h-container h-nav">
+          <a href={url('')} class="h-brand">
+            <img src={url('logo.svg')} alt="Holt.js logo" width="28" height="28" />
+            <span>Holt.js</span>
+            <span class="h-ver-pill">stage2d v0.2.2</span>
+          </a>
+
+          <nav class="h-nav-links" aria-label="Primary">
+            <a href={url('stage2d/')}>Stage2D Docs</a>
+            <a href="#tracing-native">Tracing-Native</a>
+            <a href="#interactive-labs">Proof Labs</a>
+            <a href={url('live/')}>Live SDK</a>
+            <a href={url('agents/')}>AI Agents</a>
+            <a href={url('llms.txt')}>llms.txt</a>
+          </nav>
+
+          <div class="h-nav-actions">
+            <a
+              class="h-icon-link"
+              href="https://github.com/botiverse-play/holt"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Holt.js on GitHub"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path
+                  d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.01c-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.07.78 2.16v3.2c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"
+                />
+              </svg>
+            </a>
+            <a href={url('stage2d/')} class="h-btn h-btn-primary h-btn-sm">
+              <span>Get Started</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14" /><path d="m13 5 7 7-7 7" />
+              </svg>
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <!-- Hero + Full-Bleed Live WebGL2 Engine Stage -->
+        <section class="h-hero">
+          <div class="h-container">
+            <div class="h-hero-header">
+              <div>
+                <div class="h-eyebrow">
+                  <span class="h-pulse-dot" aria-hidden="true"></span>
+                  <span>Zero-Dependency · Tracing-Native · WebGL2 + Audio</span>
+                </div>
+                <h1 class="h-h1">
+                  Engine-grade 2D worlds &amp; voice.
+                  <span class="h-h1-accent">44.7 kB. Zero dependencies.</span>
+                </h1>
+              </div>
+
+              <div class="h-hero-side">
+                <p class="h-lead">
+                  Modular TypeScript runtimes extracted from live multi-agent worlds — SoA ECS,
+                  BFS flow-field navigation, analytical GPU SDF canvas UI, procedural foley DSP, and
+                  zero-PII structured scene tracing.
+                </p>
+                <div class="h-hero-actions">
+                  <a href={url('stage2d/')} class="h-btn h-btn-primary">
+                    <span>Read Stage2D Docs</span>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12h14" /><path d="m13 5 7 7-7 7" />
+                    </svg>
+                  </a>
+                  <a href={url('stage2d/showcase/index.html')} class="h-btn h-btn-ghost">
+                    <span>Full 2-Tab Lab</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M7 17 17 7" /><path d="M7 7h10v10" />
+                    </svg>
+                  </a>
+                  <button
+                    type="button"
+                    class="h-copy-btn"
+                    data-copy-text="pnpm add @holtjs/stage2d"
+                    aria-label="Copy install command"
+                  >
+                    <span class="h-prompt">$</span>
+                    <span>pnpm add @holtjs/stage2d</span>
+                    <span data-copy-label>Copy</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live @holtjs/stage2d WebGL2 Sandbox -->
+            <div class="h-stage-frame">
+              <div class="h-stage-canvas-host" id="hero-canvas-host">
+                <div class="h-stage-hud-top">
+                  <div class="h-hud-pill-group" aria-live="polite">
+                    <span class="h-hud-badge-live" id="hud-fps">60 FPS</span>
+                    <span class="h-hud-sep">/</span>
+                    <strong id="hud-backend">WEBGL2</strong>
+                    <span class="h-hud-sep">·</span>
+                    <span id="hud-draws">2 draws</span>
+                    <span class="h-hud-sep">·</span>
+                    <strong id="hud-entities">300 entities</strong>
+                    <span class="h-hud-sep">·</span>
+                    <span id="hud-tris">0 tris</span>
+                    <span class="h-hud-sep">·</span>
+                    <span>0 deps</span>
+                  </div>
+                  <div class="h-hud-hint">Move pointer to bend BFS FlowField · Click for shockwave</div>
+                </div>
+              </div>
+
+              <div class="h-stage-dock">
+                <div class="h-dock-group">
+                  <span class="h-dock-label">SoaWorld Stress</span>
+                  <div class="h-seg" role="group" aria-label="Entity count">
+                    <button type="button" class="h-seg-btn is-active" data-entity-count="300">300</button>
+                    <button type="button" class="h-seg-btn" data-entity-count="800">800</button>
+                    <button type="button" class="h-seg-btn" data-entity-count="1500">1,500 Entities</button>
+                  </div>
+                </div>
+
+                <div class="h-dock-group">
+                  <button type="button" class="h-ctrl-btn is-on" id="hero-flow-toggle">FlowField: ON</button>
+                  <button type="button" class="h-ctrl-btn is-amber" id="hero-shockwave-btn">Shockwave Pulse</button>
+                  <button type="button" class="h-ctrl-btn" id="hero-audio-toggle">Foley Audio: OFF</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Hard Production Proof Strip -->
+        <section class="h-metrics" aria-label="Engine benchmarks">
+          <div class="h-container">
+            <div class="h-metrics-grid">
+              <div class="h-metric">
+                <div class="h-metric-val is-amber">44.7 kB</div>
+                <div class="h-metric-label">Gzipped core runtime</div>
+                <div class="h-metric-sub">0 runtime deps vs 1.37 MB Phaser 4</div>
+              </div>
+              <div class="h-metric">
+                <div class="h-metric-val is-cyan">12 subpaths</div>
+                <div class="h-metric-label">Pure tree-shakeable modules</div>
+                <div class="h-metric-sub">1.1–4.4 kB gz · zero DOM in Node/Workers</div>
+              </div>
+              <div class="h-metric">
+                <div class="h-metric-val">2.3 ms</div>
+                <div class="h-metric-label">Frame time @ 1,000+ entities</div>
+                <div class="h-metric-sub">TypedArray SoA ECS + WebGL2 batching</div>
+              </div>
+              <div class="h-metric">
+                <div class="h-metric-val is-mint">0 PII</div>
+                <div class="h-metric-label">Tracing-Native scene digest</div>
+                <div class="h-metric-sub">Structured JSON for Playwright &amp; AI agents</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Flagship Spotlight: Tracing-Native Canvas X-Ray -->
+        <section class="h-section" id="tracing-native">
+          <div class="h-container">
+            <div class="h-trace-card">
+              <div class="h-trace-left">
+                <div>
+                  <div class="h-sec-eyebrow">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M12 7v5l3 2" />
+                    </svg>
+                    <span>Tracing-Native Architecture</span>
+                  </div>
+                  <h2 class="h-trace-title">A WebGL2 canvas your CI &amp; AI agents can actually see.</h2>
+                  <p class="h-trace-copy">
+                    Traditional 2D engines render into an opaque pixel buffer. Stage2D makes{' '}
+                    <code>buildSceneDigest()</code> and <code>SurfaceTree</code> first-class runtime
+                    primitives — streaming deterministic frame clocks, GPU draw/SDF counters, modal
+                    input barriers, and semantic node bounds while{' '}
+                    <strong>architecturally refusing to read <code>TextObject.text</code></strong>.
+                  </p>
+
+                  <div class="h-trace-controls">
+                    <button type="button" class="h-action-tile" id="trace-toggle-modal">
+                      <span class="h-action-tile-main">
+                        <span class="h-action-tile-title">Toggle Modal Barrier on Hero Canvas</span>
+                        <span class="h-action-tile-sub">surfaces.register(&#123; id: "holt.demo.modal", band: "modal", barrier: "modal" &#125;)</span>
+                      </span>
+                      <span class="h-pill-state" id="trace-modal-state">OFF</span>
+                    </button>
+
+                    <button type="button" class="h-action-tile" id="trace-toggle-pii">
+                      <span class="h-action-tile-main">
+                        <span class="h-action-tile-title">Inject PII Into Live Canvas TextObject</span>
+                        <span class="h-action-tile-sub">piiText.setText("SECRET alice@corp.io · sk_live_9482")</span>
+                      </span>
+                      <span class="h-pill-state" id="trace-pii-state">CLEAN</span>
+                    </button>
+
+                    <button type="button" class="h-action-tile" id="trace-toggle-popover">
+                      <span class="h-action-tile-main">
+                        <span class="h-action-tile-title">Stack Popover Surface (band 700)</span>
+                        <span class="h-action-tile-sub">Verify monotonic computeSurfaceDomZ() priority stacking</span>
+                      </span>
+                      <span class="h-pill-state" id="trace-popover-state">OFF</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="h-trace-proofs">
+                  <div class="h-proof-row">
+                    <span>Privacy Invariant</span>
+                    <span class="h-proof-badge ok" id="trace-pii-badge">0 leaks · TextObject.text never read</span>
+                  </div>
+                  <div class="h-proof-row">
+                    <span>World Pointer Gate</span>
+                    <span class="h-proof-badge ok" id="trace-world-badge">OPEN (no active barrier)</span>
+                  </div>
+                  <div class="h-proof-row">
+                    <span>Documentation</span>
+                    <a href={url('stage2d/tracing/')} class="h-link-arrow">
+                      <span>Read Tracing-Native Spec</span>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <path d="M5 12h14" /><path d="m13 5 7 7-7 7" />
+                      </svg>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <div class="h-trace-right">
+                <div class="h-term-bar">
+                  <div class="h-term-title">
+                    <span class="h-pulse-dot" aria-hidden="true"></span>
+                    <code>buildSceneDigest(heroScene, &#123; surfaces &#125;)</code>
+                    <span id="trace-frame-seq">frame #0</span>
+                  </div>
+                  <div class="h-term-tools">
+                    <button type="button" class="h-mini-btn" id="trace-pause-btn">Pause</button>
+                    <button type="button" class="h-mini-btn" id="trace-copy-btn">Copy JSON</button>
+                  </div>
+                </div>
+                <pre class="h-json-pre" id="trace-json-pre" aria-label="Live SceneDigest JSON output"></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Interactive Proof Labs: GPU SDF Shader + Procedural Foley DSP -->
+        <section class="h-section" id="interactive-labs">
+          <div class="h-container">
+            <div class="h-sec-eyebrow">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2 2 7l10 5 10-5-10-5Z" />
+                <path d="m2 17 10 5 10-5" />
+                <path d="m2 12 10 5 10-5" />
+              </svg>
+              <span>Live Engine Subsystems</span>
+            </div>
+            <h2 class="h-sec-title">Zero textures for UI. Zero audio files for foley.</h2>
+            <p class="h-sec-desc">
+              Every widget below runs the actual <code>@holtjs/stage2d@0.2.2</code> package live in your browser —
+              not recorded screenshots or fake SVG mockups.
+            </p>
+
+            <div class="h-labs-grid">
+              <!-- Lab A: GPU SDF Shader Lab -->
+              <article class="h-lab-card">
+                <div class="h-lab-head">
+                  <div>
+                    <div class="h-lab-tag">@holtjs/stage2d · PanelObject + TweenManager</div>
+                    <h3 class="h-lab-title">Analytical GPU SDF UI</h3>
+                    <p class="h-lab-desc">
+                      Smooth antialiased cards or crisp stair-stepped retro pixel-art corners in one WebGL2 SDF shader pass.
+                    </p>
+                  </div>
+                  <span class="h-lab-stat" id="sdf-stat-pill">3 SDF panels · 1 draw</span>
+                </div>
+
+                <div class="h-lab-viewport" id="sdf-canvas-host"></div>
+
+                <div class="h-lab-controls">
+                  <label class="h-slider-row">
+                    <span>Corner Radius</span>
+                    <input type="range" id="sdf-radius" min="0" max="36" value="18" />
+                    <span class="h-slider-val" id="sdf-radius-val">18px</span>
+                  </label>
+
+                  <label class="h-slider-row">
+                    <span>Border Width</span>
+                    <input type="range" id="sdf-border" min="0" max="6" step="0.5" value="2" />
+                    <span class="h-slider-val" id="sdf-border-val">2px</span>
+                  </label>
+
+                  <div class="h-lab-ctrl-bar">
+                    <div class="h-dock-group">
+                      <span class="h-dock-label">Pixel-Step</span>
+                      <div class="h-seg" role="group" aria-label="SDF pixel step">
+                        <button type="button" class="h-seg-btn is-active" data-sdf-step="0">0 AA</button>
+                        <button type="button" class="h-seg-btn" data-sdf-step="1">1px</button>
+                        <button type="button" class="h-seg-btn" data-sdf-step="2">2px</button>
+                        <button type="button" class="h-seg-btn" data-sdf-step="3">3px</button>
+                      </div>
+                    </div>
+
+                    <button type="button" class="h-ctrl-btn is-amber" id="sdf-bounce-btn">
+                      Spring Bounce
+                    </button>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Lab B: Zero-Asset Procedural Foley DSP -->
+              <article class="h-lab-card">
+                <div class="h-lab-head">
+                  <div>
+                    <div class="h-lab-tag">@holtjs/stage2d/audio · Pure Float32Array DSP</div>
+                    <h3 class="h-lab-title">Procedural Foley Soundboard</h3>
+                    <p class="h-lab-desc">
+                      Chamberlin SVF noise, damped modal resonances, and Minnaert bubbles synthesized in ~1 ms. Zero MP3/WAV files.
+                    </p>
+                  </div>
+                  <span class="h-lab-stat">0 KB assets</span>
+                </div>
+
+                <div class="h-lab-viewport">
+                  <canvas id="foley-wave-canvas" aria-label="Synthesized PCM audio waveform"></canvas>
+                  <div class="h-wave-overlay">
+                    <strong id="foley-wave-title">buildSwimStrokeFoley()</strong>
+                    <span id="foley-wave-meta">44.1 kHz PCM</span>
+                  </div>
+                </div>
+
+                <div class="h-lab-controls">
+                  <div class="h-foley-pads" role="group" aria-label="Procedural foley sound pads">
+                    <button type="button" class="h-pad" data-foley-id="wood">
+                      <span class="h-pad-name">Wood Step</span>
+                      <span class="h-pad-fn">modal + noise</span>
+                    </button>
+                    <button type="button" class="h-pad" data-foley-id="grass">
+                      <span class="h-pad-name">Grass Step</span>
+                      <span class="h-pad-fn">pink SVF</span>
+                    </button>
+                    <button type="button" class="h-pad" data-foley-id="stone">
+                      <span class="h-pad-name">Stone Tap</span>
+                      <span class="h-pad-fn">pebble tap</span>
+                    </button>
+                    <button type="button" class="h-pad is-hit" data-foley-id="swim">
+                      <span class="h-pad-name">Swim Stroke</span>
+                      <span class="h-pad-fn">bubbles</span>
+                    </button>
+                    <button type="button" class="h-pad" data-foley-id="chime">
+                      <span class="h-pad-name">Spatial Chime</span>
+                      <span class="h-pad-fn">tune()</span>
+                    </button>
+                  </div>
+
+                  <label class="h-slider-row">
+                    <span>Stereo Pan</span>
+                    <input type="range" id="foley-pan" min="-1" max="1" step="0.1" value="0" />
+                    <span class="h-slider-val" id="foley-pan-val">0.0 C</span>
+                  </label>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- Ecosystem & 12-Subpath Architecture Bento -->
+        <section class="h-section">
+          <div class="h-container">
+            <div class="h-sec-eyebrow">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+              <span>The @holtjs/* Family</span>
+            </div>
+            <h2 class="h-sec-title">Pay only for the subpaths you import.</h2>
+            <p class="h-sec-desc">
+              Every subpath is pure TypeScript with explicit side-effect-free boundaries — runnable in
+              browsers, Web Workers, and headless Node simulations.
+            </p>
+
+            <div class="h-eco-grid">
+              <article class="h-eco-card is-featured">
+                <div class="h-eco-top">
+                  <span class="h-pkg-name">@holtjs/stage2d</span>
+                  <span class="h-pkg-meta">
+                    <span class="h-chip amber">v0.2.2</span>
+                    <span class="h-chip">0 deps</span>
+                    <span class="h-chip">Apache-2.0</span>
+                  </span>
+                </div>
+                <p class="h-eco-desc">
+                  High-performance 2D WebGL2 + Canvas2D game engine and canvas UI framework with
+                  12 tree-shakeable entry points.
+                </p>
+
+                <div class="h-subpath-grid">
+                  {
+                    stage2dSubpaths.map((sp) => (
+                      <div class="h-subpath">
+                        <div class="h-subpath-row">
+                          <code>{sp.path}</code>
+                          <span class="h-subpath-sz">{sp.size}</span>
+                        </div>
+                        <span class="h-subpath-role">{sp.role}</span>
+                      </div>
+                    ))
+                  }
+                </div>
+
+                <div class="h-eco-links">
+                  <a href={url('stage2d/')} class="h-link-arrow">
+                    <span>Stage2D Docs</span>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                      <path d="M5 12h14" /><path d="m13 5 7 7-7 7" />
+                    </svg>
+                  </a>
+                  <a href={url('stage2d/showcase/index.html')} class="h-link-muted">2-Tab Lab</a>
+                  <a href={url('stage2d/examples/')} class="h-link-muted">Minimal Examples</a>
+                  <a href="https://www.npmjs.com/package/@holtjs/stage2d" target="_blank" rel="noreferrer" class="h-link-muted">npm ↗</a>
+                </div>
+              </article>
+
+              <div class="h-eco-stack">
+                <article class="h-eco-card">
+                  <div class="h-eco-top">
+                    <span class="h-pkg-name">@holtjs/live</span>
+                    <span class="h-pkg-meta">
+                      <span class="h-chip cyan">v0.1.3</span>
+                      <span class="h-chip">25 subpaths</span>
+                    </span>
+                  </div>
+                  <p class="h-eco-desc">
+                    Browser voice rooms (<code>/client</code>), AudioWorklet dictation
+                    (<code>/dictation</code>), anti-howling co-location (<code>/howl</code>),
+                    WebGL2 camera effects (<code>/camera-fx</code>), server voice permits, and
+                    pluggable realtime provider bridges — zero runtime dependencies.
+                  </p>
+                  <div class="h-eco-links">
+                    <a href={url('live/')} class="h-link-arrow">
+                      <span>Explore Live SDK</span>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <path d="M5 12h14" /><path d="m13 5 7 7-7 7" />
+                      </svg>
+                    </a>
+                    <a href="https://www.npmjs.com/package/@holtjs/live" target="_blank" rel="noreferrer" class="h-link-muted">npm ↗</a>
+                  </div>
+                </article>
+
+                <article class="h-eco-card">
+                  <div class="h-eco-top">
+                    <span class="h-pkg-name">AI Agent Ready</span>
+                    <span class="h-pkg-meta">
+                      <span class="h-chip mint">llms.txt</span>
+                      <span class="h-chip">SKILL.md</span>
+                    </span>
+                  </div>
+                  <p class="h-eco-desc">
+                    Install the official Holt agent skill so Claude Code, Codex, and Cursor know
+                    every Stage2D subpath, headless simulation pattern, and tracing invariant out of
+                    the box.
+                  </p>
+                  <code class="h-code-inline">npx skills add botiverse-play/holt</code>
+                  <div class="h-eco-links">
+                    <a href={url('agents/')} class="h-link-arrow">
+                      <span>Agent Integration Guide</span>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <path d="M5 12h14" /><path d="m13 5 7 7-7 7" />
+                      </svg>
+                    </a>
+                    <a href={url('stage2d/SKILL.md')} class="h-link-muted">Raw SKILL.md</a>
+                    <a href={url('llms.txt')} class="h-link-muted">llms.txt</a>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Clean Maritime Footer -->
+      <footer class="h-footer">
+        <div class="h-container h-footer-row">
+          <div>
+            <strong>Holt.js</strong> · Apache-2.0 Licensed · Built by Botiverse Play
+          </div>
+          <div class="h-footer-links">
+            <a href={url('stage2d/')}>Stage2D Docs</a>
+            <a href={url('live/')}>Live SDK</a>
+            <a href={url('stage2d/showcase/index.html')}>Interactive Lab</a>
+            <a href={url('agents/')}>AI Agents</a>
+            <a href={url('llms.txt')}>llms.txt</a>
+            <a href="https://github.com/botiverse-play/holt" target="_blank" rel="noreferrer">GitHub</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <script>
+      import { initHoltHomeLabs } from '../scripts/home-labs';
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => initHoltHomeLabs(), { once: true });
+      } else {
+        initHoltHomeLabs();
+      }
+    </script>
+  </body>
+</html>
