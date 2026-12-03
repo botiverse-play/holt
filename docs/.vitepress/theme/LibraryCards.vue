@@ -1,3 +1,7 @@
+<script setup lang="ts">
+import { withBase } from 'vitepress';
+</script>
+
 <template>
   <section class="holt-section">
     <div class="holt-section-eyebrow">ECOSYSTEM LIBRARIES</div>
@@ -29,8 +33,8 @@
           </div>
         </div>
         <div class="holt-card-links">
-          <a href="/stage2d/">Docs →</a>
-          <a href="/stage2d/showcase/index.html" target="_self">Live Showcase</a>
+          <a :href="withBase('/stage2d/')">Docs →</a>
+          <a :href="withBase('/stage2d/showcase/index.html')" target="_self">Live Showcase</a>
           <a href="https://www.npmjs.com/package/@holtjs/stage2d" target="_blank" rel="noreferrer">npm ↗</a>
         </div>
       </article>
@@ -55,7 +59,7 @@
           </div>
         </div>
         <div class="holt-card-links">
-          <a href="/live/">Docs →</a>
+          <a :href="withBase('/live/')">Docs →</a>
           <a href="https://www.npmjs.com/package/@holtjs/live" target="_blank" rel="noreferrer">npm ↗</a>
         </div>
       </article>
@@ -79,9 +83,9 @@
           </div>
         </div>
         <div class="holt-card-links">
-          <a href="/agents/">Agent Guide →</a>
-          <a href="/llms.txt" target="_self">llms.txt</a>
-          <a href="/stage2d/SKILL.md" target="_self">SKILL.md</a>
+          <a :href="withBase('/agents/')">Agent Guide →</a>
+          <a :href="withBase('/llms.txt')" target="_self">llms.txt</a>
+          <a :href="withBase('/stage2d/SKILL.md')" target="_self">SKILL.md</a>
         </div>
       </article>
     </div>

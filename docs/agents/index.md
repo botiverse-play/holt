@@ -20,9 +20,9 @@ Or read the skill directly from your installed package — `@holtjs/stage2d@0.2.
 
 Point any LLM crawler, MCP fetcher, or coding agent straight at:
 
-- **Site Index**: <a href="/llms.txt" target="_self"><code>https://holt.js.org/llms.txt</code></a>
-- **Stage2D Agent Skill**: <a href="/stage2d/SKILL.md" target="_self"><code>https://holt.js.org/stage2d/SKILL.md</code></a>
-- **Verified 12-Subpath Symbol Reference**: <a href="/stage2d/subpaths.md" target="_self"><code>https://holt.js.org/stage2d/subpaths.md</code></a>
+- **Site Index**: <a href="../llms.txt" target="_self"><code>llms.txt</code></a>
+- **Stage2D Agent Skill**: <a href="../stage2d/SKILL.md" target="_self"><code>stage2d/SKILL.md</code></a>
+- **Verified 12-Subpath Symbol Reference**: <a href="../stage2d/subpaths.md" target="_self"><code>stage2d/subpaths.md</code></a>
 
 ## Why Coding Agents Thrive on Stage2D
 

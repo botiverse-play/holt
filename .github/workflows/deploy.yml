@@ -27,10 +27,9 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Build VitePress site & Stage2D demos
         run: pnpm run docs:build
-      - name: Verify CNAME & llms.txt & Showcase in dist
+      - name: Verify llms.txt & Showcase in dist
         run: |
           test -f docs/.vitepress/dist/index.html
-          test -f docs/.vitepress/dist/CNAME
           test -f docs/.vitepress/dist/llms.txt
           test -f docs/.vitepress/dist/stage2d/SKILL.md
           test -f docs/.vitepress/dist/stage2d/showcase/index.html

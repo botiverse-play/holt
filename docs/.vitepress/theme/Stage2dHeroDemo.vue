@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { withBase } from 'vitepress';
 
 const stageEl = ref<HTMLElement | null>(null);
 const backendLabel = ref('WEBGL2');
@@ -367,7 +368,7 @@ onBeforeUnmount(() => {
     <div ref="stageEl" class="hero-demo-canvas" />
     <div class="hero-demo-foot">
       <span>Move cursor to steer via FlowField · Click to pulse{{ lastHits ? ` (${lastHits} hit)` : '' }}</span>
-      <a href="/stage2d/showcase/index.html" target="_self">Full Lab →</a>
+      <a :href="withBase('/stage2d/showcase/index.html')" target="_self">Full Lab →</a>
     </div>
   </div>
 </template>
