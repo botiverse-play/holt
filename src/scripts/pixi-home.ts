@@ -23,70 +23,41 @@ import {
   PARTICLE_BUBBLE,
 } from '@holtjs/stage2d/particles';
 import {
-  bakePixiToySpriteSheet,
+  bakeCoastalFleetSheet,
   initCopyButtons,
   initTabbedSubsystemDeck,
   playPcm,
   synthSplashAndChime,
 } from './shared-labs';
 
-const Pos = defineComponent('PixiPos', { x: 'f32', y: 'f32', depth: 'f32' });
-const Vel = defineComponent('PixiVel', { vx: 'f32', vy: 'f32' });
-const Knock = defineComponent('PixiKnock', { kx: 'f32', ky: 'f32' });
-const Toy = defineComponent('PixiToy', { frame: 'u8', phase: 'f32', baseScale: 'f32' });
-
-interface HeroAnchor {
-  rx: number;
-  ry: number;
-  frame: number;
-  scale: number;
-  rotSpeed: number;
-  bobAmp: number;
-  phase: number;
-}
-
-const CURATED_ANCHORS: HeroAnchor[] = [
-  { rx: 0.07, ry: 0.17, frame: 1, scale: 0.92, rotSpeed: 0.12, bobAmp: 8, phase: 0.2 },
-  { rx: 0.17, ry: 0.15, frame: 2, scale: 0.84, rotSpeed: -0.25, bobAmp: 7, phase: 1.4 },
-  { rx: 0.26, ry: 0.19, frame: 0, scale: 0.96, rotSpeed: 0.06, bobAmp: 9, phase: 2.3 },
-  { rx: 0.80, ry: 0.16, frame: 4, scale: 0.88, rotSpeed: 0.2, bobAmp: 8, phase: 0.9 },
-  { rx: 0.92, ry: 0.22, frame: 1, scale: 0.76, rotSpeed: -0.15, bobAmp: 6, phase: 3.1 },
-  { rx: 0.08, ry: 0.47, frame: 4, scale: 0.82, rotSpeed: 0.22, bobAmp: 9, phase: 1.9 },
-  { rx: 0.14, ry: 0.54, frame: 3, scale: 0.78, rotSpeed: -0.18, bobAmp: 7, phase: 4.1 },
-  { rx: 0.90, ry: 0.46, frame: 0, scale: 0.98, rotSpeed: -0.05, bobAmp: 9, phase: 2.8 },
-  { rx: 0.84, ry: 0.60, frame: 3, scale: 0.82, rotSpeed: 0.24, bobAmp: 7, phase: 0.6 },
-  { rx: 0.12, ry: 0.73, frame: 0, scale: 0.95, rotSpeed: 0.05, bobAmp: 8, phase: 3.6 },
-  { rx: 0.22, ry: 0.84, frame: 3, scale: 0.85, rotSpeed: -0.2, bobAmp: 6, phase: 1.1 },
-  { rx: 0.34, ry: 0.86, frame: 2, scale: 0.76, rotSpeed: 0.18, bobAmp: 6, phase: 4.7 },
-  { rx: 0.72, ry: 0.84, frame: 5, scale: 0.82, rotSpeed: -0.22, bobAmp: 7, phase: 2.1 },
-  { rx: 0.83, ry: 0.78, frame: 4, scale: 0.86, rotSpeed: 0.16, bobAmp: 8, phase: 5.2 },
-  { rx: 0.93, ry: 0.73, frame: 1, scale: 0.94, rotSpeed: -0.1, bobAmp: 8, phase: 1.7 },
-  { rx: 0.66, ry: 0.15, frame: 5, scale: 0.74, rotSpeed: 0.26, bobAmp: 6, phase: 3.9 },
-];
+const Pos = defineComponent('HarborPos', { x: 'f32', y: 'f32', depth: 'f32' });
+const Vel = defineComponent('HarborVel', { vx: 'f32', vy: 'f32' });
+const Knock = defineComponent('HarborKnock', { kx: 'f32', ky: 'f32' });
+const Craft = defineComponent('HarborCraft', { kind: 'u8' });
 
 export function initPixiHome(): void {
   initCopyButtons();
   initSidebarCollapsibles();
-  const hero = initPixiHeroStage();
-  initThemeButtons(hero?.setDark);
+  const harbor = initHarborStage();
+  initThemeButtons(harbor?.setDark);
   initTabbedSubsystemDeck({ theme: 'light' });
-  (window as unknown as Record<string, unknown>).__holtPixiHome = hero;
+  (window as unknown as Record<string, unknown>).__holtHarborHome = harbor;
 }
 
 function initSidebarCollapsibles(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-nav-group-btn]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const group = btn.closest('.px-nav-group');
+      const group = btn.closest('.hb-nav-group');
       if (!group) return;
-      const open = group.classList.toggle('is-collapsed');
-      btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+      const collapsed = group.classList.toggle('is-collapsed');
+      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     });
   });
 
-  const mobileBtn = document.getElementById('px-mobile-menu-btn');
-  const sidebar = document.getElementById('px-sidebar');
-  const backdrop = document.getElementById('px-sidebar-backdrop');
-  const closeSidebar = () => {
+  const mobileBtn = document.getElementById('hb-mobile-menu-btn');
+  const sidebar = document.getElementById('hb-sidebar');
+  const backdrop = document.getElementById('hb-sidebar-backdrop');
+  const close = () => {
     sidebar?.classList.remove('is-open');
     backdrop?.classList.remove('is-open');
   };
@@ -94,74 +65,66 @@ function initSidebarCollapsibles(): void {
     sidebar?.classList.toggle('is-open');
     backdrop?.classList.toggle('is-open');
   });
-  backdrop?.addEventListener('click', closeSidebar);
+  backdrop?.addEventListener('click', close);
 }
 
 function initThemeButtons(onDarkChange?: (dark: boolean) => void): void {
-  const btns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-pixi-theme]'));
+  const btns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-hb-theme]'));
   btns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      const mode = btn.dataset.pixiTheme === 'dark' ? 'dark' : 'light';
-      document.documentElement.dataset.pixiTheme = mode;
-      btns.forEach((b) => b.classList.toggle('is-active', b.dataset.pixiTheme === mode));
+      const mode = btn.dataset.hbTheme === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.hbTheme = mode;
+      btns.forEach((b) => b.classList.toggle('is-active', b.dataset.hbTheme === mode));
       onDarkChange?.(mode === 'dark');
     });
   });
 }
 
-function initPixiHeroStage() {
-  const hostEl = document.getElementById('pixi-hero-stage');
+function initHarborStage() {
+  const hostEl = document.getElementById('harbor-hero-stage');
   if (!hostEl) return null;
 
-  const hudFps = document.getElementById('px-hud-fps');
-  const hudMode = document.getElementById('px-hud-mode');
-  const hudDraws = document.getElementById('px-hud-draws');
-  const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-pixi-count]'));
-  const audioBtn = document.getElementById('px-audio-btn') as HTMLButtonElement | null;
+  const hudFps = document.getElementById('hb-hud-fps');
+  const hudMode = document.getElementById('hb-hud-mode');
+  const hudDraws = document.getElementById('hb-hud-draws');
+  const countBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-hb-count]'));
+  const flowBtn = document.getElementById('hb-flow-btn') as HTMLButtonElement | null;
+  const audioBtn = document.getElementById('hb-audio-btn') as HTMLButtonElement | null;
 
   let audioOn = false;
-  let isDark = false;
+  let darkTheme = false;
   const { splash, chime } = synthSplashAndChime();
 
-  interface CuratedSprite {
-    img: ImageObject;
-    anchor: HeroAnchor;
-    ox: number;
-    oy: number;
-    vx: number;
-    vy: number;
-  }
-
-  class PixiStudioScene extends Scene {
+  class ArchipelagoScene extends Scene {
     dpr = 1;
-    vw = 980;
-    vh = 620;
-    mode: 'curated' | 'swarm' = 'curated';
-    swarmTarget = 400;
+    vw = 960;
+    vh = 410;
+    targetCount = 36;
+    showFlow = true;
     fpsSmooth = 60;
     hudAccum = 0;
-    atlasReady = false;
+    texReady = false;
 
     root: Container | null = null;
-    fxGfx!: Graphics;
-    curatedGroup!: Container;
-    curatedSprites: CuratedSprite[] = [];
+    waterGfx!: Graphics;
+    fleetSprites: ImageObject[] = [];
     swarmBlitter!: BlitterObject;
     swarmBobs: Bob[] = [];
+    islandGfx!: Graphics;
     particleGfx!: Graphics;
 
-    world = new SoaWorld(1100);
+    world = new SoaWorld(800);
     pos = this.world.store(Pos);
     vel = this.world.store(Vel);
     knock = this.world.store(Knock);
-    toy = this.world.store(Toy);
-    sortBuf = new Int32Array(1100);
+    craft = this.world.store(Craft);
+    sortBuf = new Int32Array(800);
 
+    islands: Array<{ x: number; y: number; r: number; hasLighthouse?: boolean }> = [];
     spatial: SpatialHashGrid | null = null;
     flowField: FlowFieldGrid | null = null;
-    centerGuard = { x: 490, y: 290, r: 210 };
-    pointer = { x: -999, y: -999, active: false };
-    beacon = { x: 200, y: 180 };
+    beacon = { x: 480, y: 205 };
+    pointerSteered = false;
     lastBeaconCell = '';
     tmpPos = { x: 0, y: 0 };
     tmpKb = { x: 0, y: 0 };
@@ -173,42 +136,42 @@ function initPixiHeroStage() {
     ripples: Array<{ x: number; y: number; r: number; maxR: number; a: number }> = [];
 
     create(): void {
-      if (!this.atlasReady) {
-        const { canvas, frameSize } = bakePixiToySpriteSheet(document);
-        const tex = this.textures.addSpriteSheet('pixi-toys', canvas, {
+      if (!this.texReady) {
+        const { canvas, frameSize } = bakeCoastalFleetSheet(document);
+        const tex = this.textures.addSpriteSheet('harbor-fleet', canvas, {
           frameWidth: frameSize,
           frameHeight: frameSize,
         });
         tex?.source[0]?.setFilter(FilterMode.LINEAR);
-        this.atlasReady = true;
+        this.texReady = true;
       }
 
       this.applyDprCamera();
-      this.rebuildStage();
+      this.rebuildArchipelago();
+      this.setCount(this.targetCount);
 
       this.input.on('pointermove', (p: { x: number; y: number }) => {
         const x = p.x / this.dpr;
         const y = p.y / this.dpr;
-        this.pointer.x = x;
-        this.pointer.y = y;
-        this.pointer.active = true;
-        if (this.mode === 'swarm') {
-          this.setBeacon(x, y);
-        }
+        this.pointerSteered = true;
+        this.setBeacon(x, y);
       });
 
       this.input.on('pointerdown', (p: { x: number; y: number }) => {
         const x = p.x / this.dpr;
         const y = p.y / this.dpr;
-        this.triggerPop(x, y);
+        this.pointerSteered = true;
+        this.setBeacon(x, y);
+        this.triggerHarborPulse(x, y);
       });
 
       const ro = new ResizeObserver(() => {
-        const nextW = Math.max(320, Math.round(hostEl.clientWidth || 980));
-        const nextH = Math.max(460, Math.round(hostEl.clientHeight || 620));
+        const nextW = Math.max(320, Math.round(hostEl.clientWidth || 960));
+        const nextH = Math.max(320, Math.round(hostEl.clientHeight || 410));
         if (Math.abs(nextW - this.vw) >= 8 || Math.abs(nextH - this.vh) >= 8) {
           this.applyDprCamera();
-          this.rebuildStage();
+          this.rebuildArchipelago();
+          this.syncFleetVisuals();
         }
       });
       ro.observe(hostEl);
@@ -217,8 +180,8 @@ function initPixiHeroStage() {
     applyDprCamera(): void {
       const cap = this.game.renderer?.type === WEBGL ? 2 : 1;
       this.dpr = Math.min(cap, Math.max(1, window.devicePixelRatio || 1));
-      const vw = Math.max(320, Math.round(hostEl.clientWidth || 980));
-      const vh = Math.max(460, Math.round(hostEl.clientHeight || 620));
+      const vw = Math.max(320, Math.round(hostEl.clientWidth || 960));
+      const vh = Math.max(320, Math.round(hostEl.clientHeight || 410));
       this.vw = vw;
       this.vh = vh;
       this.game.scale.zoom = 1 / this.dpr;
@@ -234,121 +197,113 @@ function initPixiHeroStage() {
       cam.setScroll(ox / this.dpr - ox, oy / this.dpr - oy);
     }
 
-    rebuildStage(): void {
+    rebuildArchipelago(): void {
       if (this.root) {
         this.root.destroy(true);
         this.root = null;
       }
-      this.curatedSprites = [];
+      this.fleetSprites = [];
       this.swarmBobs = [];
 
       const vw = this.vw;
       const vh = this.vh;
-      this.centerGuard = {
-        x: vw * 0.5,
-        y: vh * 0.45,
-        r: Math.max(140, Math.min(238, Math.min(vw * 0.28, vh * 0.34))),
-      };
-
       this.root = this.add.container(0, 0);
-      this.fxGfx = this.add.graphics();
-      this.curatedGroup = this.add.container(0, 0);
-      this.swarmBlitter = this.add.blitter(0, 0, 'pixi-toys');
+      this.waterGfx = this.add.graphics();
+      this.swarmBlitter = this.add.blitter(0, 0, 'harbor-fleet');
+      this.islandGfx = this.add.graphics();
       this.particleGfx = this.add.graphics();
-      this.root.add([this.fxGfx, this.swarmBlitter, this.curatedGroup, this.particleGfx]);
+      this.root.add([this.waterGfx, this.swarmBlitter, this.islandGfx, this.particleGfx]);
 
-      for (const anchor of CURATED_ANCHORS) {
-        if (vw < 680 && anchor.rx > 0.2 && anchor.rx < 0.8) continue;
-        const ax = anchor.rx * vw;
-        const ay = anchor.ry * vh;
-        const img = this.add.image(ax, ay, 'pixi-toys', anchor.frame);
-        img.setScale(anchor.scale * (vw < 720 ? 0.72 : 0.88));
-        this.curatedGroup.add(img);
-        this.curatedSprites.push({ img, anchor, ox: 0, oy: 0, vx: 0, vy: 0 });
-      }
+      const rBase = Math.max(30, Math.min(50, Math.min(vw, vh) * 0.11));
+      this.islands = [
+        { x: vw * 0.25, y: vh * 0.42, r: rBase * 1.06, hasLighthouse: true },
+        { x: vw * 0.62, y: vh * 0.32, r: rBase * 0.88 },
+        { x: vw * 0.72, y: vh * 0.68, r: rBase * 0.96 },
+        { x: vw * 0.41, y: vh * 0.72, r: rBase * 0.72 },
+      ];
 
       this.spatial = new SpatialHashGrid({
         width: vw,
         height: vh,
-        cellSize: 28,
-        maxItems: 1100,
+        cellSize: 26,
+        maxItems: 800,
       });
-      const baked = buildCircleObstacleGrid([this.centerGuard], {
+      const baked = buildCircleObstacleGrid(this.islands, {
         width: vw,
         height: vh,
-        cellSize: 32,
-        wallMargin: 12,
-        obstacleMargin: 14,
+        cellSize: 28,
+        wallMargin: 14,
+        obstacleMargin: 12,
       });
       this.flowField = new FlowFieldGrid(baked);
       this.lastBeaconCell = '';
-      this.setBeacon(vw * 0.16, vh * 0.25);
-
-      this.syncMode();
+      this.setBeacon(vw * 0.5, vh * 0.48);
     }
 
-    syncMode(): void {
-      if (!this.curatedGroup || !this.swarmBlitter) return;
-      if (this.mode === 'curated') {
-        this.curatedGroup.visible = true;
-        this.swarmBlitter.visible = false;
-      } else {
-        this.curatedGroup.visible = false;
-        this.swarmBlitter.visible = true;
-        this.ensureSwarmCount(this.swarmTarget);
-      }
-    }
-
-    ensureSwarmCount(target: number): void {
-      const clamped = Math.max(80, Math.min(1000, target));
-      const vw = this.vw;
-      const vh = this.vh;
-      const guardList = [this.centerGuard];
-
-      while (this.world.count < clamped) {
+    setCount(target: number): void {
+      this.targetCount = Math.max(16, Math.min(700, target));
+      while (this.world.count < this.targetCount) {
         const idx = this.world.count;
         const e = this.world.spawn();
-        const angle = (idx / Math.max(1, clamped)) * Math.PI * 2;
-        const dist = this.centerGuard.r + 36 + (idx % 9) * 18;
-        this.tmpPos.x = Math.max(36, Math.min(vw - 36, vw * 0.5 + Math.cos(angle) * dist));
-        this.tmpPos.y = Math.max(64, Math.min(vh - 48, vh * 0.47 + Math.sin(angle) * dist * 0.76));
-        resolveCircleObstacles(this.tmpPos, 18, guardList);
+        this.tmpPos.x = 30 + Math.random() * (this.vw - 60);
+        this.tmpPos.y = 30 + Math.random() * (this.vh - 60);
+        resolveCircleObstacles(this.tmpPos, 20, this.islands);
         this.world.add(e, Pos, { x: this.tmpPos.x, y: this.tmpPos.y, depth: this.tmpPos.y });
         this.world.add(e, Vel, {
-          vx: (Math.random() - 0.5) * 40,
-          vy: (Math.random() - 0.5) * 40,
+          vx: (Math.random() - 0.5) * 50,
+          vy: (Math.random() - 0.5) * 50,
         });
         this.world.add(e, Knock, { kx: 0, ky: 0 });
-        this.world.add(e, Toy, {
-          frame: idx % 6,
-          phase: Math.random() * Math.PI * 2,
-          baseScale: 0.42,
-        });
+        this.world.add(e, Craft, { kind: idx % 5 === 0 ? 2 : idx % 2 });
       }
-      while (this.world.count > clamped) {
+      while (this.world.count > this.targetCount) {
         const last = this.world.entityAt(this.world.count - 1);
         this.world.despawn(last);
       }
-
       this.pos = this.world.store(Pos);
       this.vel = this.world.store(Vel);
       this.knock = this.world.store(Knock);
-      this.toy = this.world.store(Toy);
+      this.craft = this.world.store(Craft);
+      this.syncFleetVisuals();
+    }
 
-      while (this.swarmBobs.length < clamped) {
-        const bob = this.swarmBlitter.create(0, 0, this.swarmBobs.length % 6);
-        bob.alpha = 0.92;
-        this.swarmBobs.push(bob);
-      }
-      for (let i = 0; i < this.swarmBobs.length; i++) {
-        this.swarmBobs[i].visible = i < clamped;
+    syncFleetVisuals(): void {
+      if (!this.root) return;
+      const n = this.world.count;
+      const useRotatedSprites = n <= 64;
+
+      if (useRotatedSprites) {
+        this.swarmBlitter.visible = false;
+        while (this.fleetSprites.length < n) {
+          const idx = this.fleetSprites.length;
+          const img = this.add.image(0, 0, 'harbor-fleet', this.craft.kind[idx] ?? 0);
+          img.setScale(0.76);
+          this.root.add(img);
+          this.fleetSprites.push(img);
+        }
+        for (let i = 0; i < this.fleetSprites.length; i++) {
+          this.fleetSprites[i].visible = i < n;
+        }
+        // Keep islands & particles above water/boats cleanly
+        this.root.bringToTop?.(this.islandGfx);
+        this.root.bringToTop?.(this.particleGfx);
+      } else {
+        for (const sp of this.fleetSprites) sp.visible = false;
+        this.swarmBlitter.visible = true;
+        while (this.swarmBobs.length < n) {
+          const bob = this.swarmBlitter.create(0, 0, this.swarmBobs.length % 3);
+          this.swarmBobs.push(bob);
+        }
+        for (let i = 0; i < this.swarmBobs.length; i++) {
+          this.swarmBobs[i].visible = i < n;
+        }
       }
     }
 
     setBeacon(x: number, y: number): void {
-      this.beacon.x = Math.max(30, Math.min(this.vw - 30, x));
-      this.beacon.y = Math.max(60, Math.min(this.vh - 44, y));
-      resolveCircleObstacles(this.beacon, 24, [this.centerGuard]);
+      this.beacon.x = Math.max(24, Math.min(this.vw - 24, x));
+      this.beacon.y = Math.max(24, Math.min(this.vh - 24, y));
+      resolveCircleObstacles(this.beacon, 22, this.islands);
       if (!this.flowField) return;
       const cx = Math.floor(this.beacon.x / this.flowField.cellSize);
       const cy = Math.floor(this.beacon.y / this.flowField.cellSize);
@@ -359,56 +314,41 @@ function initPixiHeroStage() {
       }
     }
 
-    triggerPop(x: number, y: number): void {
-      this.ripples.push({ x, y, r: 12, maxR: 150, a: 0.85 });
+    triggerHarborPulse(x: number, y: number): void {
+      this.ripples.push({ x, y, r: 10, maxR: 155, a: 0.9 });
       this.particles.burst(x, y, {
-        count: 28,
-        speed: 175,
-        color: 0xe11d68,
-        color2: 0xa855f7,
-        size: 3.6,
-        life: 0.52,
+        count: 26,
+        speed: 165,
+        color: 0x0d9488,
+        color2: 0xf59e0b,
+        size: 3.5,
+        life: 0.5,
         shape: PARTICLE_SPARKLE,
       });
       this.particles.burst(x, y, {
-        count: 12,
-        speed: 92,
+        count: 14,
+        speed: 95,
         color: 0x38bdf8,
-        size: 4.8,
-        life: 0.58,
+        size: 4.5,
+        life: 0.56,
         shape: PARTICLE_BUBBLE,
       });
-
-      // Nudge nearby curated toys with a bouncy impulse
-      for (const item of this.curatedSprites) {
-        const dx = item.img.x - x;
-        const dy = item.img.y - y;
+      const n = this.world.count;
+      for (let s = 0; s < n; s++) {
+        const dx = this.pos.x[s] - x;
+        const dy = this.pos.y[s] - y;
         const d = Math.hypot(dx, dy);
-        if (d < 220 && d > 1) {
-          const push = ((220 - d) / 220) * 260;
-          item.vx += (dx / d) * push;
-          item.vy += (dy / d) * push;
+        if (d < 155 && d > 1) {
+          const push = ((155 - d) / 155) * 320 + 60;
+          this.knock.kx[s] += (dx / d) * push;
+          this.knock.ky[s] += (dy / d) * push;
         }
       }
-
-      if (this.mode === 'swarm') {
-        const n = this.world.count;
-        for (let s = 0; s < n; s++) {
-          const dx = this.pos.x[s] - x;
-          const dy = this.pos.y[s] - y;
-          const d = Math.hypot(dx, dy);
-          if (d < 170 && d > 1) {
-            const p = ((170 - d) / 170) * 380 + 80;
-            this.knock.kx[s] += (dx / d) * p;
-            this.knock.ky[s] += (dy / d) * p;
-          }
-        }
-      }
-
+      this.juice.shake(0.28);
       if (audioOn) {
         const pan = (x / Math.max(1, this.vw) - 0.5) * 1.3;
-        playPcm(splash, pan, 0.25);
-        playPcm(chime, pan * 0.5, 0.22);
+        playPcm(splash, pan, 0.28);
+        playPcm(chime, pan * 0.4, 0.2);
       }
     }
 
@@ -417,137 +357,111 @@ function initPixiHeroStage() {
       this.fpsSmooth = this.fpsSmooth * 0.9 + (1 / dt) * 0.1;
       const t = timeMs * 0.001;
 
-      if (this.mode === 'curated') {
-        for (const item of this.curatedSprites) {
-          const baseX = item.anchor.rx * this.vw;
-          const baseY = item.anchor.ry * this.vh + Math.sin(t * 1.45 + item.anchor.phase) * item.anchor.bobAmp;
+      if (!this.pointerSteered) {
+        const ax = this.vw * 0.5 + Math.cos(t * 0.48) * (this.vw * 0.32);
+        const ay = this.vh * 0.5 + Math.sin(t * 0.68) * (this.vh * 0.28);
+        this.setBeacon(ax, ay);
+      }
 
-          if (this.pointer.active) {
-            const dx = baseX + item.ox - this.pointer.x;
-            const dy = baseY + item.oy - this.pointer.y;
+      const n = this.world.count;
+      if (this.spatial && n > 0) this.spatial.rebuild(n, this.pos.x, this.pos.y);
+      const decay = knockbackDecay(dt);
+      const sepDist = n > 120 ? 15 : 26;
+
+      for (let s = 0; s < n; s++) {
+        let px = this.pos.x[s];
+        let py = this.pos.y[s];
+        let vx = this.vel.vx[s];
+        let vy = this.vel.vy[s];
+
+        let dirX = 0;
+        let dirY = 0;
+        if (this.flowField) {
+          const wp = this.flowField.sample(0, px, py, this.beacon.x, this.beacon.y, undefined, {
+            out: this.flowWp,
+          });
+          if (wp) {
+            const dx = wp[0] - px;
+            const dy = wp[1] - py;
             const d = Math.hypot(dx, dy);
-            if (d < 135 && d > 1) {
-              const force = ((135 - d) / 135) * 420;
-              item.vx += (dx / d) * force * dt;
-              item.vy += (dy / d) * force * dt;
+            if (d > 1e-3) {
+              dirX = dx / d;
+              dirY = dy / d;
             }
           }
+        }
 
-          // Smooth spring return to curated anchor
-          item.vx += (-item.ox * 14 - item.vx * 5.2) * dt;
-          item.vy += (-item.oy * 14 - item.vy * 5.2) * dt;
-          item.ox += item.vx * dt;
-          item.oy += item.vy * dt;
+        // Smooth harbor orbit near buoy
+        const bdx = this.beacon.x - px;
+        const bdy = this.beacon.y - py;
+        const bd = Math.hypot(bdx, bdy);
+        if (bd < 58 && bd > 1) {
+          dirX = dirX * 0.2 - (bdy / bd) * 0.88;
+          dirY = dirY * 0.2 + (bdx / bd) * 0.88;
+        }
 
-          item.img.x = baseX + item.ox;
-          item.img.y = baseY + item.oy;
-          if (item.anchor.frame === 0) {
-            item.img.rotation = Math.sin(t * 1.6 + item.anchor.phase) * 0.08;
+        if (this.spatial) {
+          this.spatial.accumulateSeparation(s, px, py, sepDist, this.pos.x, this.pos.y, this.sepOut, 1);
+          dirX += this.sepOut.x * 2.1;
+          dirY += this.sepOut.y * 2.1;
+        }
+
+        vx += (dirX * 112 - vx) * Math.min(1, dt * 3.8);
+        vy += (dirY * 112 - vy) * Math.min(1, dt * 3.8);
+
+        this.tmpKb.x = this.knock.kx[s];
+        this.tmpKb.y = this.knock.ky[s];
+        stepKnockback(this.tmpKb, decay);
+        this.knock.kx[s] = this.tmpKb.x;
+        this.knock.ky[s] = this.tmpKb.y;
+
+        px += (vx + this.tmpKb.x) * dt;
+        py += (vy + this.tmpKb.y) * dt;
+        this.tmpPos.x = px;
+        this.tmpPos.y = py;
+        resolveCircleObstacles(this.tmpPos, 18, this.islands);
+        px = Math.max(18, Math.min(this.vw - 18, this.tmpPos.x));
+        py = Math.max(18, Math.min(this.vh - 18, this.tmpPos.y));
+
+        this.pos.x[s] = px;
+        this.pos.y[s] = py;
+        this.pos.depth[s] = py;
+        this.vel.vx[s] = vx;
+        this.vel.vy[s] = vy;
+
+        if (n <= 64 && this.fleetSprites[s]) {
+          const sp = this.fleetSprites[s];
+          sp.x = px;
+          sp.y = py;
+          if (this.craft.kind[s] === 2) {
+            sp.rotation = Math.sin(t * 2.5 + s) * 0.08;
           } else {
-            item.img.rotation = Math.sin(t * 0.9 + item.anchor.phase) * 0.22 + t * item.anchor.rotSpeed * 0.25;
+            sp.rotation = Math.atan2(vy, vx);
           }
         }
-      } else {
-        // Autonomous orbital beacon when pointer hasn't steered recently
-        if (!this.pointer.active) {
-          const bx = this.vw * 0.5 + Math.cos(t * 0.55) * (this.vw * 0.36);
-          const by = this.vh * 0.48 + Math.sin(t * 0.72) * (this.vh * 0.32);
-          this.setBeacon(bx, by);
-        }
+      }
 
-        const n = this.world.count;
-        if (this.spatial && n > 0) this.spatial.rebuild(n, this.pos.x, this.pos.y);
-        const decay = knockbackDecay(dt);
-        const guardList = [this.centerGuard];
-
-        for (let s = 0; s < n; s++) {
-          let px = this.pos.x[s];
-          let py = this.pos.y[s];
-          let vx = this.vel.vx[s];
-          let vy = this.vel.vy[s];
-
-          let dirX = 0;
-          let dirY = 0;
-          if (this.flowField) {
-            const wp = this.flowField.sample(0, px, py, this.beacon.x, this.beacon.y, undefined, {
-              out: this.flowWp,
-            });
-            if (wp) {
-              const dx = wp[0] - px;
-              const dy = wp[1] - py;
-              const d = Math.hypot(dx, dy);
-              if (d > 1e-3) {
-                dirX = dx / d;
-                dirY = dy / d;
-              }
-            }
-          }
-
-          const bdx = this.beacon.x - px;
-          const bdy = this.beacon.y - py;
-          const bd = Math.hypot(bdx, bdy);
-          if (bd < 64 && bd > 1) {
-            dirX = dirX * 0.25 - (bdy / bd) * 0.85;
-            dirY = dirY * 0.25 + (bdx / bd) * 0.85;
-          }
-
-          if (this.spatial) {
-            this.spatial.accumulateSeparation(s, px, py, 20, this.pos.x, this.pos.y, this.sepOut, 1);
-            dirX += this.sepOut.x * 2.2;
-            dirY += this.sepOut.y * 2.2;
-          }
-
-          vx += (dirX * 135 - vx) * Math.min(1, dt * 4.2);
-          vy += (dirY * 135 - vy) * Math.min(1, dt * 4.2);
-
-          this.tmpKb.x = this.knock.kx[s];
-          this.tmpKb.y = this.knock.ky[s];
-          stepKnockback(this.tmpKb, decay);
-          this.knock.kx[s] = this.tmpKb.x;
-          this.knock.ky[s] = this.tmpKb.y;
-
-          px += (vx + this.tmpKb.x) * dt;
-          py += (vy + this.tmpKb.y) * dt;
-          this.tmpPos.x = px;
-          this.tmpPos.y = py;
-          resolveCircleObstacles(this.tmpPos, 20, guardList);
-          px = Math.max(24, Math.min(this.vw - 24, this.tmpPos.x));
-          py = Math.max(54, Math.min(this.vh - 36, this.tmpPos.y));
-
-          this.pos.x[s] = px;
-          this.pos.y[s] = py;
-          this.pos.depth[s] = py;
-          this.vel.vx[s] = vx;
-          this.vel.vy[s] = vy;
-        }
-
+      if (n > 64) {
         for (let i = 0; i < n; i++) this.sortBuf[i] = i;
         sortSlotsByDepth(this.sortBuf, n, this.pos.depth);
-        const tex = this.textures.get('pixi-toys');
+        const tex = this.textures.get('harbor-fleet');
         for (let i = 0; i < n; i++) {
           const s = this.sortBuf[i];
           const bob = this.swarmBobs[i];
           if (!bob) continue;
-          bob.frame = tex.get(this.toy.frame[s] % 6);
-          bob.x = Math.round(this.pos.x[s] - 48);
-          bob.y = Math.round(this.pos.y[s] - 48);
+          bob.frame = tex.get(this.craft.kind[s] % 3);
+          bob.x = Math.round(this.pos.x[s] - 32);
+          bob.y = Math.round(this.pos.y[s] - 32);
         }
       }
 
-      // Draw ripples & particles
-      this.fxGfx.clear();
-      for (let i = this.ripples.length - 1; i >= 0; i--) {
-        const rp = this.ripples[i];
-        rp.r += dt * 340;
-        rp.a = Math.max(0, (1 - rp.r / rp.maxR) * 0.65);
-        if (rp.a <= 0.01) {
-          this.ripples.splice(i, 1);
-          continue;
-        }
-        this.fxGfx.lineStyle(2.2, 0xe11d68, rp.a);
-        this.fxGfx.strokeCircle(rp.x, rp.y, rp.r);
-      }
+      this.juice.tick(deltaMs, timeMs);
+      const cam = this.cameras.main;
+      const ox = cam.width / 2;
+      const oy = cam.height / 2;
+      cam.setScroll(ox / this.dpr - ox + this.juice.ox, oy / this.dpr - oy + this.juice.oy);
 
+      this.drawArchipelago(t, dt);
       this.particles.step(dt);
       this.particleGfx.clear();
       drawParticlePool(this.particleGfx, this.particles, timeMs);
@@ -555,47 +469,127 @@ function initPixiHeroStage() {
       this.hudAccum += dt;
       if (this.hudAccum >= 0.2) {
         this.hudAccum = 0;
-        const r = this.game.renderer as unknown as {
-          type?: number;
-          isWebGL2?: boolean;
-          stats?: () => { drawCalls: number };
-        };
+        const r = this.game.renderer as unknown as { stats?: () => { drawCalls: number } };
         const st = r?.stats?.();
         if (hudFps) hudFps.textContent = `${Math.round(this.fpsSmooth)} FPS`;
-        if (hudMode) {
-          hudMode.textContent =
-            this.mode === 'curated'
-              ? `${this.curatedSprites.length} studio objects`
-              : `${this.world.count} ECS sprites`;
-        }
+        if (hudMode) hudMode.textContent = `${n} coastal vessels`;
         if (hudDraws && st) hudDraws.textContent = `${st.drawCalls} draws`;
+      }
+    }
+
+    drawArchipelago(t: number, dt: number): void {
+      const w = this.waterGfx;
+      w.clear();
+      w.fillStyle(darkTheme ? 0x0d1b26 : 0xe6f4f8, 1);
+      w.fillRect(0, 0, this.vw, this.vh);
+
+      // Subtle nautical chart grid
+      w.lineStyle(1, darkTheme ? 0x1e3548 : 0xcbe4ee, 0.55);
+      for (let x = 44; x < this.vw; x += 44) w.lineBetween(x, 0, x, this.vh);
+      for (let y = 44; y < this.vh; y += 44) w.lineBetween(0, y, this.vw, y);
+
+      // Optional live BFS FlowField streamlines
+      if (this.showFlow && this.flowField) {
+        w.lineStyle(1.25, darkTheme ? 0x2dd4bf : 0x0284c7, darkTheme ? 0.28 : 0.24);
+        const step = 42;
+        for (let gy = 36; gy < this.vh - 24; gy += step) {
+          for (let gx = 36; gx < this.vw - 24; gx += step) {
+            let blocked = false;
+            for (const isl of this.islands) {
+              const dx = gx - isl.x;
+              const dy = gy - isl.y;
+              if (dx * dx + dy * dy < (isl.r + 14) * (isl.r + 14)) {
+                blocked = true;
+                break;
+              }
+            }
+            if (blocked) continue;
+            const wp = this.flowField.sample(0, gx, gy, this.beacon.x, this.beacon.y, undefined, {
+              out: this.flowWp,
+            });
+            if (!wp) continue;
+            const dx = wp[0] - gx;
+            const dy = wp[1] - gy;
+            const d = Math.hypot(dx, dy);
+            if (d < 1) continue;
+            const ux = dx / d;
+            const uy = dy / d;
+            w.lineBetween(gx - ux * 4, gy - uy * 4, gx + ux * 9, gy + uy * 9);
+          }
+        }
+      }
+
+      // Golden target buoy
+      w.lineStyle(1.8, 0xd97706, 0.65);
+      w.strokeCircle(this.beacon.x, this.beacon.y, 15 + Math.sin(t * 4) * 2.5);
+      w.fillStyle(0xf59e0b, 0.95);
+      w.fillCircle(this.beacon.x, this.beacon.y, 4.5);
+
+      for (let i = this.ripples.length - 1; i >= 0; i--) {
+        const rp = this.ripples[i];
+        rp.r += dt * 310;
+        rp.a = Math.max(0, 1 - rp.r / rp.maxR);
+        if (rp.a <= 0.01) {
+          this.ripples.splice(i, 1);
+          continue;
+        }
+        w.lineStyle(2, 0x0d9488, rp.a * 0.7);
+        w.strokeCircle(rp.x, rp.y, rp.r);
+      }
+
+      // Layered sunlit coastal islands
+      const isl = this.islandGfx;
+      isl.clear();
+      for (const ob of this.islands) {
+        // Shallow turquoise lagoon shelf + animated surf foam
+        isl.fillStyle(darkTheme ? 0x133346 : 0xbce8f2, 0.75);
+        isl.fillCircle(ob.x, ob.y + 2, ob.r + 11);
+        isl.lineStyle(1.5, 0xffffff, darkTheme ? 0.22 : 0.75);
+        isl.strokeCircle(ob.x, ob.y, ob.r + 5 + Math.sin(t * 2.1 + ob.x) * 1.5);
+
+        // Warm sand beach ring
+        isl.fillStyle(darkTheme ? 0xb48a4e : 0xfde68a, 1);
+        isl.fillCircle(ob.x, ob.y, ob.r);
+
+        // Lush coastal pine canopy
+        isl.fillStyle(darkTheme ? 0x0f5c54 : 0x0f766e, 1);
+        isl.fillCircle(ob.x - 2, ob.y - 3, ob.r * 0.76);
+        isl.fillStyle(darkTheme ? 0x14877b : 0x14b8a6, 0.92);
+        isl.fillCircle(ob.x - 5, ob.y - 6, ob.r * 0.48);
+
+        if (ob.hasLighthouse) {
+          isl.fillStyle(0xffffff, 1);
+          isl.fillRect(ob.x + 2, ob.y - 16, 7, 16);
+          isl.fillStyle(0xd97706, 1);
+          isl.fillCircle(ob.x + 5.5, ob.y - 18, 4.5);
+        }
       }
     }
   }
 
-  const scene = new PixiStudioScene();
+  const scene = new ArchipelagoScene();
   const game = new Game({
     type: AUTO,
     parent: hostEl,
-    width: Math.max(320, hostEl.clientWidth || 980),
-    height: Math.max(460, hostEl.clientHeight || 620),
-    transparent: true,
+    width: Math.max(320, hostEl.clientWidth || 960),
+    height: Math.max(320, hostEl.clientHeight || 410),
+    backgroundColor: '#e6f4f8',
     antialias: true,
     scene,
   });
 
-  modeButtons.forEach((btn) => {
+  countBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      const val = btn.dataset.pixiCount ?? 'curated';
-      modeButtons.forEach((b) => b.classList.toggle('is-active', b === btn));
-      if (val === 'curated') {
-        scene.mode = 'curated';
-      } else {
-        scene.mode = 'swarm';
-        scene.swarmTarget = Number(val) || 400;
-      }
-      scene.syncMode();
+      const c = Number(btn.dataset.hbCount || 36);
+      countBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+      scene.setCount(c);
     });
+  });
+
+  flowBtn?.addEventListener('click', () => {
+    scene.showFlow = !scene.showFlow;
+    flowBtn.classList.toggle('is-active', scene.showFlow);
+    flowBtn.textContent = scene.showFlow ? 'FlowField: ON' : 'FlowField: OFF';
   });
 
   audioBtn?.addEventListener('click', () => {
@@ -609,8 +603,7 @@ function initPixiHeroStage() {
     game,
     scene,
     setDark(dark: boolean) {
-      isDark = dark;
-      void isDark;
+      darkTheme = dark;
     },
   };
 }
