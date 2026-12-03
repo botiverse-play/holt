@@ -10,13 +10,13 @@ Requirements: Node.js `>= 22` and `pnpm@10.34.9`.
 git clone https://github.com/botiverse-play/holt.git
 cd holt
 pnpm install
-pnpm run docs:dev
+pnpm run dev
 ```
 
 Before opening a pull request, verify a clean production build:
 
 ```bash
-pnpm run docs:build
+pnpm run build
 ```
 
 Sign off your commits with `git commit -s` (`Signed-off-by: Your Name <you@example.com>`). See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md).

@@ -4,16 +4,16 @@ Public documentation, live WebGL2 showcase, and AI Agent Skills hub for the `@ho
 
 ## Architecture
 
-- Built with **VitePress** (`docs/.vitepress/config.mts`, `base: '/'` for `holt.js.org`).
+- Built with **Astro + Starlight** (`astro.config.mjs`): bespoke interactive flagship homepage (`src/pages/index.astro`, `src/scripts/home-labs.ts`, `src/styles/home.css`) + Starlight documentation pages (`src/content/docs/`).
 - Zero private-repository coupling: `scripts/build-demos.mjs` copies pure-ESM browser modules and `skills/stage2d/` directly from the public npm package `@holtjs/stage2d` in `node_modules/`.
-- Live homepage hero (`docs/.vitepress/theme/Stage2dHeroDemo.vue`) runs real WebGL2 `@holtjs/stage2d` ECS + FlowField + SpatialHash + Particles inside `onMounted()` (100% SSR-safe) and disposes cleanly in `onBeforeUnmount()`.
-- `docs/public/CNAME` contains `holt.js.org` for GitHub Pages + `js.org` DNS routing.
+- Interactive homepage labs run real `@holtjs/stage2d` WebGL2 (`SoaWorld` ECS, `SpatialHashGrid`, `FlowFieldGrid`, `ParticlePool`, `PanelObject` GPU SDF, `buildSceneDigest()` + `SurfaceTree`, and `@holtjs/stage2d/audio` procedural foley synthesis).
+- Base path & custom domain: `astro.config.mjs` defines `BASE` (`'/holt'` for GitHub Pages preview; `'/'` with `public/CNAME = holt.js.org` once custom domain routing is enabled).
 
 ## Verification Gate
 
 ```bash
 pnpm install
-pnpm run docs:build
+pnpm run build
 ```
 
-For visual or interactive changes, preview `docs/.vitepress/dist/` in headless Chromium at 2× DPR (WebGL2) and verify zero console/page errors.
+For visual or interactive changes, serve `dist/` in headless Chromium at 2× DPR (WebGL2) and verify zero console/page/HTTP errors across homepage interactive labs, Starlight docs, and standalone demos.

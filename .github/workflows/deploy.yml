@@ -25,26 +25,26 @@ jobs:
           node-version: 24
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Build VitePress site & Stage2D demos
-        run: pnpm run docs:build
-      - name: Verify llms.txt & Showcase in dist
+      - name: Build Astro + Starlight site & Stage2D demos
+        run: pnpm run build
+      - name: Verify Astro output, llms.txt & Showcase in dist
         run: |
-          test -f docs/.vitepress/dist/index.html
-          test -f docs/.vitepress/dist/llms.txt
-          test -f docs/.vitepress/dist/stage2d/SKILL.md
-          test -f docs/.vitepress/dist/stage2d/showcase/index.html
+          test -f dist/index.html
+          test -f dist/llms.txt
+          test -f dist/stage2d/SKILL.md
+          test -f dist/stage2d/showcase/index.html
       - name: Publish orphan gh-pages branch
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           set -eu
           tmp=$(mktemp -d)
-          cp -R docs/.vitepress/dist/. "$tmp/"
+          cp -R dist/. "$tmp/"
           cd "$tmp"
           git init -b gh-pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "docs: deploy holt.js.org from ${GITHUB_SHA}"
+          git commit -m "docs: deploy Holt.js Astro site from ${GITHUB_SHA}"
           git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push --force origin gh-pages
         env:

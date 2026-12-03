@@ -1,10 +1,13 @@
-# Canvas UI, Layout & SurfaceTree
+---
+title: Canvas UI, Layout & SurfaceTree
+description: Analytic GPU SDF rounded panels with pixelStep, pure Flex/Wrap layout, EngineClock damped springs, multi-touch VirtualJoystick, and Godot-inspired SurfaceTree barriers.
+---
 
 Stage2D treats canvas-native UI as a first-class engineering problem: zero texture-baked rounded boxes, pure math layout, deterministic springs, multi-touch joysticks, and Godot-inspired unified input barriers.
 
 ## Analytic GPU SDF Panels (`PanelObject`)
 
-`scene.add.panel(...)` renders crisp rounded rectangles directly in a batched WebGL2 SDF shader (with isomorphic Canvas2D fallback), supporting per-corner radii `[tl, tr, br, bl]`, inner borders, and optional `pixelStep` for crisp pixel-art stair-stepped corners:
+`scene.add.panel(...)` renders crisp rounded rectangles directly in a batched WebGL2 SDF shader (with isomorphic Canvas2D fallback), supporting per-corner radii `[tl, tr, br, bl]`, inner borders, and optional `pixelStep` for razor-sharp pixel-art stair-stepped corners:
 
 ```ts
 const smooth = scene.add.panel(20, 20, 180, 76, {
@@ -25,8 +28,6 @@ const pixelArt = scene.add.panel(212, 20, 180, 76, {
 
 ## Pure Flex & Wrap Layout (`@holtjs/stage2d/flex`)
 
-Zero-DOM layout solvers with `grow`, `shrink`, `min`/`max` clamping, `gap`, `padding`, and pixel snapping:
-
 ```ts
 import { computeFlexLayout, computeWrapLayout } from '@holtjs/stage2d/flex';
 
@@ -46,10 +47,8 @@ const chips = computeWrapLayout(
 
 ## Damped Springs & Tweens (`@holtjs/stage2d/tween`)
 
-All animations step off `EngineClock.lastDeltaMs` (never `Date.now()` or `setInterval`), support smooth mid-flight `setTarget()`, and automatically cancel via `owner.onDispose()`:
-
 ```ts
-const spring = scene.tweens.spring({
+scene.tweens.spring({
   from: card.y + 18,
   to: card.y,
   stiffness: 280,
@@ -60,8 +59,6 @@ const spring = scene.tweens.spring({
 ```
 
 ## Multi-Touch `VirtualJoystick` (`@holtjs/stage2d/joystick`)
-
-Strict `pointer.id` finger isolation with `fixed` and `floating` (+ `follow`) modes and 4/8-way D-pad quantization (`quantizeJoystickDpad`):
 
 ```ts
 import { VirtualJoystick, quantizeJoystickDpad } from '@holtjs/stage2d/joystick';
@@ -79,8 +76,6 @@ const joystick = new VirtualJoystick(scene, {
 
 ## Unified Visual Stacking = Input Barrier (`@holtjs/stage2d/surfaces`)
 
-Inspired by Godot's unified scene/input tree, `createSurfaceTree()` eliminates ad-hoc modal booleans and scattered CSS `z-index` values:
-
 ```ts
 import { createSurfaceTree, computeSurfaceDomZ } from '@holtjs/stage2d/surfaces';
 
@@ -96,21 +91,7 @@ const disposeModal = surfaces.register({
   },
 });
 
-// Gate world interaction with one authoritative check
 if (!surfaces.isWorldBlocked()) {
   handleWorldClick(x, y);
 }
-
-// Route Escape through top-most active surface
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    const res = surfaces.dispatchCancel({
-      inEditable: false,
-      hasModifier: false,
-      repeat: e.repeat,
-      event: e,
-    });
-    if (res.handled) e.preventDefault();
-  }
-});
 ```

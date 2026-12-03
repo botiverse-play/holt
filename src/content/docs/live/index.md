@@ -1,30 +1,22 @@
-# `@holtjs/live` — Holt Live SDK
+---
+title: "@holtjs/live — Holt Live SDK"
+description: Zero-dependency TypeScript SDK for browser voice rooms, AudioWorklet dictation, server voice permits, anti-howling co-location, and WebGL2 camera effects.
+---
 
 `@holtjs/live` (`v0.1.3`) is a **zero-runtime-dependency** real-time voice, dictation, anti-howling, and WebGL2 camera effects TypeScript SDK extracted from production multiplayer voice spaces.
 
 ## Installation
 
-::: code-group
-
-```bash [pnpm]
+```bash
 pnpm add @holtjs/live
 ```
-
-```bash [npm]
-npm install @holtjs/live
-```
-
-```bash [bun]
-bun add @holtjs/live
-```
-
-:::
 
 *(Optional peer dependency: `livekit-client` when using LiveKit voice transport.)*
 
 ## Subpath Architecture (25 Modular Subpaths)
 
 ### Browser Voice & Media
+
 | Subpath | Responsibility |
 |---|---|
 | `@holtjs/live/client` | Browser voice room client lifecycle and transport management |
@@ -36,6 +28,7 @@ bun add @holtjs/live
 | `@holtjs/live/range` | Proximity voice attenuation & spatial range helpers |
 
 ### Web & Desktop Voice Dictation
+
 | Subpath | Responsibility |
 |---|---|
 | `@holtjs/live/dictation` | Streaming voice dictation session & transcription orchestration |
@@ -43,6 +36,7 @@ bun add @holtjs/live
 | `@holtjs/live/terms` | Custom vocabulary & domain terminology biasing |
 
 ### Server Auth, Permits & Providers
+
 | Subpath | Responsibility |
 |---|---|
 | `@holtjs/live/server` | Server-side voice permits, token issuance, and service auth |
@@ -50,9 +44,3 @@ bun add @holtjs/live
 | `@holtjs/live/upstream` | Upstream transport & connection pooling |
 | `@holtjs/live/realtime/audio`, `/realtime/bridge`, `/realtime/gemini`, `/realtime/provider` | Realtime bidirectional audio bridge & model adapters |
 | `@holtjs/live/origins/{openai,deepgram,azure,xai,qwen,soniox,byteplus}` | Pluggable speech-to-text & realtime provider origin adapters |
-
-## Package Metadata
-
-- **npm**: [npmjs.com/package/@holtjs/live](https://www.npmjs.com/package/@holtjs/live)
-- **License**: Apache-2.0
-- **Runtime Dependencies**: `0`

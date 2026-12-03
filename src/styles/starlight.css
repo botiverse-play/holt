@@ -1,0 +1,61 @@
+/* Holt.js custom Starlight theme — obsidian maritime slate + warm sunlit amber */
+:root {
+  --sl-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --sl-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --sl-color-accent-low: #3a2b09;
+  --sl-color-accent: #ffd866;
+  --sl-color-accent-high: #fff0bf;
+
+  --sl-color-white: #f7f4ec;
+  --sl-color-gray-1: #e4ebf3;
+  --sl-color-gray-2: #bac7d6;
+  --sl-color-gray-3: #8396ac;
+  --sl-color-gray-4: #4d5f75;
+  --sl-color-gray-5: #1f2b3a;
+  --sl-color-gray-6: #121a24;
+  --sl-color-black: #0a1017;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #fff2cc;
+  --sl-color-accent: #b87300;
+  --sl-color-accent-high: #633c00;
+
+  --sl-color-white: #101720;
+  --sl-color-gray-1: #1f2b38;
+  --sl-color-gray-2: #344456;
+  --sl-color-gray-3: #5b6d80;
+  --sl-color-gray-4: #8c9db0;
+  --sl-color-gray-5: #dbe3ec;
+  --sl-color-gray-6: #f2f5f9;
+  --sl-color-gray-7: #f9fafc;
+  --sl-color-black: #ffffff;
+}
+
+.site-title {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.sl-markdown-content table {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.sl-markdown-content code:not(pre code) {
+  border-radius: 5px;
+}
+
+/* Harmonize Starlight tip callouts with Holt maritime cyan/amber instead of default violet */
+.starlight-aside--tip {
+  --sl-color-asides-text-accent: #67d4ff;
+  --sl-color-asides-border: rgba(103, 212, 255, 0.55);
+  background-color: rgba(103, 212, 255, 0.08);
+}
+
+:root[data-theme='light'] .starlight-aside--tip {
+  --sl-color-asides-text-accent: #0b5d80;
+  --sl-color-asides-border: #1e88b8;
+  background-color: #eef8fc;
+}

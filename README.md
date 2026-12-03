@@ -7,7 +7,7 @@
 Official public documentation hub, live WebGL2 showcase, and AI Agent Skills repository for the **Holt.js (`@holtjs/*`)** ecosystem.
 
 - **Website**: https://holt.js.org (GitHub Pages: https://botiverse-play.github.io/holt/)
-- **Machine-Readable Index**: [docs/public/llms.txt](docs/public/llms.txt)
+- **Machine-Readable Index**: [public/llms.txt](public/llms.txt)
 - **AI Agent Skill (`npx skills add botiverse-play/holt`)**: [skills/stage2d/SKILL.md](skills/stage2d/SKILL.md)
 
 ## Published Packages
@@ -21,9 +21,9 @@ Official public documentation hub, live WebGL2 showcase, and AI Agent Skills rep
 
 ```bash
 pnpm install
-pnpm run docs:dev      # Syncs ESM demos from @holtjs/stage2d and starts VitePress dev server
-pnpm run docs:build    # Builds production site into docs/.vitepress/dist/
-pnpm run docs:preview  # Previews production build locally
+pnpm run dev      # Syncs ESM demos from @holtjs/stage2d and starts Astro + Starlight dev server
+pnpm run build    # Builds production site into dist/
+pnpm run preview  # Previews production build locally
 ```
 
 ## Contributing & Feedback
