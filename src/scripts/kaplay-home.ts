@@ -42,12 +42,37 @@ const SwarmVel = defineComponent('KpHeroSwarmVel', { vx: 'f32', vy: 'f32' });
 
 export function initKaplayHome(): void {
   initCopyButtons();
+  initMobileDrawer();
   const heroStage = initGreenHeroPlayground();
   const playground = initStickyCodePlayground();
   (window as unknown as Record<string, unknown>).__holtKaplayHome = {
     heroStage,
     playground,
   };
+}
+
+function initMobileDrawer(): void {
+  const btn = document.getElementById('kp-mobile-menu-btn');
+  const sidebar = document.getElementById('kp-sidebar');
+  const backdrop = document.getElementById('kp-drawer-backdrop');
+  if (!btn || !sidebar || !backdrop) return;
+
+  const setOpen = (open: boolean) => {
+    sidebar.classList.toggle('is-open', open);
+    backdrop.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+
+  btn.addEventListener('click', () => {
+    setOpen(!sidebar.classList.contains('is-open'));
+  });
+  backdrop.addEventListener('click', () => setOpen(false));
+  sidebar.querySelectorAll('a').forEach((link) => {
+    link.addEventListener('click', () => setOpen(false));
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setOpen(false);
+  });
 }
 
 /**
@@ -586,10 +611,11 @@ function initGreenHeroPlayground() {
       const vw = this.vw;
       const vh = this.vh;
       const isWide = vw >= 860;
+      const isPhone = vw < 640;
       const cx = isWide ? Math.round(vw * 0.71) : Math.round(vw * 0.5);
-      const cy = isWide ? Math.round(vh * 0.46) : Math.round(vh * 0.72);
-      this.pointerX = cx + 90;
-      this.pointerY = cy - 70;
+      const cy = isWide ? Math.round(vh * 0.46) : Math.round(vh - 208);
+      this.pointerX = cx + 70;
+      this.pointerY = cy - 50;
 
       this.root = this.add.container(0, 0);
       this.bgGfx = this.add.graphics();
@@ -600,7 +626,7 @@ function initGreenHeroPlayground() {
       this.mascotGroup = this.add.container(cx, cy);
       const mascotBaseScale = isWide
         ? Math.min(0.86, Math.max(0.68, vw / 1320))
-        : Math.min(0.66, Math.max(0.48, vw / 760));
+        : Math.min(0.56, Math.max(0.42, vw / 700));
       this.mascotScale = mascotBaseScale;
       this.mascotImg = this.add.image(0, 0, 'kp-hero-mascot');
       this.mascotImg.trackId = 'holt.hero.mascot';
@@ -622,23 +648,23 @@ function initGreenHeroPlayground() {
         this.particleGfx,
       ]);
 
-      // Spawn 32 crisp double-outlined physics sticker toys across the full-bleed green canvas!
-      for (let i = 0; i < TOY_COUNT; i++) {
-        const ang = (i / TOY_COUNT) * Math.PI * 2 + (i % 3) * 0.19;
-        const rx = isWide ? (i % 2 === 0 ? vw * 0.22 : vw * 0.27) : vw * 0.36;
-        const ry = isWide ? (i % 2 === 0 ? vh * 0.31 : vh * 0.39) : vh * 0.22;
+      // Spawn crisp double-outlined physics sticker toys (16 on phone so layout stays airy, 32 on desktop)
+      const activeToyCount = isPhone ? 16 : TOY_COUNT;
+      for (let i = 0; i < activeToyCount; i++) {
+        const ang = (i / activeToyCount) * Math.PI * 2 + (i % 3) * 0.19;
+        const rx = isWide ? (i % 2 === 0 ? vw * 0.22 : vw * 0.27) : vw * 0.38;
+        const ry = isWide ? (i % 2 === 0 ? vh * 0.31 : vh * 0.39) : 115;
         let tx = cx + Math.cos(ang) * rx;
         let ty = cy + Math.sin(ang) * ry;
         if (isWide && i < 8) {
-          // Sprinkle playful stickers along the bottom-left & top-center lanes of the full-bleed canvas too!
           tx = 70 + i * 58;
           ty = i % 2 === 0 ? vh - 108 : 66;
         }
-        tx = Math.max(52, Math.min(vw - 52, tx));
-        ty = Math.max(66, Math.min(vh - 82, ty));
+        tx = Math.max(42, Math.min(vw - 42, tx));
+        ty = isWide ? Math.max(66, Math.min(vh - 82, ty)) : Math.max(vh - 345, Math.min(vh - 102, ty));
         const frame = i % 8;
         const spr = this.add.image(tx, ty, 'kp-hero-toys', frame);
-        const baseScale = 0.56 + (i % 3) * 0.07;
+        const baseScale = (isPhone ? 0.46 : 0.56) + (i % 3) * 0.06;
         spr.setScale(baseScale);
         spr.trackId = `holt.hero.toy-${i}`;
         this.toyLayer.add(spr);
@@ -828,13 +854,15 @@ function initGreenHeroPlayground() {
       }
 
       if (mode !== 'swarm') {
-        // Check if grabbing a sticker toy to slingshot-fling!
+        // Check if grabbing a sticker toy to pull & slingshot-bounce!
         for (let i = this.toys.length - 1; i >= 0; i--) {
           const toy = this.toys[i];
-          if (Math.hypot(x - toy.x, y - toy.y) <= toy.radius + 14) {
+          if (Math.hypot(x - toy.x, y - toy.y) <= toy.radius + 16) {
             this.draggedToy = toy;
-            this.dragStartX = x;
-            this.dragStartY = y;
+            this.dragStartX = toy.x;
+            this.dragStartY = toy.y;
+            toy.vx = 0;
+            toy.vy = 0;
             toy.squash = 0.3;
             if (sfxEnabled) playPcm(coin, (x / this.vw - 0.5) * 1.1, 0.2);
             return;
@@ -888,32 +916,41 @@ function initGreenHeroPlayground() {
       }
     }
 
-    onPointerUp(x: number, y: number): void {
+    onPointerUp(x: number, _y: number): void {
       if (!this.draggedToy) return;
       const toy = this.draggedToy;
       this.draggedToy = null;
       interactions++;
-      const dx = x - this.dragStartX;
-      const dy = y - this.dragStartY;
-      // Either direct drag velocity or slingshot fling
-      toy.vx = Math.max(-680, Math.min(680, dx * 4.5 || (Math.random() - 0.5) * 380));
-      toy.vy = Math.max(-680, Math.min(680, dy * 4.5 || -320));
-      toy.vr = (Math.random() - 0.5) * 7;
-      toy.squash = 0.36;
+      // True elastic slingshot: shoot OPPOSITE to the pull vector back through the anchor!
+      const launchDx = this.dragStartX - toy.x;
+      const launchDy = this.dragStartY - toy.y;
+      const pullLen = Math.hypot(launchDx, launchDy);
+      if (pullLen < 8) {
+        const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.1;
+        toy.vx = Math.cos(ang) * 560;
+        toy.vy = Math.sin(ang) * 560;
+      } else {
+        toy.vx = Math.max(-1150, Math.min(1150, launchDx * 7.4));
+        toy.vy = Math.max(-1150, Math.min(1150, launchDy * 7.4));
+      }
+      toy.vr = (launchDx >= 0 ? 1 : -1) * (5 + Math.min(8, pullLen * 0.05));
+      toy.squash = 0.42;
+      this.ripples.push({ x: this.dragStartX, y: this.dragStartY, r: 12, alpha: 0.9 });
       this.particles.burst(toy.x, toy.y, {
-        count: 18,
-        speed: 165,
+        count: 22,
+        speed: 210,
         color: 0xfde047,
-        color2: 0xfb7185,
-        size: 4.2,
-        life: 0.46,
+        color2: 0xffffff,
+        size: 4.5,
+        life: 0.5,
         shape: PARTICLE_SPARKLE,
       });
+      this.juice.shake(Math.min(0.32, 0.1 + pullLen * 0.0015));
       if (comboEl) {
-        comboEl.textContent = `Slingshot x${interactions}! · Watch stickers bounce!`;
+        comboEl.textContent = `SLINGSHOT x${interactions}! · Watch it ricochet!`;
       }
       if (sfxEnabled) {
-        playPcm(chime, (x / this.vw - 0.5) * 1.1, 0.24);
+        playPcm(chime, (x / this.vw - 0.5) * 1.1, 0.26);
       }
     }
 
@@ -930,7 +967,7 @@ function initGreenHeroPlayground() {
       const lookDy = this.pointerY - mCy;
       const lookAng = Math.atan2(lookDy, lookDx);
       const pupilDist = Math.min(4.2, Math.hypot(lookDx, lookDy) * 0.025);
-      const baseCy = vw >= 860 ? Math.round(vh * 0.46) : Math.round(vh * 0.72);
+      const baseCy = vw >= 860 ? Math.round(vh * 0.46) : Math.round(vh - 208);
       this.mascotGroup.y = baseCy + Math.sin(t * 2.4) * 4;
       this.mascotGroup.rotation = Math.sin(t * 1.6) * 0.022 + Math.max(-0.04, Math.min(0.04, lookDx * 0.0001));
 
@@ -947,10 +984,10 @@ function initGreenHeroPlayground() {
       }
 
       // 2. Step Interactive Sticker Toys OR 180-Otter Swarm
-      const topWall = 62;
-      const botWall = vh - 68;
-      const leftWall = 36;
-      const rightWall = vw - 36;
+      const topWall = 58;
+      const botWall = vw < 640 ? vh - 96 : vh - 68;
+      const leftWall = 32;
+      const rightWall = vw - 32;
       const mascotKeepout = 128 * this.mascotScale;
 
       if (mode !== 'swarm') {
@@ -958,61 +995,86 @@ function initGreenHeroPlayground() {
         for (let i = 0; i < this.toys.length; i++) {
           const a = this.toys[i];
           if (a === this.draggedToy) {
-            a.x += (this.pointerX - a.x) * Math.min(1, dt * 18);
-            a.y += (this.pointerY - a.y) * Math.min(1, dt * 18);
+            const pdx = this.pointerX - this.dragStartX;
+            const pdy = this.pointerY - this.dragStartY;
+            const pd = Math.hypot(pdx, pdy);
+            const maxPull = 185;
+            const targetX = pd > maxPull ? this.dragStartX + (pdx / pd) * maxPull : this.pointerX;
+            const targetY = pd > maxPull ? this.dragStartY + (pdy / pd) * maxPull : this.pointerY;
+            a.x += (targetX - a.x) * Math.min(1, dt * 24);
+            a.y += (targetY - a.y) * Math.min(1, dt * 24);
             a.sprite.x = a.x;
             a.sprite.y = a.y;
-            a.sprite.setScale(a.baseScale * 1.18);
+            const stretch = Math.min(0.28, pd / 650);
+            a.sprite.rotation = Math.atan2(this.dragStartY - a.y, this.dragStartX - a.x);
+            a.sprite.setScale(a.baseScale * (1.15 + stretch), a.baseScale * (1.05 - stretch * 0.5));
             continue;
           }
 
           if (isGravity) {
             a.vy += 680 * dt;
-            a.vx *= Math.pow(0.992, dt * 60);
+            a.vx *= Math.pow(0.995, dt * 60);
           } else {
-            // Gentle playful swirl + smooth damping
             const ox = a.x - mCx;
             const oy = a.y - mCy;
             const od = Math.hypot(ox, oy) || 1;
-            a.vx += (-oy / od) * 14 * dt + Math.cos(t * 1.4 + a.phase) * 12 * dt;
-            a.vy += (ox / od) * 14 * dt + Math.sin(t * 1.7 + a.phase) * 12 * dt;
-            // Soft nudge so idle floating stickers frame the hero headline rather than obscuring words
-            if (vw >= 860 && a.x < 520 && a.y > 84 && a.y < 525) {
-              a.vx += 135 * dt;
-            }
             const spd = Math.hypot(a.vx, a.vy);
-            if (spd > 68) {
-              a.vx *= Math.pow(0.965, dt * 60);
-              a.vy *= Math.pow(0.965, dt * 60);
+            if (spd < 95) {
+              a.vx += (-oy / od) * 14 * dt + Math.cos(t * 1.4 + a.phase) * 12 * dt;
+              a.vy += (ox / od) * 14 * dt + Math.sin(t * 1.7 + a.phase) * 12 * dt;
+              if (vw >= 860 && a.x < 520 && a.y > 84 && a.y < 525) {
+                a.vx += 135 * dt;
+              } else if (vw < 860 && a.y < vh - 350) {
+                a.vy += 155 * dt;
+              }
+            } else {
+              a.vx *= Math.pow(0.9965, dt * 60);
+              a.vy *= Math.pow(0.9965, dt * 60);
             }
           }
 
           a.x += a.vx * dt;
           a.y += a.vy * dt;
 
-          // Wall bounces
+          let hitWall = false;
           if (a.x < leftWall) {
             a.x = leftWall;
-            a.vx = Math.abs(a.vx) * 0.86;
-            a.squash = 0.22;
+            a.vx = Math.abs(a.vx) * 0.92;
+            hitWall = true;
           } else if (a.x > rightWall) {
             a.x = rightWall;
-            a.vx = -Math.abs(a.vx) * 0.86;
-            a.squash = 0.22;
+            a.vx = -Math.abs(a.vx) * 0.92;
+            hitWall = true;
           }
           if (a.y < topWall) {
             a.y = topWall;
-            a.vy = Math.abs(a.vy) * 0.86;
-            a.squash = 0.22;
+            a.vy = Math.abs(a.vy) * 0.92;
+            hitWall = true;
           } else if (a.y > botWall) {
             a.y = botWall;
             a.vy = isGravity
-              ? -Math.max(190, Math.abs(a.vy) * 0.82)
-              : -Math.abs(a.vy) * 0.86;
-            a.squash = 0.26;
+              ? -Math.max(210, Math.abs(a.vy) * 0.86)
+              : -Math.abs(a.vy) * 0.92;
+            hitWall = true;
+          }
+          if (hitWall) {
+            const impact = Math.hypot(a.vx, a.vy);
+            a.squash = Math.min(0.42, 0.18 + impact * 0.0003);
+            if (impact > 260) {
+              this.particles.burst(a.x, a.y, {
+                count: 8,
+                speed: 120,
+                color: 0xffffff,
+                color2: 0xfde047,
+                size: 3.5,
+                life: 0.32,
+                shape: PARTICLE_SPARKLE,
+              });
+              if (sfxEnabled) playPcm(coin, (a.x / vw - 0.5) * 1.1, 0.14);
+            }
           }
 
-          // Soft bounce off central HOLT mascot island
+          // Elastic 0.94 bounce off central HOLT mascot island
           const mdx = a.x - mCx;
           const mdy = a.y - mCy;
           const md = Math.hypot(mdx, mdy) || 1;
@@ -1024,9 +1086,9 @@ function initGreenHeroPlayground() {
             a.y = mCy + ny * minM;
             const vn = a.vx * nx + a.vy * ny;
             if (vn < 0) {
-              a.vx -= 1.85 * vn * nx;
-              a.vy -= 1.85 * vn * ny;
-              a.squash = 0.24;
+              a.vx -= 1.94 * vn * nx;
+              a.vy -= 1.94 * vn * ny;
+              a.squash = 0.32;
             }
           }
         }
@@ -1192,10 +1254,37 @@ function initGreenHeroPlayground() {
       }
 
       if (this.draggedToy) {
-        ov.lineStyle(3, 0x171921, 0.85);
-        ov.lineBetween(this.dragStartX, this.dragStartY, this.draggedToy.x, this.draggedToy.y);
+        const ax = this.dragStartX;
+        const ay = this.dragStartY;
+        const tx = this.draggedToy.x;
+        const ty = this.draggedToy.y;
+        const ldx = ax - tx;
+        const ldy = ay - ty;
+        const llen = Math.hypot(ldx, ldy);
+        const px = llen > 1 ? (-ldy / llen) * 7 : 0;
+        const py = llen > 1 ? (ldx / llen) * 7 : 0;
+
+        // Twin taut slingshot bands
+        ov.lineStyle(4, 0x171921, 0.92);
+        ov.lineBetween(ax + px, ay + py, tx, ty);
+        ov.lineBetween(ax - px, ay - py, tx, ty);
         ov.fillStyle(0xffffff, 1);
-        ov.fillCircle(this.dragStartX, this.dragStartY, 6);
+        ov.fillCircle(ax, ay, 7);
+        ov.lineStyle(2.5, 0x171921, 1);
+        ov.strokeCircle(ax, ay, 7);
+
+        // Aiming trajectory preview dots shooting FORWARD from anchor!
+        if (llen > 8) {
+          for (let d = 1; d <= 6; d++) {
+            const dotX = ax + ldx * (d * 0.34);
+            const dotY = ay + ldy * (d * 0.34);
+            const r = Math.max(2.5, 6.2 - d * 0.55);
+            ov.fillStyle(0x171921, 0.9 - d * 0.1);
+            ov.fillCircle(dotX, dotY, r + 1.8);
+            ov.fillStyle(0xfde047, 1 - d * 0.1);
+            ov.fillCircle(dotX, dotY, r);
+          }
+        }
       }
 
       if (mode === 'swarm') {
@@ -1215,7 +1304,7 @@ function initGreenHeroPlayground() {
         const label =
           mode === 'swarm'
             ? `${backend} · ${SWARM_COUNT} SoA Otters · frame #${fseq}`
-            : `${backend} · ${TOY_COUNT} Physics Stickers · frame #${fseq}`;
+            : `${backend} · ${this.toys.length} Physics Stickers · frame #${fseq}`;
         statEl.textContent = label;
       }
     }
