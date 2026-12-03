@@ -1,17 +1,21 @@
-/* Variant 4 — Authentic KAPLAY-caliber Indie Game Engine Homepage
-   Hand-crafted sticker mascot illustration, 3D game-keycap bevel buttons,
-   and Sticky Live Stage Window <-> Scroll/Click-Synced Code Blocks. */
+/* Official HOLT Homepage — Fusion of Persistent Multi-Package Sidebar,
+   Full-Bleed Interactive KAPLAY Spring-Lime Green WebGL2 Toy Playground,
+   and Sticky Live Stage Window <-> Composable Code Blocks.
+   Strict visual rule: zero outside brutal offset drop-shadows; tactile keycaps use internal bottom bevels only. */
 
 :root {
-  --kp-bg: #191b22;
-  --kp-card: #20232c;
-  --kp-card-inner: #262a35;
-  --kp-code-bg: #1c1f27;
-  --kp-line: rgba(255, 255, 255, 0.06);
+  --kp-sidebar-w: 252px;
+  --kp-bg: #181a22;
+  --kp-sidebar-bg: #13151c;
+  --kp-card: #20232d;
+  --kp-card-inner: #272b37;
+  --kp-code-bg: #1a1d26;
+  --kp-line: rgba(255, 255, 255, 0.07);
   --kp-ink: #ffffff;
-  --kp-soft: #cfd6e3;
-  --kp-muted: #8a94a8;
-  --kp-lime: #a9e33b;
+  --kp-soft: #d2d9e6;
+  --kp-muted: #8b95aa;
+  --kp-lime: #a6e236;
+  --kp-lime-bright: #b6ef48;
   --kp-lime-lip: #6c9c14;
   --kp-yellow: #fde047;
   --kp-orange: #fb923c;
@@ -35,234 +39,283 @@ body.kp-body {
   margin: 0;
   background-color: var(--kp-bg);
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 20px 20px;
+    linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+  background-size: 22px 22px;
   color: var(--kp-ink);
   font-family: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Celebratory Top Lime Banner */
-.kp-top-banner {
-  background: linear-gradient(90deg, #a8e03c 0%, #d9f99d 50%, #fde047 100%);
-  color: #171a12;
-  padding: 6px 16px;
-  font-size: 13px;
-  font-weight: 700;
+/* App Layout: Left Persistent Multi-Package Tree Sidebar + Right Main Stage */
+.kp-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.kp-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--kp-sidebar-w);
+  background: var(--kp-sidebar-bg);
+  border-right: 1px solid var(--kp-line);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 14px;
+  z-index: 40;
+  overflow-y: auto;
+}
+
+.kp-brand-row {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 14px;
+  border-bottom: 1px solid var(--kp-line);
+}
+
+.kp-brand-link {
+  display: inline-flex;
+  align-items: center;
   gap: 9px;
-}
-
-.kp-fire-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: #232024;
-  color: #fde047;
-  border: 2px solid #f87171;
-  padding: 1px 9px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 800;
-}
-
-.kp-top-banner a {
-  color: #b91c1c;
-  font-weight: 800;
   text-decoration: none;
+  transition: transform 0.14s ease;
 }
 
-.kp-shell {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 12px 20px 64px;
+.kp-brand-link:hover {
+  transform: scale(1.03) rotate(-1deg);
 }
 
-/* Rounded Game Navbar */
-.kp-header {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 18px;
-  border-radius: 16px;
-  background: var(--kp-card);
-  border: 1px solid var(--kp-line);
-  margin-bottom: 16px;
+.kp-ver-pill {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(166, 226, 54, 0.16);
+  border: 1px solid rgba(166, 226, 54, 0.45);
+  color: var(--kp-lime-bright);
 }
 
-.kp-nav-side {
+.kp-search-jump {
+  margin-top: 12px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.kp-nav-side.right {
-  justify-content: flex-end;
-}
-
-.kp-nav-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 11px;
+  justify-content: space-between;
+  padding: 8px 11px;
   border-radius: 10px;
-  color: var(--kp-soft);
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-
-.kp-nav-item:hover {
-  background: var(--kp-card-inner);
-  color: #ffffff;
-}
-
-.kp-mini-brand {
-  display: inline-flex;
-  text-decoration: none;
-  transition: transform 0.16s ease;
-}
-
-.kp-mini-brand:hover {
-  transform: scale(1.04) rotate(-1.5deg);
-}
-
-.kp-style-switch {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 10px;
-  background: #161820;
+  background: #1c1f29;
   border: 1px solid var(--kp-line);
-  font-size: 11.5px;
+  color: var(--kp-muted);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: border-color 0.14s ease, color 0.14s ease;
 }
 
-.kp-style-switch a {
-  text-decoration: none;
-  padding: 5px 10px;
-  border-radius: 7px;
-  font-weight: 700;
+.kp-search-jump:hover {
+  border-color: rgba(166, 226, 54, 0.45);
+  color: var(--kp-ink);
+}
+
+.kp-kbd {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #12141b;
+  border: 1px solid var(--kp-line);
   color: var(--kp-muted);
 }
 
-.kp-style-switch a.is-current {
-  background: var(--kp-lime);
-  color: #162006;
+.kp-nav-tree {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
 }
 
-/* Tactile 3D Game Keycap Buttons (internal bottom bevel lip, zero outside brutal offset shadow) */
-.kp-key-slate {
-  display: inline-flex;
+.kp-pkg-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.kp-pkg-title {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 15px 12px;
-  border-radius: 11px;
-  background: #363b48;
-  box-shadow: inset 0 -4px 0 #242832;
+  justify-content: space-between;
+  padding: 4px 8px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
   color: #ffffff;
-  text-decoration: none;
-  font-size: 12.5px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  transition: transform 0.1s ease;
+  letter-spacing: -0.01em;
 }
 
-.kp-key-slate:hover {
-  transform: translateY(-1px);
+.kp-pkg-tag {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #222633;
+  color: var(--kp-muted);
 }
 
-.kp-key-lime {
-  display: inline-flex;
+.kp-pkg-tag.lime {
+  background: rgba(166, 226, 54, 0.15);
+  color: var(--kp-lime-bright);
+}
+
+.kp-pkg-tag.sky {
+  background: rgba(96, 165, 250, 0.15);
+  color: var(--kp-sky);
+}
+
+.kp-pkg-tag.purple {
+  background: rgba(192, 132, 252, 0.15);
+  color: var(--kp-purple);
+}
+
+.kp-tree-link {
+  display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 17px 12px;
-  border-radius: 11px;
-  background: var(--kp-lime);
-  box-shadow: inset 0 -4px 0 var(--kp-lime-lip);
-  color: #162006;
+  padding: 6px 10px 6px 14px;
+  border-radius: 8px;
+  color: var(--kp-soft);
   text-decoration: none;
   font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  transition: transform 0.1s ease, filter 0.12s ease;
+  font-weight: 600;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
-.kp-key-lime:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.04);
+.kp-tree-link:hover {
+  background: #1f2330;
+  color: #ffffff;
 }
 
-/* Hero Asymmetric Bento Grid */
-.kp-hero-grid {
+.kp-tree-link.is-active {
+  background: rgba(166, 226, 54, 0.14);
+  color: var(--kp-lime-bright);
+  font-weight: 700;
+}
+
+.kp-tree-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4b5568;
+  flex-shrink: 0;
+}
+
+.kp-tree-link.is-active .kp-tree-dot,
+.kp-tree-link:hover .kp-tree-dot {
+  background: var(--kp-lime);
+}
+
+.kp-sidebar-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--kp-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kp-license {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--kp-muted);
+}
+
+/* Mobile Top Header (shown below 1060px) */
+.kp-mobile-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: var(--kp-sidebar-bg);
+  border-bottom: 1px solid var(--kp-line);
+  position: sticky;
+  top: 0;
+  z-index: 35;
+}
+
+/* Main Workspace to the Right of Sidebar */
+.kp-main {
+  margin-left: var(--kp-sidebar-w);
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* HERO FUSION: Left KAPLAY Editorial Pitch + Rightmost Full-Bleed Spring-Lime Interactive Canvas */
+.kp-hero-fusion {
   display: grid;
-  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
-  gap: 16px;
+  grid-template-columns: minmax(380px, 468px) minmax(0, 1fr);
+  min-height: 620px;
+  border-bottom: 1px solid var(--kp-line);
 }
 
-.kp-card {
-  background: var(--kp-card);
-  border: 1px solid var(--kp-line);
-  border-radius: 18px;
-}
-
-.kp-hero-left {
-  padding: 38px 38px 36px;
+.kp-hero-copy {
+  padding: 36px 34px 34px;
+  background: linear-gradient(180deg, #1d202b 0%, #181b24 100%);
+  border-right: 1px solid var(--kp-line);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 22px;
+  gap: 20px;
+}
+
+.kp-release-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #252937;
+  border: 1px solid rgba(166, 226, 54, 0.35);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--kp-soft);
+}
+
+.kp-release-pill b {
+  color: var(--kp-lime-bright);
 }
 
 .kp-h1 {
   margin: 0;
-  font-size: clamp(2.05rem, 3.2vw, 2.88rem);
+  font-size: clamp(2.05rem, 2.75vw, 2.75rem);
   font-weight: 800;
-  line-height: 1.16;
+  line-height: 1.14;
   letter-spacing: -0.02em;
 }
 
-/* Bouncy Hand-Crafted / Bubble Display Words matching KAPLAY's iconic mixed display style */
 .kp-fun-word {
   font-family: 'Rubik Bubbles', 'Fredoka', cursive;
   font-weight: 400;
   letter-spacing: 0.02em;
 }
 
-.kp-w-lime { color: var(--kp-lime); }
+.kp-w-lime { color: var(--kp-lime-bright); }
 .kp-w-yellow { color: var(--kp-yellow); }
 .kp-w-orange { color: var(--kp-orange); }
 .kp-w-purple { color: var(--kp-purple); }
 .kp-w-pink { color: var(--kp-pink); }
 
-.kp-callout {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--kp-card-inner);
-  font-size: 13.5px;
-  color: var(--kp-soft);
-}
-
-.kp-callout b {
-  color: var(--kp-lime);
-}
-
 .kp-desc {
   margin: 0;
-  font-size: 16.5px;
+  font-size: 15.5px;
   color: var(--kp-soft);
-  line-height: 1.65;
+  line-height: 1.62;
 }
 
 .kp-desc strong {
@@ -272,19 +325,20 @@ body.kp-body {
 .kp-hero-btns {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
 }
 
+/* Tactile 3D Game Keycaps (internal bottom bevel only — zero outer drop-shadow) */
 .kp-cta-lime {
   display: inline-flex;
   align-items: center;
-  padding: 13px 24px 17px;
+  padding: 12px 20px 16px;
   border-radius: 12px;
-  background: #b5ea48;
-  box-shadow: inset 0 -5px 0 #78aa18;
+  background: var(--kp-lime-bright);
+  box-shadow: inset 0 -4px 0 var(--kp-lime-lip);
   border: 2px solid #d9f99d;
   color: #151e06;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 800;
   text-decoration: none;
   transition: transform 0.1s ease;
@@ -297,13 +351,13 @@ body.kp-body {
 .kp-cta-sage {
   display: inline-flex;
   align-items: center;
-  padding: 13px 22px 17px;
+  padding: 12px 18px 16px;
   border-radius: 12px;
-  background: #334e48;
-  box-shadow: inset 0 -5px 0 #213430;
-  border: 1px solid rgba(167, 243, 208, 0.2);
+  background: #314b45;
+  box-shadow: inset 0 -4px 0 #1e302c;
+  border: 1px solid rgba(167, 243, 208, 0.22);
   color: #f0fdf4;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 800;
   text-decoration: none;
   transition: transform 0.1s ease;
@@ -313,120 +367,243 @@ body.kp-body {
   transform: translateY(-1px);
 }
 
+.kp-key-slate {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px 10px;
+  border-radius: 10px;
+  background: #323746;
+  box-shadow: inset 0 -3px 0 #20242f;
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  transition: transform 0.1s ease;
+}
+
+.kp-key-slate:hover {
+  transform: translateY(-1px);
+}
+
 .kp-cta-copy {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 18px 15px;
-  border-radius: 12px;
-  background: #282d3a;
-  box-shadow: inset 0 -4px 0 #1a1d26;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 15px 14px;
+  border-radius: 11px;
+  background: #262b38;
+  box-shadow: inset 0 -4px 0 #181b24;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   color: var(--kp-soft);
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 13px;
+  font-size: 12.5px;
   cursor: pointer;
 }
 
 .kp-cta-copy span[data-copy-label] {
-  color: var(--kp-lime);
+  color: var(--kp-lime-bright);
   font-weight: 700;
 }
 
-/* Right Column: Giant IllustratedMascot Card + 2x2 Bento */
-.kp-hero-right {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+.kp-mini-feats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
 }
 
-.kp-mascot-card {
-  position: relative;
-  min-height: 300px;
-  background: #1d2028;
-  border: 1px solid var(--kp-line);
-  border-radius: 18px;
-  overflow: hidden;
+.kp-mini-feat {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 24px;
-  cursor: pointer;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #232734;
+  border: 1px solid var(--kp-line);
+  font-size: 12.5px;
+  color: var(--kp-soft);
+  line-height: 1.35;
+}
+
+.kp-mini-feat strong {
+  display: block;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+/* RIGHTMOST FULL-BLEED SPRING-LIME INTERACTIVE CANVAS */
+.kp-green-stage-wrap {
+  position: relative;
+  min-height: 620px;
+  background: #a6e236;
+  overflow: hidden;
   user-select: none;
 }
 
-.kp-contour-bg {
+.kp-green-stage-host {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  cursor: grab;
+}
+
+.kp-green-stage-host:active {
+  cursor: grabbing;
+}
+
+.kp-green-stage-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Crisp dark KAPLAY HUD overlays floating cleanly inside the green canvas */
+.kp-green-hud-top {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   pointer-events: none;
 }
 
-.kp-mascot-art {
-  position: relative;
-  z-index: 2;
-  width: min(440px, 92%);
-  height: auto;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.kp-mascot-card:hover .kp-mascot-art {
-  transform: scale(1.03) rotate(-1deg);
-}
-
-@keyframes kpBoopBounce {
-  0% { transform: scale(1); }
-  30% { transform: scale(1.1, 0.9) rotate(-2deg); }
-  65% { transform: scale(0.95, 1.06) rotate(1.5deg); }
-  100% { transform: scale(1); }
-}
-
-.kp-mascot-art.is-booped {
-  animation: kpBoopBounce 0.42s ease;
-}
-
-.kp-boop-pill {
-  position: absolute;
-  bottom: 12px;
-  right: 14px;
-  z-index: 3;
-  padding: 4px 10px;
+.kp-hud-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
   border-radius: 999px;
-  background: rgba(25, 27, 34, 0.85);
-  border: 1px solid var(--kp-line);
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 11px;
-  color: var(--kp-muted);
-}
-
-.kp-feat-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.kp-feat-card {
-  padding: 22px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.kp-feat-card p {
-  margin: 0;
-  font-size: 15px;
-  color: var(--kp-soft);
-  line-height: 1.5;
-}
-
-.kp-feat-card strong {
+  background: #171921;
+  border: 2px solid #ffffff;
   color: #ffffff;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
 }
 
-/* Signature Section 2: Sticky Live Game Window <-> Stacked Code Blocks */
+.kp-hud-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+
+.kp-hud-hint {
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(23, 25, 33, 0.92);
+  border: 2px solid #171921;
+  color: #fde047;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.kp-green-dock {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.kp-mode-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 14px;
+  background: rgba(23, 25, 33, 0.94);
+  border: 2px solid #ffffff;
+  pointer-events: auto;
+}
+
+.kp-mode-btn {
+  border: 0;
+  padding: 7px 13px 9px;
+  border-radius: 9px;
+  background: transparent;
+  color: #d5dce9;
+  font-family: 'Outfit', sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, transform 0.1s ease;
+}
+
+.kp-mode-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.kp-mode-btn.is-active {
+  background: var(--kp-lime-bright);
+  box-shadow: inset 0 -3px 0 var(--kp-lime-lip);
+  color: #151e06;
+}
+
+.kp-dock-actions {
+  display: inline-flex;
+  gap: 7px;
+  pointer-events: auto;
+}
+
+.kp-action-btn {
+  border: 2px solid #ffffff;
+  padding: 7px 13px 10px;
+  border-radius: 11px;
+  background: #171921;
+  box-shadow: inset 0 -3px 0 #0c0d12;
+  color: #ffffff;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.kp-action-btn:hover {
+  transform: translateY(-1px);
+}
+
+.kp-action-btn.is-on {
+  background: #fde047;
+  border-color: #171921;
+  box-shadow: inset 0 -3px 0 #ca8a04;
+  color: #171921;
+}
+
+/* Below-the-Fold Content Container */
+.kp-content-wrap {
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 58px 32px 64px;
+}
+
+.kp-card {
+  background: var(--kp-card);
+  border: 1px solid var(--kp-line);
+  border-radius: 18px;
+}
+
+/* Section 2: Sticky Live Window <-> Stacked Composable Code Blocks */
 .kp-blocks-sec {
-  margin-top: 76px;
+  margin-top: 4px;
 }
 
 .kp-blocks-header {
@@ -437,7 +614,7 @@ body.kp-body {
 
 .kp-blocks-h2 {
   margin: 0 0 14px;
-  font-size: clamp(2.1rem, 3.6vw, 2.95rem);
+  font-size: clamp(2rem, 3.3vw, 2.85rem);
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -458,8 +635,6 @@ body.kp-body {
 
 .kp-split-shell {
   position: relative;
-  max-width: 1060px;
-  margin: 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.02fr);
   gap: 0;
@@ -469,10 +644,9 @@ body.kp-body {
   align-items: start;
 }
 
-/* Cute Illustrated Otter Paws gripping the split window frame! */
 .kp-paw-left {
   position: absolute;
-  left: -30px;
+  left: -28px;
   top: 78px;
   z-index: 6;
   pointer-events: none;
@@ -480,13 +654,12 @@ body.kp-body {
 
 .kp-paw-right {
   position: absolute;
-  right: -28px;
+  right: -26px;
   bottom: 64px;
   z-index: 6;
   pointer-events: none;
 }
 
-/* Sticky Left Game Window */
 .kp-win-col {
   position: sticky;
   top: 24px;
@@ -556,7 +729,6 @@ body.kp-body {
   height: 100%;
 }
 
-/* Right Stacked Code Block Cards */
 .kp-code-col {
   display: flex;
   flex-direction: column;
@@ -578,7 +750,7 @@ body.kp-body {
 }
 
 .kp-code-step.is-active {
-  background: rgba(169, 227, 59, 0.045);
+  background: rgba(166, 226, 54, 0.055);
 }
 
 .kp-step-head {
@@ -607,12 +779,12 @@ body.kp-body {
 
 .kp-pre {
   margin: 0;
-  padding: 16px 18px;
+  padding: 15px 17px;
   border-radius: 12px;
   background: var(--kp-code-bg);
   border: 1px solid rgba(255, 255, 255, 0.05);
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.6;
   color: #e2e8f0;
   overflow-x: auto;
@@ -622,13 +794,13 @@ body.kp-body {
 .cf { color: #4ade80; }
 .cs { color: #fb923c; }
 .cn { color: #60a5fa; }
-.cc { color: #64748b; }
+.cc { color: #73829c; }
 
 /* Bottom Ecosystem Bento */
 .kp-eco-row {
   margin-top: 44px;
   display: grid;
-  grid-template-columns: 1.3fr 0.85fr 0.85fr;
+  grid-template-columns: 1.35fr 0.82fr 0.83fr;
   gap: 16px;
 }
 
@@ -638,7 +810,7 @@ body.kp-body {
 
 .kp-eco-box h3 {
   margin: 0 0 8px;
-  font-size: 19px;
+  font-size: 18.5px;
   font-weight: 800;
 }
 
@@ -657,7 +829,7 @@ body.kp-body {
 .kp-chip {
   padding: 5px 10px;
   border-radius: 9px;
-  background: #171920;
+  background: #161820;
   border: 1px solid var(--kp-line);
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 11.5px;
@@ -665,7 +837,7 @@ body.kp-body {
 }
 
 .kp-chip b {
-  color: var(--kp-lime);
+  color: var(--kp-lime-bright);
 }
 
 .kp-footer {
@@ -692,12 +864,29 @@ body.kp-body {
   font-weight: 700;
 }
 
-@media (max-width: 980px) {
-  .kp-header {
-    grid-template-columns: 1fr;
-    justify-items: center;
+@media (max-width: 1120px) {
+  .kp-sidebar {
+    display: none;
   }
-  .kp-hero-grid,
+  .kp-mobile-bar {
+    display: flex;
+  }
+  .kp-main {
+    margin-left: 0;
+  }
+  .kp-hero-fusion {
+    grid-template-columns: 1fr;
+  }
+  .kp-hero-copy {
+    border-right: 0;
+    border-bottom: 1px solid var(--kp-line);
+  }
+  .kp-green-stage-wrap {
+    min-height: 520px;
+  }
+}
+
+@media (max-width: 920px) {
   .kp-split-shell,
   .kp-eco-row {
     grid-template-columns: 1fr;
@@ -711,13 +900,16 @@ body.kp-body {
   .kp-paw-right {
     display: none;
   }
+  .kp-content-wrap {
+    padding: 40px 18px 48px;
+  }
 }
 
-@media (max-width: 600px) {
-  .kp-feat-grid {
+@media (max-width: 560px) {
+  .kp-mini-feats {
     grid-template-columns: 1fr;
   }
-  .kp-hero-left {
-    padding: 24px;
+  .kp-hero-copy {
+    padding: 24px 20px;
   }
 }

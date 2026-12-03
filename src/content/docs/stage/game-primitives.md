@@ -3,9 +3,9 @@ title: 2D Game Engine Primitives
 description: Six standalone zero-DOM, zero-GC game simulation subpaths — SoaWorld ECS, SpatialHashGrid, FlowFieldGrid/A*, deterministic hit detection, ParticlePool/JuiceController, and procedural WebAudio foley.
 ---
 
-`@holtjs/stage2d` ships six standalone, zero-DOM, zero-GC game simulation subpaths. Because `"sideEffects": false` and none of these are re-exported from the core barrel, they add **0 bytes** unless imported — and run identically in browsers, Web Workers, and Node.js servers.
+`@holtjs/stage` ships six standalone, zero-DOM, zero-GC game simulation subpaths. Because `"sideEffects": false` and none of these are re-exported from the core barrel, they add **0 bytes** unless imported — and run identically in browsers, Web Workers, and Node.js servers.
 
-## Zero-GC SoA ECS (`@holtjs/stage2d/ecs`)
+## Zero-GC SoA ECS (`@holtjs/stage/ecs`)
 
 `SoaWorld` stores components in contiguous `TypedArray` columns (`f32`, `f64`, `i32`, `u32`, `u16`, `u8`) with swap-remove dense packing and generational 32-bit `EntityId` handles:
 
@@ -16,7 +16,7 @@ import {
   sortSlotsByDepth,
   partitionDepthBands,
   type DepthBand,
-} from '@holtjs/stage2d/ecs';
+} from '@holtjs/stage/ecs';
 
 const Pos = defineComponent('Pos', { x: 'f32', y: 'f32', depth: 'f32' });
 const Tex = defineComponent('Tex', { primary: 'u16' });
@@ -44,12 +44,12 @@ const bandCount = partitionDepthBands(slots, world.count, pos.depth, blockers, b
 If bulk `world.spawn()` calls grow `SoaWorld` past its initial capacity, its internal TypedArrays reallocate. Re-fetch `pos = world.store(Pos)` after spawning past capacity.
 :::
 
-## Spatial Hash Grid (`@holtjs/stage2d/spatial`)
+## Spatial Hash Grid (`@holtjs/stage/spatial`)
 
 CSR (Compressed Sparse Row) uniform spatial hash rebuilt in O(N) with zero heap allocations:
 
 ```ts
-import { SpatialHashGrid } from '@holtjs/stage2d/spatial';
+import { SpatialHashGrid } from '@holtjs/stage/spatial';
 
 const grid = new SpatialHashGrid({
   originX: 0,
@@ -66,10 +66,10 @@ const sep = { x: 0, y: 0 };
 grid.accumulateSeparation(slot, pos.x[slot], pos.y[slot], 16, pos.x, pos.y, sep);
 ```
 
-## Multi-Target FlowField & A* Navigation (`@holtjs/stage2d/nav`)
+## Multi-Target FlowField & A* Navigation (`@holtjs/stage/nav`)
 
 ```ts
-import { FlowFieldGrid, buildCircleObstacleGrid, findGridPath } from '@holtjs/stage2d/nav';
+import { FlowFieldGrid, buildCircleObstacleGrid, findGridPath } from '@holtjs/stage/nav';
 
 const obstacles = [{ x: 240, y: 200, r: 42 }];
 const flow = new FlowFieldGrid(
@@ -94,7 +94,7 @@ const goalY = wp ? wp[1] : targetY;
 When an obstacle blocks line-of-sight, `sample()` returns `[wx, wy]` at the center of the next BFS neighbor cell. When straight-line sight is clear, it returns `null` — steer directly toward `(targetX, targetY)`.
 :::
 
-## Deterministic Hit Detection & Knockback (`@holtjs/stage2d/hit`)
+## Deterministic Hit Detection & Knockback (`@holtjs/stage/hit`)
 
 ```ts
 import {
@@ -102,7 +102,7 @@ import {
   resolveCircleObstacles,
   knockbackDecay,
   stepKnockback,
-} from '@holtjs/stage2d/hit';
+} from '@holtjs/stage/hit';
 
 // Displacement (+400, 0), NOT endpoint! Returns t in [0, 1], or -1 on miss.
 const hitT = sweptCircleHit(0, 150, 400, 0, 170, 115, 42);
@@ -114,7 +114,7 @@ const vel = { x: 220, y: -80 };
 stepKnockback(vel, knockbackDecay(dt, 0.14), 4);
 ```
 
-## Particles & Hit-Feel Juice (`@holtjs/stage2d/particles`)
+## Particles & Hit-Feel Juice (`@holtjs/stage/particles`)
 
 ```ts
 import {
@@ -123,7 +123,7 @@ import {
   drawParticlePool,
   PARTICLE_SPARKLE,
   FADE_PUNCH,
-} from '@holtjs/stage2d/particles';
+} from '@holtjs/stage/particles';
 
 const particles = new ParticlePool({ capacity: 320 });
 const juice = new JuiceController({ level: 2, shakePx: [0, 3, 7] });
@@ -142,7 +142,7 @@ juice.hitstop(28, clock.simTimeMs, 140);
 juice.shake(0.65);
 ```
 
-## Procedural WebAudio Foley & Voices (`@holtjs/stage2d/audio`)
+## Procedural WebAudio Foley & Voices (`@holtjs/stage/audio`)
 
 ```ts
 import {
@@ -151,7 +151,7 @@ import {
   renderVoices,
   hz,
   spatialMix,
-} from '@holtjs/stage2d/audio';
+} from '@holtjs/stage/audio';
 
 const ac = new AudioContext();
 const splashPcm = renderFoley(buildSwimStrokeFoley(0), ac.sampleRate);

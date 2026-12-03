@@ -4,7 +4,7 @@ description: GPU batching invariants, VBO orphaning, SDF shader math, coordinate
 ---
 
 
-Stage2D (`@holtjs/stage2d`) is a zero-dependency WebGL2/Canvas2D 2D engine designed around five first-principles pillars:
+Stage2D (`@holtjs/stage`) is a zero-dependency WebGL2/Canvas2D 2D engine designed around five first-principles pillars:
 
 1. **Deterministic Clock & Zero-GC Hot Path**: Monotonic `EngineClock` (`frameSeq`, clamped `simTimeMs <= 100 ms`), zero per-frame closure allocations in rendering/hit loops, and zero GPU pipeline stalls.
 2. **Unified Coordinates & Multi-DPR Sharpness**: World space, CSS logical screen pixels, and 1×/2×/3× physical device pixels follow one consistent transform contract, with visual `zIndex` order guaranteed to match input routing order.

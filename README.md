@@ -1,6 +1,6 @@
 # Holt.js (`holt.js.org`)
 
-[![@holtjs/stage2d](https://img.shields.io/npm/v/@holtjs/stage2d.svg?label=%40holtjs%2Fstage2d)](https://www.npmjs.com/package/@holtjs/stage2d)
+[![@holtjs/stage](https://img.shields.io/npm/v/@holtjs/stage.svg?label=%40holtjs%2Fstage2d)](https://www.npmjs.com/package/@holtjs/stage)
 [![@holtjs/live](https://img.shields.io/npm/v/@holtjs/live.svg?label=%40holtjs%2Flive)](https://www.npmjs.com/package/@holtjs/live)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
@@ -8,20 +8,20 @@ Official public documentation hub, live WebGL2 showcase, and AI Agent Skills rep
 
 - **Website**: https://holt.js.org (GitHub Pages: https://botiverse-play.github.io/holt/)
 - **Machine-Readable Index**: [public/llms.txt](public/llms.txt)
-- **AI Agent Skill (`npx skills add botiverse-play/holt`)**: [skills/stage2d/SKILL.md](skills/stage2d/SKILL.md)
+- **AI Agent Skill (`npx skills add botiverse-play/holt`)**: [skills/stage/SKILL.md](skills/stage/SKILL.md)
 
 ## Published Packages
 
 | Package | Version | Runtime Deps | Description |
 |---|---:|:---:|---|
-| [`@holtjs/stage2d`](https://www.npmjs.com/package/@holtjs/stage2d) | `0.2.2` | `0` | Tracing-first WebGL2 / Canvas2D 2D game & UI engine (12 tree-shakeable subpaths: GPU SDF, Pixel-AA, MTSDF, Flex/Wrap, Tween/Spring, VirtualJoystick, SurfaceTree, Tracing, SpatialHash, Hit, FlowField/A* Nav, Particles/Juice, Procedural Foley Audio, SoA ECS) |
+| [`@holtjs/stage`](https://www.npmjs.com/package/@holtjs/stage) | `0.2.2` | `0` | Tracing-first WebGL2 / Canvas2D 2D game & UI engine (12 tree-shakeable subpaths: GPU SDF, Pixel-AA, MTSDF, Flex/Wrap, Tween/Spring, VirtualJoystick, SurfaceTree, Tracing, SpatialHash, Hit, FlowField/A* Nav, Particles/Juice, Procedural Foley Audio, SoA ECS) |
 | [`@holtjs/live`](https://www.npmjs.com/package/@holtjs/live) | `0.1.3` | `0` | Browser voice rooms (`/client`), web/desktop dictation (`/dictation`, `/dictation-worklet`), server voice permits (`/server`), anti-howling (`/howl`), WebGL2 camera effects (`/camera-fx`), and realtime provider bridges |
 
 ## Local Development
 
 ```bash
 pnpm install
-pnpm run dev      # Syncs ESM demos from @holtjs/stage2d and starts Astro + Starlight dev server
+pnpm run dev      # Syncs ESM demos from @holtjs/stage and starts Astro + Starlight dev server
 pnpm run build    # Builds production site into dist/
 pnpm run preview  # Previews production build locally
 ```

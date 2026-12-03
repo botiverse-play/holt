@@ -26,14 +26,14 @@ export default defineConfig({
       customCss: ['./src/styles/starlight.css'],
       sidebar: [
         {
-          label: '@holtjs/stage2d',
+          label: '@holtjs/stage',
           items: [
-            { label: 'Getting Started', slug: 'stage2d' },
-            { label: '2D Game Primitives', slug: 'stage2d/game-primitives' },
-            { label: 'Canvas UI & SurfaceTree', slug: 'stage2d/ui-and-surfaces' },
-            { label: 'Tracing-Native Observability', slug: 'stage2d/tracing' },
-            { label: 'Architecture Deep Dive', slug: 'stage2d/architecture' },
-            { label: 'Showcase & Examples', slug: 'stage2d/examples' },
+            { label: 'Getting Started', slug: 'stage' },
+            { label: '2D Game Primitives', slug: 'stage/game-primitives' },
+            { label: 'Canvas UI & SurfaceTree', slug: 'stage/ui-and-surfaces' },
+            { label: 'Tracing-Native Observability', slug: 'stage/tracing' },
+            { label: 'Architecture Deep Dive', slug: 'stage/architecture' },
+            { label: 'Showcase & Examples', slug: 'stage/examples' },
           ],
         },
         {
@@ -51,11 +51,11 @@ export default defineConfig({
         {
           label: 'Live WebGL2 Demos',
           items: [
-            { label: 'Full 2-Tab Engine Lab ↗', link: baseUrl('stage2d/showcase/index.html') },
-            { label: 'Minimal 2D Game ↗', link: baseUrl('stage2d/examples/minimal-game.html') },
-            { label: 'Minimal GPU SDF UI ↗', link: baseUrl('stage2d/examples/minimal-ui.html') },
+            { label: 'Full 2-Tab Engine Lab ↗', link: baseUrl('stage/showcase/index.html') },
+            { label: 'Minimal 2D Game ↗', link: baseUrl('stage/examples/minimal-game.html') },
+            { label: 'Minimal GPU SDF UI ↗', link: baseUrl('stage/examples/minimal-ui.html') },
             { label: 'Raw llms.txt ↗', link: baseUrl('llms.txt') },
-            { label: 'Raw Stage2D SKILL.md ↗', link: baseUrl('stage2d/SKILL.md') },
+            { label: 'Raw Stage SKILL.md ↗', link: baseUrl('stage/SKILL.md') },
           ],
         },
       ],
