@@ -1,11 +1,11 @@
 import { defineConfig, passthroughImageService } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
-const BASE = '/holt';
+const BASE = '/';
 const baseUrl = (p) => `${BASE === '/' ? '' : BASE}/${p.replace(/^\/+/, '')}`;
 
 export default defineConfig({
-  site: 'https://botiverse-play.github.io',
+  site: 'https://holt.js.org',
   base: BASE,
   image: {
     service: passthroughImageService(),
