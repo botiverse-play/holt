@@ -28,6 +28,9 @@ const STATION_KIND = [null, 'workbench', 'forge']; // recipe tier → the engine
 const SAVE_KEY = 'nightfall-v4-save';
 const MAP_KEY = 'nightfall-v4-map';
 const SWIM_SPEED = 0.55; // swimming is this much slower than walking
+const DROP_DIST = 36; // a dropped stack lands this far from the survivor
+const DROP_ARM = 46; // …and is picked up again only after the survivor has been this far away from it
+const WORK_IMPACT = 0.64; // where in the 6-frame work clip the tool meets its target: the hand is down from frame 3 on
 const nodeId = (n) => `n${n.tx}_${n.ty}`;
 
 const ZPos = defineComponent('ZPos', { x: 'f32', y: 'f32' });
@@ -317,7 +320,7 @@ export class Nightfall extends Scene {
       return;
     }
     if (this.mode !== 'play') return;
-    if (uiPointerDown(this, x, y, p.button === 0, p.button === 2)) return;
+    if (uiPointerDown(this, x, y, p.button === 0)) return; // a right-click on the hotbar drops the stack
     if (p.button === 2) {
       this.placing = null;
       if (this.openChest) this.closeChest();
@@ -528,6 +531,35 @@ export class Nightfall extends Scene {
       this.placing = this.placing === slot.itemId ? null : slot.itemId;
       p.hand = -1;
     }
+  }
+
+  /**
+   * Right-click on a backpack slot: the stack leaves the bag and lies on the ground in front of the survivor.
+   * It is not destroyed, and it is not picked straight back up: it waits there until the survivor has walked away
+   * from it and come back (or clicks it).
+   */
+  dropSlot(i) {
+    const p = this.player;
+    const slot = p.inv[i];
+    if (!slot) return false;
+    // It lands in front of the survivor when that is open ground he can see (a point behind him on screen would
+    // be hidden by his body), otherwise in the next direction round that has ground, otherwise at his feet.
+    let x = p.x;
+    let y = p.y;
+    for (let k = 0; k < 8; k++) {
+      const a = p.face + (k % 2 ? (k + 1) / 2 : -k / 2) * (Math.PI / 4);
+      if (Math.sin(a) < -0.2) continue;
+      const tx = p.x + Math.cos(a) * DROP_DIST;
+      const ty = p.y + Math.sin(a) * DROP_DIST;
+      if (this.world.isLand(tx, ty)) { x = tx; y = ty; break; }
+    }
+    const tool = ITEMS[slot.itemId].tool;
+    this.ground.push({ id: slot.itemId, n: slot.count, x, y, bob: this.rand() * 6, gone: false, dropped: true, dur01: tool ? slot.durability01 : undefined });
+    p.inv[i] = null;
+    if (p.hand === i) p.hand = -1;
+    if (this.placing === slot.itemId) this.placing = null;
+    this.sfx.play('thunk', { vol: 0.5 });
+    return true;
   }
 
   eat(i) {
@@ -765,7 +797,8 @@ export class Nightfall extends Scene {
       p.workT = 0;
     } else if (p.swingT > 0) {
       p.swingT -= dt;
-      if (!p.swingHit && p.swingT <= p.swingDur * 0.45) {
+      // Only a fight swing lands here; a work swing lands in `workNode`, on the frame the tool comes down.
+      if (!p.swingHit && p.swingKind === 'attack' && p.swingT <= p.swingDur * 0.45) {
         p.swingHit = true;
         this.applySwing();
       }
@@ -824,7 +857,7 @@ export class Nightfall extends Scene {
     p.face = Math.atan2(ty - p.y, tx - p.x);
     if (o.kind === 'node') this.workNode(o.node, dt);
     else if (o.kind === 'struct') this.useStructure(o.s);
-    else if (o.kind === 'item') { this.stepPickup(); if (o.item.gone) p.order = null; }
+    else if (o.kind === 'item') { o.item.dropped = false; this.stepPickup(); if (o.item.gone) p.order = null; } // asked for by name
     else {
       if (!this.handTool() || this.handTool().kind !== 'weapon') this.equipFor('weapon');
       this.trySwing();
@@ -891,7 +924,17 @@ export class Nightfall extends Scene {
 
   setOrder(order) {
     const p = this.player;
+    const cur = p.order;
+    // Repeating the order that is already being carried out does not restart it: the walk goes on and the swing
+    // in progress still lands. Clicking the same rock ten times must not push the blow back ten times.
+    const same = !!cur && cur.kind === order.kind && (
+      order.kind === 'node' ? cur.node === order.node
+        : order.kind === 'struct' ? cur.s === order.s
+          : order.kind === 'item' ? cur.item === order.item
+            : order.kind === 'mob' ? cur.entity === order.entity
+              : false);
     p.order = order;
+    if (same) return;
     p.path = null;
     p.pathKey = '';
     p.stuckT = 0;
@@ -907,6 +950,10 @@ export class Nightfall extends Scene {
       this.trySwing();
       return;
     }
+    // Already at work on a node within reach: Space keeps at it, as a second click on the same rock would. Without
+    // this, a blade of grass nearer than the rock would take the order and the swing on the rock would start over.
+    const o = p.order;
+    if (o && o.kind === 'node' && !o.node.gone && !o.node.empty && dist(p.x, p.y, o.node.x, o.node.y) <= o.node.r + p.r + REACH) return;
     let best = null;
     let bestD = REACH + p.r + 16;
     const consider = (order, x, y, r) => {
@@ -980,13 +1027,21 @@ export class Nightfall extends Scene {
     const p = this.player;
     const def = node.def;
     if (def.pick) {
+      // Hand-picked plants: one swing per pick. The swing starts on the click and the plant comes away on the frame
+      // the hand closes on it, not before the hand has moved.
+      if (p.swingT > 0 && p.swingKind === 'hand') {
+        if (!p.swingHit && p.swingT <= p.swingDur * (1 - WORK_IMPACT)) {
+          p.swingHit = true;
+          this.harvest(node);
+        }
+        return;
+      }
       if (p.useCd > 0) return;
       p.useCd = 0.28;
       p.swingDur = 0.28;
       p.swingT = 0.28;
-      p.swingHit = true;
-      p.swingKind = 'pick';
-      this.harvest(node);
+      p.swingHit = false;
+      p.swingKind = 'hand';
       return;
     }
     const tool = this.equipFor(def.tool);
@@ -1000,16 +1055,28 @@ export class Nightfall extends Scene {
       p.workT = tool.speed;
       p.swingDur = tool.speed;
       p.swingT = tool.speed;
-      p.swingHit = true;
+      p.swingHit = false;
       p.swingKind = def.tool;
     }
     p.workT -= dt;
+    // The blow lands on the frame where the tool comes down, not when the clip has ended: the hold, the shake and
+    // the sparks arrive with the picture.
+    if (!p.swingHit && p.workT <= tool.speed * (1 - WORK_IMPACT)) {
+      p.swingHit = true;
+      this.strikeNode(node);
+    }
     if (p.workT > 0) return;
     p.workT = 0;
+  }
+
+  /** One blow of a tool on a node: the frame holds, the camera shakes and kicks, the node wobbles, chips fly. */
+  strikeNode(node) {
+    const p = this.player;
+    const def = node.def;
     node.shakeAt = this.clock.simTimeMs;
     this.sfx.play(def.tool === 'axe' ? 'chop' : 'mine', { ...this.sight(node.x, node.y) });
-    this.juice.hitstop(16, this.clock.simTimeMs, 60);
-    this.juice.shake(0.12);
+    this.juice.hitstop(26, this.clock.simTimeMs, 70);
+    this.juice.shake(0.16);
     this.kickDir(p.face, 2.5);
     this.impact(node.x, node.y, def.tool === 'axe' ? 18 : 12);
     if (def.tool === 'axe') {
@@ -1091,8 +1158,15 @@ export class Nightfall extends Scene {
     const p = this.player;
     for (let i = this.ground.length - 1; i >= 0; i--) {
       const it = this.ground[i];
-      if (dist(p.x, p.y, it.x, it.y) > 26) continue;
-      const left = this.addItem(it.id, it.n);
+      const d = dist(p.x, p.y, it.x, it.y);
+      // Something just dropped is not swept up at once: it waits until the survivor has walked away from it.
+      if (it.dropped) {
+        if (d > DROP_ARM) it.dropped = false;
+        else continue;
+      }
+      if (d > 26) continue;
+      // A dropped tool is the same tool: it keeps the wear it had.
+      const left = it.dur01 === undefined ? this.addItem(it.id, it.n) : this.player.bag.addItem(it.id, it.n, 1, it.dur01);
       if (left < it.n) this.sfx.play('pickup', { gapMs: 70 });
       if (left === 0) {
         it.gone = true;
@@ -1787,7 +1861,9 @@ export class Nightfall extends Scene {
         if (cx < 0 || cy < 0 || cx >= GRID || cy >= GRID) continue;
         const bucket = this.buckets[cy * GRID + cx];
         if (!bucket) continue;
-        for (const n of bucket) if (!n.gone) test(n.x, n.y, this.nodeFrame(n), { kind: 'node', node: n });
+        // Only what can still be worked is clickable: a cut plant, a picked bush, a stump and plain scenery are
+        // not targets, so a click on one goes to whatever is behind it, or to the ground.
+        for (const n of bucket) if (!n.gone && !n.empty && !n.def.decor) test(n.x, n.y, this.nodeFrame(n), { kind: 'node', node: n });
       }
     }
     return best;
@@ -1832,8 +1908,6 @@ export class Nightfall extends Scene {
     }
     const n = hit.node;
     const d = n.def;
-    if (d.decor) return { text: d.name };
-    if (n.empty) return { text: t('hint.regrow', { name: d.name }) };
     let text = t('hint.work', { name: d.name, verb: d.verb });
     if (d.tool) text += t(d.tool === 'axe' ? 'hint.needAxe' : 'hint.needPick');
     return { text };
