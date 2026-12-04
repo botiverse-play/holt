@@ -1,7 +1,7 @@
 // HUD for 孤岛守夜 v4, in the chunky outlined-panel style of the reference game: thick dark borders, glossy
 // rounded panels in yellow (inventory), blue (crafting), green (storage) and grey (dialogs).
 import { FONT, MONO, VIEW_W, VIEW_H } from './config.js';
-import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, DAY_LEN, PHASES, phaseAt } from './data.js';
+import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, DAY_LEN, PHASES, phaseAt, waveSize, RIFTS, LEVEL_CAP, xpForLevel } from './data.js';
 import { t, getLang } from './i18n.js';
 import { MAPS } from './world.js';
 
@@ -137,18 +137,23 @@ export function initUi(scene) {
   };
 
   // Regions are tested last-added-first, so the big blocking panels go in first.
-  block(8, 6, 250, 74);
+  block(8, 6, 250, 86);
   block(VIEW_W - 196, 4, 192, 130);
   block(8, CRAFT.y - 4, CRAFT.w + 8, 350, () => ui.showCraft);
   block(BAR_X - 4, BAR_Y - 4, BAR_W + 8, SLOT + 24);
 
   // --- meters
-  mkPanel(scene, 12, 10, 240, 66);
+  mkPanel(scene, 12, 10, 240, 78);
   ui.meters = [['ui.health', RED, 19], ['ui.hunger', ORANGE, 45]].map(([key, color, y]) => {
     label(24, y - 1, key, 14);
     mkPanel(scene, 88, y + 2, 112, 14, { fill: 0x3a2a1e, radius: 6, borderWidth: 2, glint: 0, depth: 1001 });
     return { color, y, value: mkText(scene, 240, y - 1, '100', 13, { origin: [1, 0], mono: true }) };
   });
+  // level and experience, under the meters
+  mkPanel(scene, 88, 66, 112, 8, { fill: 0x3a2a1e, radius: 4, borderWidth: 2, glint: 0, depth: 1001 });
+  ui.levelText = mkText(scene, 24, 63, '', 13);
+  ui.xpBar = { x: 89, y: 67, w: 110, h: 6 };
+  ui.xpText = mkText(scene, 240, 64, '', 11, { origin: [1, 0], mono: true });
 
   // --- minimap, day, and the day bar
   mkPanel(scene, VIEW_W - 190, 8, 182, 122, { fill: 0x24333d });
@@ -167,6 +172,18 @@ export function initUi(scene) {
   };
   button(140, BLUE, () => 'II', 'hud.pause', (s) => s.pause());
   button(204, GREEN, () => t('ui.craft'), 'hud.craft', (s) => { s.ui.showCraft = !s.ui.showCraft; }, 14);
+
+  // --- the coming wave: when it falls, how many it brings, and a way to call it now
+  block(VIEW_W - 334, 132, 262, 64);
+  mkPanel(scene, VIEW_W - 330, 136, 254, 56);
+  ui.waveText = mkText(scene, VIEW_W - 320, 143, '', 13);
+  ui.waveSub = mkText(scene, VIEW_W - 320, 164, '', 11, { color: '#ffe9a8' });
+  const startBg = mkPanel(scene, VIEW_W - 176, 146, 90, 36, { fill: GREEN, radius: 10 });
+  startBg.setTrackId('hud.startWave').setRole('button').setSurface('hud');
+  const startTx = mkText(scene, VIEW_W - 131, 164, t('ui.startWave'), 12, { origin: [0.5, 0.5] });
+  ui.statics.push(() => setText(startTx, t('ui.startWave')));
+  ui.startWave = { bg: startBg, tx: startTx };
+  region({ x: VIEW_W - 176, y: 146, w: 90, h: 36, onClick: (s) => s.callNight() });
 
   // --- objective bar: which step it is, what to do, and how far along
   mkPanel(scene, 12, 644, 280, 64);
@@ -268,7 +285,7 @@ export function updateUi(scene, now) {
   g.clear();
 
   // meters
-  const values = [p.hp, p.hunger];
+  const values = [(p.hp * 100) / scene.maxHp(), p.hunger];
   ui.meters.forEach((m, i) => {
     const v = Math.max(0, Math.min(100, values[i]));
     if (v > 0) {
@@ -278,6 +295,20 @@ export function updateUi(scene, now) {
     setText(m.value, String(Math.round(v)));
     m.value.setAlpha(v < 25 && Math.sin(now * 0.01) > 0 ? 0.45 : 1);
   });
+
+  // level and experience
+  const need = xpForLevel(scene.level);
+  setText(ui.levelText, `${t('ui.level')} ${scene.level}`);
+  if (scene.xp > 0) g.fillStyle(0x9a7cf0, 1).fillRoundedRect(ui.xpBar.x, ui.xpBar.y, Math.max(4, ui.xpBar.w * Math.min(1, scene.xp / need)), ui.xpBar.h, 3);
+  setText(ui.xpText, scene.level >= LEVEL_CAP ? 'MAX' : `${scene.xp}/${need}`);
+
+  // the coming wave, or the one being fought
+  const night = scene.phase === 'night';
+  const secs = Math.ceil(scene.timeToNight());
+  setText(ui.waveText, night ? t('ui.waveNow', { n: scene.wave, left: scene.waveLeft() }) : t('ui.waveNext', { n: scene.wave + 1, time: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` }));
+  setText(ui.waveSub, night ? t('ui.waveSubNight') : t('ui.waveSize', { n: waveSize(scene.wave + 1), rifts: scene.rifts.length || RIFTS }));
+  ui.startWave.bg.setVisible(!night);
+  ui.startWave.tx.setVisible(!night);
 
   // day bar: three segments with the real phase lengths, and a marker
   const b = ui.bar;
