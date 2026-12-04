@@ -12,6 +12,9 @@
   - Live WebGL2 Showcase: https://holt.js.org/stage/showcase/index.html
   - Agent Skill: https://holt.js.org/stage/SKILL.md
   - Subpath Symbol Reference: https://holt.js.org/stage/subpaths.md
+- **`@holtjs/craft`** (`v0.1.0`, Apache-2.0, 0 runtime deps, 6 subpaths): Zero-dependency procedural pixel-art (`./pixel`), analytical 3D->2D character/humanoid/monster/prop & 9-socket baker (`./rig3d`), textured 16-tile Dual-Grid & 47-tile Blob autotiler + Sobel normal-map baker (`./tilemap`), sprite/normal atlas packer (`./atlas`), and 4x AI visual contact-sheet inspector (`./inspect`).
+  - GitHub: https://github.com/botiverse-play/craft
+  - Docs: https://holt.js.org/craft/
 - **`@holtjs/live`** (`v0.1.3`, Apache-2.0, 0 runtime deps, 25 subpaths): Browser voice rooms (`/client`), web/desktop voice dictation (`/dictation`, `/dictation-worklet`), server voice permits (`/server`), anti-howling co-location (`/howl`), WebGL2 camera effects (`/camera-fx`), and streaming provider bridges.
   - npm: https://www.npmjs.com/package/@holtjs/live
   - Docs: https://holt.js.org/live/

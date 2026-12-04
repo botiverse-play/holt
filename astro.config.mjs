@@ -39,6 +39,12 @@ export default defineConfig({
           ],
         },
         {
+          label: '@holtjs/craft',
+          items: [
+            { label: 'Pixel, Rig3D & Autotiles', slug: 'craft' },
+          ],
+        },
+        {
           label: '@holtjs/live',
           items: [
             { label: 'Overview & 25 Subpaths', slug: 'live' },
