@@ -1,25 +1,27 @@
 // Rendering for 孤岛守夜 v4: a fixed 2:1 isometric view of the ground (the engine's ChunkedTilemap with Dual-Grid
 // autotiling), upright billboards for everything that stands on it, soft ground shadows, and a multiply lightmap
 // for the night. World positions are ground pixels plus a height; the Camera25D projects them to the screen.
-import { BlendModes, FilterMode } from '@holtjs/stage';
+import { BlendModes, FilterMode, TintModes } from '@holtjs/stage';
 import { Camera25D, mountStage25D } from '@holtjs/stage/projection';
 import { bakeDualGridTileset, mountChunkedTilemap } from '@holtjs/stage/tilemap';
 import { DayNightCycle, Lighting2DSystem, lerpRgb } from '@holtjs/stage/lighting';
-import { ISO, TILE, GRID, VIEW_W, VIEW_H, CHAR_SCALE } from './config.js';
-import { ITEMS, STRUCTURES, ZOMBIES, DAY_LEN } from './data.js';
+import { ISO, TILE, GRID, VIEW_W, VIEW_H, CHAR_SCALE, MELEE_ARC } from './config.js';
+import { ITEMS, STRUCTURES, MOBS, CROP, DAY_LEN } from './data.js';
 import { BIOME } from './world.js';
 import { registerAtlas } from './atlas.js';
 
-/** Ground layers, bottom to top. Each draws only where its `matches` holds, with rounded Dual-Grid borders. */
-const GROUND = [
-  { id: 'water', fillColor: 0x4a9fb6, edgeColor: 0x7cc6d2, speckleColor: 0x5fb0c2, matches: (t) => t >= BIOME.SEA },
-  { id: 'sand', fillColor: 0xe4cf96, edgeColor: 0xf5e9c2, speckleColor: 0xd6c188, matches: (t) => t >= BIOME.BEACH },
-  { id: 'meadow', fillColor: 0x8cb850, edgeColor: 0xa9d168, speckleColor: 0x7fab45, matches: (t) => t >= BIOME.MEADOW },
-  { id: 'forest', fillColor: 0x5d9440, edgeColor: 0x4a7d33, speckleColor: 0x6aa348, matches: (t) => t === BIOME.FOREST },
-  { id: 'rock', fillColor: 0xa39f93, edgeColor: 0xbcb8ac, speckleColor: 0x959185, matches: (t) => t === BIOME.ROCK },
-  { id: 'marsh', fillColor: 0x7a9460, edgeColor: 0x688252, speckleColor: 0x8ba46d, matches: (t) => t === BIOME.MARSH },
+/**
+ * Ground layers, bottom to top. Each draws only where its `matches` holds, with rounded Dual-Grid borders; the
+ * colours come from the map being played.
+ */
+const GROUND_BIOMES = [
+  { id: 'water', key: 'water', matches: (t) => t >= BIOME.SEA },
+  { id: 'sand', key: 'sand', matches: (t) => t >= BIOME.BEACH },
+  { id: 'meadow', key: 'meadow', matches: (t) => t >= BIOME.MEADOW },
+  { id: 'forest', key: 'forest', matches: (t) => t === BIOME.FOREST },
+  { id: 'rock', key: 'rock', matches: (t) => t === BIOME.ROCK },
+  { id: 'marsh', key: 'marsh', matches: (t) => t === BIOME.MARSH },
 ];
-const MAP_COLOR = [0x3f8fad, 0xe4cf96, 0x8cb850, 0x5d9440, 0xa39f93, 0x7a9460];
 const MAP_W = 176;
 const MAP_H = 104;
 
@@ -83,7 +85,11 @@ export function initRender(scene) {
   scene.stage25 = stage;
 
   // Ground: the tileset is registered with linear filtering because the ground is drawn rotated by 45°.
-  const tileset = bakeDualGridTileset('ground', TILE, GROUND);
+  // The map brings its own ground colours.
+  const pal = scene.world.map.palette;
+  const layers = GROUND_BIOMES.map((l) => ({ ...l, fillColor: pal[l.key][0], edgeColor: pal[l.key][1], speckleColor: pal[l.key][2] }));
+  scene.mapColors = GROUND_BIOMES.map((l) => pal[l.key][0]);
+  const tileset = bakeDualGridTileset('ground', TILE, layers);
   const tex = scene.textures.addImage('ground', tileset.canvas, { filterMode: FilterMode.LINEAR });
   tileset.layers.forEach((layer, li) => {
     for (let mask = 0; mask < 16; mask++) tex.add(`${layer.id}:${mask}`, 0, mask * TILE, li * TILE, TILE, TILE);
@@ -247,7 +253,7 @@ function drawMinimap(scene) {
       const seen = w.explored[ty * GRID + start] > 0;
       let end = start + 1;
       while (end < GRID && (w.explored[ty * GRID + end] > 0) === seen) end++;
-      ctx.fillStyle = seen ? `#${MAP_COLOR[w.biome[ty * GRID + start]].toString(16).padStart(6, '0')}` : '#24333d';
+      ctx.fillStyle = seen ? `#${scene.mapColors[w.biome[ty * GRID + start]].toString(16).padStart(6, '0')}` : '#24333d';
       ctx.beginPath();
       ctx.moveTo(px(start, ty), py(start, ty));
       ctx.lineTo(px(end, ty), py(end, ty));
@@ -275,8 +281,9 @@ function drawMinimap(scene) {
 
 export function drawWorld(scene, now, dt) {
   const { cam25: cam, stage25: stage, bills, shadows, atlas } = scene;
-  stage.root.x = scene.juice.ox;
-  stage.root.y = scene.juice.oy;
+  // Shake from the engine's juice, plus the game's own short kick along a blow.
+  stage.root.x = scene.juice.ox + scene.kick.x;
+  stage.root.y = scene.juice.oy + scene.kick.y;
   stage.update(dt * 1000);
   const vb = cam.getGroundViewportBounds(scene.vb);
   scene.groundMap.syncViewport(vb.left, vb.top, vb.width, vb.height);
@@ -351,6 +358,13 @@ export function drawWorld(scene, now, dt) {
     if (s.def.fire && s.fuel > 0) name += `#${Math.floor(now / 110) % 4}`;
     const img = put(name, s.x, s.y, 0);
     if (img && s.hitT > 0) img.x += Math.sin(now * 0.06) * 3;
+    if (s.crop) {
+      // Corn: a sprout, then a stalk, then ripe ears that bob to show they are ready.
+      const ripe = s.crop.t >= CROP.time;
+      const stage = ripe ? 2 : s.crop.t >= CROP.time * 0.5 ? 1 : 0;
+      const crop = put(`env/corn#${stage}`, s.x, s.y, 0, 1);
+      if (crop && ripe) crop.y -= Math.abs(Math.sin(now * 0.004)) * 2.5;
+    }
     if (s.def.solid) shadow(s.x, s.y, s.r * 1.5);
   }
 
@@ -360,40 +374,53 @@ export function drawWorld(scene, now, dt) {
     shadow(it.x, it.y, 7);
   }
 
-  // the dead
-  const { zworld, zpos, zstat } = scene;
+  // creatures: the dead and the animals
+  const { zworld, zpos, zvel, zstat } = scene;
   const heading = (d) => d * (Math.PI / 4);
   const zs = scene.zsprites;
   for (let s = 0; s < zworld.count; s++) {
     let spr = zs[s];
     if (!spr) spr = zs[s] = makeActor(scene, stage.billboardLayer, 'chars/zombie/walk/d0/f0');
-    const who = ZOMBIES[zstat.kind[s]].sprite;
+    const def = MOBS[zstat.kind[s]];
+    const who = def.sprite;
+    const size = K * CHAR_SCALE * (def.scale ?? 1);
     // The store keeps its live entities in dense slots and reuses them, so a sprite follows whatever stands in its slot.
-    const st = scene.zslots[s] ?? (scene.zslots[s] = { entity: -1, atk: 0, flash: false });
+    const st = scene.zslots[s] ?? (scene.zslots[s] = { entity: -1, atk: 0, tint: 0 });
     st.entity = zworld.entityAt(s);
     const atk = zstat.atk[s];
     const strike = atk > st.atk + 1e-6;
     st.atk = atk;
     cam.worldToScreen(zpos.x[s], zpos.y[s], 0, pt);
     spr.setVisible(pt.x > -90 && pt.x < VIEW_W + 90 && pt.y > -30 && pt.y < VIEW_H + 190);
-    spr.setPosition(pt.x, pt.y).setScale(K * CHAR_SCALE).setZIndex(Math.round(pt.depth * 100));
+    // A blow squashes the body for a moment: wide and short, then back.
+    const squash = zstat.flash[s] > 0.5 ? 1 + (zstat.flash[s] - 0.5) * 0.36 : 1;
+    spr.setPosition(pt.x, pt.y).setScale(size * squash, size / squash).setZIndex(Math.round(pt.depth * 100));
+    const pace = Math.hypot(zvel.vx[s], zvel.vy[s]);
     if (atk > 0) {
       // A new blow starts from the first frame, whatever was playing before.
       const blow = { cameraYaw: ISO.yaw, repeat: 0 };
       if (strike) blow.startFrame = 0;
       spr.playDirectional(`${who}/attack`, heading(zstat.dir[s]), blow);
-    } else {
+    } else if (def.undead) {
       // The faster the zombie, the faster its legs: the same rate the store used to advance its own walk clock.
       spr.playDirectional(`${who}/walk`, heading(zstat.dir[s]), { cameraYaw: ISO.yaw, timeScale: (1.5 * (0.7 + zstat.speed[s] / 55)) / 10 });
+    } else if (pace > 8) {
+      // An animal's legs keep step with how fast it is really moving, amble or charge.
+      spr.playDirectional(`${who}/walk`, heading(zstat.dir[s]), { cameraYaw: ISO.yaw, timeScale: Math.min(1.5, Math.max(0.35, pace / 90)) });
+    } else {
+      spr.playDirectional(`${who}/idle`, heading(zstat.dir[s]), { cameraYaw: ISO.yaw });
     }
     // The engine steps every sprite each frame; the dead stand still while the game is not being played.
     if (scene.mode === 'play') spr.resume(); else spr.pause();
-    const flash = zstat.flash[s] > 0.3;
-    if (flash !== st.flash) {
-      st.flash = flash;
-      if (flash) spr.setTint(0xff9a8a); else spr.clearTint();
+    // A white silhouette at the instant of a blow, then red while the wound shows.
+    const tint = zstat.flash[s] > 0.6 ? 2 : zstat.flash[s] > 0.15 ? 1 : 0;
+    if (tint !== st.tint) {
+      st.tint = tint;
+      if (tint === 2) spr.setTintMode(TintModes.FILL).setTint(0xffffff);
+      else if (tint === 1) spr.setTintMode(TintModes.MULTIPLY).setTint(0xff9a8a);
+      else spr.clearTint();
     }
-    shadow(zpos.x[s], zpos.y[s], zstat.r[s] * 1.3);
+    if (scene.world.isLand(zpos.x[s], zpos.y[s])) shadow(zpos.x[s], zpos.y[s], zstat.r[s] * 1.3);
   }
   for (let s = zworld.count; s < zs.length; s++) if (zs[s].visible) zs[s].setVisible(false);
 
@@ -405,12 +432,12 @@ export function drawWorld(scene, now, dt) {
       spr = c.spr = cs.find((x) => !x.busy) ?? makeActor(scene, stage.billboardLayer, 'chars/zombie/die/d0/f0');
       if (!cs.includes(spr)) cs.push(spr);
       spr.setVisible(true);
-      spr.playDirectional(`${ZOMBIES[c.kind].sprite}/die`, heading(c.dir), { cameraYaw: ISO.yaw, repeat: 0 });
+      spr.playDirectional(`${MOBS[c.kind].sprite}/die`, heading(c.dir), { cameraYaw: ISO.yaw, repeat: 0 });
     }
     spr.busy = true;
     if (scene.mode === 'play') spr.resume(); else spr.pause();
     cam.worldToScreen(c.x, c.y, 0, pt);
-    spr.setPosition(pt.x, pt.y).setScale(K * CHAR_SCALE).setZIndex(Math.round((pt.depth - 0.4) * 100));
+    spr.setPosition(pt.x, pt.y).setScale(K * CHAR_SCALE * (MOBS[c.kind].scale ?? 1)).setZIndex(Math.round((pt.depth - 0.4) * 100));
   }
   for (const spr of cs) {
     if (!spr.busy && spr.visible) spr.setVisible(false);
@@ -423,14 +450,17 @@ export function drawWorld(scene, now, dt) {
   const tool = scene.heroTool;
   cam.worldToScreen(p.x, p.y, 0, pt);
   const hz = Math.round(pt.depth * 100);
-  shadow(p.x, p.y, 14);
-  hero.setPosition(pt.x, pt.y).setScale(K * CHAR_SCALE).setZIndex(hz);
-  // Which clip: death, a swing in progress, walking, or standing. A swing is stretched to last exactly one swing.
+  const bob = p.swim && !p.dead ? Math.sin(now * 0.005) * 1.6 : 0; // the swimmer rides the swell
+  if (!p.swim) shadow(p.x, p.y, 14);
+  hero.setPosition(pt.x, pt.y + bob).setScale(K * CHAR_SCALE).setZIndex(hz);
+  // Which clip: death, swimming, a swing in progress, walking, or standing. A swing is stretched to last exactly one swing.
   let clip = 'idle';
   let opts = { cameraYaw: ISO.yaw };
   if (p.dead) {
     clip = 'die';
     opts = { cameraYaw: ISO.yaw, repeat: 0 };
+  } else if (p.swim) {
+    clip = 'swim';
   } else if (p.swingT > 0) {
     clip = p.swingKind === 'attack' ? 'attack' : 'work';
     opts = { cameraYaw: ISO.yaw, repeat: 0 };
@@ -454,7 +484,7 @@ export function drawWorld(scene, now, dt) {
   // The tool in hand: the engine's binding follows the survivor's frame, position and depth on its own. Its angle,
   // foreshortening and overlap come from the baked animation, so there is no angle to get wrong here.
   const held = scene.handTool();
-  const toolName = held && clip !== 'die' ? held.sprite.replace('tools/', '') : null;
+  const toolName = held && clip !== 'die' && clip !== 'swim' ? held.sprite.replace('tools/', '') : null; // the hands are busy swimming
   const prefix = toolName ? `held/${toolName}` : null;
   if (scene.heroEquip.prefix !== prefix) scene.heroEquip.setPrefix(prefix);
   if (tint !== tool.tinted) {
@@ -463,8 +493,12 @@ export function drawWorld(scene, now, dt) {
   }
   // A see-through copy above everything that stands in the world: where a tree hides the survivor, the survivor
   // still shows through. Over the survivor's own sprite it changes nothing.
-  put(hero.frame.name, p.x, p.y, 0, 5000, 0.5, null, CHAR_SCALE);
-  if (tool.visible && !tool.frame.empty) put(tool.frame.name, p.x, p.y, 0, 5000.02, 0.5, null, CHAR_SCALE);
+  const ghost = put(hero.frame.name, p.x, p.y, 0, 5000, 0.5, null, CHAR_SCALE);
+  if (ghost) ghost.y += bob;
+  if (tool.visible && !tool.frame.empty) {
+    const ghostTool = put(tool.frame.name, p.x, p.y, 0, 5000.02, 0.5, null, CHAR_SCALE);
+    if (ghostTool) ghostTool.y += bob;
+  }
 
   // projectiles
   for (const sh of scene.shots) {
@@ -509,6 +543,50 @@ export function drawWorld(scene, now, dt) {
       gfx.fillRect(pt.x - size, pt.y - 0.5, size * 2, 1);
       gfx.fillRect(pt.x - 0.5, pt.y - size, 1, size * 2);
     } else gfx.fillRect(pt.x - size / 2, pt.y - size / 2, size, size);
+  }
+
+  // ripples around a swimmer
+  if (p.swim && !p.dead) {
+    cam.worldToScreen(p.x, p.y, 0, pt);
+    for (let i = 0; i < 2; i++) {
+      const u = (now * 0.0012 + i * 0.5) % 1;
+      const r = (10 + u * 16) * ISO.zoom;
+      gfx.lineStyle(1.5, 0xffffff, (1 - u) * 0.55).strokeEllipse(pt.x, pt.y + 2, r * 2, r);
+    }
+  }
+  // the swing: a pale arc swept in front of the survivor, brightest behind the tool
+  if (p.swingT > 0 && p.swingKind === 'attack' && !p.swim && !p.dead) {
+    const u = 1 - p.swingT / p.swingDur; // 0 → 1 through the swing
+    const a0 = p.face - MELEE_ARC / 2;
+    const tail = Math.max(0, u - 0.45);
+    const steps = 6;
+    const p2 = scene.pt2;
+    for (let i = 0; i < steps; i++) {
+      const aa = a0 + MELEE_ARC * (tail + ((u - tail) * i) / steps);
+      const ab = a0 + MELEE_ARC * (tail + ((u - tail) * (i + 1)) / steps);
+      const k = ((i + 1) / steps) * Math.sin(Math.PI * Math.min(1, u * 1.15));
+      cam.worldToScreen(p.x + Math.cos(aa) * 40, p.y + Math.sin(aa) * 40, 22, pt);
+      cam.worldToScreen(p.x + Math.cos(aa) * 26, p.y + Math.sin(aa) * 26, 22, p2);
+      const ax = pt.x;
+      const ay = pt.y;
+      const bx = p2.x;
+      const by = p2.y;
+      cam.worldToScreen(p.x + Math.cos(ab) * 40, p.y + Math.sin(ab) * 40, 22, pt);
+      cam.worldToScreen(p.x + Math.cos(ab) * 26, p.y + Math.sin(ab) * 26, 22, p2);
+      gfx.fillStyle(0xffffff, 0.42 * k).fillTriangle(ax, ay, bx, by, pt.x, pt.y).fillTriangle(bx, by, p2.x, p2.y, pt.x, pt.y);
+    }
+  }
+  // flashes where blows landed: a burst that opens and fades
+  for (const im of scene.impacts) {
+    cam.worldToScreen(im.x, im.y, im.z, pt);
+    const k = 1 - im.t / 0.18;
+    const r = (9 + (1 - k) * 20) * ISO.zoom;
+    gfx.fillStyle(im.color, k * 0.85).fillCircle(pt.x, pt.y, r * 0.45);
+    gfx.lineStyle(1 + 3 * k, 0xffffff, k).strokeCircle(pt.x, pt.y, r);
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.047 + im.x * 0.1;
+      gfx.lineBetween(pt.x + Math.cos(a) * r * 0.7, pt.y + Math.sin(a) * r * 0.7, pt.x + Math.cos(a) * r * 1.35, pt.y + Math.sin(a) * r * 1.35);
+    }
   }
 
   bills.end();

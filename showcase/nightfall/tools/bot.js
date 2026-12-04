@@ -121,8 +121,8 @@ export function installBot(g, fps, advance) {
     }
     if (t > 20.2 && t < 27.6) {
       // Fight from inside the fire's light: only chase what is already close.
-      const z = g.nearestZombie(p.x, p.y, 170);
-      if (z >= 0) g.setOrder({ kind: 'zombie', entity: g.zworld.entityAt(z) });
+      const z = g.nearestMob(p.x, p.y, 170, true);
+      if (z >= 0) g.setOrder({ kind: 'mob', entity: g.zworld.entityAt(z) });
     }
     if (once('preDawn', t, 25.2)) g.dayT = 297.5; // dawn at 300: the zombies burn, the second day begins
 

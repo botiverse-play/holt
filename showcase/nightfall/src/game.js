@@ -6,31 +6,36 @@ import { resolveCircleObstacles, arcSweepTouches, circleOverlapsCircle, knockbac
 import { FlowFieldGrid, findGridPath } from '@holtjs/stage/nav';
 import { ParticlePool, JuiceController, PARTICLE_SPARKLE, PARTICLE_RECT, PARTICLE_BUBBLE, FADE_PUNCH } from '@holtjs/stage/particles';
 import { buildStepGrassFoley, buildStepSandFoley, buildStepStoneFoley } from '@holtjs/stage/audio';
-import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE } from './config.js';
+import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC } from './config.js';
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
-import { generateWorld, BIOME } from './world.js';
-import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, FUEL, ZOMBIES, TECH, DAY_LEN, PHASES, phaseAt, zombiesForNight } from './data.js';
+import { generateWorld, mapById, BIOME } from './world.js';
+import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, zombiesForNight } from './data.js';
+import { t, saveLang } from './i18n.js';
 import { dist, clamp } from './util.js';
 import { initRender, drawWorld } from './render.js';
-import { initUi, updateUi, uiPointerDown, uiPointerMove, showBanner, showToast, openModal, closeModal } from './ui.js';
+import { initUi, updateUi, uiPointerDown, uiPointerMove, showBanner, showToast, openModal, closeModal, refreshTexts } from './ui.js';
 
 
 const PLAYER_R = 9;
 const PLAYER_SPEED = 178;
 const REACH = 26; // how far beyond a target's radius the player can work on it
 const MELEE_REACH = 48;
-const MELEE_ARC = 2.0;
 const INV_SLOTS = 12;
 const PLACE_RANGE = 360;
 const TECH_RANGE = 300;
 const STATION_KIND = [null, 'workbench', 'forge']; // recipe tier → the engine's workstation kind
 const SAVE_KEY = 'nightfall-v4-save';
+const MAP_KEY = 'nightfall-v4-map';
+const SWIM_SPEED = 0.55; // swimming is this much slower than walking
 const nodeId = (n) => `n${n.tx}_${n.ty}`;
 
 const ZPos = defineComponent('ZPos', { x: 'f32', y: 'f32' });
 const ZVel = defineComponent('ZVel', { vx: 'f32', vy: 'f32', kx: 'f32', ky: 'f32' });
-const ZStat = defineComponent('ZStat', { hp: 'f32', r: 'f32', speed: 'f32', dmg: 'f32', cd: 'f32', flash: 'f32', poison: 'f32', burn: 'f32', anim: 'f32', atk: 'f32', kind: 'u8', dir: 'u8' });
+const ZStat = defineComponent('ZStat', {
+  hp: 'f32', r: 'f32', speed: 'f32', dmg: 'f32', cd: 'f32', flash: 'f32', poison: 'f32', burn: 'f32', anim: 'f32', atk: 'f32',
+  kind: 'u8', dir: 'u8', mode: 'u8', hx: 'f32', hy: 'f32', wx: 'f32', wy: 'f32', wait: 'f32', stun: 'f32', rage: 'f32',
+});
 
 /** Facing direction index 0..7 for a ground vector (matches the baker: d × 45° from +X toward +Y). */
 const dir8 = (fx, fy) => ((Math.round(Math.atan2(fy, fx) / (Math.PI / 4)) % 8) + 8) % 8;
@@ -52,7 +57,7 @@ function makePlayer(x, y, bag) {
     bag, get inv() { return this.bag.slots; }, hand: -1,
     order: null, path: null, pathI: 0, pathKey: '', stuckT: 0,
     swingT: 0, swingDur: 0.4, swingHit: true, swingKind: '', workT: 0, useCd: 0,
-    hurtT: 0, dead: false,
+    hurtT: 0, dead: false, swim: false,
   };
 }
 
@@ -68,7 +73,10 @@ export class Nightfall extends Scene {
     this.dpr = this.cameras.main.configureHiDpi(this.scale, VIEW_W, VIEW_H, window.devicePixelRatio || 1, 2);
     fitCanvas(this.game.canvas);
     this.seed = Number(q.get('seed') ?? 20261203);
-    this.world = generateWorld(this.seed);
+    let savedMap = null;
+    try { savedMap = localStorage.getItem(MAP_KEY); } catch { /* storage unavailable */ }
+    this.mapId = mapById(q.get('map') ?? savedMap ?? 'island').id;
+    this.world = generateWorld(this.seed, this.mapId);
     this.rand = this.world.rand;
     this.nodes = this.world.nodes;
     this.buckets = new Array(GRID * GRID).fill(null);
@@ -105,6 +113,7 @@ export class Nightfall extends Scene {
       outputs: [{ itemId: r.id, count: r.out }],
     })));
     this.player = makePlayer(this.world.spawn.x, this.world.spawn.y, new InventoryContainer(this.items, INV_SLOTS));
+    this.addItem('corn_seeds', 3); // enough to start a farm
 
     this.particles = new ParticlePool({ capacity: 1200 });
     this.juice = new JuiceController({ level: 2, shakePx: [0, 3, 6] });
@@ -125,11 +134,16 @@ export class Nightfall extends Scene {
     this.sep = { x: 0, y: 0 };
     this.flowOut = [0, 0];
     this.solids = [];
+    this.pops = []; // floating damage numbers
+    this.impacts = []; // flashes where blows landed
+    this.kick = { x: 0, y: 0 }; // camera kick, in screen px
+    this.hurtFlash = 0;
 
     this.world.reveal(this.player.x, this.player.y, 6);
     this.syncNav();
     initRender(this);
     initUi(this);
+    this.spawnAnimals();
     this.initInput();
     this.updateCamera(0, true);
     if (q.get('autostart')) this.start();
@@ -155,6 +169,24 @@ export class Nightfall extends Scene {
     this.particles.spawn({ x, y, z, life, color, size, alpha, grow, shape: PARTICLE_BUBBLE, fade: FADE_PUNCH });
   }
 
+  /** A number that floats up from a hit. */
+  pop(x, y, z, text, color = 0xffffff, big = false) {
+    this.pops.push({ x, y, z, text, color, big, t: 0 });
+    if (this.pops.length > 24) this.pops.shift();
+  }
+
+  /** A flash where a blow landed. */
+  impact(x, y, z, color = 0xffffff) {
+    this.impacts.push({ x, y, z, color, t: 0 });
+    if (this.impacts.length > 16) this.impacts.shift();
+  }
+
+  /** A short camera kick along a ground direction (the survivor's facing). */
+  kickDir(face, px) {
+    this.kick.x += (Math.cos(face) + Math.sin(face)) * 0.7071 * px;
+    this.kick.y += (Math.sin(face) - Math.cos(face)) * 0.3536 * px;
+  }
+
   // =================================================================== lifecycle
 
   start() {
@@ -162,7 +194,7 @@ export class Nightfall extends Scene {
     closeModal(this);
     const resumed = !this.started && this.loadRun(); // the first start continues a saved run, when there is one
     this.started = true;
-    showBanner(this, `第 ${this.day} 天`, resumed ? '进度已读取' : '趁天亮，收集树枝、燧石和草');
+    showBanner(this, t('banner.day', { day: this.day }), t(resumed ? 'banner.resumed' : 'banner.daySub'));
   }
 
   pause() {
@@ -245,7 +277,7 @@ export class Nightfall extends Scene {
     }
     if (e.code === 'KeyM') {
       this.sfx.muted = !this.sfx.muted;
-      this.toast(this.sfx.muted ? '已静音' : '声音已打开');
+      this.toast(t(this.sfx.muted ? 'toast.muted' : 'toast.unmuted'));
     }
     if (e.code === 'KeyT') this.toggleDigest();
     if (e.code === 'KeyR' && e.shiftKey) { this.clearSave(); this.restart(); return; }
@@ -304,7 +336,7 @@ export class Nightfall extends Scene {
       this.setOrder({ kind: 'move', x: wx, y: wy });
       return;
     }
-    if (hit.kind === 'zombie') this.setOrder({ kind: 'zombie', entity: hit.entity });
+    if (hit.kind === 'mob') this.setOrder({ kind: 'mob', entity: hit.entity });
     else if (hit.kind === 'item') this.setOrder({ kind: 'item', item: hit.item });
     else if (hit.kind === 'struct') this.setOrder({ kind: 'struct', s: hit.s });
     else this.setOrder({ kind: 'node', node: hit.node });
@@ -318,6 +350,19 @@ export class Nightfall extends Scene {
     if (this.mode === 'play') this.step(dt, now);
     else if (this.mode === 'over') this.deadT += Math.min(0.05, deltaMs / 1000);
     this.particles.step(this.mode === 'play' ? dt : 0, now);
+    // What is under a resting pointer changes too (corn ripens, a creature dies): refresh the hint a few times a second.
+    this.hoverT = (this.hoverT ?? 0) + deltaMs;
+    if (this.hoverT > 250) {
+      this.hoverT = 0;
+      if (this.mode === 'play' && !this.modal && !this.placing && !this.ui.hover) {
+        const hit = this.pickAt(this.mouse.x, this.mouse.y);
+        this.hover = hit ? this.describe(hit) : null;
+      }
+    }
+    const settle = Math.exp(-dt * 14);
+    this.kick.x *= settle;
+    this.kick.y *= settle;
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt * 2.4);
     this.updateCamera(dt);
     drawWorld(this, now, dt);
     updateUi(this, now, dt);
@@ -329,10 +374,12 @@ export class Nightfall extends Scene {
     this.saveT = (this.saveT ?? 0) + dt;
     if (this.saveT > 15) { this.saveT = 0; this.saveRun(); }
     for (let i = this.corpses.length - 1; i >= 0; i--) if ((this.corpses[i].t += dt) > 0.7) this.corpses.splice(i, 1);
+    for (let i = this.pops.length - 1; i >= 0; i--) if ((this.pops[i].t += dt) > 0.9) this.pops.splice(i, 1);
+    for (let i = this.impacts.length - 1; i >= 0; i--) if ((this.impacts[i].t += dt) > 0.18) this.impacts.splice(i, 1);
     this.stepClock(dt);
     this.stepPlayer(dt, now);
     this.stepStructures(dt, now);
-    this.stepZombies(dt, now);
+    this.stepMobs(dt, now);
     this.stepShots(dt);
     if (this.openChest && dist(this.player.x, this.player.y, this.openChest.x, this.openChest.y) > 110) this.closeChest();
   }
@@ -351,10 +398,10 @@ export class Nightfall extends Scene {
 
   onPhase(phase) {
     if (phase === 'dusk') {
-      showBanner(this, '黄昏', '天快黑了，回营火旁');
+      showBanner(this, t('banner.dusk'), t('banner.duskSub'));
       this.sfx.play('dusk');
     } else if (phase === 'night') {
-      showBanner(this, '黑夜', '僵尸从海里爬上来了，守住营地');
+      showBanner(this, t('banner.night'), t('banner.nightSub'));
       this.nightSpawned = 0;
       this.spawnT = 1.5;
       this.sfx.play('horn');
@@ -362,9 +409,10 @@ export class Nightfall extends Scene {
   }
 
   onDawn() {
-    showBanner(this, `第 ${this.day} 天`, '天亮了，僵尸被晒死了');
+    showBanner(this, t('banner.dawn', { day: this.day }), t('banner.dawnSub'));
     this.sfx.play('dawn');
-    for (let s = 0; s < this.zworld.count; s++) this.zstat.burn[s] = 2.5;
+    for (let s = 0; s < this.zworld.count; s++) if (MOBS[this.zstat.kind[s]].undead) this.zstat.burn[s] = 2.5;
+    this.respawnAnimals();
     for (const n of this.nodes) {
       if (n.empty && n.regrowDay <= this.day) {
         n.empty = false;
@@ -441,7 +489,7 @@ export class Nightfall extends Scene {
     if (!tool) return;
     s.durability01 -= 1 / tool.dur;
     if (s.durability01 <= 1e-6) {
-      this.toast(`${ITEMS[s.itemId].name}用坏了`);
+      this.toast(t('toast.broken', { name: ITEMS[s.itemId].name }));
       p.inv[p.hand] = null;
       p.hand = -1;
       this.sfx.play('thunk');
@@ -567,14 +615,14 @@ export class Nightfall extends Scene {
     if (!r) return false;
     const why = this.whyNotCraft(r);
     if (why) {
-      this.toast(why === 'tech' ? `需要靠近${TECH[r.tech]}` : why === 'cost' ? '材料不够' : '背包满了');
+      this.toast(why === 'tech' ? t('toast.needTech', { tech: t(`tech.${r.tech}`) }) : why === 'cost' ? t('toast.needCost') : t('toast.needRoom'));
       this.sfx.play('deny');
       return false;
     }
     if (!this.recipes.craftInstant(r.id, this.player.bag, this.stationKinds())) return false;
     this.syncHand();
     this.sfx.play('craft');
-    this.toast(`做好了：${ITEMS[r.id].name}${r.out > 1 ? ` ×${r.out}` : ''}`);
+    this.toast(t('toast.crafted', { name: `${ITEMS[r.id].name}${r.out > 1 ? ` ×${r.out}` : ''}` }));
     return true;
   }
 
@@ -595,12 +643,12 @@ export class Nightfall extends Scene {
 
   whyNot(id, tx, ty) {
     const p = this.player;
-    if (tx < 1 || ty < 1 || tx >= GRID - 1 || ty >= GRID - 1) return '太靠近世界边缘';
-    if (dist(p.x, p.y, (tx + 0.5) * TILE, (ty + 0.5) * TILE) > PLACE_RANGE) return '太远了，走近一点';
+    if (tx < 1 || ty < 1 || tx >= GRID - 1 || ty >= GRID - 1) return t('toast.tooEdge');
+    if (dist(p.x, p.y, (tx + 0.5) * TILE, (ty + 0.5) * TILE) > PLACE_RANGE) return t('toast.tooFar');
     const i = ty * GRID + tx;
-    if (this.world.biome[i] === BIOME.SEA) return '不能建在水里';
-    if (this.world.occupied[i]) return '这里已经有东西了';
-    if (this.structures.some((s) => !s.dead && s.tx === tx && s.ty === ty)) return '这里已经有建筑了';
+    if (this.world.biome[i] === BIOME.SEA) return t('toast.inWater');
+    if (this.world.occupied[i]) return t('toast.occupied');
+    if (this.structures.some((s) => !s.dead && s.tx === tx && s.ty === ty)) return t('toast.built');
     return '';
   }
 
@@ -652,35 +700,23 @@ export class Nightfall extends Scene {
     return list;
   }
 
-  onLand(x, y) {
-    const w = this.world;
-    return w.isLand(x, y) && w.isLand(x - 7, y - 3) && w.isLand(x + 7, y - 3) && w.isLand(x - 7, y + 3) && w.isLand(x + 7, y + 3);
-  }
-
+  /** Move by (dx, dy). Anything but solid things and the edge of the map is passable, water included. */
   movePlayer(dx, dy) {
     const p = this.player;
-    let nx = p.x + dx;
-    let ny = p.y + dy;
-    if (!this.onLand(nx, ny)) {
-      if (this.onLand(nx, p.y)) ny = p.y;
-      else if (this.onLand(p.x, ny)) nx = p.x;
-      else return;
-    }
+    const lim = TILE * 1.5;
     const t = this.tmp;
-    t.x = nx;
-    t.y = ny;
-    resolveCircleObstacles(t, p.r, this.solidsNear(nx, ny));
-    if (this.onLand(t.x, t.y)) {
-      p.x = t.x;
-      p.y = t.y;
-    }
+    t.x = clamp(p.x + dx, lim, WORLD - lim);
+    t.y = clamp(p.y + dy, lim, WORLD - lim);
+    resolveCircleObstacles(t, p.r, this.solidsNear(t.x, t.y));
+    p.x = t.x;
+    p.y = t.y;
   }
-
   stepPlayer(dt, now) {
     const p = this.player;
     if (p.dead) return;
     p.hurtT = Math.max(0, p.hurtT - dt);
     p.useCd = Math.max(0, p.useCd - dt);
+    p.swim = !this.world.isLand(p.x, p.y);
 
     // Screen-relative input (keys, stick) → a ground direction through the camera, so W is always "up the screen".
     let ix = 0;
@@ -697,7 +733,7 @@ export class Nightfall extends Scene {
     let moving = false;
     if (ix || iy) {
       const l = Math.hypot(ix, iy) || 1;
-      const speed = PLAYER_SPEED * Math.min(1, l);
+      const speed = PLAYER_SPEED * Math.min(1, l) * (p.swim ? SWIM_SPEED : 1);
       const w = this.cam25.cameraInputToWorld(ix / l, iy / l, this.tmp2);
       this.movePlayer(w.x * speed * dt, w.y * speed * dt);
       p.face = Math.atan2(w.y, w.x);
@@ -713,7 +749,12 @@ export class Nightfall extends Scene {
     // Footsteps are not timed here: the walk animation fires them on its footfall frames (see `footstep`).
     p.dir = dir8(Math.cos(p.face), Math.sin(p.face));
 
-    if (p.swingT > 0) {
+    if (p.swim) {
+      // No working with the hands while swimming: a swing in progress stops. An order still stands, so the
+      // survivor keeps swimming toward its target; `runOrder` drops it once there is something to do.
+      if (p.swingT > 0) p.swingT = 0;
+      p.workT = 0;
+    } else if (p.swingT > 0) {
       p.swingT -= dt;
       if (!p.swingHit && p.swingT <= p.swingDur * 0.45) {
         p.swingHit = true;
@@ -728,19 +769,18 @@ export class Nightfall extends Scene {
       if (held.durability01 <= 1e-6) {
         p.inv[p.hand] = null;
         p.hand = -1;
-        this.toast('火炬烧完了');
+        this.toast(t('toast.torchOut'));
       }
     }
     this.stepMeters(dt);
     this.stepPickup();
   }
-
   /** Carry out the standing order. Returns true while it moves the player. */
   runOrder(dt) {
     const p = this.player;
     const o = p.order;
     if (o.kind === 'move') {
-      if (this.followPath(o.x, o.y, dt, true)) p.order = null;
+      if (this.followPath(o.x, o.y, dt, this.world.isLand(o.x, o.y))) p.order = null;
       return true;
     }
     let tx;
@@ -761,11 +801,16 @@ export class Nightfall extends Scene {
       const s = this.zworld.slotOf(o.entity);
       tx = this.zpos.x[s]; ty = this.zpos.y[s]; tr = this.zstat.r[s];
     }
-    const reach = tr + p.r + (o.kind === 'zombie' ? MELEE_REACH - 20 : REACH);
+    const reach = tr + p.r + (o.kind === 'mob' ? MELEE_REACH - 20 : REACH);
     if (dist(p.x, p.y, tx, ty) > reach) {
       p.workT = 0;
       this.followPath(tx, ty, dt, dist(p.x, p.y, tx, ty) > reach + 34);
       return true;
+    }
+    if (p.swim) {
+      // Within reach, but in the water: the hands are busy. The order ends here.
+      p.order = null;
+      return false;
     }
     p.face = Math.atan2(ty - p.y, tx - p.x);
     if (o.kind === 'node') this.workNode(o.node, dt);
@@ -777,11 +822,11 @@ export class Nightfall extends Scene {
     }
     return false;
   }
-
-  /** Walk toward a point, around obstacles when `useGrid`. Returns true on arrival. */
   followPath(tx, ty, dt, useGrid) {
     const p = this.player;
     if (dist(p.x, p.y, tx, ty) < 6) return true;
+    // Grid paths are for walking on land; in the water, or to a point in the water, swim straight at it.
+    if (useGrid && (!this.world.isLand(p.x, p.y) || !this.world.isLand(tx, ty))) useGrid = false;
     let gx = tx;
     let gy = ty;
     if (useGrid) {
@@ -804,7 +849,7 @@ export class Nightfall extends Scene {
     const dx = gx - p.x;
     const dy = gy - p.y;
     const l = Math.hypot(dx, dy) || 1;
-    const step = Math.min(l, PLAYER_SPEED * dt);
+    const step = Math.min(l, PLAYER_SPEED * (p.swim ? SWIM_SPEED : 1) * dt);
     const bx = p.x;
     const by = p.y;
     this.movePlayer((dx / l) * step, (dy / l) * step);
@@ -847,9 +892,9 @@ export class Nightfall extends Scene {
   /** Space: hit what is close, otherwise work on the nearest thing, otherwise swing at the air. */
   smartAction() {
     const p = this.player;
-    const z = this.nearestZombie(p.x, p.y, MELEE_REACH + 26);
+    const z = this.nearestMob(p.x, p.y, MELEE_REACH + 26);
     if (z >= 0) {
-      this.setOrder({ kind: 'zombie', entity: this.zworld.entityAt(z) });
+      this.setOrder({ kind: 'mob', entity: this.zworld.entityAt(z) });
       this.trySwing();
       return;
     }
@@ -875,14 +920,19 @@ export class Nightfall extends Scene {
   }
 
   /** A footstep: the survivor's walk clip fires this on its footfall frames, so sound and dust match the legs. */
+  /** A footstep: the survivor's walk clip fires this on its footfall frames, so sound and dust match the legs. */
   footstep() {
     const p = this.player;
     if (!p.moving || p.dead || this.mode !== 'play') return;
+    if (p.swim) {
+      this.sfx.play('swim', { vol: 0.45 });
+      this.puff(p.x, p.y + 2, 2, { life: 0.45, color: 0xdff4ff, size: 4, alpha: 0.5, grow: 9 });
+      return;
+    }
     const b = this.world.biomeAt(p.x, p.y);
     this.sfx.play(b === BIOME.BEACH ? 'stepSand' : b === BIOME.ROCK ? 'stepStone' : 'stepGrass', { vol: 0.5 });
     if (b === BIOME.BEACH) this.puff(p.x, p.y + 4, 4, { life: 0.3, color: 0xe9dcb4, size: 3, alpha: 0.45, grow: 4 });
   }
-
   trySwing() {
     const p = this.player;
     if (p.useCd > 0 || p.swingT > 0) return;
@@ -901,20 +951,22 @@ export class Nightfall extends Scene {
     const tool = this.handTool();
     const dmg = tool ? tool.dmg : 4;
     const reach = MELEE_REACH + (tool?.kind === 'weapon' ? 16 : 0);
+    const knock = tool?.kind === 'weapon' ? 320 : 220;
     let hit = false;
     for (let s = this.zworld.count - 1; s >= 0; s--) {
       if (!arcSweepTouches(p.x, p.y, reach, p.face - MELEE_ARC / 2, MELEE_ARC, 1, 49, this.zpos.x[s], this.zpos.y[s], this.zstat.r[s])) continue;
-      this.damageZombie(s, dmg, p.x, p.y, 200);
+      this.damageMob(s, dmg, p.x, p.y, knock, true);
       hit = true;
     }
     if (hit) {
+      // The blow lands: the frame holds, the camera shakes and kicks along the swing, the tool wears.
       this.wearTool();
-      this.sfx.play('hit', { gapMs: 60 });
-      this.juice.hitstop(22, this.clock.simTimeMs, 90);
-      this.juice.shake(0.2);
+      this.sfx.play('impact', { gapMs: 50 });
+      this.juice.hitstop(42, this.clock.simTimeMs, 90);
+      this.juice.shake(0.3);
+      this.kickDir(p.face, 5);
     }
   }
-
   workNode(node, dt) {
     const p = this.player;
     const def = node.def;
@@ -930,7 +982,7 @@ export class Nightfall extends Scene {
     }
     const tool = this.equipFor(def.tool);
     if (!tool) {
-      this.toast(`需要${def.tool === 'axe' ? '斧头' : '镐子'}（按 C 切换配方制作）`);
+      this.toast(t('toast.needTool', { tool: t(`tool.${def.tool}`) }));
       this.sfx.play('deny');
       p.order = null;
       return;
@@ -947,6 +999,10 @@ export class Nightfall extends Scene {
     p.workT = 0;
     node.shakeAt = this.clock.simTimeMs;
     this.sfx.play(def.tool === 'axe' ? 'chop' : 'mine', { ...this.sight(node.x, node.y) });
+    this.juice.hitstop(16, this.clock.simTimeMs, 60);
+    this.juice.shake(0.12);
+    this.kickDir(p.face, 2.5);
+    this.impact(node.x, node.y, def.tool === 'axe' ? 18 : 12);
     if (def.tool === 'axe') {
       this.burst(node.x, node.y, 26, { count: 7, speed: 90, color: 0x8a6a45, color2: 0x5b4634, size: 2.6, life: 0.5, shape: PARTICLE_RECT });
     } else {
@@ -965,6 +1021,7 @@ export class Nightfall extends Scene {
     const def = node.def;
     node.shakeAt = this.clock.simTimeMs;
     this.give(def.drops);
+    if (node.type === 'grass' && this.rand() < CROP.seedChance) this.give({ corn_seeds: 1 }); // a seed sometimes comes up with the grass
     this.burst(node.x, node.y, 10, { count: 6, speed: 70, color: 0x9bb05a, color2: 0x5f8a3e, size: 2.4, life: 0.4, shape: PARTICLE_RECT });
     this.sfx.play('pick', { ...this.sight(node.x, node.y), gapMs: 50 });
     if (--node.hp > 0) return;
@@ -1006,7 +1063,7 @@ export class Nightfall extends Scene {
         this.dropItem(id, left, p.x + (this.rand() - 0.5) * 34, p.y + 6 + this.rand() * 12);
         if (this.clock.simTimeMs - this.fullWarnAt > 5000) {
           this.fullWarnAt = this.clock.simTimeMs;
-          this.toast('背包满了，多的掉在了地上');
+          this.toast(t('toast.bagFull'));
         }
       }
     }
@@ -1047,8 +1104,38 @@ export class Nightfall extends Scene {
       this.closeChest();
       this.openChest = s;
       s.open = true;
-      p.order = null;
       this.sfx.play('open');
+      return;
+    }
+    if (def.farm) {
+      // A plot: plant a seed when it is empty, harvest when the corn is ripe.
+      p.order = null;
+      if (p.useCd > 0) return;
+      p.useCd = 0.3;
+      const inv = p.inv;
+      if (!s.crop) {
+        const si = inv.findIndex((x) => x && x.itemId === 'corn_seeds');
+        if (si < 0) {
+          this.toast(t('toast.farmNeedSeeds'));
+          this.sfx.play('deny');
+          return;
+        }
+        if (--inv[si].count <= 0) inv[si] = null;
+        s.crop = { t: 0 };
+        this.sfx.play('pick', { ...this.sight(s.x, s.y) });
+        this.burst(s.x, s.y, 6, { count: 8, speed: 60, up: 50, color: 0x8f6238, color2: 0x7a5234, size: 2.4, life: 0.4, shape: PARTICLE_RECT });
+        this.toast(t('toast.farmPlanted', { s: CROP.time }));
+        return;
+      }
+      if (s.crop.t < CROP.time) {
+        this.toast(t('toast.farmGrowing', { s: Math.ceil(CROP.time - s.crop.t) }));
+        return;
+      }
+      s.crop = null;
+      for (const [id, [min, max]] of Object.entries(CROP.drops)) this.give({ [id]: min + Math.floor(this.rand() * (max - min + 1)) });
+      this.burst(s.x, s.y, 26, { count: 12, speed: 90, up: 80, color: 0xf2c230, color2: 0x9ccc48, size: 2.6, life: 0.5, shape: PARTICLE_RECT });
+      this.puff(s.x, s.y, 10, { life: 0.5, color: 0xe9dcb4, size: 9, alpha: 0.5, grow: 20 });
+      this.sfx.play('pickup');
       return;
     }
     if (def.fire) {
@@ -1060,7 +1147,7 @@ export class Nightfall extends Scene {
         slot.itemId = ITEMS[slot.itemId].cook;
         this.sfx.play('ignite');
         this.burst(s.x, s.y, 30, { count: 8, speed: 60, color: 0xffb347, color2: 0xffe9a0, size: 2.2, life: 0.5, shape: PARTICLE_SPARKLE });
-        this.toast(`烤好了：${ITEMS[slot.itemId].name}`);
+        this.toast(t('toast.cooked', { name: ITEMS[slot.itemId].name }));
       };
       // One click, one action: cook what is in hand (or the first raw food), otherwise feed the fire.
       const ci = hand && ITEMS[hand.itemId].cook ? p.hand : inv.findIndex((x) => x && ITEMS[x.itemId].cook);
@@ -1075,27 +1162,26 @@ export class Nightfall extends Scene {
         p.order = null;
         return;
       }
-      this.toast(s.fuel > 0 ? '没有可以烤的食物，也没有柴火' : '火灭了，需要添柴：木材、树枝或草');
+      this.toast(s.fuel > 0 ? t('toast.noCook') : t('toast.fireOut'));
       p.order = null;
       return;
     }
     if (def.ammo) {
       const have = this.countItem(def.ammo);
-      if (have <= 0) this.toast(`${def.name}需要${ITEMS[def.ammo].name}`);
+      if (have <= 0) this.toast(t('toast.needAmmo', { name: def.name, ammo: ITEMS[def.ammo].name }));
       else {
         const n = Math.min(have, def.cap - s.ammo);
         this.removeItem(def.ammo, n);
         s.ammo += n;
-        this.toast(`${def.name}装填了 ${n}，现有 ${s.ammo}`);
+        this.toast(t('toast.loaded', { name: def.name, n, have: s.ammo }));
         this.sfx.play('build');
       }
       p.order = null;
       return;
     }
-    if (def.tech) this.toast(`站在${def.name}旁边就能解锁新配方`);
+    if (def.tech) this.toast(t('toast.techHint', { name: def.name }));
     p.order = null;
   }
-
   addFuel(s, i) {
     const p = this.player;
     const slot = p.inv[i];
@@ -1124,19 +1210,35 @@ export class Nightfall extends Scene {
   hurtPlayer(dmg, fromX, fromY, silent = false) {
     const p = this.player;
     if (p.dead) return;
-    p.hp -= dmg;
     if (!silent) {
+      // Hide armor in the bag soaks up part of every blow until it wears out.
+      const i = p.inv.findIndex((s) => s && ITEMS[s.itemId].armor);
+      if (i >= 0) {
+        const armor = ITEMS[p.inv[i].itemId].armor;
+        dmg *= 1 - armor.reduce;
+        p.inv[i].durability01 -= 1 / armor.dur;
+        if (p.inv[i].durability01 <= 1e-6) {
+          p.inv[i] = null;
+          this.toast(t('toast.armorBroken'));
+        }
+      }
       p.hurtT = 0.35;
-      this.juice.shake(0.45);
+      this.hurtFlash = 1;
+      this.juice.hitstop(55, this.clock.simTimeMs, 120);
+      this.juice.shake(0.5);
       this.sfx.play('hurt', { gapMs: 120 });
       this.burst(p.x, p.y, 24, { count: 8, speed: 110, color: 0xb8324a, color2: 0xffd0c0, size: 2.4, life: 0.35, shape: PARTICLE_RECT });
+      this.impact(p.x, p.y, 22, 0xff6a5a);
+      // Knocked back from the blow.
+      const d = dist(fromX, fromY, p.x, p.y) || 1;
+      this.movePlayer(((p.x - fromX) / d) * 14, ((p.y - fromY) / d) * 14);
     }
+    p.hp -= dmg;
     if (p.hp <= 0) {
       p.hp = 0;
       this.die();
     }
   }
-
   // =================================================================== structures
 
   stepStructures(dt, now) {
@@ -1145,19 +1247,23 @@ export class Nightfall extends Scene {
       if (s.hitT > 0) s.hitT -= dt;
       const def = s.def;
       s.anim += dt;
+      if (s.crop && s.crop.t < CROP.time) {
+        s.crop.t = Math.min(CROP.time, s.crop.t + dt);
+        if (s.crop.t >= CROP.time) this.toast(t('toast.farmRipe'));
+      }
       if (def.fire && s.fuel > 0) {
         s.fuel = Math.max(0, s.fuel - dt);
         if (this.rand() < dt * 7 && dist(s.x, s.y, this.player.x, this.player.y) < 900) {
           this.particles.spawn({ x: s.x + (this.rand() - 0.5) * 16, y: s.y + (this.rand() - 0.5) * 10, z: 20, vx: (this.rand() - 0.5) * 14, vy: (this.rand() - 0.5) * 14, vz: 40 + this.rand() * 40, life: 0.6, color: 0xffb347, size: 2, shape: PARTICLE_SPARKLE, fade: FADE_PUNCH });
         }
-        if (s.fuel === 0) this.toast(`${def.name}熄灭了`);
+        if (s.fuel === 0) this.toast(t('toast.fireDied', { name: def.name }));
       }
       if (def.trap) {
         s.cd -= dt;
         if (s.cd <= 0) {
           for (let z = 0; z < this.zworld.count; z++) {
             if (!circleOverlapsCircle(this.zpos.x[z], this.zpos.y[z], this.zstat.r[z], s.x, s.y, s.r + 2)) continue;
-            this.damageZombie(z, def.dmg, s.x, s.y, 40);
+            this.damageMob(z, def.dmg, s.x, s.y, 40);
             s.cd = 0.7;
             this.sfx.play('hit', { ...this.sight(s.x, s.y), gapMs: 80 });
             if (--s.hp <= 0) this.destroyStructure(s);
@@ -1168,12 +1274,12 @@ export class Nightfall extends Scene {
       if (def.range) {
         s.cd -= dt;
         if (s.cd > 0 || this.zworld.count === 0) continue;
-        const target = this.nearestZombie(s.x, s.y, def.range);
+        const target = this.nearestMob(s.x, s.y, def.range, true);
         if (target < 0) continue;
         if (s.ammo <= 0) {
           if (now - s.warnAt > 6000) {
             s.warnAt = now;
-            this.toast(`${def.name}没有弹药了，点击它装填`);
+            this.toast(t('toast.noAmmo', { name: def.name }));
           }
           continue;
         }
@@ -1213,7 +1319,7 @@ export class Nightfall extends Scene {
         sh.z = sh.sz * (1 - k) + Math.sin(k * Math.PI) * 90;
         if (k < 1) continue;
         for (let s = z.count - 1; s >= 0; s--) {
-          if (dist(this.zpos.x[s], this.zpos.y[s], sh.tx, sh.ty) < sh.splash + this.zstat.r[s]) this.damageZombie(s, sh.dmg, sh.tx, sh.ty, 160);
+          if (dist(this.zpos.x[s], this.zpos.y[s], sh.tx, sh.ty) < sh.splash + this.zstat.r[s]) this.damageMob(s, sh.dmg, sh.tx, sh.ty, 160);
         }
         this.burst(sh.tx, sh.ty, 4, { count: 22, speed: 190, up: 110, color: 0xcdbb95, color2: 0x77756f, size: 3.4, life: 0.5 });
         this.puff(sh.tx, sh.ty, 6, { life: 0.6, color: 0xe9dcb4, size: 12, alpha: 0.55, grow: 26 });
@@ -1241,7 +1347,7 @@ export class Nightfall extends Scene {
         if (z.alive(sh.entity)) {
           const s = z.slotOf(sh.entity);
           if (sh.poison) this.zstat.poison[s] = Math.max(this.zstat.poison[s], sh.poison);
-          this.damageZombie(s, sh.dmg, sh.x - dx, sh.y - dy, 70);
+          this.damageMob(s, sh.dmg, sh.x - dx, sh.y - dy, 70);
         }
         this.burst(sh.tx, sh.ty, sh.tz, { count: 4, speed: 120, up: 40, color: sh.poison ? 0x7fbf4a : 0xfff2c0, color2: sh.poison ? 0x4f8a2e : 0xff9f6b, size: 2, life: 0.22, shape: PARTICLE_SPARKLE });
         this.shots.splice(i, 1);
@@ -1280,15 +1386,17 @@ export class Nightfall extends Scene {
 
   // =================================================================== the dead
 
-  spawnZombie(kind, x, y) {
+  /** Put one creature into the store: an undead hunter, or an animal that keeps to its home until roused. */
+  spawnMob(kind, x, y) {
     const z = this.zworld;
-    const k = ZOMBIES[kind];
+    const k = MOBS[kind];
     const e = z.spawn();
     z.add(e, ZPos, { x, y });
     z.add(e, ZVel, { vx: 0, vy: 0, kx: 0, ky: 0 });
     z.add(e, ZStat, {
       hp: k.hp, r: k.r, speed: k.speed * (0.9 + this.rand() * 0.2), dmg: k.dmg, cd: 0.6, flash: 0, poison: 0, burn: 0,
       anim: this.rand() * 10, atk: 0, kind, dir: 0,
+      mode: k.undead ? 0 : 1, hx: x, hy: y, wx: x, wy: y, wait: this.rand() * 4, stun: 0, rage: 0,
     });
     if (z.capacity !== this.zCap) {
       this.zCap = z.capacity;
@@ -1299,6 +1407,31 @@ export class Nightfall extends Scene {
     return e;
   }
 
+  /** The name the test hooks use. */
+  spawnZombie(kind, x, y) {
+    return this.spawnMob(kind, x, y);
+  }
+
+  /** The animals this map starts with. */
+  spawnAnimals() {
+    for (const [name, homes] of Object.entries(this.world.animalSpawns)) {
+      const kind = MOBS.findIndex((m) => m.sprite === name);
+      for (const [x, y] of homes) this.spawnMob(kind, x, y);
+    }
+  }
+
+  /** Each dawn the animals a night of hunting took come back, away from the player. */
+  respawnAnimals() {
+    for (const [name, homes] of Object.entries(this.world.animalSpawns)) {
+      const kind = MOBS.findIndex((m) => m.sprite === name);
+      let have = 0;
+      for (let s = 0; s < this.zworld.count; s++) if (this.zstat.kind[s] === kind) have++;
+      for (let i = have; i < this.world.map.animals[name] && homes.length > 0; i++) {
+        const h = homes[Math.floor(this.rand() * homes.length)];
+        if (dist(h[0], h[1], this.player.x, this.player.y) > 420) this.spawnMob(kind, h[0], h[1]);
+      }
+    }
+  }
   rollKind() {
     const r = this.rand();
     if (this.day >= 3 && r < 0.12) return 2;
@@ -1317,10 +1450,12 @@ export class Nightfall extends Scene {
     return null;
   }
 
-  nearestZombie(x, y, range) {
+  /** The creature nearest to a point; `hostileOnly` leaves out animals that are not hunting. */
+  nearestMob(x, y, range, hostileOnly = false) {
     let best = -1;
     let bestD = range;
     for (let s = 0; s < this.zworld.count; s++) {
+      if (hostileOnly && this.zstat.mode[s] !== 0) continue;
       const d = dist(x, y, this.zpos.x[s], this.zpos.y[s]);
       if (d < bestD) {
         bestD = d;
@@ -1329,35 +1464,69 @@ export class Nightfall extends Scene {
     }
     return best;
   }
-
-  damageZombie(s, dmg, fromX, fromY, knock) {
+  damageMob(s, dmg, fromX, fromY, knock, byPlayer = false) {
     const st = this.zstat;
+    const def = MOBS[st.kind[s]];
     st.hp[s] -= dmg;
     st.flash[s] = 1;
+    st.stun[s] = def.undead ? (st.kind[s] === 2 ? 0.04 : 0.2) : 0.14;
     const x = this.zpos.x[s];
     const y = this.zpos.y[s];
     const d = dist(fromX, fromY, x, y) || 1;
-    this.zvel.kx[s] += ((x - fromX) / d) * knock;
-    this.zvel.ky[s] += ((y - fromY) / d) * knock;
-    this.burst(x, y, 20, { count: 6, speed: 100, color: 0x5f7a52, color2: 0x2f3a2a, size: 2.6, life: 0.35, shape: PARTICLE_RECT });
-    if (st.hp[s] <= 0) this.killZombie(s);
+    const nx = (x - fromX) / d;
+    const ny = (y - fromY) / d;
+    this.zvel.kx[s] += nx * knock;
+    this.zvel.ky[s] += ny * knock;
+    // The blow: chips fly away from the attacker, sparks along the blow, a flash where it landed.
+    const gore = def.undead ? [0x5f7a52, 0x2f3a2a] : [0xb8324a, 0xffd0c0];
+    this.burst(x, y, 22, { count: 9, speed: 170, up: 90, color: gore[0], color2: gore[1], size: 2.8, life: 0.4, shape: PARTICLE_RECT });
+    for (let i = 0; i < 5; i++) {
+      const a = Math.atan2(ny, nx) + (this.rand() - 0.5) * 1.2;
+      const sp = 120 + this.rand() * 160;
+      this.particles.spawn({ x, y, z: 22, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 40 + this.rand() * 80, gravityZ: 200, life: 0.25, color: 0xfff2c0, size: 2.2, shape: PARTICLE_SPARKLE, fade: FADE_PUNCH });
+    }
+    this.impact(x, y, 20);
+    this.pop(x, y, 34, String(Math.round(dmg)), byPlayer ? 0xffffff : 0xffe08a, dmg >= 18);
+    // A wounded animal fights back, and its pack with it.
+    if (!def.undead && st.mode[s] !== 0) {
+      st.mode[s] = 0;
+      st.rage[s] = 10;
+      if (def.pack) {
+        for (let j = 0; j < this.zworld.count; j++) {
+          if (j !== s && MOBS[st.kind[j]].sprite === def.sprite && dist(x, y, this.zpos.x[j], this.zpos.y[j]) < def.pack) {
+            st.mode[j] = 0;
+            st.rage[j] = 10;
+          }
+        }
+      }
+    }
+    if (st.hp[s] <= 0) {
+      // A killing blow holds the frame longer and shakes harder.
+      this.juice.hitstop(80, this.clock.simTimeMs, 140);
+      this.juice.shake(0.42);
+      this.killMob(s);
+    }
   }
-
-  killZombie(s, quiet = false) {
+  killMob(s, quiet = false) {
     const z = this.zworld;
     const kind = this.zstat.kind[s];
+    const def = MOBS[kind];
     const x = this.zpos.x[s];
     const y = this.zpos.y[s];
     this.corpses.push({ x, y, kind, dir: this.zstat.dir[s], t: 0 });
     z.despawn(z.entityAt(s));
     if (quiet) return;
-    this.burst(x, y, 22, { count: 14, speed: 130, color: 0x7f9a6a, color2: 0x3a4a34, size: 3, life: 0.45, shape: PARTICLE_RECT });
+    this.burst(x, y, 22, { count: 16, speed: 150, color: def.undead ? 0x7f9a6a : 0xc24a4a, color2: def.undead ? 0x3a4a34 : 0x7a1f1f, size: 3, life: 0.5, shape: PARTICLE_RECT });
     this.sfx.play('splat', { ...this.sight(x, y), gapMs: 90 });
     this.kills++;
-    if (this.rand() < (kind === 2 ? 1 : kind === 1 ? 0.25 : 0.35)) this.dropItem('meat', 1, x, y);
+    for (const [id, min, max, chance] of def.drops) {
+      if (this.rand() >= chance) continue;
+      for (let i = min + Math.floor(this.rand() * (max - min + 1)); i > 0; i--) {
+        this.dropItem(id, 1, x + (this.rand() - 0.5) * 24, y + (this.rand() - 0.5) * 16);
+      }
+    }
   }
-
-  stepZombies(dt, now) {
+  stepMobs(dt, now) {
     const z = this.zworld;
     const p = this.player;
     if (this.phase === 'night' && this.nightSpawned < zombiesForNight(this.day)) {
@@ -1367,7 +1536,7 @@ export class Nightfall extends Scene {
         const s = this.pickShore();
         if (s) {
           this.nightSpawned++;
-          this.spawnZombie(this.rollKind(), s[0], s[1]);
+          this.spawnMob(this.rollKind(), s[0], s[1]);
         }
       }
     }
@@ -1389,7 +1558,7 @@ export class Nightfall extends Scene {
         zstat.poison[s] -= dt;
         zstat.hp[s] -= 5 * dt;
         if (zstat.hp[s] <= 0) {
-          this.killZombie(s);
+          this.killMob(s);
           continue;
         }
       }
@@ -1400,15 +1569,18 @@ export class Nightfall extends Scene {
           this.particles.spawn({ x: zpos.x[s], y: zpos.y[s], z: 24, vx: (this.rand() - 0.5) * 16, vy: (this.rand() - 0.5) * 16, vz: 50 + this.rand() * 40, life: 0.5, color: 0xffb347, size: 2.4, shape: PARTICLE_SPARKLE, fade: FADE_PUNCH });
         }
         if (zstat.hp[s] <= 0 || zstat.burn[s] <= 0) {
-          this.killZombie(s);
+          this.killMob(s);
           continue;
         }
       }
-      zstat.flash[s] = Math.max(0, zstat.flash[s] - dt * 6);
+      zstat.flash[s] = Math.max(0, zstat.flash[s] - dt * 5);
       zstat.cd[s] -= dt;
+      if (zstat.stun[s] > 0) zstat.stun[s] -= dt;
+      if (zstat.rage[s] > 0) zstat.rage[s] -= dt;
       const x = zpos.x[s];
       const y = zpos.y[s];
       const r = zstat.r[s];
+      const def = MOBS[zstat.kind[s]];
       // The dead fear fire: stepping into a lit fire's embers burns them. A campfire is also a weapon.
       let scorched = false;
       for (const b of this.structures) {
@@ -1424,32 +1596,103 @@ export class Nightfall extends Scene {
           this.particles.spawn({ x, y, z: 16, vx: (this.rand() - 0.5) * 24, vy: (this.rand() - 0.5) * 24, vz: 50 + this.rand() * 40, life: 0.45, color: 0xffb347, size: 2.4, shape: PARTICLE_SPARKLE, fade: FADE_PUNCH });
         }
         if (zstat.hp[s] <= 0) {
-          this.killZombie(s);
+          this.killMob(s);
           continue;
         }
       }
       zstat.anim[s] += dt * (0.7 + zstat.speed[s] / 55);
       if (zstat.atk[s] > 0) zstat.atk[s] -= dt;
+
+      // Where to go. The undead always hunt the player. An animal hunts only while roused (mode 0); otherwise it
+      // wanders near its home (mode 1) or walks back to it (mode 2).
       const dx = p.x - x;
       const dy = p.y - y;
       const d = Math.hypot(dx, dy) || 1;
-      let gx = dx / d;
-      let gy = dy / d;
-      if (d > 34) {
-        // The flow field yields the next waypoint around obstacles, or null when the straight line is clear.
-        const wp = this.flow.sample(0, x, y, p.x, p.y, 520, { out: this.flowOut });
-        if (wp) {
-          const wx = wp[0] - x;
-          const wy = wp[1] - y;
-          const wd = Math.hypot(wx, wy) || 1;
-          gx = wx / wd;
-          gy = wy / wd;
+      let gx = 0;
+      let gy = 0;
+      let speed = zstat.speed[s];
+      let chase = true;
+      if (!def.undead) {
+        const dh = dist(x, y, zstat.hx[s], zstat.hy[s]);
+        const roused = def.aggro > 0 && d < def.aggro && !p.dead;
+        if (zstat.mode[s] === 0) {
+          // Lost interest: too far from home, or the player has gone well out of sight.
+          if (p.dead || dh > def.leash || (zstat.rage[s] <= 0 && d > def.aggro * 2.4)) {
+            zstat.mode[s] = 2;
+            zstat.wait[s] = 0; // time spent on the way home
+          }
+        } else if (roused && (zstat.mode[s] === 1 || d < def.aggro * 0.6)) {
+          zstat.mode[s] = 0;
+          zstat.rage[s] = 6;
+          this.sfx.play('growl', { ...this.sight(x, y), gapMs: 900 });
+        }
+        chase = zstat.mode[s] === 0;
+        if (!chase) {
+          let tx = zstat.hx[s];
+          let ty = zstat.hy[s];
+          let sp = speed * 0.7;
+          if (zstat.mode[s] === 2) {
+            // Walking home. Water or a thicket may bar the way: after a while it settles where it stands.
+            zstat.wait[s] += dt;
+            if (zstat.wait[s] > 8) {
+              zstat.hx[s] = x;
+              zstat.hy[s] = y;
+              zstat.wx[s] = x;
+              zstat.wy[s] = y;
+              zstat.mode[s] = 1;
+              zstat.wait[s] = 2;
+            }
+          } else {
+            zstat.wait[s] -= dt;
+            if (zstat.wait[s] <= 0) {
+              // Somewhere new to graze: a short walk from home.
+              const a = this.rand() * 6.283;
+              const rr = 30 + this.rand() * 110;
+              zstat.wx[s] = zstat.hx[s] + Math.cos(a) * rr;
+              zstat.wy[s] = zstat.hy[s] + Math.sin(a) * rr;
+              zstat.wait[s] = 3 + this.rand() * 5;
+            }
+            tx = zstat.wx[s];
+            ty = zstat.wy[s];
+            sp = speed * 0.3;
+          }
+          const ex = tx - x;
+          const ey = ty - y;
+          const ed = Math.hypot(ex, ey);
+          if (ed < 12) {
+            if (zstat.mode[s] === 2) {
+              zstat.mode[s] = 1;
+              zstat.wait[s] = this.rand() * 3;
+            }
+            speed = 0;
+          } else {
+            gx = ex / ed;
+            gy = ey / ed;
+            speed = sp;
+          }
         }
       }
+      if (chase) {
+        gx = dx / d;
+        gy = dy / d;
+        if (d > 34) {
+          // The flow field yields the next waypoint around obstacles, or null when the straight line is clear.
+          const wp = this.flow.sample(0, x, y, p.x, p.y, 520, { out: this.flowOut });
+          if (wp) {
+            const wx = wp[0] - x;
+            const wy = wp[1] - y;
+            const wd = Math.hypot(wx, wy) || 1;
+            gx = wx / wd;
+            gy = wy / wd;
+          }
+        }
+        if (def.swimmer && !this.world.isLand(x, y)) speed *= def.swimmer;
+      }
+      if (zstat.stun[s] > 0) speed = 0;
       let vx = zvel.vx[s];
       let vy = zvel.vy[s];
-      vx += (gx * zstat.speed[s] - vx) * steer;
-      vy += (gy * zstat.speed[s] - vy) * steer;
+      vx += (gx * speed - vx) * steer;
+      vy += (gy * speed - vy) * steer;
       this.sep.x = 0;
       this.sep.y = 0;
       grid.accumulateSeparation(s, x, y, r * 2 + 2, zpos.x, zpos.y, this.sep);
@@ -1467,23 +1710,29 @@ export class Nightfall extends Scene {
       t.x = x + (vx + zvel.kx[s]) * dt;
       t.y = y + (vy + zvel.ky[s]) * dt;
       resolveCircleObstacles(t, r, this.solidsNear(t.x, t.y));
+      // Animals that do not swim stay out of the water.
+      if (!def.undead && !def.swimmer && !this.world.isLand(t.x, t.y)) {
+        t.x = x;
+        t.y = y;
+      }
       zpos.x[s] = t.x;
       zpos.y[s] = t.y;
       zvel.vx[s] = vx;
       zvel.vy[s] = vy;
-      zstat.dir[s] = dir8(gx, gy);
+      if (gx || gy) zstat.dir[s] = dir8(gx, gy);
       if (zstat.cd[s] > 0) continue;
       if (circleOverlapsCircle(t.x, t.y, r, p.x, p.y, PLAYER_R + 2)) {
-        // Only two of the dead may strike at once; the rest shove and wait their turn, so a swarm is a siege, not a wall.
+        // Only a few may strike at once; the rest shove and wait their turn, so a swarm is a siege, not a wall.
         let attackers = 0;
         for (let j = 0; j < z.count; j++) if (zstat.cd[j] > 0.25) attackers++;
-        if (attackers < 2) {
-          zstat.cd[s] = 1.8;
+        if (attackers < 3) {
+          zstat.cd[s] = def.cd;
           zstat.atk[s] = 0.45;
           this.hurtPlayer(zstat.dmg[s], t.x, t.y);
         }
         continue;
       }
+      if (!def.undead) continue;
       for (const b of this.structures) {
         if (!b.def.solid || !circleOverlapsCircle(t.x, t.y, r + 3, b.x, b.y, b.r)) continue;
         zstat.cd[s] = 1.1;
@@ -1493,7 +1742,6 @@ export class Nightfall extends Scene {
       }
     }
   }
-
   // =================================================================== picking, hints, audio
 
   /**
@@ -1517,7 +1765,7 @@ export class Nightfall extends Scene {
       }
     };
     const { zworld, zpos, zstat } = this;
-    for (let s = 0; s < zworld.count; s++) test(zpos.x[s], zpos.y[s], `chars/${ZOMBIES[zstat.kind[s]].sprite}/walk/d0/f0`, { kind: 'zombie', entity: zworld.entityAt(s) }, 4, CHAR_SCALE);
+    for (let s = 0; s < zworld.count; s++) test(zpos.x[s], zpos.y[s], `chars/${MOBS[zstat.kind[s]].sprite}/walk/d0/f0`, { kind: 'mob', entity: zworld.entityAt(s) }, 4, CHAR_SCALE * (MOBS[zstat.kind[s]].scale ?? 1));
     for (const it of this.ground) test(it.x, it.y, ITEMS[it.id].icon, { kind: 'item', item: it }, 8);
     for (const s of this.structures) if (!s.dead) test(s.x, s.y, this.structFrame(s), { kind: 'struct', s });
     const g = this.cam25.screenToGround(sx, sy, 0, pt);
@@ -1551,34 +1799,36 @@ export class Nightfall extends Scene {
   }
 
   /** A short line for the HUD about a thing. */
+  /** A short line for the HUD about a thing. */
   describe(hit) {
-    if (hit.kind === 'zombie') {
+    if (hit.kind === 'mob') {
       if (!this.zworld.alive(hit.entity)) return null;
-      const k = this.zstat.kind[this.zworld.slotOf(hit.entity)];
-      return { text: `${ZOMBIES[k].name} · 点击攻击`, hostile: true };
+      const s = this.zworld.slotOf(hit.entity);
+      const k = this.zstat.kind[s];
+      return { text: t('hint.attack', { name: MOBS[k].name }), hostile: MOBS[k].undead || this.zstat.mode[s] === 0 };
     }
-    if (hit.kind === 'item') return { text: `${ITEMS[hit.item.id].name} ×${hit.item.n} · 走过去捡起` };
+    if (hit.kind === 'item') return { text: t('hint.pickup', { name: ITEMS[hit.item.id].name, n: hit.item.n }) };
     if (hit.kind === 'struct') {
       const s = hit.s;
       const d = s.def;
-      let text = d.name;
-      if (d.fire) text += s.fuel > 0 ? ` · 还能烧 ${Math.ceil(s.fuel)} 秒 · 点击添柴或烤食物` : ' · 已熄灭 · 点击添柴';
-      else if (d.ammo) text += ` · 弹药 ${s.ammo}/${d.cap} · 点击装填`;
-      else if (s.id === 'chest') text += ' · 点击打开';
-      else if (d.tech) text += ` · 耐久 ${Math.ceil(s.hp)} · 站在旁边解锁配方`;
-      else text += ` · 耐久 ${Math.ceil(s.hp)}`;
-      return { text };
+      if (d.farm) {
+        if (!s.crop) return { text: t('hint.farmEmpty', { name: d.name }) };
+        return { text: t(s.crop.t >= CROP.time ? 'hint.farmRipe' : 'hint.farmGrowing', { name: d.name, s: Math.ceil(CROP.time - s.crop.t) }) };
+      }
+      if (d.fire) return { text: t(s.fuel > 0 ? 'hint.fire' : 'hint.fireOut', { name: d.name, s: Math.ceil(s.fuel) }) };
+      if (d.ammo) return { text: t('hint.ammo', { name: d.name, have: s.ammo, cap: d.cap }) };
+      if (s.id === 'chest') return { text: t('hint.chest', { name: d.name }) };
+      if (d.tech) return { text: t('hint.tech', { name: d.name, hp: Math.ceil(s.hp) }) };
+      return { text: t('hint.hp', { name: d.name, hp: Math.ceil(s.hp) }) };
     }
     const n = hit.node;
     const d = n.def;
     if (d.decor) return { text: d.name };
-    if (n.empty) return { text: `${d.name} · 过几天会重新长出来` };
-    let text = `${d.name} · 点击${d.verb}`;
-    if (d.tool) text += `（需要${d.tool === 'axe' ? '斧头' : '镐子'}）`;
+    if (n.empty) return { text: t('hint.regrow', { name: d.name }) };
+    let text = t('hint.work', { name: d.name, verb: d.verb });
+    if (d.tool) text += t(d.tool === 'axe' ? 'hint.needAxe' : 'hint.needPick');
     return { text };
   }
-
-  /** Stereo position of a world point relative to the player, in tiles. */
   sight(x, y) {
     return { dx: (x - this.player.x) / TILE, dy: (y - this.player.y) / TILE };
   }
@@ -1617,6 +1867,13 @@ export class Nightfall extends Scene {
     s.foley('ignite', (v) => [
       { kind: 'noise', color: 'pink', a: 0.02, h: 0.05, d: 0.3, vol: 0.35, bp: 600, bp1: 1800, q: 0.7, seed: 41 + v },
     ], 2);
+    s.foley('impact', (v) => [
+      { kind: 'modal', f: 150 + v * 12, f1: 70, slide: 0.07, a: 0.002, d: 0.12, vol: 0.6 },
+      { kind: 'noise', color: 'white', a: 0.001, h: 0.002, d: 0.04, vol: 0.4, hp: 2500, seed: 3 + v },
+    ], 4);
+    s.foley('swim', (v) => [
+      { kind: 'noise', color: 'pink', a: 0.03, h: 0.05, d: 0.25, vol: 0.3, bp: 700 + v * 120, bp1: 1500, q: 0.8, seed: 51 + v },
+    ], 3);
     s.voices('hit', [{ w: 'sq', f: 520, f1: 260, slide: 0.05, d: 0.06, vol: 0.25 }]);
     s.voices('splat', [
       { w: 'saw', f: 180, f1: 60, slide: 0.12, d: 0.14, vol: 0.3, lp: 1200 },
@@ -1699,7 +1956,7 @@ export class Nightfall extends Scene {
     }
     for (const s of this.structures) {
       if (s.dead) continue;
-      entities.push({ id: `s${s.uid}`, kind: 'struct', x: s.x, y: s.y, state: { id: s.id, hp: s.hp, fuel: s.fuel, ammo: s.ammo, cd: s.cd, chest: s.bag ? JSON.stringify(s.bag.toJSON()) : '' } });
+      entities.push({ id: `s${s.uid}`, kind: 'struct', x: s.x, y: s.y, state: { id: s.id, hp: s.hp, fuel: s.fuel, ammo: s.ammo, cd: s.cd, crop: s.crop ? s.crop.t : -1, chest: s.bag ? JSON.stringify(s.bag.toJSON()) : '' } });
     }
     entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq } });
     return captureWorldDelta({ seed: this.seed, dayCount: this.day, time01: this.dayT / DAY_LEN, tilemap: this.world.tilemap, spawnedOrModifiedEntities: entities, removedSeedEntityIds: removed, playerInventory: p.bag });
@@ -1729,6 +1986,7 @@ export class Nightfall extends Scene {
       s.fuel = e.state.fuel;
       s.ammo = e.state.ammo;
       s.cd = e.state.cd;
+      if (e.state.crop >= 0) s.crop = { t: e.state.crop };
       if (s.bag && e.state.chest) s.bag.loadJSON(JSON.parse(e.state.chest));
       this.structures.push(s);
     }
@@ -1763,6 +2021,7 @@ export class Nightfall extends Scene {
       let bin = '';
       for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
       localStorage.setItem(SAVE_KEY, btoa(bin));
+      localStorage.setItem(MAP_KEY, this.mapId);
       return true;
     } catch {
       return false;
@@ -1773,6 +2032,8 @@ export class Nightfall extends Scene {
   loadRun() {
     if (typeof localStorage === 'undefined') return false;
     try {
+      const savedMap = localStorage.getItem(MAP_KEY);
+      if (savedMap && savedMap !== this.mapId) return false; // the save belongs to another map
       const text = localStorage.getItem(SAVE_KEY);
       if (!text) return false;
       const bin = atob(text);
@@ -1787,6 +2048,22 @@ export class Nightfall extends Scene {
   clearSave() {
     if (typeof localStorage === 'undefined') return;
     try { localStorage.removeItem(SAVE_KEY); } catch { /* storage unavailable */ }
+  }
+
+  /** Switch to another map: the world is generated at start-up, so this reloads the page onto it. */
+  setMap(id) {
+    try { localStorage.setItem(MAP_KEY, id); } catch { /* storage unavailable */ }
+    const url = new URL(window.location.href);
+    url.searchParams.set('map', id);
+    url.searchParams.delete('autostart');
+    window.location.href = url.toString();
+  }
+
+  /** Switch the language of every text on screen. */
+  setLanguage(lang) {
+    saveLang(lang);
+    refreshTexts(this);
+    if (this.modal?.kind === 'title') openModal(this, 'title');
   }
 
   // =================================================================== test hooks
@@ -1815,6 +2092,8 @@ export class Nightfall extends Scene {
         return this.tryPlace(x, y);
       },
       spawnZombie: (kind, x, y) => this.spawnZombie(kind, x, y),
+      spawnMob: (name, x, y) => this.spawnMob(MOBS.findIndex((m) => m.sprite === name), x, y),
+      mobs: () => Array.from({ length: this.zworld.count }, (_, s) => ({ name: MOBS[this.zstat.kind[s]].name, x: this.zpos.x[s], y: this.zpos.y[s], hp: this.zstat.hp[s], mode: this.zstat.mode[s] })),
       save: () => this.saveRun(),
       load: () => this.loadRun(),
       clearSave: () => this.clearSave(),

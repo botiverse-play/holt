@@ -30,7 +30,7 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(300);
 await page.screenshot({ path: 'out/dbg/death-0.png' });
-await page.evaluate(() => { const g = window.__game; for (let s = g.zworld.count - 1; s >= 0; s--) g.damageZombie(s, 9999, g.player.x, g.player.y, 0); g.mode = 'pause'; });
+await page.evaluate(() => { const g = window.__game; for (let s = g.zworld.count - 1; s >= 0; s--) g.damageMob(s, 9999, g.player.x, g.player.y, 0); g.mode = 'pause'; });
 for (let i = 1; i <= 6; i++) {
   const t = [0.02, 0.08, 0.14, 0.2, 0.26, 0.3][i - 1];
   await page.evaluate((t) => { const g = window.__game; for (const c of g.corpses) c.t = t; }, t);

@@ -4,8 +4,10 @@ import { AUTO, Game, Scale } from '@holtjs/stage';
 import { Nightfall } from './game.js';
 import { loadAtlas, setAtlasCanvas } from './atlas.js';
 import { VIEW_W, VIEW_H } from './config.js';
+import { initLang, getLang } from './i18n.js';
 
 async function boot() {
+  initLang(); // English unless the URL (?lang=zh) or the last choice says otherwise
   setAtlasCanvas(await loadAtlas());
   window.__stage = new Game({
     type: AUTO, parent: document.getElementById('stage'), width: VIEW_W, height: VIEW_H, backgroundColor: '#17222b',
@@ -19,7 +21,7 @@ window.__demoInfo = () => {
   if (!scene) return null;
   const p = scene.player;
   return {
-    mode: scene.mode, phase: scene.phase, day: scene.day, dayT: Math.round(scene.dayT),
+    mode: scene.mode, map: scene.mapId, lang: getLang(), swim: scene.player.swim, phase: scene.phase, day: scene.day, dayT: Math.round(scene.dayT),
     hp: Math.round(p.hp), hunger: Math.round(p.hunger),
     inv: p.inv.map((s) => (s ? `${s.itemId}x${s.count}` : '-')).join(' '), hand: p.hand,
     structures: scene.structures.map((s) => s.id).join(','), zombies: scene.zworld.count, kills: scene.kills,

@@ -1,7 +1,9 @@
 // HUD for 孤岛守夜 v4, in the chunky outlined-panel style of the reference game: thick dark borders, glossy
 // rounded panels in yellow (inventory), blue (crafting), green (storage) and grey (dialogs).
 import { FONT, MONO, VIEW_W, VIEW_H } from './config.js';
-import { ITEMS, RECIPES, RECIPE_CATS, TECH, STRUCTURES, DAY_LEN, PHASES, phaseAt } from './data.js';
+import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, DAY_LEN, PHASES, phaseAt } from './data.js';
+import { t, getLang } from './i18n.js';
+import { MAPS } from './world.js';
 
 const OUT = 0x2a1c12;
 const OUT_CSS = '#2a1c12';
@@ -81,22 +83,22 @@ function setIcon(scene, img, name, cx, cy, size) {
 
 /** The current goal, in the spirit of the reference game's quest bar. */
 function objective(scene) {
-  const p = scene.player;
   const has = (id) => scene.countItem(id) > 0;
   const built = (id) => scene.structures.some((s) => !s.dead && s.id === id);
   const made = scene.made ?? (scene.made = new Set());
-  if (!made.has('axe') && !has('axe') && !has('axe_iron')) return ['捡树枝和燧石，做一把石斧', 'items/axe'];
-  if (!made.has('pick') && !has('pick') && !has('pick_iron')) return ['做一把石镐，去采石头', 'items/pick'];
-  if (!built('campfire') && !built('firepit')) return ['天黑前生起篝火', 'struct/campfire#0'];
-  if (!built('chest')) return ['做个箱子，存放物资', 'struct/chest'];
-  if (!built('science')) return ['搭工作台，解锁更多配方', 'struct/science'];
-  if (!built('tower_arrow')) return ['造箭塔，夜里守住营地', 'struct/tower_arrow'];
-  if (!built('workshop')) return ['建铁匠炉，打造铁器', 'struct/workshop'];
-  return ['守住这座岛', 'struct/wall'];
+  if (!made.has('axe') && !has('axe') && !has('axe_iron')) return [t('goal.axe'), 'items/axe'];
+  if (!made.has('pick') && !has('pick') && !has('pick_iron')) return [t('goal.pick'), 'items/pick'];
+  if (!built('campfire') && !built('firepit')) return [t('goal.fire'), 'struct/campfire#0'];
+  if (!built('chest')) return [t('goal.chest'), 'struct/chest'];
+  if (!scene.structures.some((s) => !s.dead && s.crop)) return [t('goal.farm'), 'items/corn_seeds'];
+  if (!built('science')) return [t('goal.bench'), 'struct/science'];
+  if (!built('tower_arrow')) return [t('goal.tower'), 'struct/tower_arrow'];
+  if (!built('workshop')) return [t('goal.forge'), 'struct/workshop'];
+  return [t('goal.hold'), 'struct/wall'];
 }
 
 export function initUi(scene) {
-  const ui = { regions: [], slots: [], rows: [], tabs: [], chestSlots: [], chestParts: [], hover: null, showCraft: true };
+  const ui = { regions: [], slots: [], rows: [], tabs: [], chestSlots: [], chestParts: [], statics: [], hover: null, showCraft: true };
   scene.ui = ui;
   scene.hudRoot = scene.add.container(0, 0).setScrollFactor(0).setDepth(1000);
   scene.craftCat = 0;
@@ -105,6 +107,12 @@ export function initUi(scene) {
     return r;
   };
   const block = (x, y, w, h, active) => region({ x, y, w, h, active });
+  /** A fixed label whose text comes from the language tables; `refreshTexts` rewrites them all on a switch. */
+  const label = (x, y, key, size, opts) => {
+    const tx = mkText(scene, x, y, t(key), size, opts);
+    ui.statics.push(() => setText(tx, t(key)));
+    return tx;
+  };
 
   // Regions are tested last-added-first, so the big blocking panels go in first.
   block(8, 6, 250, 74);
@@ -114,9 +122,9 @@ export function initUi(scene) {
 
   // --- meters
   mkPanel(scene, 12, 10, 240, 66);
-  ui.meters = [['生命', RED, 19], ['饥饿', ORANGE, 45]].map(([label, color, y]) => {
-    mkText(scene, 24, y - 1, label, 14);
-    mkPanel(scene, 72, y + 2, 128, 14, { fill: 0x3a2a1e, radius: 6, borderWidth: 2, glint: 0, depth: 1001 });
+  ui.meters = [['ui.health', RED, 19], ['ui.hunger', ORANGE, 45]].map(([key, color, y]) => {
+    label(24, y - 1, key, 14);
+    mkPanel(scene, 88, y + 2, 112, 14, { fill: 0x3a2a1e, radius: 6, borderWidth: 2, glint: 0, depth: 1001 });
     return { color, y, value: mkText(scene, 240, y - 1, '100', 13, { origin: [1, 0], mono: true }) };
   });
 
@@ -124,25 +132,26 @@ export function initUi(scene) {
   mkPanel(scene, VIEW_W - 190, 8, 182, 122, { fill: 0x24333d });
   const map = scene.add.image(VIEW_W - 99, 54, 'minimap').setDepth(1002);
   scene.hudRoot.add(map);
-  ui.dayText = mkText(scene, VIEW_W - 99, 94, '第 1 天 · 白天', 14, { origin: [0.5, 0] });
+  ui.dayText = mkText(scene, VIEW_W - 99, 94, t('ui.day', { day: 1, phase: t('phase.day') }), 14, { origin: [0.5, 0] });
   ui.bar = { x: VIEW_W - 178, y: 115, w: 158, h: 8 };
 
   // --- right-hand buttons: pause, and the crafting panel on/off
-  const button = (y, fill, label, trackId, onClick) => {
+  const button = (y, fill, text, trackId, onClick, size = 22) => {
     const bg = mkPanel(scene, VIEW_W - 68, y, 56, 56, { fill, radius: 12 });
     bg.setTrackId(trackId).setRole('button').setSurface('hud');
-    mkText(scene, VIEW_W - 40, y + 28, label, 22, { origin: [0.5, 0.5] });
+    const tx = mkText(scene, VIEW_W - 40, y + 28, text(), size, { origin: [0.5, 0.5] });
+    ui.statics.push(() => setText(tx, text()));
     region({ x: VIEW_W - 68, y, w: 56, h: 56, onClick });
   };
-  button(140, BLUE, 'II', 'hud.pause', (s) => s.pause());
-  button(204, GREEN, '锤', 'hud.craft', (s) => { s.ui.showCraft = !s.ui.showCraft; });
+  button(140, BLUE, () => 'II', 'hud.pause', (s) => s.pause());
+  button(204, GREEN, () => t('ui.craft'), 'hud.craft', (s) => { s.ui.showCraft = !s.ui.showCraft; }, 14);
 
   // --- objective bar
   mkPanel(scene, 12, 652, 268, 50);
   mkPanel(scene, 20, 660, 34, 34, { fill: YELLOW, radius: 8, borderWidth: 2 });
   ui.goalIcon = mkIcon(scene, 37, 677);
   ui.goalText = mkText(scene, 64, 660, '', 13);
-  ui.goalSub = mkText(scene, 64, 680, '目标', 11, { color: '#ffe9a8', strokeWidth: 2 });
+  ui.goalSub = label(64, 680, 'ui.objective', 11, { color: '#ffe9a8', strokeWidth: 2 });
 
   // --- hotbar
   mkPanel(scene, BAR_X, BAR_Y, BAR_W, SLOT + 16, { fill: YELLOW, radius: 12 });
@@ -158,16 +167,16 @@ export function initUi(scene) {
   }
 
   // --- crafting: one row per recipe; only the active category's rows are shown
-  RECIPE_CATS.forEach(([, name], i) => {
-    const x = CRAFT.x + 8 + i * 65;
-    const tab = mkPanel(scene, x, CRAFT.y, 61, 26, { fill: BLUE_DARK, radius: 8, borderWidth: 2.5, depth: 1002 });
-    mkText(scene, x + 30.5, CRAFT.y + 13, name, 13, { origin: [0.5, 0.5] });
-    ui.tabs.push({ x, y: CRAFT.y, w: 61, h: 26, bg: tab });
-    region({ x, y: CRAFT.y, w: 61, h: 26, onClick: (s) => { s.craftCat = i; } });
+  RECIPE_CATS.forEach(([id], i) => {
+    const x = CRAFT.x + 6 + i * 66;
+    const tab = mkPanel(scene, x, CRAFT.y, 64, 26, { fill: BLUE_DARK, radius: 8, borderWidth: 2.5, depth: 1002 });
+    label(x + 32, CRAFT.y + 13, `cat.${id}`, 12, { origin: [0.5, 0.5] });
+    ui.tabs.push({ x, y: CRAFT.y, w: 64, h: 26, bg: tab });
+    region({ x, y: CRAFT.y, w: 64, h: 26, onClick: (s) => { s.craftCat = i; } });
   });
   const maxRows = Math.max(...RECIPE_CATS.map(([id]) => RECIPES.filter((r) => r.cat === id).length));
   ui.craftParts = [mkPanel(scene, CRAFT.x, CRAFT.y + 30, CRAFT.w, CRAFT.top + maxRows * CRAFT.rowH + 8, { fill: BLUE, radius: 12 })];
-  ui.craftParts.push(mkText(scene, CRAFT.x + 14, CRAFT.y + 37, '可制作', 13, { color: '#dbe9ff' }));
+  ui.craftParts.push(label(CRAFT.x + 14, CRAFT.y + 37, 'ui.crafting', 13, { color: '#dbe9ff' }));
   const rowIndex = {};
   RECIPES.forEach((r) => {
     const cat = RECIPE_CATS.findIndex(([id]) => id === r.cat);
@@ -177,20 +186,22 @@ export function initUi(scene) {
     const rowBg = mkPanel(scene, CRAFT.x + 8, y, CRAFT.w - 16, CRAFT.rowH - 4, { fill: BLUE_ROW, radius: 8, borderWidth: 2, glint: 0.25, depth: 1001 });
     const icon = mkIcon(scene, CRAFT.x + 30, y + (CRAFT.rowH - 4) / 2);
     const nameT = mkText(scene, CRAFT.x + 56, y + 2, ITEMS[r.id].name, 13);
+    ui.statics.push(() => setText(nameT, ITEMS[r.id].name));
     const costT = mkText(scene, CRAFT.x + 56, y + 18, '', 11, { strokeWidth: 2 });
-    const btn = mkPanel(scene, CRAFT.x + CRAFT.w - 56, y + 5, 42, 24, { fill: GREEN, radius: 7, borderWidth: 2, glint: 0.3, depth: 1002 });
-    const btnT = mkText(scene, CRAFT.x + CRAFT.w - 35, y + 17, '制作', 12, { origin: [0.5, 0.5], depth: 1021 });
-    const techT = mkText(scene, CRAFT.x + CRAFT.w - 62, y + 17, '', 11, { origin: [1, 0.5], color: '#ffe08a', depth: 1021 });
+    const btn = mkPanel(scene, CRAFT.x + CRAFT.w - 70, y + 5, 62, 24, { fill: GREEN, radius: 7, borderWidth: 2, glint: 0.3, depth: 1002 });
+    const btnT = label(CRAFT.x + CRAFT.w - 39, y + 17, 'ui.craft', 12, { origin: [0.5, 0.5], depth: 1021 });
+    // A recipe that needs a station shows the station's name on its button instead of "Craft".
+    const techT = mkText(scene, CRAFT.x + CRAFT.w - 39, y + 17, '', 10, { origin: [0.5, 0.5], depth: 1021 });
     const parts = [rowBg, icon, nameT, costT, btn, btnT, techT];
     ui.craftParts.push(...parts);
-    ui.rows.push({ r, cat, parts, icon, costT, btn, state: '' });
+    ui.rows.push({ r, cat, parts, icon, costT, btn, btnT, state: '' });
     region({ x: CRAFT.x + 8, y, w: CRAFT.w - 16, h: CRAFT.rowH - 4, active: () => scene.craftCat === cat && ui.showCraft, onClick: (s) => s.craft(r) });
   });
 
   // --- chest panel (hidden until a chest is opened)
   const chestBg = mkPanel(scene, CHEST.x, CHEST.y, CHEST.w, CHEST.h, { fill: GREEN, radius: 12, depth: 1004 });
-  const chestTitle = mkText(scene, CHEST.x + 14, CHEST.y + 7, '箱子', 15, { depth: 1021 });
-  const chestHint = mkText(scene, CHEST.x + CHEST.w / 2, CHEST.y + CHEST.h - 22, '点击转移 · Shift 转一半 · 右键关闭', 11, { origin: [0.5, 0], depth: 1021 });
+  const chestTitle = label(CHEST.x + 14, CHEST.y + 7, 'item.chest', 15, { depth: 1021 });
+  const chestHint = label(CHEST.x + CHEST.w / 2, CHEST.y + CHEST.h - 22, 'ui.chestHint', 11, { origin: [0.5, 0], depth: 1021 });
   ui.chestParts.push(chestBg, chestTitle, chestHint);
   for (let j = 0; j < 9; j++) {
     const x = CHEST.x + 22 + (j % 3) * 62;
@@ -213,10 +224,18 @@ export function initUi(scene) {
   ui.bannerTitle = mkText(scene, VIEW_W / 2, 118, '', 34, { origin: [0.5, 0], strokeWidth: 6, depth: 1032 }).setAlpha(0);
   ui.bannerSub = mkText(scene, VIEW_W / 2, 162, '', 15, { origin: [0.5, 0], depth: 1032 }).setAlpha(0);
   ui.fps = mkText(scene, VIEW_W - 12, VIEW_H - 20, '', 11, { origin: [1, 0], mono: true, color: '#ffe9a8', strokeWidth: 2 });
-  mkText(scene, 14, VIEW_H - 20, 'WASD 移动 · 左键交互 · 空格动作 · Esc 暂停', 11, { color: '#ffe9a8', strokeWidth: 2 }).setAlpha(0.85);
+  label(VIEW_W / 2, 10, 'ui.keys', 11, { origin: [0.5, 0], color: '#ffe9a8', strokeWidth: 2 }).setAlpha(0.85);
 
   ui.gfx = scene.add.graphics().setDepth(1003);
   scene.hudRoot.add(ui.gfx);
+
+  // --- a pool of floating numbers for damage
+  ui.pops = Array.from({ length: 16 }, () => mkText(scene, 0, 0, '', 18, { origin: [0.5, 0.5], depth: 1035, strokeWidth: 4 }).setVisible(false));
+}
+
+/** Rewrite every fixed label after the language changed. */
+export function refreshTexts(scene) {
+  for (const f of scene.ui.statics) f();
 }
 
 export function updateUi(scene, now) {
@@ -230,8 +249,8 @@ export function updateUi(scene, now) {
   ui.meters.forEach((m, i) => {
     const v = Math.max(0, Math.min(100, values[i]));
     if (v > 0) {
-      g.fillStyle(m.color, 1).fillRoundedRect(73, m.y + 3, Math.max(8, 126 * (v / 100)), 12, 5);
-      g.fillStyle(0xffffff, 0.28).fillRoundedRect(75, m.y + 4, Math.max(6, 122 * (v / 100)), 4, 2);
+      g.fillStyle(m.color, 1).fillRoundedRect(89, m.y + 3, Math.max(8, 110 * (v / 100)), 12, 5);
+      g.fillStyle(0xffffff, 0.28).fillRoundedRect(91, m.y + 4, Math.max(6, 106 * (v / 100)), 4, 2);
     }
     setText(m.value, String(Math.round(v)));
     m.value.setAlpha(v < 25 && Math.sin(now * 0.01) > 0 ? 0.45 : 1);
@@ -246,7 +265,7 @@ export function updateUi(scene, now) {
   const mx = b.x + (scene.dayT / DAY_LEN) * b.w;
   g.fillStyle(OUT, 1).fillRect(mx - 2, b.y - 3, 4, b.h + 6);
   g.fillStyle(0xffffff, 1).fillRect(mx - 1, b.y - 2, 2, b.h + 4);
-  setText(ui.dayText, `第 ${scene.day} 天 · ${phaseAt(scene.dayT).name}`);
+  setText(ui.dayText, t('ui.day', { day: scene.day, phase: t(`phase.${phaseAt(scene.dayT).id}`) }));
   setText(ui.fps, `FPS: ${Math.round(scene.game.loop.actualFps || 0)}`);
 
   // objective
@@ -297,9 +316,10 @@ export function updateUi(scene, now) {
       row.btn.setFillStyle(state === 'ok' ? GREEN : 0x8a94a8, 1);
     }
     setIcon(scene, row.icon, ITEMS[r.id].icon, CRAFT.x + 30, row.parts[0].y + (CRAFT.rowH - 4) / 2, 30);
-    const techName = r.tech ? TECH[r.tech] : '';
-    row.parts[6].setVisible(r.tech > tech);
-    if (r.tech > tech) setText(row.parts[6], `需${techName}`);
+    const locked = r.tech > tech;
+    row.btnT.setVisible(!locked);
+    row.parts[6].setVisible(locked);
+    if (locked) setText(row.parts[6], t(`tech.${r.tech}`));
   }
 
   // chest
@@ -323,12 +343,43 @@ export function updateUi(scene, now) {
   if (scene.placing) {
     const gnd = scene.cam25.screenToGround(scene.mouse.x, scene.mouse.y, 0, scene.tmp2);
     const why = scene.whyNot(scene.placing, Math.floor(gnd.x / 40), Math.floor(gnd.y / 40));
-    info = why || `点击放置${STRUCTURES[scene.placing].name} · 右键或 Q 取消`;
+    info = why || t('ui.place', { name: STRUCTURES[scene.placing].name });
   } else if (scene.hover && !ui.hover) {
     info = scene.hover.text;
   }
   setText(ui.info, info);
   ui.info.setColor(scene.hover?.hostile && !scene.placing ? '#ffb4a0' : TXT);
+
+  // damage numbers: pop up from the blow, drift, fade
+  for (let i = 0; i < ui.pops.length; i++) {
+    const tx = ui.pops[i];
+    const pop = scene.pops[i];
+    if (!pop) {
+      if (tx.visible) tx.setVisible(false);
+      continue;
+    }
+    scene.cam25.worldToScreen(pop.x, pop.y, pop.z + pop.t * 46, scene.pt2);
+    const k = pop.t / 0.9;
+    setText(tx, pop.text);
+    if (tx._c !== pop.color) {
+      tx._c = pop.color;
+      tx.setColor(`#${pop.color.toString(16).padStart(6, '0')}`);
+    }
+    tx.setVisible(true).setPosition(scene.pt2.x, scene.pt2.y).setAlpha(k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
+    const sc = (pop.big ? 1.5 : 1.1) * (k < 0.12 ? 0.6 + k * 5 : 1.2 - Math.min(0.2, k - 0.12));
+    tx.setScale(sc);
+  }
+
+  // a red frame when hurt, and a faint pulsing one when nearly dead
+  const edge = Math.max(scene.hurtFlash * 0.5, p.hp < 25 && !p.dead ? 0.12 + 0.08 * Math.sin(now * 0.008) : 0);
+  if (edge > 0.01) {
+    const d = 34;
+    g.fillStyle(0xd9281e, edge);
+    g.fillRect(0, 0, VIEW_W, d);
+    g.fillRect(0, VIEW_H - d, VIEW_W, d);
+    g.fillRect(0, d, d, VIEW_H - d * 2);
+    g.fillRect(VIEW_W - d, d, d, VIEW_H - d * 2);
+  }
 
   if (scene.showDigest && now - (scene.lastDigestAt ?? -1e9) > 500) {
     scene.lastDigestAt = now;
@@ -386,32 +437,22 @@ export function showToast(scene, message) {
   scene.tweens.to({ from: 1, to: 0, durationMs: 500, delayMs: 1900, owner: t, onUpdate: (v) => t.setAlpha(v) });
 }
 
-const MODALS = {
-  title: {
-    heading: '孤岛守夜',
-    lines: [
-      '白天采集，天黑前生起火',
-      'WASD 移动 · 左键点东西干活 · 空格对最近的目标动手',
-      '左边是配方：先做斧头、镐子，再搭工作台',
-      '夜里僵尸从海里爬上来，用围墙和箭塔守住营地',
-    ],
-    button: '开始  Enter',
-  },
-  pause: { heading: '已暂停', lines: ['按 Esc 或点下面的按钮继续', '进度每 15 秒自动保存，下次打开会接着玩', 'Shift+R 清除存档并重开'], button: '继续' },
-};
+/** The text of a dialog in the current language. */
+function modalContent(scene, kind) {
+  if (kind === 'title') {
+    return { heading: t('title.heading'), lines: [1, 2, 3, 4].map((i) => t(`title.${i}`)), button: t('title.start'), lang: t('title.lang') };
+  }
+  if (kind === 'pause') return { heading: t('pause.heading'), lines: [1, 2, 3].map((i) => t(`pause.${i}`)), button: t('pause.resume') };
+  return {
+    heading: t('over.heading'),
+    lines: [t('over.1', { day: scene.day, kills: scene.kills }), t('over.2', { min: Math.floor(scene.elapsed / 60), sec: Math.floor(scene.elapsed % 60) })],
+    button: t('over.again'),
+  };
+}
 
 export function openModal(scene, kind) {
   closeModal(scene);
-  const content = kind === 'over'
-    ? {
-      heading: '你倒下了',
-      lines: [
-        `撑到了第 ${scene.day} 天 · 击杀 ${scene.kills}`,
-        `坚持 ${Math.floor(scene.elapsed / 60)} 分 ${Math.floor(scene.elapsed % 60)} 秒`,
-      ],
-      button: '再来一局  Enter',
-    }
-    : MODALS[kind];
+  const content = modalContent(scene, kind);
   const w = 620;
   const h = 340;
   const x = (VIEW_W - w) / 2;
@@ -427,7 +468,7 @@ export function openModal(scene, kind) {
     fillColor: GREY, borderColor: OUT, borderWidth: 4, radius: 18, topGlintColor: 0xffffff, topGlintAlpha: 0.35, topGlintHeight: 16,
   });
   const children = [bg, t(w / 2, 26, content.heading, 36, '#5a3d12')];
-  content.lines.forEach((line, i) => children.push(t(w / 2, 100 + i * 30, line, 15, '#3a2a1e', 0)));
+  content.lines.forEach((line, i) => children.push(t(w / 2, 96 + i * (kind === 'title' ? 27 : 30), line, 15, '#3a2a1e', 0)));
   const bw = 230;
   const bh = 52;
   const bx = (w - bw) / 2;
@@ -438,10 +479,36 @@ export function openModal(scene, kind) {
   const button = scene.add.container(bx, by, [buttonBg, t(bw / 2, 16, content.button, 18)]);
   button.setTrackId(`nightfall.${kind}.action`).setRole('button').setSurface(`nightfall.${kind}`);
   children.push(button);
+  const buttons = [{ x: x + bx, y: y + by, w: bw, h: bh, onClick: kind === 'title' ? () => scene.start() : kind === 'pause' ? () => scene.resume() : () => scene.restart() }];
+  if (kind === 'title') {
+    // The map to play on: one button each, the current one highlighted; picking another one reloads the page onto it.
+    const lang = getLang();
+    const mw = 108;
+    const mh = 34;
+    const gap = 8;
+    const mx0 = (w - (MAPS.length * mw + (MAPS.length - 1) * gap)) / 2;
+    const my = 204;
+    const chip = { borderColor: OUT, borderWidth: 2.5, radius: 9, topGlintColor: 0xffffff, topGlintAlpha: 0.3, topGlintHeight: 8 };
+    MAPS.forEach((m, i) => {
+      const on = m.id === scene.mapId;
+      const cx = mx0 + i * (mw + gap);
+      children.push(scene.add.panel(cx, my, mw, mh, { ...chip, fillColor: on ? YELLOW : 0xcfc8b6 }));
+      children.push(t(cx + mw / 2, my + mh / 2 - 9, m.name[lang], 14, '#3a2a1e', 0));
+      if (!on) buttons.push({ x: x + cx, y: y + my, w: mw, h: mh, onClick: () => scene.setMap(m.id) });
+    });
+    children.push(t(w / 2, 244, scene.world.map.blurb[lang], 12, '#5a4a3a', 0));
+    // The language: a small switch in the top-right corner.
+    const lw = 78;
+    const lh = 30;
+    const lx = w - lw - 16;
+    const ly = 16;
+    children.push(scene.add.panel(lx, ly, lw, lh, { ...chip, fillColor: 0xcfc8b6 }));
+    children.push(t(lx + lw / 2, ly + lh / 2 - 9, content.lang, 14, '#3a2a1e', 0));
+    buttons.push({ x: x + lx, y: y + ly, w: lw, h: lh, onClick: () => scene.setLanguage(getLang() === 'zh' ? 'en' : 'zh') });
+  }
   box.add(children);
   root.add([scrim, box]);
-  const action = kind === 'title' ? () => scene.start() : kind === 'pause' ? () => scene.resume() : () => scene.restart();
-  scene.modal = { kind, root, buttons: [{ x: x + bx, y: y + by, w: bw, h: bh, onClick: action }] };
+  scene.modal = { kind, root, buttons };
   scene.disposeModal = scene.surfaces.register({
     id: `nightfall.${kind}`, band: 'modal', barrier: 'modal',
     onCancel: () => {

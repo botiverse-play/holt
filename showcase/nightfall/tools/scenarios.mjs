@@ -137,6 +137,37 @@ async function clickStructure(page, id) {
   return hit;
 }
 
+/**
+ * Teleport the survivor to the land tile with the fewest trees and the least water around it: a clear view for
+ * screenshots, and room for animals and crops.
+ */
+async function toOpenGround(page) {
+  await page.evaluate(() => {
+    const g = window.__game;
+    const p = g.player;
+    const w = g.world;
+    let spot = null;
+    let bestScore = 1e9;
+    for (let ty = 8; ty < 88; ty++) {
+      for (let tx = 8; tx < 88; tx++) {
+        if (w.biome[ty * 96 + tx] === 0 || w.blocked[ty * 96 + tx]) continue;
+        let sea = 0;
+        let solids = 0;
+        for (let oy = -7; oy <= 7; oy++) {
+          for (let ox = -7; ox <= 7; ox++) {
+            const i = (ty + oy) * 96 + tx + ox;
+            if (w.biome[i] === 0) sea++;
+            else if (Math.max(Math.abs(ox), Math.abs(oy)) <= 3 && w.blocked[i]) solids++;
+          }
+        }
+        const score = sea * 2000 + solids * 400 + Math.hypot((tx + 0.5) * 40 - p.x, (ty + 0.5) * 40 - p.y);
+        if (score < bestScore) { bestScore = score; spot = [(tx + 0.5) * 40, (ty + 0.5) * 40]; }
+      }
+    }
+    g.debug.teleport(spot[0], spot[1]);
+  });
+}
+
 export const scenarios = {
   // Save and continue: build a camp, stock the chest, pick something, save, reload the page, compare.
   save: async ({ page, shot, sleep, goto }) => {
@@ -334,5 +365,277 @@ export const scenarios = {
     await Promise.all([page.waitForNavigation(), page.keyboard.press('Enter')]);
     await page.waitForTimeout(2500);
     console.log('restarted', JSON.stringify(await info(page)));
+  },
+
+  // The features of 0.11 one by one: five maps, swimming, animals, farming, hit feel, and the language switch.
+  features: async ({ page, shot, sleep, goto }) => {
+    const failures = [];
+    const check = (ok, what) => {
+      console.log(`${ok ? 'PASS' : 'FAIL'}: ${what}`);
+      if (!ok) failures.push(what);
+    };
+    const still = async (label) => {
+      await snap(page);
+      await sleep(250);
+      await shot(label);
+    };
+
+    // --- maps
+    for (const id of ['island', 'archipelago', 'mire', 'highlands', 'woods']) {
+      await goto(`autostart=1&lang=en&map=${id}`);
+      await sleep(900);
+      const m = await page.evaluate(() => {
+        const g = window.__game;
+        const w = g.world;
+        const count = {};
+        for (const b of w.biome) count[b] = (count[b] ?? 0) + 1;
+        return { map: g.mapId, spawn: [Math.round(w.spawn.x), Math.round(w.spawn.y)], biomes: count, nodes: g.nodes.length, mobs: g.debug.mobs().map((x) => x.name).sort().join(',') };
+      });
+      console.log('map', id, JSON.stringify(m));
+      check(m.map === id && m.mobs.length > 0 && m.nodes > 100, `map ${id} generates with animals and nodes`);
+      await still(`map-${id}`);
+    }
+
+    // --- swimming
+    await goto('autostart=1&lang=en&map=island');
+    await sleep(700);
+    const swim = await page.evaluate(() => {
+      const g = window.__game;
+      const p = g.player;
+      const w = g.world;
+      // The nearest open water: a sea tile with no land within two tiles.
+      let best = null;
+      let bestD = 1e9;
+      for (let ty = 4; ty < 92; ty++) {
+        for (let tx = 4; tx < 92; tx++) {
+          if (w.biome[ty * 96 + tx] !== 0) continue;
+          let land = false;
+          for (let oy = -2; oy <= 2 && !land; oy++) for (let ox = -2; ox <= 2; ox++) if (w.biome[(ty + oy) * 96 + tx + ox] !== 0) { land = true; break; }
+          if (land) continue;
+          const d = Math.hypot((tx + 0.5) * 40 - p.x, (ty + 0.5) * 40 - p.y);
+          if (d < bestD) { bestD = d; best = [(tx + 0.5) * 40, (ty + 0.5) * 40]; }
+        }
+      }
+      g.debug.give('axe', 1);
+      p.hand = p.inv.findIndex((s) => s && s.itemId === 'axe');
+      g.debug.teleport(best[0], best[1]);
+      const from = [p.x, p.y];
+      g.setOrder({ kind: 'move', x: best[0] + 80, y: best[1] + 30 });
+      g.debug.ff(0.5);
+      const out = { d: Math.round(bestD), swim: p.swim, moved: Math.round(Math.hypot(p.x - from[0], p.y - from[1])), clip: g.hero.currentAnimKey, tool: g.heroEquip.prefix, order: p.order?.kind ?? null };
+      g.mode = 'still';
+      return out;
+    });
+    console.log('swim', JSON.stringify(swim));
+    check(swim.swim && /\/swim\//.test(swim.clip) && swim.tool === null && swim.moved > 30 && swim.moved < 60, 'in water the survivor swims: swim clip, no tool in hand, slower than walking');
+    await still('swim');
+    const back = await page.evaluate(() => {
+      const g = window.__game;
+      const p = g.player;
+      g.mode = 'play';
+      const land = g.world.spawn;
+      g.setOrder({ kind: 'move', x: land.x, y: land.y });
+      let t = 0;
+      while (p.order && t < 40) { g.debug.ff(0.5); t += 0.5; }
+      return { t, swim: p.swim, onLand: g.world.isLand(p.x, p.y), d: Math.round(Math.hypot(p.x - land.x, p.y - land.y)) };
+    });
+    console.log('back', JSON.stringify(back));
+    check(!back.swim && back.onLand && back.d < 20, 'swimming back to shore reaches the target on land');
+
+    // --- animals
+    await toOpenGround(page);
+    const idle = await page.evaluate(() => {
+      const g = window.__game;
+      const p = g.player;
+      const w = g.world;
+      while (g.zworld.count) g.zworld.despawn(g.zworld.entityAt(0));
+      // The nearest free land tile to a point: animals never start inside a tree or in the sea.
+      const free = (x, y) => {
+        const tx0 = Math.floor(x / 40);
+        const ty0 = Math.floor(y / 40);
+        let best = null;
+        let bd = 1e9;
+        for (let oy = -2; oy <= 2; oy++) {
+          for (let ox = -2; ox <= 2; ox++) {
+            const i = (ty0 + oy) * 96 + tx0 + ox;
+            if (w.biome[i] === 0 || w.blocked[i]) continue;
+            const d = Math.hypot((tx0 + ox + 0.5) * 40 - x, (ty0 + oy + 0.5) * 40 - y);
+            if (d < bd) { bd = d; best = [(tx0 + ox + 0.5) * 40, (ty0 + oy + 0.5) * 40]; }
+          }
+        }
+        return best;
+      };
+      const put = (name, dx, dy) => { const [x, y] = free(p.x + dx, p.y + dy); g.debug.spawnMob(name, x, y); };
+      put('dog', 230, 130); // beyond a dog's sight
+      put('boar', -140, 20);
+      put('crocodile', 40, 200); // beyond a crocodile's
+      g.debug.ff(0.4);
+      g.mode = 'still';
+      return g.debug.mobs().map((m) => `${m.name}:${m.mode}`).join(' ');
+    });
+    check(/Wild dog:1/.test(idle) && /Boar:1/.test(idle) && /Crocodile:1/.test(idle), `animals keep to themselves until provoked (${idle})`);
+    await still('animals-idle');
+
+    const hit = await page.evaluate(() => {
+      const g = window.__game;
+      const p = g.player;
+      g.mode = 'play';
+      g.debug.give('spear', 1);
+      p.hand = p.inv.findIndex((s) => s && s.itemId === 'spear');
+      const s = Array.from({ length: g.zworld.count }, (_, i) => i).find((i) => g.zstat.kind[i] === 3);
+      const e = g.zworld.entityAt(s);
+      g.setOrder({ kind: 'mob', entity: e });
+      const hp0 = g.zstat.hp[s];
+      let hit = false;
+      for (let i = 0; i < 900 && !hit; i++) {
+        g.debug.ff(1 / 60);
+        hit = g.zstat.flash[s] > 0.9;
+      }
+      const st = g.zstat;
+      const out = {
+        hit, hp0, hp: st.hp[s], mode: st.mode[s], stun: +st.stun[s].toFixed(2), pops: g.pops.map((x) => x.text), impacts: g.impacts.length,
+        juice: { stop: g.juice.stop, lag: g.juice.lag, trauma: +g.juice.trauma.toFixed(2) }, kick: +Math.hypot(g.kick.x, g.kick.y).toFixed(1),
+      };
+      g.mode = 'still';
+      return { e, ...out };
+    });
+    console.log('hit', JSON.stringify(hit));
+    check(hit.hit && hit.hp < hit.hp0 && hit.mode === 0 && hit.pops.length > 0 && hit.impacts > 0 && hit.juice.trauma > 0, 'a blow lands: damage number, impact flash, shake, hitstop, and the dog turns on the survivor');
+    await still('hit-flash');
+    const kill = await page.evaluate((e) => {
+      const g = window.__game;
+      const p = g.player;
+      g.mode = 'play';
+      let t = 0;
+      while (g.zworld.alive(e) && t < 30) { g.debug.ff(0.25); t += 0.25; p.hp = Math.max(p.hp, 60); }
+      return { t, dead: !g.zworld.alive(e), kills: g.kills, loot: [...g.ground.map((i) => i.id), ...p.inv.filter(Boolean).map((s) => s.itemId)].join(',') };
+    }, hit.e);
+    console.log('kill', JSON.stringify(kill));
+    check(kill.dead && kill.kills >= 1, `the dog dies (${JSON.stringify(kill)})`);
+
+    const boar = await page.evaluate(() => {
+      const g = window.__game;
+      const p = g.player;
+      p.hp = 100;
+      const s = Array.from({ length: g.zworld.count }, (_, i) => i).find((i) => g.zstat.kind[i] === 4);
+      const before = g.zstat.mode[s];
+      const e = g.zworld.entityAt(s);
+      g.damageMob(s, 5, p.x, p.y, 100, true); // a blow rouses it
+      const roused = g.zstat.mode[s];
+      let t = 0;
+      while (p.hp >= 100 && t < 10) { g.debug.ff(1 / 60); t += 1 / 60; }
+      g.mode = 'still';
+      return { e, before, roused, hurtAfter: +t.toFixed(2), hp: Math.round(p.hp) };
+    });
+    console.log('boar', JSON.stringify(boar));
+    check(boar.before === 1 && boar.roused === 0 && boar.hp < 100, 'a struck boar charges back and hits');
+    await still('boar-charge');
+    const hunt = await page.evaluate((e) => {
+      const g = window.__game;
+      const p = g.player;
+      g.mode = 'play';
+      g.setOrder({ kind: 'mob', entity: e });
+      let t = 0;
+      while (g.zworld.alive(e) && t < 40) { g.debug.ff(0.25); t += 0.25; p.hp = Math.max(p.hp, 60); }
+      return { t, dead: !g.zworld.alive(e), loot: [...g.ground.map((i) => i.id), ...p.inv.filter(Boolean).map((s) => s.itemId)].join(',') };
+    }, boar.e);
+    console.log('hunt', JSON.stringify(hunt));
+    check(hunt.dead && /raw_meat/.test(hunt.loot) && /hide/.test(hunt.loot), 'the boar dies and leaves meat and hide');
+
+    const croc = await page.evaluate(() => {
+      const g = window.__game;
+      const p = g.player;
+      const w = g.world;
+      g.mode = 'play';
+      // A crocodile in the shallows just off a beach, the survivor on the beach.
+      let best = null;
+      let bestD = 1e9;
+      let beach = null;
+      for (let ty = 5; ty < 91; ty++) {
+        for (let tx = 5; tx < 91; tx++) {
+          if (w.biome[ty * 96 + tx] !== 0) continue;
+          let land = null;
+          let ld = 1e9;
+          for (let oy = -4; oy <= 4; oy++) {
+            for (let ox = -4; ox <= 4; ox++) {
+              const i = (ty + oy) * 96 + tx + ox;
+              if (w.biome[i] === 0 || w.blocked[i]) continue;
+              const d = Math.hypot(ox, oy);
+              if (d < ld) { ld = d; land = [(tx + ox + 0.5) * 40, (ty + oy + 0.5) * 40]; }
+            }
+          }
+          if (!land || ld < 2 || ld > 3) continue;
+          const d = Math.hypot((tx + 0.5) * 40 - p.x, (ty + 0.5) * 40 - p.y);
+          if (d < bestD) { bestD = d; best = [(tx + 0.5) * 40, (ty + 0.5) * 40]; beach = land; }
+        }
+      }
+      g.debug.teleport(beach[0], beach[1]);
+      const e = g.debug.spawnMob('crocodile', best[0], best[1]);
+      const s = g.zworld.slotOf(e);
+      g.debug.ff(0.5);
+      const inWater = !w.isLand(g.zpos.x[s], g.zpos.y[s]);
+      const v = Math.round(Math.hypot(g.zvel.vx[s], g.zvel.vy[s]));
+      const mode = g.zstat.mode[s];
+      p.hp = 100;
+      let t = 0;
+      while (p.hp >= 100 && t < 12) { g.debug.ff(1 / 60); t += 1 / 60; }
+      g.mode = 'still';
+      return { inWater, v, mode, hurtAfter: +t.toFixed(2), hp: Math.round(p.hp), onLand: w.isLand(g.zpos.x[s], g.zpos.y[s]) };
+    });
+    console.log('crocodile', JSON.stringify(croc));
+    check(croc.inWater && croc.mode === 0 && croc.v > 70 && croc.hp < 100, 'a crocodile swims fast, comes ashore and bites');
+    await still('crocodile');
+
+    // --- farming
+    await toOpenGround(page);
+    await page.evaluate(() => {
+      const g = window.__game;
+      g.mode = 'play';
+      while (g.zworld.count) g.zworld.despawn(g.zworld.entityAt(0)); // nothing may eat the farmer
+      for (const n of g.nodes) if (Math.hypot(n.x - g.player.x, n.y - g.player.y) < 230) n.gone = true; // a clearing, so the crops are in plain view
+      g.player.hp = 100;
+      for (const [id, n] of [['grass', 4], ['twigs', 4]]) g.debug.give(id, n);
+    });
+    check(await craft(page, 'farm_plot'), 'the farm plot is craftable by hand from the Survival tab');
+    check(await place(page, 'farm_plot', 1), 'the farm plot is placed');
+    await clickStructure(page, 'farm_plot');
+    const planted = await page.evaluate(() => {
+      const g = window.__game;
+      const s = g.structures.find((b) => b.id === 'farm_plot');
+      return { crop: s.crop ? Math.round(s.crop.t) : null, seeds: g.countItem('corn_seeds') };
+    });
+    check(planted.crop !== null && planted.seeds === 2, `clicking the plot plants a seed (${JSON.stringify(planted)})`);
+    await still('farm-planted');
+    await ff(page, 40);
+    await still('farm-growing');
+    await ff(page, 40);
+    await still('farm-ripe');
+    await clickStructure(page, 'farm_plot');
+    const harvest = await page.evaluate(() => {
+      const g = window.__game;
+      return { corn: g.countItem('corn'), seeds: g.countItem('corn_seeds'), crop: g.structures.find((b) => b.id === 'farm_plot').crop };
+    });
+    console.log('harvest', JSON.stringify(harvest));
+    check(harvest.corn >= 2 && harvest.seeds > 2 && harvest.crop === null, 'the ripe corn is harvested: corn to eat and seeds to replant');
+
+    // --- the title screen: language and map by real clicks
+    await goto('lang=en');
+    await sleep(1000);
+    const buttons = await page.evaluate(() => window.__game.modal.buttons.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })));
+    await page.mouse.click(buttons.at(-1).x, buttons.at(-1).y);
+    await sleep(400);
+    const zh = await page.evaluate(() => ({ lang: window.__demoInfo().lang, heading: window.__game.modal.root.list[1].list[1].text, goal: window.__game.ui.goalText.text }));
+    console.log('zh', JSON.stringify(zh));
+    check(zh.lang === 'zh' && zh.heading === '孤岛守夜' && /石斧/.test(zh.goal), 'the language button switches the whole screen to Chinese');
+    await still('title-zh');
+    const mapButtons = await page.evaluate(() => window.__game.modal.buttons.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })));
+    await Promise.all([page.waitForNavigation(), page.mouse.click(mapButtons[2].x, mapButtons[2].y)]); // the third map: Mire
+    await sleep(1000);
+    const mire = await page.evaluate(() => ({ map: window.__demoInfo().map, lang: window.__demoInfo().lang, url: window.location.search }));
+    console.log('mire', JSON.stringify(mire));
+    check(mire.map === 'mire' && mire.lang === 'zh', 'a map button reloads the game onto that map, keeping the language');
+    await still('title-mire-zh');
+
+    if (failures.length) throw new Error(`${failures.length} feature check(s) failed`);
   },
 };

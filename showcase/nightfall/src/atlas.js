@@ -31,12 +31,20 @@ const SURVIVOR = {
   work: { frameRate: 12 },
   attack: { frameRate: 9.5 },
   die: { frameRate: 6.25 },
+  swim: { frameRate: 5, events: { 0: 'footstep', 2: 'footstep' } }, // each stroke throws up a splash
 };
 const CLIPS = {};
 for (const [clip, rule] of Object.entries(SURVIVOR)) CLIPS[`survivor/${clip}`] = rule;
 for (const who of ['zombie', 'zombie_runner', 'zombie_brute']) {
   CLIPS[`${who}/attack`] = { frameRate: 4 / 0.45 }; // one strike
   CLIPS[`${who}/die`] = { frameRate: 4 / 0.7 }; // the fall, then gone
+}
+// The animals stand and graze, amble or charge, and bite.
+for (const who of ['dog', 'boar', 'crocodile']) {
+  CLIPS[`${who}/idle`] = { frameRate: 2.5 };
+  CLIPS[`${who}/walk`] = { frameRate: 8 };
+  CLIPS[`${who}/attack`] = { frameRate: 4 / 0.45 };
+  CLIPS[`${who}/die`] = { frameRate: 4 / 0.7 };
 }
 // The tool layers are actors of their own (`held/<tool>`). The game does not play them: the engine binds them to the
 // survivor's current frame. They inherit the body's rates so that playing one directly (a debug close-up) is in step.

@@ -185,23 +185,23 @@ function poseBoar(rig, clip, phase, f) {
 
 const GREEN = 0x5f8f3e, GREEN_D = 0x3f6c2e, BELLY = 0xcfc78f, TOOTH = 0xf6f2de, EYE_Y = 0xf0c23a;
 const CROC = {
-  bodyR: 5.6, bodySx: 1.3, bodySy: 0.66, bodySz: 2.7, legLen: 5.6, legR: 1.9, legX: 6.2, legZf: 8.5, legZb: -8.5, splay: 0.55,
+  bodyR: 5.8, bodySx: 1.3, bodySy: 0.82, bodySz: 2.6, legLen: 5.8, legR: 2.1, legX: 6.2, legZf: 8.5, legZb: -8.5, splay: 0.55,
   headY: 0.3, headZ: 13.5, tailY: 0, tailZ: -13.5, color: GREEN, legColor: GREEN_D, pawColor: GREEN_D,
 };
 
 function buildCroc() {
   const { root, rig } = quadruped(CROC);
-  rig.body.add(at(ball(5.2, BELLY, { sx: 1.25, sy: 0.5, sz: 2.6 }), 0, -1.5, 0)); // belly
+  rig.body.add(at(ball(5.4, BELLY, { sx: 1.25, sy: 0.6, sz: 2.5 }), 0, -2, 0)); // belly
   for (let i = 0; i < 5; i++) {
-    for (const s of [1, -1]) rig.body.add(at(cone(1.5, 2.6, GREEN_D, { seg: 4 }), s * 2.4, 3.2, 9 - i * 4.6, 0, 0, -s * 0.25)); // back ridges
+    for (const s of [1, -1]) rig.body.add(at(cone(1.6, 2.8, GREEN_D, { seg: 4 }), s * 2.5, 4.1, 9 - i * 4.6, 0, 0, -s * 0.25)); // back ridges
   }
   const h = rig.head;
-  h.add(at(ball(4.8, GREEN, { sx: 1.15, sy: 0.66, sz: 1.3 }), 0, 0.8, 1.5)); // skull
-  h.add(at(box(7.4, 2.3, 12.5, GREEN), 0, 0.1, 10)); // upper jaw
+  h.add(at(ball(5, GREEN, { sx: 1.15, sy: 0.78, sz: 1.3 }), 0, 1, 1.5)); // skull
+  h.add(at(box(7.8, 2.8, 12.5, GREEN), 0, 0.2, 10)); // upper jaw
   h.add(at(ball(1.3, GREEN_D), 0, 1.5, 15.2)); // nostril bump
   for (const s of [1, -1]) {
-    h.add(at(ball(1.6, GREEN), s * 2.7, 2.6, 2.6)); // brow
-    h.add(at(ball(0.9, EYE_Y), s * 3, 2.9, 3.3));
+    h.add(at(ball(1.7, GREEN), s * 2.8, 3.3, 2.6)); // brow
+    h.add(at(ball(0.95, EYE_Y), s * 3.1, 3.6, 3.3));
     for (let z = 6; z <= 15.5; z += 2.4) h.add(at(spike(0.6, 1.7, TOOTH), s * 3.2, -1, z, Math.PI, 0, 0)); // upper teeth
   }
   const jaw = new THREE.Group();
@@ -232,9 +232,9 @@ const CROC_ATTACK = [
 // Rolls over onto its back, belly up.
 const CROC_DIE = [
   { body: [0, 0, 0, 0, 0, 0.5], head: [0, 0, 0.2], jaw: [0.5], tail: [0, 0.4] },
-  { body: [0, 0.9, 0, 0, 0, 1.6], head: [0, 0, 0.3], jaw: [0.7], tail: [0, -0.3], FL: [0, 0.3], FR: [0, -0.3], HL: [0, 0.3], HR: [0, -0.3] },
-  { body: [0, -1.9, 0, 0, 0, 2.8], head: [0, 0, 0.2], jaw: [0.8], tail: [0, 0.2], FL: [0, 0.5], FR: [0, -0.5], HL: [0, 0.5], HR: [0, -0.5] },
-  { body: [0, -2.3, 0, 0, 0, Math.PI], head: [0, 0, 0.15], jaw: [0.85], tail: [0, 0.1], FL: [0, 0.6], FR: [0, -0.6], HL: [0, 0.6], HR: [0, -0.6] },
+  { body: [0, 1.6, 0, 0, 0, 1.6], head: [0, 0, 0.3], jaw: [0.7], tail: [0, -0.3], FL: [0, 0.3], FR: [0, -0.3], HL: [0, 0.3], HR: [0, -0.3] },
+  { body: [0, -1.2, 0, 0, 0, 2.8], head: [0, 0, 0.2], jaw: [0.8], tail: [0, 0.2], FL: [0, 0.5], FR: [0, -0.5], HL: [0, 0.5], HR: [0, -0.5] },
+  { body: [0, -1.6, 0, 0, 0, Math.PI], head: [0, 0, 0.15], jaw: [0.85], tail: [0, 0.1], FL: [0, 0.6], FR: [0, -0.6], HL: [0, 0.6], HR: [0, -0.6] },
 ];
 
 function poseCroc(rig, clip, phase, f) {

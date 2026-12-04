@@ -1,58 +1,70 @@
 // Content tables for 孤岛守夜 v4: items, recipes, structures, harvestable nodes, creatures, the day cycle.
+// `name` fields are ids into src/i18n.js (`item.<id>`, `struct.<id>`, `node.<id>`, `mob.<id>`); `applyNames()` there
+// writes the text of the current language into them.
 // Sprite names are atlas frame names (assets/atlas.json): `env/…` world nodes, `struct/…` buildings,
 // `items/…` inventory icons, `tools/…` tools held in the hand, `chars/<name>/<clip>/d<dir>/f<frame>` characters.
 
 export const DAY_LEN = 300; // seconds per full day
 export const PHASES = [
-  { id: 'day', name: '白天', from: 0, to: 160 },
-  { id: 'dusk', name: '黄昏', from: 160, to: 230 },
-  { id: 'night', name: '黑夜', from: 230, to: 300 },
+  { id: 'day', name: 'Day', from: 0, to: 160 },
+  { id: 'dusk', name: 'Dusk', from: 160, to: 230 },
+  { id: 'night', name: 'Night', from: 230, to: 300 },
 ];
 export const phaseAt = (t) => (t < 160 ? PHASES[0] : t < 230 ? PHASES[1] : PHASES[2]);
 
-/** Tech tiers: a recipe needs the player to stand near a station of that tier. */
-export const TECH = ['徒手', '工作台', '铁匠炉'];
+/** Tech tiers: a recipe needs the player to stand near a station of that tier (index into `tech.<n>`). */
+export const TECH = ['hand', 'workbench', 'forge'];
 
 /**
- * Items. `tool` items go in the hand; `food` items are eaten from the inventory; `place` items are structure kits.
+ * Items. `tool` items go in the hand; `food` items are eaten from the inventory; `place` items are structure kits;
+ * `armor` items are worn automatically while they are in the bag.
  * tool: { kind: 'axe' | 'pick' | 'weapon' | 'light', speed = seconds per swing, dur = uses (or seconds for a torch),
  *         dmg = melee damage, sprite = held sprite }
+ * armor: { reduce = share of each blow it absorbs, dur = blows it takes }
  */
 export const ITEMS = {
-  twigs: { name: '树枝', icon: 'items/twigs', stack: 20 },
-  flint: { name: '燧石', icon: 'items/flint', stack: 20 },
-  grass: { name: '草', icon: 'items/grass', stack: 20 },
-  log: { name: '木材', icon: 'items/log', stack: 20 },
-  rock: { name: '石块', icon: 'items/rock', stack: 20 },
-  clay: { name: '黏土', icon: 'items/clay', stack: 20 },
-  ore: { name: '铁矿', icon: 'items/ore', stack: 20 },
-  berries: { name: '浆果', icon: 'items/berries', stack: 20, food: { hunger: 12, hp: 2 }, cook: 'berries_cooked' },
-  berries_cooked: { name: '烤浆果', icon: 'items/berries_cooked', stack: 20, food: { hunger: 18, hp: 6 } },
-  meat: { name: '腐肉', icon: 'items/meat', stack: 20, food: { hunger: 10, hp: -5 }, cook: 'meat_cooked' },
-  meat_cooked: { name: '烤肉', icon: 'items/meat_cooked', stack: 20, food: { hunger: 20, hp: 4 } },
-  rope: { name: '绳子', icon: 'items/rope', stack: 20 },
-  planks: { name: '木板', icon: 'items/planks', stack: 20 },
-  arrows: { name: '箭矢', icon: 'items/arrows', stack: 40 },
-  axe: { name: '石斧', icon: 'items/axe', stack: 1, tool: { kind: 'axe', speed: 0.5, dur: 40, dmg: 10, sprite: 'tools/axe' } },
-  pick: { name: '石镐', icon: 'items/pick', stack: 1, tool: { kind: 'pick', speed: 0.55, dur: 40, dmg: 8, sprite: 'tools/pick' } },
-  spear: { name: '长矛', icon: 'items/spear', stack: 1, tool: { kind: 'weapon', speed: 0.42, dur: 60, dmg: 20, sprite: 'tools/spear' } },
-  torch: { name: '火炬', icon: 'items/torch', stack: 1, tool: { kind: 'light', speed: 0.45, dur: 60, dmg: 4, sprite: 'tools/torch', light: 200 } },
-  axe_iron: { name: '铁斧', icon: 'items/axe_iron', stack: 1, tool: { kind: 'axe', speed: 0.34, dur: 80, dmg: 14, sprite: 'tools/axe_iron' } },
-  pick_iron: { name: '铁镐', icon: 'items/pick_iron', stack: 1, tool: { kind: 'pick', speed: 0.38, dur: 80, dmg: 12, sprite: 'tools/pick_iron' } },
-  campfire: { name: '篝火', icon: 'struct/campfire#0', stack: 1, place: 'campfire' },
-  firepit: { name: '石头营火', icon: 'struct/firepit#0', stack: 1, place: 'firepit' },
-  chest: { name: '箱子', icon: 'struct/chest', stack: 1, place: 'chest' },
-  science: { name: '工作台', icon: 'struct/science', stack: 1, place: 'science' },
-  workshop: { name: '铁匠炉', icon: 'struct/workshop', stack: 1, place: 'workshop' },
-  wall: { name: '围墙', icon: 'struct/wall', stack: 1, place: 'wall' },
-  tower_arrow: { name: '箭塔', icon: 'struct/tower_arrow', stack: 1, place: 'tower_arrow' },
-  tower_poison: { name: '毒箭塔', icon: 'struct/tower_poison', stack: 1, place: 'tower_poison' },
-  ballista: { name: '连弩', icon: 'struct/ballista', stack: 1, place: 'ballista' },
-  catapult: { name: '投石机', icon: 'struct/catapult', stack: 1, place: 'catapult' },
-  trap: { name: '尖刺陷阱', icon: 'struct/trap', stack: 1, place: 'trap' },
+  twigs: { name: 'twigs', icon: 'items/twigs', stack: 20 },
+  flint: { name: 'flint', icon: 'items/flint', stack: 20 },
+  grass: { name: 'grass', icon: 'items/grass', stack: 20 },
+  log: { name: 'log', icon: 'items/log', stack: 20 },
+  rock: { name: 'rock', icon: 'items/rock', stack: 20 },
+  clay: { name: 'clay', icon: 'items/clay', stack: 20 },
+  ore: { name: 'ore', icon: 'items/ore', stack: 20 },
+  berries: { name: 'berries', icon: 'items/berries', stack: 20, food: { hunger: 12, hp: 2 }, cook: 'berries_cooked' },
+  berries_cooked: { name: 'berries_cooked', icon: 'items/berries_cooked', stack: 20, food: { hunger: 18, hp: 6 } },
+  meat: { name: 'meat', icon: 'items/meat', stack: 20, food: { hunger: 10, hp: -5 }, cook: 'meat_cooked' },
+  meat_cooked: { name: 'meat_cooked', icon: 'items/meat_cooked', stack: 20, food: { hunger: 20, hp: 4 } },
+  raw_meat: { name: 'raw_meat', icon: 'items/raw_meat', stack: 20, food: { hunger: 8, hp: 0 }, cook: 'meat_cooked' },
+  hide: { name: 'hide', icon: 'items/hide', stack: 20 },
+  hide_armor: { name: 'hide_armor', icon: 'items/hide_armor', stack: 1, armor: { reduce: 0.3, dur: 24 } },
+  corn: { name: 'corn', icon: 'items/corn', stack: 20, food: { hunger: 14, hp: 2 }, cook: 'corn_cooked' },
+  corn_cooked: { name: 'corn_cooked', icon: 'items/corn_cooked', stack: 20, food: { hunger: 24, hp: 6 } },
+  corn_seeds: { name: 'corn_seeds', icon: 'items/corn_seeds', stack: 40 },
+  rope: { name: 'rope', icon: 'items/rope', stack: 20 },
+  planks: { name: 'planks', icon: 'items/planks', stack: 20 },
+  arrows: { name: 'arrows', icon: 'items/arrows', stack: 40 },
+  axe: { name: 'axe', icon: 'items/axe', stack: 1, tool: { kind: 'axe', speed: 0.5, dur: 40, dmg: 10, sprite: 'tools/axe' } },
+  pick: { name: 'pick', icon: 'items/pick', stack: 1, tool: { kind: 'pick', speed: 0.55, dur: 40, dmg: 8, sprite: 'tools/pick' } },
+  spear: { name: 'spear', icon: 'items/spear', stack: 1, tool: { kind: 'weapon', speed: 0.42, dur: 60, dmg: 20, sprite: 'tools/spear' } },
+  torch: { name: 'torch', icon: 'items/torch', stack: 1, tool: { kind: 'light', speed: 0.45, dur: 60, dmg: 4, sprite: 'tools/torch', light: 200 } },
+  axe_iron: { name: 'axe_iron', icon: 'items/axe_iron', stack: 1, tool: { kind: 'axe', speed: 0.34, dur: 80, dmg: 14, sprite: 'tools/axe_iron' } },
+  pick_iron: { name: 'pick_iron', icon: 'items/pick_iron', stack: 1, tool: { kind: 'pick', speed: 0.38, dur: 80, dmg: 12, sprite: 'tools/pick_iron' } },
+  campfire: { name: 'campfire', icon: 'struct/campfire#0', stack: 1, place: 'campfire' },
+  firepit: { name: 'firepit', icon: 'struct/firepit#0', stack: 1, place: 'firepit' },
+  chest: { name: 'chest', icon: 'struct/chest', stack: 1, place: 'chest' },
+  science: { name: 'science', icon: 'struct/science', stack: 1, place: 'science' },
+  workshop: { name: 'workshop', icon: 'struct/workshop', stack: 1, place: 'workshop' },
+  wall: { name: 'wall', icon: 'struct/wall', stack: 1, place: 'wall' },
+  tower_arrow: { name: 'tower_arrow', icon: 'struct/tower_arrow', stack: 1, place: 'tower_arrow' },
+  tower_poison: { name: 'tower_poison', icon: 'struct/tower_poison', stack: 1, place: 'tower_poison' },
+  ballista: { name: 'ballista', icon: 'struct/ballista', stack: 1, place: 'ballista' },
+  catapult: { name: 'catapult', icon: 'struct/catapult', stack: 1, place: 'catapult' },
+  trap: { name: 'trap', icon: 'struct/trap', stack: 1, place: 'trap' },
+  farm_plot: { name: 'farm_plot', icon: 'struct/farm_plot', stack: 1, place: 'farm_plot' },
 };
 
-export const RECIPE_CATS = [['tool', '工具'], ['survival', '生存'], ['fight', '战斗'], ['build', '建筑']];
+/** Categories of the crafting panel: [id, name]. */
+export const RECIPE_CATS = [['tool', 'Tools'], ['survival', 'Survival'], ['fight', 'Defense'], ['build', 'Building']];
 
 /** `out` = how many the craft yields; `cost` in items; `tech` = required tier (see TECH). */
 export const RECIPES = [
@@ -65,6 +77,8 @@ export const RECIPES = [
   { id: 'pick_iron', out: 1, cost: { twigs: 2, ore: 2, rope: 1 }, tech: 2, cat: 'tool' },
   { id: 'campfire', out: 1, cost: { log: 2, grass: 3 }, tech: 0, cat: 'survival' },
   { id: 'chest', out: 1, cost: { log: 3, twigs: 2 }, tech: 0, cat: 'survival' },
+  { id: 'farm_plot', out: 1, cost: { grass: 2, twigs: 2 }, tech: 0, cat: 'survival' },
+  { id: 'hide_armor', out: 1, cost: { hide: 3, rope: 1 }, tech: 0, cat: 'survival' },
   { id: 'firepit', out: 1, cost: { log: 2, rock: 6, clay: 2 }, tech: 1, cat: 'survival' },
   { id: 'planks', out: 2, cost: { log: 1 }, tech: 1, cat: 'survival' },
   { id: 'science', out: 1, cost: { log: 4, rock: 4, flint: 2 }, tech: 0, cat: 'build' },
@@ -81,22 +95,27 @@ export const RECIPES = [
 /** Fuel each item adds to a fire, in seconds of burn. */
 export const FUEL = { log: 26, planks: 14, twigs: 8, grass: 6 };
 
+/** Corn: seconds from planting to ripe, and the chance that pulling grass turns up a seed. */
+export const CROP = { time: 75, seedChance: 0.12, drops: { corn: [2, 2], corn_seeds: [1, 2] } };
+
 /**
  * Structures. `fuel` = max seconds of burn; `ammo`/`cap` = loaded ammunition; `light` = radius in px when lit.
  * `sprite` has four flame frames (`#0`–`#3`) when `fire` is set, and `spriteOut` is the unlit state.
+ * A `farm` plot holds one crop (`s.crop = { t }`, seconds grown).
  */
 export const STRUCTURES = {
-  campfire: { name: '篝火', sprite: 'struct/campfire', spriteOut: 'struct/campfire_out', r: 13, hp: 30, solid: false, fuel: 100, light: 240, fire: true },
-  firepit: { name: '石头营火', sprite: 'struct/firepit', spriteOut: 'struct/firepit_out', r: 16, hp: 60, solid: false, fuel: 170, light: 270, fire: true },
-  science: { name: '工作台', sprite: 'struct/science', r: 17, hp: 80, solid: true, tech: 1, station: 'workbench' },
-  workshop: { name: '铁匠炉', sprite: 'struct/workshop', r: 24, hp: 140, solid: true, tech: 2, station: 'forge' },
-  chest: { name: '箱子', sprite: 'struct/chest', spriteOpen: 'struct/chest_open', r: 12, hp: 60, solid: true, slots: 9 },
-  wall: { name: '围墙', sprite: 'struct/wall', r: 12, hp: 150, solid: true },
-  tower_arrow: { name: '箭塔', sprite: 'struct/tower_arrow', r: 14, hp: 120, solid: true, range: 270, cd: 0.7, dmg: 12, ammo: 'arrows', cap: 40, light: 120, muzzle: 92 },
-  tower_poison: { name: '毒箭塔', sprite: 'struct/tower_poison', r: 14, hp: 120, solid: true, range: 280, cd: 0.8, dmg: 6, poison: 5, ammo: 'arrows', cap: 40, light: 120, muzzle: 92 },
-  ballista: { name: '连弩', sprite: 'struct/ballista', r: 18, hp: 150, solid: true, range: 330, cd: 1.6, dmg: 12, volley: 3, ammo: 'arrows', cap: 60, light: 110, muzzle: 40 },
-  catapult: { name: '投石机', sprite: 'struct/catapult', r: 20, hp: 170, solid: true, range: 400, cd: 3.2, dmg: 34, splash: 72, ammo: 'rock', cap: 20, light: 110, muzzle: 60 },
-  trap: { name: '尖刺陷阱', sprite: 'struct/trap', r: 12, hp: 30, solid: false, trap: true, dmg: 14 },
+  campfire: { name: 'campfire', sprite: 'struct/campfire', spriteOut: 'struct/campfire_out', r: 13, hp: 30, solid: false, fuel: 100, light: 240, fire: true },
+  firepit: { name: 'firepit', sprite: 'struct/firepit', spriteOut: 'struct/firepit_out', r: 16, hp: 60, solid: false, fuel: 170, light: 270, fire: true },
+  science: { name: 'science', sprite: 'struct/science', r: 17, hp: 80, solid: true, tech: 1, station: 'workbench' },
+  workshop: { name: 'workshop', sprite: 'struct/workshop', r: 24, hp: 140, solid: true, tech: 2, station: 'forge' },
+  chest: { name: 'chest', sprite: 'struct/chest', spriteOpen: 'struct/chest_open', r: 12, hp: 60, solid: true, slots: 9 },
+  wall: { name: 'wall', sprite: 'struct/wall', r: 12, hp: 150, solid: true },
+  tower_arrow: { name: 'tower_arrow', sprite: 'struct/tower_arrow', r: 14, hp: 120, solid: true, range: 270, cd: 0.7, dmg: 12, ammo: 'arrows', cap: 40, light: 120, muzzle: 92 },
+  tower_poison: { name: 'tower_poison', sprite: 'struct/tower_poison', r: 14, hp: 120, solid: true, range: 280, cd: 0.8, dmg: 6, poison: 5, ammo: 'arrows', cap: 40, light: 120, muzzle: 92 },
+  ballista: { name: 'ballista', sprite: 'struct/ballista', r: 18, hp: 150, solid: true, range: 330, cd: 1.6, dmg: 12, volley: 3, ammo: 'arrows', cap: 60, light: 110, muzzle: 40 },
+  catapult: { name: 'catapult', sprite: 'struct/catapult', r: 20, hp: 170, solid: true, range: 400, cd: 3.2, dmg: 34, splash: 72, ammo: 'rock', cap: 20, light: 110, muzzle: 60 },
+  trap: { name: 'trap', sprite: 'struct/trap', r: 12, hp: 30, solid: false, trap: true, dmg: 14 },
+  farm_plot: { name: 'farm_plot', sprite: 'struct/farm_plot', r: 16, hp: 40, solid: false, farm: true },
 };
 
 /**
@@ -104,20 +123,20 @@ export const STRUCTURES = {
  * depleted; `drops` = what each strike yields; `regrow` = days until it comes back; `empty` = sprite while depleted.
  */
 export const NODE_TYPES = {
-  tree_a: { name: '树', sprite: 'tree_a', r: 14, solid: true, tool: 'axe', time: 0.5, hp: 4, drops: { log: 1 }, empty: 'stump', regrow: 2, verb: '砍' },
-  tree_b: { name: '针叶树', sprite: 'tree_b', r: 12, solid: true, tool: 'axe', time: 0.5, hp: 4, drops: { log: 1 }, empty: 'stump', regrow: 2, verb: '砍' },
-  palm: { name: '椰子树', sprite: 'palm', r: 12, solid: true, tool: 'axe', time: 0.5, hp: 4, drops: { log: 1 }, empty: 'stump', regrow: 2, verb: '砍' },
-  tree_dead: { name: '枯树', sprite: 'tree_dead', r: 11, solid: true, tool: 'axe', time: 0.5, hp: 2, drops: { log: 1 }, empty: 'stump', regrow: 0, verb: '砍' },
-  boulder: { name: '巨石', sprite: 'boulder', r: 17, solid: true, tool: 'pick', time: 0.55, hp: 3, drops: { rock: 1 }, verb: '采' },
-  ore: { name: '矿脉', sprite: 'ore', r: 17, solid: true, tool: 'pick', time: 0.6, hp: 2, drops: { ore: 1 }, verb: '采' },
-  grass: { name: '草丛', sprite: 'grass', r: 9, solid: false, pick: true, hp: 1, drops: { grass: 1 }, regrow: 2, verb: '拔' },
-  twigs: { name: '树枝丛', sprite: 'twigs', r: 9, solid: false, pick: true, hp: 1, drops: { twigs: 1 }, regrow: 2, verb: '折' },
-  flower: { name: '花', sprite: 'flower', r: 5, solid: false, decor: true },
-  berry_bush: { name: '浆果丛', sprite: 'berry_bush', empty: 'berry_bush_empty', r: 13, solid: true, pick: true, hp: 1, drops: { berries: 3 }, regrow: 3, verb: '摘' },
-  flint: { name: '燧石', sprite: 'flint', r: 7, solid: false, pick: true, hp: 1, drops: { flint: 1 }, verb: '捡' },
-  clay: { name: '黏土坑', sprite: 'clay', r: 13, solid: false, pick: true, hp: 3, drops: { clay: 1 }, verb: '挖' },
-  reed: { name: '芦苇', sprite: 'reed', r: 6, solid: false, decor: true },
-  stump: { name: '树桩', sprite: 'stump', r: 10, solid: true, decor: true },
+  tree_a: { name: 'tree_a', sprite: 'tree_a', r: 14, solid: true, tool: 'axe', time: 0.5, hp: 4, drops: { log: 1 }, empty: 'stump', regrow: 2, verb: 'chop' },
+  tree_b: { name: 'tree_b', sprite: 'tree_b', r: 12, solid: true, tool: 'axe', time: 0.5, hp: 4, drops: { log: 1 }, empty: 'stump', regrow: 2, verb: 'chop' },
+  palm: { name: 'palm', sprite: 'palm', r: 12, solid: true, tool: 'axe', time: 0.5, hp: 4, drops: { log: 1 }, empty: 'stump', regrow: 2, verb: 'chop' },
+  tree_dead: { name: 'tree_dead', sprite: 'tree_dead', r: 11, solid: true, tool: 'axe', time: 0.5, hp: 2, drops: { log: 1 }, empty: 'stump', regrow: 0, verb: 'chop' },
+  boulder: { name: 'boulder', sprite: 'boulder', r: 17, solid: true, tool: 'pick', time: 0.55, hp: 3, drops: { rock: 1 }, verb: 'mine' },
+  ore: { name: 'ore', sprite: 'ore', r: 17, solid: true, tool: 'pick', time: 0.6, hp: 2, drops: { ore: 1 }, verb: 'mine' },
+  grass: { name: 'grass', sprite: 'grass', r: 9, solid: false, pick: true, hp: 1, drops: { grass: 1 }, regrow: 2, verb: 'pull' },
+  twigs: { name: 'twigs', sprite: 'twigs', r: 9, solid: false, pick: true, hp: 1, drops: { twigs: 1 }, regrow: 2, verb: 'snap' },
+  flower: { name: 'flower', sprite: 'flower', r: 5, solid: false, decor: true },
+  berry_bush: { name: 'berry_bush', sprite: 'berry_bush', empty: 'berry_bush_empty', r: 13, solid: true, pick: true, hp: 1, drops: { berries: 3 }, regrow: 3, verb: 'pick' },
+  flint: { name: 'flint', sprite: 'flint', r: 7, solid: false, pick: true, hp: 1, drops: { flint: 1 }, verb: 'pick up' },
+  clay: { name: 'clay', sprite: 'clay', r: 13, solid: false, pick: true, hp: 3, drops: { clay: 1 }, verb: 'dig' },
+  reed: { name: 'reed', sprite: 'reed', r: 6, solid: false, decor: true },
+  stump: { name: 'stump', sprite: 'stump', r: 10, solid: true, decor: true },
 };
 
 /** How many of each node a land tile of a biome gets (chance per tile, first match from a single roll). */
@@ -129,10 +148,23 @@ export const SCATTER = {
   5: [['reed', 0.08], ['clay', 0.05], ['twigs', 0.015], ['grass', 0.012]],
 };
 
-/** Night creatures. `drop` = chance of leaving meat. */
-export const ZOMBIES = [
-  { name: '僵尸', sprite: 'zombie', hp: 34, speed: 46, r: 10, dmg: 6 },
-  { name: '疾行僵尸', sprite: 'zombie_runner', hp: 18, speed: 88, r: 9, dmg: 4 },
-  { name: '巨尸', sprite: 'zombie_brute', hp: 130, speed: 30, r: 16, dmg: 18 },
+/**
+ * Creatures. The first three are the undead that climb out of the sea at night and burn at dawn; the rest are
+ * animals that live on the map by day.
+ *   cd       seconds between its blows            scale   drawn size relative to a human
+ *   aggro    how close the player must come before it attacks (0: only when hit)
+ *   leash    how far from home it gives up the chase
+ *   pack     others of its kind within this range join the chase when one is hit
+ *   swimmer  speed multiplier in water (animals that do not swim stay on land)
+ *   drops    [item, min, max, chance] left where it dies
+ */
+export const MOBS = [
+  { name: 'zombie', sprite: 'zombie', hp: 34, speed: 46, r: 10, dmg: 6, cd: 1.8, undead: true, drops: [['meat', 1, 1, 0.35]] },
+  { name: 'zombie_runner', sprite: 'zombie_runner', hp: 18, speed: 88, r: 9, dmg: 4, cd: 1.8, undead: true, drops: [['meat', 1, 1, 0.25]] },
+  { name: 'zombie_brute', sprite: 'zombie_brute', hp: 130, speed: 30, r: 16, dmg: 18, cd: 1.8, undead: true, drops: [['meat', 1, 1, 1]] },
+  { name: 'dog', sprite: 'dog', hp: 26, speed: 118, r: 9, dmg: 7, cd: 1.1, scale: 0.9, aggro: 250, leash: 520, pack: 300, drops: [['raw_meat', 1, 1, 0.7]] },
+  { name: 'boar', sprite: 'boar', hp: 70, speed: 150, r: 12, dmg: 13, cd: 1.5, scale: 1.05, aggro: 0, leash: 640, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 1, 0.8]] },
+  { name: 'crocodile', sprite: 'crocodile', hp: 110, speed: 62, r: 13, dmg: 16, cd: 1.9, scale: 1.15, aggro: 150, leash: 460, swimmer: 1.9, drops: [['raw_meat', 2, 2, 1], ['hide', 1, 2, 0.8]] },
 ];
+export const UNDEAD = MOBS.length - 3; // kinds below this index are the undead
 export const zombiesForNight = (day) => Math.min(60, 1 + day * 2);

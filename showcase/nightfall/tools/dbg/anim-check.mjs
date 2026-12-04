@@ -143,7 +143,7 @@ const result = await page.evaluate(() => {
   }
 
   // 7. zombies: one sprite per slot, walk at their own pace, strike from frame 0, die once, slots reused
-  for (let s = g.zworld.count - 1; s >= 0; s--) g.killZombie(s, true);
+  for (let s = g.zworld.count - 1; s >= 0; s--) g.killMob(s, true);
   g.corpses.length = 0;
   g.debug.ff(1);
   render();
@@ -154,7 +154,8 @@ const result = await page.evaluate(() => {
   for (let s = 0; s < g.zworld.count; s++) { g.zstat.speed[s] = 0; g.zstat.cd[s] = 1e9; }
   render();
   const zs = g.zsprites;
-  check('one sprite per zombie, each on its walk clip', g.zworld.count === 3 && zs.length === 3 && zs.every((z, s) => z.visible && z.currentAnimKey === `chars/${['zombie', 'zombie_runner', 'zombie_brute'][g.zstat.kind[s]]}/walk/d${g.zstat.dir[s]}`),
+  // One sprite per live slot; slots the animals used earlier keep a hidden sprite, so only the live ones are counted.
+  check('one sprite per zombie, each on its walk clip', g.zworld.count === 3 && zs.filter((z) => z.visible).length === 3 && zs.every((z, s) => s >= 3 || (z.visible && z.currentAnimKey === `chars/${['zombie', 'zombie_runner', 'zombie_brute'][g.zstat.kind[s]]}/walk/d${g.zstat.dir[s]}`)),
     zs.map((z) => z.currentAnimKey).join(' '));
   g.zstat.atk[0] = 0.45;
   render();
@@ -171,7 +172,7 @@ const result = await page.evaluate(() => {
     k1.includes('/attack/') && k2.includes('/attack/') && k3.includes('/walk/') && zs[0].currentAnimKey.includes('/attack/') && zs[0].currentFrameIndex === 0,
     `${k1.replace('chars/', '')} f${i2} -> ${k3.replace('chars/', '')} -> ${zs[0].currentAnimKey.replace('chars/', '')} f${zs[0].currentFrameIndex}`);
   const moved = g.zworld.entityAt(2);
-  g.killZombie(1, true);
+  g.killMob(1, true);
   render();
   const cs = g.corpseSprites;
   const dying = cs.find((x) => x.visible);
