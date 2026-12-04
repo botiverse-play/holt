@@ -1,7 +1,7 @@
 // Characters: the survivor (the player) and the three kinds of undead.
 // All of them are built on the jointed rig in char-kit.js; a pose is a plain table of joint angles (see REST there).
 import { THREE, TAU, at, ball, box, cap, cyl, gait, group, handAnchor, humanoid, boot, mat, rag, ring, spike, apply } from './char-kit.js';
-import { axe, axeIron, pick, pickIron, spear, torch } from './tools.js';
+import { axe, axeIron, bow, pick, pickIron, spear, torch } from './tools.js';
 
 // ───────────────────────────── survivor ─────────────────────────────
 
@@ -72,6 +72,15 @@ const SURV_ATTACK = [
   { hips: [0, -1, 1, 0, 0.05, 0], torso: [0.12, 0.1, 0], head: [-0.05, -0.05, 0], armR: [-0.7, 0, -0.12], foreR: [-0.9], armL: [0.1, 0, 0.25], foreL: [-0.4], stepL: [3, 0], stepR: [-2, 0] },
 ];
 
+// Archery: the body turns side-on, the bow arm comes up, the left hand draws to the chest, the string is let go,
+// the arm drops. The bow is drawn on the second frame only (see `gripSurvivorTool`).
+const SURV_SHOOT = [
+  { hips: [0, -0.6, 0, 0, 0.25, 0], torso: [0.02, 0.45, 0], head: [0, -0.3, 0], armR: [-1.35, 0, -0.45], foreR: [-0.15], armL: [-0.9, 0, -0.3], foreL: [-1.5], stepL: [2, 0], stepR: [-2, 0] },
+  { hips: [0, -1, 0, 0, 0.3, 0], torso: [0.0, 0.6, 0], head: [0, -0.45, 0], armR: [-1.5, 0, -0.6], foreR: [-0.05], armL: [-1.25, 0, -0.75], foreL: [-2.1], stepL: [2.5, 0], stepR: [-2.5, 0] },
+  { hips: [0, -0.8, 0, 0, 0.3, 0], torso: [0.0, 0.6, 0], head: [0, -0.45, 0], armR: [-1.5, 0, -0.6], foreR: [-0.05], armL: [-0.9, 0, -1.0], foreL: [-1.6], stepL: [2.5, 0], stepR: [-2.5, 0] },
+  { hips: [0, -0.4, 0, 0, 0.15, 0], torso: [0.03, 0.3, 0], head: [0, -0.2, 0], armR: [-1.0, 0, -0.35], foreR: [-0.4], armL: [-0.5, 0, 0.1], foreL: [-0.9], stepL: [1.5, 0], stepR: [-1.5, 0] },
+];
+
 // Knocked over backwards: stagger, going over, hits the ground, lying face up and still.
 const SURV_DIE = [
   { hips: [0, -2.6, -1, -0.22, 0, 0.06], torso: [-0.3, 0, 0.1], head: [-0.5, 0, 0.15], armL: [-0.7, 0, 1.0], foreL: [-0.5], armR: [-1.0, 0, -1.1], foreR: [-0.6], stepL: [1.5, 0], stepR: [-1, 0] },
@@ -95,6 +104,7 @@ function poseSurvivor(rig, clip, phase, f, dir = 0) {
     apply(rig, gait(phase, { stride: 6, lift: 2.6, bob: 1.5, lean: 0.07, twist: 0.14, armL: 0.6, armR: 0.3, armR0: -0.25, elbow: 0.3, elbowR: 0.75 }));
   } else if (clip === 'work') apply(rig, SURV_WORK[f]);
   else if (clip === 'attack') apply(rig, SURV_ATTACK[f]);
+  else if (clip === 'shoot') apply(rig, SURV_SHOOT[f]);
   else if (clip === 'die') apply(rig, SURV_DIE[f]);
   else if (clip === 'swim') {
     apply(rig, SURV_SWIM[f]);
@@ -102,6 +112,11 @@ function poseSurvivor(rig, clip, phase, f, dir = 0) {
   } else return;
   if (clip === 'idle' || clip === 'walk') {
     rig.armR.rotation.z -= CARRY_OUT[dir];
+    return;
+  }
+  if (clip === 'shoot') {
+    // Seen from behind, a bow held straight ahead is hidden by the body: carry it out to the side instead.
+    rig.armR.rotation.z -= SHOOT_OUT[dir];
     return;
   }
   const [out, yaw] = SWING_OUT[dir];
@@ -366,6 +381,152 @@ function poseBrute(rig, clip, phase, f) {
   else if (clip === 'die') apply(rig, B_DIE[f]);
 }
 
+// ───────────────────────────── zombie_archer ─────────────────────────────
+
+const ASKIN_D = 0x6d8f6c, ACLOAK = 0x3f5a3a, ACLOAK_D = 0x2f4530, ATUNIC = 0x6b5a48, APANTS = 0x3d3a44, AQUIVER = 0x6b4a2e;
+
+const ARCHER = {
+  ...ZOMBIE,
+  colors: { skin: ZSKIN, shirt: ATUNIC, sleeveL: ACLOAK, sleeveR: ZSKIN, hand: ASKIN_D, pants: APANTS, boot: ZSHOE },
+};
+
+/** A cowled zombie with a quiver across its back and a bow in its right hand. */
+function buildArcher() {
+  const { root, rig } = humanoid(ARCHER);
+  rig.footL.add(boot(ARCHER.boot, ZSHOE));
+  rig.footR.add(boot(ARCHER.boot, ZSHOE));
+  rig.head.add(zombieHead());
+  // Hood: a dark cowl tipped back off the face, a mantle over the shoulders and a cape of rags down the back.
+  rig.head.add(at(cap(10.4, ACLOAK, { theta: 0.6, sy: 1.02 }), 0, 0.8, -1.6, -0.55));
+  rig.head.add(at(ball(3.4, ACLOAK_D, { sy: 0.8 }), 0, 8.6, -7.6, -0.5));
+  rig.torso.add(at(ball(9.8, ACLOAK, { sy: 0.5, sz: 0.92 }), 0, 12.2, -1.2));
+  for (const [x, len, rz] of [[-5, 13, 0.16], [0, 15, 0], [5, 12.5, -0.16]]) rig.torso.add(at(rag(5, len, 1.6, ACLOAK_D), x, 11, -5.6, 0.1, 0, rz));
+  // Quiver, with the fletchings showing over the right shoulder.
+  const quiver = group(at(cyl(2.7, 2.3, 13, AQUIVER, { seg: 8 }), 0, 0, 0));
+  quiver.add(at(box(0.9, 6, 3.2, 0xd83a2e), -1.3, 8.5, 0), at(box(0.9, 6, 3.2, 0xf0e8d2), 1.3, 9, 0.4), at(box(0.9, 5.5, 3.2, 0xd83a2e), 0, 8.2, -1.3));
+  rig.torso.add(at(quiver, -4.5, 8.5, -6.8, 0.15, 0, 0.5));
+  // The bow is part of the archer: the grip function turns it in the hand for every frame.
+  const model = bow();
+  model.scale.setScalar(0.85);
+  const pivot = new THREE.Group();
+  pivot.add(model);
+  rig.handR.add(pivot);
+  rig.bowPivot = pivot;
+  return { root, rig, anchors: handAnchor };
+}
+
+// The bow arm hangs at its side, the left hand is half raised.
+const A_BASE = {
+  hips: [0, -1.2, 0, 0, 0, 0], torso: [0.22, 0, 0.05], head: [-0.1, 0, 0.18],
+  armL: [-0.5, 0, 0.16], foreL: [-0.6], armR: [-0.25, 0, -0.2], foreR: [-0.3],
+  stepL: [1.5, 0], stepR: [-1.5, 0],
+};
+const A_IDLE = [
+  A_BASE,
+  { ...A_BASE, hips: [0, -1.9, 0, 0, 0, 0], torso: [0.3, 0, -0.03], head: [-0.04, 0.1, 0.28], armL: [-0.42, 0, 0.2], foreL: [-0.7] },
+];
+// Archery, as the survivor's: raise, draw, loose, lower.
+const A_ATTACK = [
+  { hips: [0, -1.4, 0, 0, 0.25, 0], torso: [0.1, 0.45, 0], head: [-0.05, -0.3, 0.1], armR: [-1.35, 0, -0.45], foreR: [-0.15], armL: [-0.9, 0, -0.3], foreL: [-1.5], stepL: [2, 0], stepR: [-2, 0] },
+  { hips: [0, -1.8, 0, 0, 0.3, 0], torso: [0.08, 0.6, 0], head: [-0.05, -0.45, 0.1], armR: [-1.5, 0, -0.6], foreR: [-0.05], armL: [-1.25, 0, -0.75], foreL: [-2.1], stepL: [2.5, 0], stepR: [-2.5, 0] },
+  { hips: [0, -1.6, 0, 0, 0.3, 0], torso: [0.08, 0.6, 0], head: [-0.05, -0.45, 0.1], armR: [-1.5, 0, -0.6], foreR: [-0.05], armL: [-0.9, 0, -1.0], foreL: [-1.6], stepL: [2.5, 0], stepR: [-2.5, 0] },
+  { ...A_BASE, hips: [0, -1.4, 0, 0, 0.15, 0], torso: [0.2, 0.3, 0], armR: [-0.8, 0, -0.3], foreR: [-0.4] },
+];
+
+function poseArcher(rig, clip, phase, f, dir = 0) {
+  if (clip === 'idle') apply(rig, A_IDLE[f]);
+  else if (clip === 'walk') apply(rig, gait(phase, { stride: 5.5, lift: 1.9, bob: 1.3, lean: 0.26, roll: 0.1, sway: 1.2, twist: 0.1, armL: 0.25, armR: 0.12, armL0: -0.5, armR0: -0.25, elbow: 0.6, elbowR: 0.3, headRx: -0.1, headRz: 0.14 }));
+  else if (clip === 'attack') apply(rig, A_ATTACK[f]);
+  else if (clip === 'die') apply(rig, Z_DIE[f]);
+  rig.bowPivot.visible = clip !== 'die'; // the dead drop what they held
+  gripSurvivorTool(rig, rig.bowPivot, clip, f, 'bow', dir);
+}
+
+// ───────────────────────────── zombie_leader ─────────────────────────────
+
+const LSKIN = 0x8a9a8f, LSKIN_D = 0x6b7a70, LROBE = 0x7350a0, LROBE_D = 0x4a2f66, LBONE = 0xece4d0, LGLOW = 0xb06cff, LPOLE = 0x4c2f1c;
+
+const LEADER = {
+  hipY: 21, pelvisY: -1, pelvisR: 8.6, pelvisH: 6, hipW: 5.2,
+  thigh: 9, shin: 9, sole: 1.8, legR: 4.3, shinR: 3.9,
+  boot: { w: 8.4, h: 5, d: 12.5, z: 2, sole: 1.8 },
+  waist: 2.4, torsoH: 18.5, chestR: 11.5, waistR: 8.6, depth: 0.72, belt: 0x2a221c, beltH: 2.6,
+  shoulderY: 16, shoulderW: 11.5, upper: 9.5, fore: 10, armR: 3.9, foreR: 3.5, handR: 4.5,
+  headY: 25,
+  colors: { skin: LSKIN, shirt: LROBE, pants: LROBE_D, boot: 0x241c2a },
+};
+
+/** Gaunt grey head with eyes lit by the rifts, and a crown of bone whose side spikes have grown into horns. */
+function leaderHead() {
+  const g = group();
+  g.add(ball(8.6, LSKIN, { sy: 0.98, seg: 16 }));
+  g.add(at(box(12.5, 2.6, 3.4, LSKIN_D), 0, 1.6, 6.8));
+  const eye = mat(0xffffff, { emissive: LGLOW, emissiveIntensity: 1.3 });
+  g.add(at(ball(1.7, eye), 3.3, -0.7, 7.7), at(ball(1.7, eye), -3.3, -0.7, 7.7));
+  g.add(at(box(6.4, 3.4, 1.8, ZMOUTH), 0, -5.0, 6.4));
+  g.add(at(box(1.4, 1.6, 0.9, ZTOOTH), 1.5, -4.0, 7.3), at(box(1.4, 1.6, 0.9, ZTOOTH), -1.6, -4.0, 7.3), at(box(1.4, 1.4, 0.9, ZTOOTH), 0, -6.2, 7.2));
+  const band = ring(8.9, 1.4, LBONE, { tilt: 0.08 });
+  band.position.set(0, 3.2, 0);
+  g.add(band);
+  for (const [x, z, h] of [[0, 8.2, 6], [4.6, 6.6, 4.6], [-4.6, 6.6, 4.6], [0, -8.2, 5]]) g.add(at(spike(1.5, h, LBONE), x, 4, z));
+  g.add(at(spike(2, 11, LBONE), 8.6, 3.5, -0.5, 0, 0, -0.75), at(spike(2, 11, LBONE), -8.6, 3.5, -0.5, 0, 0, 0.75));
+  return g;
+}
+
+/** Tall, robed, with a standard on its back: a pole carrying a ragged banner and a shard of rift light. */
+function buildLeader() {
+  const { root, rig } = humanoid(LEADER);
+  rig.footL.add(boot(LEADER.boot, 0x241c2a));
+  rig.footR.add(boot(LEADER.boot, 0x241c2a));
+  // Robe: strips hanging from the belt all round, and a mantle over the shoulders with a ragged edge.
+  for (const [x, z, rz] of [[-5, 4.6, 0.2], [5, 4.6, -0.2], [0, 5.4, 0], [-5, -4.4, 0.2], [5, -4.4, -0.2], [0, -5.2, 0], [-7.6, 0, 0.45], [7.6, 0, -0.45]]) {
+    rig.hips.add(at(rag(4.6, 13, 1.7, LROBE_D), x, 3, z, 0, 0, rz));
+  }
+  rig.torso.add(at(ball(13, LROBE, { sy: 0.42, sz: 0.95 }), 0, 16.4, -0.6));
+  for (const [x, z, rz] of [[-7, 4, 0.3], [7, 4, -0.3], [0, 6, 0], [-7, -4, 0.3], [7, -4, -0.3], [0, -6, 0]]) {
+    rig.torso.add(at(rag(4.4, 6.5, 1.6, LROBE_D), x, 15, z, 0, 0, rz));
+  }
+  const pole = group(at(cyl(1.2, 1.2, 46, LPOLE, { seg: 6 }), 0, 23, 0));
+  pole.add(at(box(13, 15, 1, LROBE), 7, 37.5, 0));
+  for (const [x, len] of [[3, 5], [7, 7], [11, 4.5]]) pole.add(at(rag(4, len, 1, LROBE_D), x, 30, 0));
+  pole.add(at(ball(2.7, mat(0xffffff, { emissive: LGLOW, emissiveIntensity: 1.4 }), { sy: 1.7, seg: 10 }), 0, 49, 0));
+  rig.torso.add(at(pole, 0, 4, -7.6, -0.12, 0, 0));
+  rig.head.add(leaderHead());
+  return { root, rig, anchors: handAnchor };
+}
+
+// Upright and deliberate, the hands held out before it.
+const L_BASE = {
+  hips: [0, -1, 0, 0, 0, 0], torso: [0.16, 0, 0], head: [-0.1, 0, 0],
+  armL: [-0.5, 0, 0.3], foreL: [-0.7], armR: [-0.7, 0, -0.3], foreR: [-0.9],
+  stepL: [1.5, 0], stepR: [-1.5, 0],
+};
+const L_IDLE = [
+  L_BASE,
+  { ...L_BASE, hips: [0, -1.8, 0, 0, 0, 0], torso: [0.22, 0, 0.03], head: [-0.05, 0, 0.08], armL: [-0.6, 0, 0.34], foreL: [-0.8], armR: [-0.8, 0, -0.34], foreR: [-1.0] },
+];
+// One arm goes up, the claw rakes down, the body follows, it straightens.
+const L_ATTACK = [
+  { hips: [0, -0.5, -1.5, 0, -0.2, 0], torso: [-0.1, -0.3, 0], head: [-0.2, 0.3, 0], armR: [-2.9, 0, -0.5], foreR: [-0.8], armL: [-0.6, 0, 0.3], foreL: [-0.6], stepL: [2.5, 0], stepR: [-2.5, 0] },
+  { hips: [0, -3, 4, 0, 0.1, 0], torso: [0.5, 0.25, 0], head: [-0.4, -0.2, 0], armR: [-1.3, 0, -0.1], foreR: [-0.15], armL: [0.2, 0, 0.3], foreL: [-0.4], stepL: [6, 0], stepR: [-4, 0] },
+  { hips: [0, -3.5, 5, 0, 0.15, 0], torso: [0.62, 0.3, 0], head: [-0.45, -0.25, 0], armR: [-0.6, 0, 0.2], foreR: [-0.3], armL: [0.4, 0, 0.3], foreL: [-0.4], stepL: [6.5, 0], stepR: [-4.5, 0] },
+  { ...L_BASE, hips: [0, -1.6, 1.5, 0, 0, 0] },
+];
+// Topples backwards and ends on its back, arms flung wide.
+const L_DIE = [
+  { hips: [0, -4, -2, -0.2, 0, 0.05], torso: [-0.25, 0, 0.08], head: [-0.4, 0, 0.1], armL: [-0.6, 0, 0.9], foreL: [-0.5], armR: [-0.8, 0, -0.9], foreR: [-0.5], stepL: [2, 0], stepR: [-2, 0] },
+  { hips: [0, -10, -2, -0.9, 0, 0], torso: [-0.15, 0, 0], head: [0.2, 0, 0], armL: [-1.3, 0, 0.9], foreL: [-0.4], armR: [-1.5, 0, -0.9], foreR: [-0.4], legL: [-0.3, 0, 0.15], shinL: [0.5], legR: [-0.1, 0, -0.15], shinR: [0.7], footL: [0.3], footR: [0.3] },
+  { hips: [0, -13.5, 3, -1.5, 0, 0], torso: [-0.15, 0, 0], head: [0.1, 0.2, 0], armL: [-0.4, 0, 1.35], foreL: [-0.3], armR: [-0.5, 0, -1.35], foreR: [-0.3], legL: [-0.4, 0, 0.2], shinL: [0.7], legR: [-0.15, 0, -0.2], shinR: [0.45], footL: [0.4], footR: [0.4] },
+  { hips: [0, -14.5, 6, -1.5708, 0, 0], torso: [-0.22, 0, 0], head: [-0.5, 0.4, 0], armL: [-0.2, 0, 1.25], foreL: [-0.25], armR: [-0.3, 0, -1.1], foreR: [-0.4], legL: [-0.2, 0, 0.25], shinL: [0.45], legR: [-0.05, 0, -0.25], shinR: [0.2], footL: [0.7], footR: [0.7] },
+];
+
+function poseLeader(rig, clip, phase, f) {
+  if (clip === 'idle') apply(rig, L_IDLE[f]);
+  else if (clip === 'walk') apply(rig, gait(phase, { stride: 6.5, lift: 2.4, bob: 1.6, lean: 0.18, roll: 0.07, sway: 1.6, twist: 0.1, armL: 0.3, armR: 0.3, armL0: -0.5, armR0: -0.7, armLz: 0.3, armRz: -0.3, elbow: 0.7, elbowR: 0.9, headRx: -0.1 }));
+  else if (clip === 'attack') apply(rig, L_ATTACK[f]);
+  else if (clip === 'die') apply(rig, L_DIE[f]);
+}
+
 // ───────────────────────────── tools in the survivor's hand ─────────────────────────────
 
 // The held tool is baked into every frame as a layer over the body, so its angle, foreshortening and overlap with
@@ -377,6 +538,7 @@ const HELD = [
   { name: 'pick_iron', kind: 'pick', build: pickIron },
   { name: 'spear', kind: 'weapon', build: spear },
   { name: 'torch', kind: 'light', build: torch },
+  { name: 'bow', kind: 'bow', build: bow },
 ].map((h) => ({ ...h, scale: 0.85 }));
 
 /**
@@ -386,6 +548,8 @@ const HELD = [
 const SWING_OUT = [[0, 0], [0, 0], [0, 0], [0.2, 0.6], [0, 0], [0, 0], [0, 0], [0, 0]];
 /** Per facing: how far the right arm is held out to the side (rad) while carrying a tool, so it sits beside the body. */
 const CARRY_OUT = [0, 0, 0.35, 0.5, 0, 0, 0, 0];
+/** Per facing: how far the bow arm is held out to the side (rad) while shooting, so the bow clears the body. */
+const SHOOT_OUT = [0, 0, 0, 0, 0, 0, 0.8, 0.8];
 
 const GRIP_RIGID = Math.PI - 0.15; // shaft along the forearm, turned a little toward the palm side
 // Roll about the shaft that puts the blade in the plane of the swing, on the leading side: when the tool is raised
@@ -397,6 +561,7 @@ const CARRY_PITCH = 1.19; // rad above the horizon: carried upright, leaning a l
 // instead of standing in front of the face.
 const CARRY_PITCH_BY_DIR = [CARRY_PITCH, CARRY_PITCH, 0.6, CARRY_PITCH, CARRY_PITCH, CARRY_PITCH, CARRY_PITCH, CARRY_PITCH];
 const SPEAR_CARRY_PITCH = 0.66; // the spear is carried tip-up at a slant and levelled for the thrust
+const BOW_AIM = Math.PI / 2; // the bow held upright to shoot
 
 const _rootQ = new THREE.Quaternion();
 const _handQ = new THREE.Quaternion();
@@ -413,11 +578,15 @@ const _side = new THREE.Vector3();
  *   move, with the blade (the tool's +X) leading toward the front.
  */
 function gripSurvivorTool(rig, pivot, clip, frame, kind, dir = 0) {
-  if (clip === 'work' || (clip === 'attack' && kind !== 'weapon')) {
+  // A bow is drawn on the second frame of a shot and rests as it is carried the rest of the time.
+  const aiming = kind === 'bow' && (clip === 'shoot' || clip === 'attack');
+  pivot.children[0].userData.setDrawn?.(aiming && frame === 1);
+  if (clip === 'work' || (clip === 'attack' && kind !== 'weapon' && kind !== 'bow')) {
     pivot.quaternion.setFromAxisAngle(_side.set(1, 0, 0), GRIP_RIGID).multiply(_rollQ);
     return;
   }
-  const pitch = kind === 'weapon' ? (clip === 'attack' ? 0 : SPEAR_CARRY_PITCH) : CARRY_PITCH_BY_DIR[dir];
+  // A drawn bow stands upright, its arrow pointing straight ahead of the character.
+  const pitch = kind === 'bow' ? (aiming ? BOW_AIM : CARRY_PITCH_BY_DIR[dir]) : kind === 'weapon' ? (clip === 'attack' ? 0 : SPEAR_CARRY_PITCH) : CARRY_PITCH_BY_DIR[dir];
   _dir.set(0, Math.sin(pitch), Math.cos(pitch));
   _blade.set(0, -Math.cos(pitch), Math.sin(pitch));
   _side.crossVectors(_blade, _dir);
@@ -435,11 +604,13 @@ const UNDEAD_CLIPS = { idle: { frames: 2, skip: true }, walk: { frames: 6 }, att
 export const chars = [
   {
     name: 'chars/survivor', build: buildSurvivor, dirs: 8, motion: 11,
-    clips: { idle: { frames: 2 }, walk: { frames: 6 }, work: { frames: 6 }, attack: { frames: 4 }, die: { frames: 4, loop: false }, swim: { frames: 4, clipY: 0, noHeld: true } },
+    clips: { idle: { frames: 2 }, walk: { frames: 6 }, work: { frames: 6 }, attack: { frames: 4 }, shoot: { frames: 4 }, die: { frames: 4, loop: false }, swim: { frames: 4, clipY: 0, noHeld: true } },
     pose: poseSurvivor,
     held: HELD, grip: gripSurvivorTool,
   },
   { name: 'chars/zombie', build: buildZombie, dirs: 8, motion: 13, clips: UNDEAD_CLIPS, pose: poseZombie },
   { name: 'chars/zombie_runner', build: buildRunner, dirs: 8, motion: 13, clips: UNDEAD_CLIPS, pose: poseRunner },
   { name: 'chars/zombie_brute', build: buildBrute, dirs: 8, motion: 16, clips: UNDEAD_CLIPS, pose: poseBrute },
+  { name: 'chars/zombie_archer', build: buildArcher, dirs: 8, motion: 18, clips: UNDEAD_CLIPS, pose: poseArcher },
+  { name: 'chars/zombie_leader', build: buildLeader, dirs: 8, motion: 26, clips: UNDEAD_CLIPS, pose: poseLeader },
 ];

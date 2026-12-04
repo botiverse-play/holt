@@ -6,6 +6,8 @@ It is the showcase game on [holt.js.org](https://holt.js.org) and ships as one s
 
 English by default, with a 中文 / EN switch on the title screen. Five maps, swimming, wild animals (dogs, boars,
 crocodiles), corn farming, and a hit that lands: hitstop, shake, flash, impact burst and damage numbers.
+A guided chain of objectives, a shelter to wake in, waves from rifts with experience and levels, and a bow against
+the archers and the leader that come with the later waves.
 
 ## Build
 
@@ -25,11 +27,12 @@ node build.mjs        # → dist/nightfall.html (what the tools open) and ../../
 | `tools/bake/` | Offline 3D → 2D sprite baker (three.js models rendered in headless Chromium at the game's camera angle). `node tools/bake/run.mjs` bakes every group but the style samples into `assets/`; `--only`, `--held`, `--clip` and `--out` narrow a run. See `tools/bake/README.md` |
 | `tools/shot.mjs`, `tools/scenarios.mjs` | Headless play-through harness and its scripted scenarios (`node tools/shot.mjs --scenario nightfall|save|features`) |
 | `tools/record.mjs`, `tools/headless.mjs` | Clip recorders: frame-stepped in the browser, and pure Node through `createHeadlessStage` |
-| `tools/dbg/` | Probes and one-off checks: animation, tool angles, sprite rotation, play feel (`feel-check.mjs`), the objective chain (`objective-check.mjs`), what can be clicked (`pick-check.mjs`), the shelter respawn (`respawn-check.mjs`), waves, rifts and levels (`wave-check.mjs`), … |
+| `tools/dbg/` | Probes and one-off checks: animation, tool angles, sprite rotation, play feel (`feel-check.mjs`), the objective chain (`objective-check.mjs`), what can be clicked (`pick-check.mjs`), the shelter respawn (`respawn-check.mjs`), the bow, the archer and the leader (`bow-check.mjs`), waves, rifts and levels (`wave-check.mjs`), … |
 
 ## Controls
 
-WASD / arrows move · left click interacts · Space acts on the nearest target · right click on an inventory slot drops
+WASD / arrows move · left click interacts · Space acts on the nearest target · with a bow in hand, a click on a
+creature shoots it and Space looses at the nearest one hunting you · right click on an inventory slot drops
 the stack on the ground · `1`–`9`, `0`, `-`, `=` inventory slots ·
 `C` cycles crafting categories · `N` map · `M` mute · `Esc` pause · `Shift+R` clear the save.
 Touch: a virtual joystick appears on the left.

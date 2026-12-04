@@ -8,6 +8,7 @@ import { MOBS } from './data.js';
  *   build  `n` of `item` were placed            eat    `n` of `item` were eaten
  *   cook   `n` of `item` came off the fire      plant  `n` seeds were sown
  *   kill   `n` creatures of `mob` died          wave   `n` nights were survived
+ *   shoot  `n` arrows were loosed
  *   end    nothing: the chain is over
  * `node` lists the world nodes to point at while the step is current, `drop` a ground item, `station` a building.
  */
@@ -48,6 +49,8 @@ export const OBJECTIVES = [
   { id: 'farm', kind: 'craft', item: 'farm_plot', n: 1, icon: 'struct/farm_plot' },
   { id: 'farmUp', kind: 'build', item: 'farm_plot', n: 1, icon: 'struct/farm_plot' },
   { id: 'sow', kind: 'plant', n: 1, icon: 'items/corn_seeds', station: 'farm' },
+  { id: 'bow', kind: 'craft', item: 'bow', n: 1, icon: 'items/bow' },
+  { id: 'shoot', kind: 'shoot', n: 3, icon: 'items/arrow' },
   { id: 'hold', kind: 'end', icon: 'struct/wall' },
 ];
 
@@ -61,6 +64,7 @@ export const YIELD = {
   rock: ['boulder'],
   clay: ['clay'],
   ore: ['ore'],
+  rope: ['grass'],
 };
 
 /** How many of a step's thing are needed. */
@@ -70,6 +74,6 @@ export const need = (o) => o.n ?? 1;
 export function counts(o, kind, id) {
   if (o.kind !== kind) return false;
   if (kind === 'kill') return o.mob === 'animal' ? !MOBS.find((m) => m.sprite === id)?.undead : o.mob === id;
-  if (kind === 'wave' || kind === 'plant') return true;
+  if (kind === 'wave' || kind === 'plant' || kind === 'shoot') return true;
   return o.item === id;
 }

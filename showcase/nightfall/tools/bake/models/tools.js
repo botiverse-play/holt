@@ -1,7 +1,8 @@
 // Tools held in the hand: built upright along +Y with the grip at the origin and the head at the top.
 // The blade / pick points along local +X, which `face` turns to screen right. `items.js` reuses the builders.
 import * as THREE from 'three';
-import { C, at, box, cone, cyl, prism, torus, flame, face } from './env-kit.js';
+import { C, at, box, cone, cyl, prism, torus, flame, face, stick } from './env-kit.js';
+import { group } from '../kit.js';
 
 function handle(y0, y1, r = 1.9, color = C.woodLight) {
   return at(cyl(r, r * 1.1, y1 - y0, color, { seg: 7 }), 0, (y0 + y1) / 2, 0);
@@ -102,6 +103,32 @@ export function torch() {
   return g;
 }
 
+/**
+ * Bow: the stave runs along ±Y and bends back toward the archer at its tips; the arrow flies along +X.
+ * `userData.setDrawn(true)` swaps the resting stave and string for the drawn ones, the nock pulled back to the chest.
+ */
+export function bow() {
+  const H = 17; // half the height of the stave
+  const stave = (bend) => {
+    const pts = [];
+    for (let i = 0; i <= 12; i++) {
+      const u = (i / 12) * 2 - 1;
+      pts.push([-bend * u * u, u * H, 0]);
+    }
+    return stick(pts, 1.6, 1.6, C.woodLight);
+  };
+  const rest = group(stave(6), at(cyl(0.6, 0.6, 2 * H, 0xf0e8d2, { seg: 5 }), -6, 0, 0));
+  const drawn = group(stave(8.5), stick([[-8.5, H, 0], [-14.5, 0, 0], [-8.5, -H, 0]], 0.6, 0.6, 0xf0e8d2));
+  drawn.visible = false;
+  const g = new THREE.Group();
+  g.add(rest, drawn, at(box(4.6, 7.5, 4.6, C.rope), 0, 0, 0));
+  g.userData.setDrawn = (on) => {
+    rest.visible = !on;
+    drawn.visible = on;
+  };
+  return g;
+}
+
 const def = (name, build) => ({ name, build });
 
 export const tools = [
@@ -111,4 +138,5 @@ export const tools = [
   def('tools/torch', () => face(torch())),
   def('tools/axe_iron', () => face(axeIron())),
   def('tools/pick_iron', () => face(pickIron())),
+  def('tools/bow', () => face(bow())),
 ];

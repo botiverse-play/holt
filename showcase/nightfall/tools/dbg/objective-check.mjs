@@ -243,6 +243,18 @@ const doStep = async (v) => {
     await ff(1.2);
     return 'clicked the farm plot';
   }
+  if (o.kind === 'shoot') {
+    // Take the bow in hand with a real click on its slot, then loose at the dead with Space.
+    await page.evaluate(() => { const g = window.__game; g.debug.give('bow', 1); g.debug.give('arrows', 6); });
+    const pt = await page.evaluate(() => window.__probe.slotPoint('bow'));
+    await page.mouse.click(pt[0], pt[1]);
+    for (let i = 0; i < 30 && !(await changed()); i++) {
+      await page.evaluate(() => { const g = window.__game; const p = g.player; g.debug.set('hp', 1e6); g.debug.spawnZombie(0, p.x + 160, p.y, 1); });
+      await page.keyboard.press('Space');
+      await ff(1.2);
+    }
+    return 'loosed arrows with Space';
+  }
   if (o.kind === 'wave') {
     await page.evaluate(() => window.__game.debug.skipTo('night'));
     for (let i = 0; i < 40 && !(await changed()); i++) { await page.evaluate(() => window.__game.debug.set('hp', 1e6)); await ff(4); } // eating capped the health earlier

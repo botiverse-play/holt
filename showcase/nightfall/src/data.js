@@ -18,8 +18,9 @@ export const TECH = ['hand', 'workbench', 'forge'];
 /**
  * Items. `tool` items go in the hand; `food` items are eaten from the inventory; `place` items are structure kits;
  * `armor` items are worn automatically while they are in the bag.
- * tool: { kind: 'axe' | 'pick' | 'weapon' | 'light', speed = seconds per swing, dur = uses (or seconds for a torch),
- *         dmg = melee damage, sprite = held sprite }
+ * tool: { kind: 'axe' | 'pick' | 'weapon' | 'light' | 'bow', speed = seconds per swing (or per shot), dur = uses (or
+ *         seconds for a torch), dmg = damage, sprite = held sprite; a bow also has ammo = the item each shot spends
+ *         and range = how far it reaches }
  * armor: { reduce = share of each blow it absorbs, dur = blows it takes }
  */
 export const ITEMS = {
@@ -46,6 +47,7 @@ export const ITEMS = {
   axe: { name: 'axe', icon: 'items/axe', stack: 1, tool: { kind: 'axe', speed: 0.5, dur: 40, dmg: 10, sprite: 'tools/axe' } },
   pick: { name: 'pick', icon: 'items/pick', stack: 1, tool: { kind: 'pick', speed: 0.55, dur: 40, dmg: 8, sprite: 'tools/pick' } },
   spear: { name: 'spear', icon: 'items/spear', stack: 1, tool: { kind: 'weapon', speed: 0.42, dur: 60, dmg: 20, sprite: 'tools/spear' } },
+  bow: { name: 'bow', icon: 'items/bow', stack: 1, tool: { kind: 'bow', speed: 0.8, dur: 80, dmg: 16, sprite: 'tools/bow', ammo: 'arrows', range: 420 } },
   torch: { name: 'torch', icon: 'items/torch', stack: 1, tool: { kind: 'light', speed: 0.45, dur: 60, dmg: 4, sprite: 'tools/torch', light: 200 } },
   axe_iron: { name: 'axe_iron', icon: 'items/axe_iron', stack: 1, tool: { kind: 'axe', speed: 0.34, dur: 80, dmg: 14, sprite: 'tools/axe_iron' } },
   pick_iron: { name: 'pick_iron', icon: 'items/pick_iron', stack: 1, tool: { kind: 'pick', speed: 0.38, dur: 80, dmg: 12, sprite: 'tools/pick_iron' } },
@@ -73,6 +75,7 @@ export const RECIPES = [
   { id: 'pick', out: 1, cost: { twigs: 2, flint: 2 }, tech: 0, cat: 'tool' },
   { id: 'torch', out: 1, cost: { twigs: 2, grass: 2 }, tech: 0, cat: 'tool' },
   { id: 'spear', out: 1, cost: { twigs: 2, flint: 1, grass: 2 }, tech: 0, cat: 'tool' },
+  { id: 'bow', out: 1, cost: { twigs: 3, rope: 1 }, tech: 0, cat: 'tool' },
   { id: 'rope', out: 1, cost: { grass: 3 }, tech: 0, cat: 'tool' },
   { id: 'axe_iron', out: 1, cost: { twigs: 2, ore: 2, rope: 1 }, tech: 2, cat: 'tool' },
   { id: 'pick_iron', out: 1, cost: { twigs: 2, ore: 2, rope: 1 }, tech: 2, cat: 'tool' },
@@ -152,7 +155,7 @@ export const SCATTER = {
 };
 
 /**
- * Creatures. The first three are the undead that climb out of the sea at night and burn at dawn; the rest are
+ * Creatures. The first five are the undead that come out of the rifts at night and burn at dawn; the rest are
  * animals that live on the map by day.
  *   cd       seconds between its blows            scale   drawn size relative to a human
  *   aggro    how close the player must come before it attacks (0: only when hit)
@@ -160,16 +163,21 @@ export const SCATTER = {
  *   pack     others of its kind within this range join the chase when one is hit
  *   swimmer  speed multiplier in water (animals that do not swim stay on land)
  *   drops    [item, min, max, chance] left where it dies
+ *   archer   { range, near, speed, windup }: it stops at `range` from the survivor and looses arrows (flying at
+ *            `speed`, aimed at where the survivor stood, after a `windup`); closer than `near` it backs away
+ *   leader   { aura, speed, dmg }: the dead within `aura` of it move and hit harder; it comes every fifth wave
  */
 export const MOBS = [
   { name: 'zombie', sprite: 'zombie', hp: 34, speed: 46, r: 10, dmg: 6, cd: 1.8, undead: true, drops: [['meat', 1, 1, 0.35]] },
   { name: 'zombie_runner', sprite: 'zombie_runner', hp: 18, speed: 88, r: 9, dmg: 4, cd: 1.8, undead: true, drops: [['meat', 1, 1, 0.25]] },
   { name: 'zombie_brute', sprite: 'zombie_brute', hp: 130, speed: 30, r: 16, dmg: 18, cd: 1.8, undead: true, drops: [['meat', 1, 1, 1]] },
+  { name: 'zombie_archer', sprite: 'zombie_archer', hp: 24, speed: 52, r: 10, dmg: 7, cd: 2.6, undead: true, archer: { range: 250, near: 120, speed: 380, windup: 0.7 }, drops: [['arrows', 1, 3, 0.6], ['meat', 1, 1, 0.25]] },
+  { name: 'zombie_leader', sprite: 'zombie_leader', hp: 420, speed: 34, r: 17, dmg: 22, cd: 2.0, scale: 1.15, undead: true, leader: { aura: 230, speed: 1.25, dmg: 1.2 }, drops: [['ore', 2, 3, 1], ['arrows', 4, 6, 1], ['meat', 2, 2, 1]] },
   { name: 'dog', sprite: 'dog', hp: 26, speed: 118, r: 9, dmg: 7, cd: 1.1, scale: 0.9, aggro: 250, leash: 520, pack: 300, drops: [['raw_meat', 1, 1, 0.7]] },
   { name: 'boar', sprite: 'boar', hp: 70, speed: 150, r: 12, dmg: 13, cd: 1.5, scale: 1.05, aggro: 0, leash: 640, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 1, 0.8]] },
   { name: 'crocodile', sprite: 'crocodile', hp: 110, speed: 62, r: 13, dmg: 16, cd: 1.9, scale: 1.15, aggro: 150, leash: 460, swimmer: 1.9, drops: [['raw_meat', 2, 2, 1], ['hide', 1, 2, 0.8]] },
 ];
-export const UNDEAD = MOBS.length - 3; // kinds below this index are the undead
+export const UNDEAD = MOBS.findIndex((m) => !m.undead); // kinds below this index are the undead
 // ───────────────────────── waves, levels ─────────────────────────
 
 /** How many of the dead a wave sends: 5 on the first night, 2 more each night, 36 at most. */
@@ -183,11 +191,13 @@ export const RIFTS = 3;
 export const RIFT_RANGE = [240, 360];
 /** While there is a camp to besiege, two in every five of a wave go for its buildings instead of the survivor. */
 export const SIEGE_EVERY = 5;
+/** Every this many waves a leader comes out of the first rift. */
+export const LEADER_EVERY = 5;
 
 export const LEVEL_CAP = 30;
 /** Experience needed to go from `level` to the next one. */
 export const xpForLevel = (level) => 40 + 25 * (level - 1);
 /** What each thing is worth in experience: a kill (scaled by the creature's level), and the other deeds. */
-export const XP = { zombie: 12, zombie_runner: 10, zombie_brute: 40, dog: 10, boar: 18, crocodile: 28, craft: 3, build: 5, step: 10 };
+export const XP = { zombie: 12, zombie_runner: 10, zombie_brute: 40, zombie_archer: 16, zombie_leader: 150, dog: 10, boar: 18, crocodile: 28, craft: 3, build: 5, step: 10 };
 export const xpForKill = (sprite, level) => Math.round((XP[sprite] ?? 0) * (1 + 0.2 * (Math.max(1, level) - 1)));
 export const xpForWave = (wave) => 30 + 10 * wave;
