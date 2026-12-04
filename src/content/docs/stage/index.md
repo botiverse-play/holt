@@ -3,7 +3,7 @@ title: "@holtjs/stage — Getting Started"
 description: Open-source 2D & 2.5D TypeScript game and video engine for browsers (WebGPU, WebGL2, Canvas2D), Bun, and Node.js with storyboard editing and direct FFmpeg export.
 ---
 
-`@holtjs/stage` (`v0.10.1`) is an open-source 2D and 2.5D game and video engine written in TypeScript with zero runtime dependencies. It runs the same scene graph interactively in browsers (WebGPU, WebGL2, Canvas2D) and headlessly in **Bun** and **Node.js**, covering sprite and skeletal animation, chunked tilemaps, rotatable 2.5D projection, dynamic lighting, canvas UI, multi-cut storyboard editing, and direct 60 FPS `ffmpeg` video output.
+`@holtjs/stage` (`v0.12.0`) is an open-source 2D and 2.5D game and video engine written in TypeScript with zero runtime dependencies. It runs the same scene graph interactively in browsers (WebGPU, WebGL2, Canvas2D) and headlessly in **Bun** and **Node.js** (with native Headless WebGPU via `bun:ffi` / `koffi` `wgpu-native` or Google Dawn `webgpu`, plus atlas-sliced Canvas2D), covering sprite and skeletal animation, deterministic generator coroutines (`scene.script(function*)`), chunked tilemaps, rotatable 2.5D projection, dynamic lighting, nested Flexbox UI flattening (`mountFlexUi`), multi-cut storyboard editing, and direct 60 FPS `ffmpeg` video output.
 
 :::tip[Guides & Demos]
 - **[2.5D Survival Worlds →](./survival-sandbox/)** — Cutout skeletal rigs, Dual-Grid autotiled maps, rotatable 2.5D camera, night lighting, and delta saves.
@@ -70,7 +70,9 @@ const gpu = await requestWebGpuDevice(canvas);
 new Game({
   type: gpu ? WEBGPU : AUTO,
   canvas,
-  webgpu: gpu ?? undefined,
+  gpuDevice: gpu?.device,
+  gpuContext: gpu?.context,
+  gpuFormat: gpu?.format,
   width: 640,
   height: 360,
   backgroundColor: '#236e9c',
@@ -94,24 +96,25 @@ Import the main `@holtjs/stage` entry point, or import individual modules direct
 
 | Import Path | Minified | Gzip | Environment | Purpose |
 |---|---:|---:|:---:|---|
-| `@holtjs/stage` | `261.1 kB` | `71.6 kB` | Browser | `Game`, `Scene`, `SpriteObject`, `ImageObject`, `AnimationManager`, `ShapeBatch`, `InstancedBatch`, `RenderTarget`, `Panel`, `Graphics`, `Container`, `Text`, `StageKernel`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
+| `@holtjs/stage` | `313.7 kB` | `86.2 kB` | Browser / Bun / Node | `Game`, `Scene`, `SpriteObject`, `ImageObject`, `DrawStreamObject`, `ScriptScheduler`, `AnimationManager`, `ShapeBatch`, `InstancedBatch`, `RenderTarget`, `Panel`, `Graphics`, `Container`, `Text`, `StageKernel`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
 | `@holtjs/stage/anims` | `9.2 kB` | `3.2 kB` | Browser / Bun / Node | `AnimationManager`, `createFromAtlas()`, `generateFrameNames()`, `generateFrameNumbers()` |
-| `@holtjs/stage/webgpu` | `54.4 kB` | `15.9 kB` | Browser | `RendererWebGpu` and `requestWebGpuDevice()` |
-| `@holtjs/stage/kernel` | `14.4 kB` | `4.9 kB` | Browser / Bun / Node | `StageKernel`, `StagePlugin`, `ActionMap`, `createInputTimeline()`, `createInputRecorder()`, `createInputReplay()` |
-| `@holtjs/stage/headless` | `184.5 kB` | `50.8 kB` | Bun / Node | `createHeadlessStage()`, `fastForward()`, `toRgbaInto()`, `renderStoryboard()`, `createAudioTimeline()` |
+| `@holtjs/stage/coroutine` | `4.4 kB` | `1.6 kB` | Browser / Bun / Node | `ScriptScheduler` & `scene.script(function* (co) { ... })` deterministic `EngineClock` coroutines |
+| `@holtjs/stage/webgpu` | `92.9 kB` | `26.2 kB` | Browser / Bun / Node | `RendererWebGpu`, `requestWebGpuDevice()`, and headless `requestHeadlessWebGpu()` (`bun:ffi` / `koffi` `wgpu-native` + Dawn `webgpu`) |
+| `@holtjs/stage/kernel` | `18.8 kB` | `6.2 kB` | Browser / Bun / Node | `StageKernel`, `StagePlugin`, `ActionMap`, `bindCatalog()` / `reloadCatalog()`, `createInputTimeline()`, `createInputRecorder()`, `createInputReplay()` |
+| `@holtjs/stage/headless` | `228.2 kB` | `62.8 kB` | Bun / Node | `createHeadlessStage()` (Canvas2D / WebGPU / WebGL), `requestHeadlessWebGpu()`, `encodeVideoWithFfmpeg()`, `fastForward()`, `toRgbaInto()`, `renderStoryboard()`, `createAudioTimeline()` |
 | `@holtjs/stage/rig2d` | `16.8 kB` | `5.7 kB` | Browser / Node | 2D cutout skeletal rigs (`defineRig2DSkeleton`, `Rig2DInstance`, `mountRig2D`, `bakeCutoutAtlas`) |
-| `@holtjs/stage/tilemap` | `10.0 kB` | `4.0 kB` | Browser / Node | Sparse `ChunkedTilemap`, 16-tile Dual-Grid & 47-tile Blob autotilers, island biome generator, `mountChunkedTilemap` |
-| `@holtjs/stage/projection` | `7.4 kB` | `2.8 kB` | Browser / Node | Rotatable `Camera25D` (`worldToScreen` ↔ `screenToGround`) and `mountStage25D` upright billboards & sun shadows |
-| `@holtjs/stage/lighting` | `26.0 kB` | `9.2 kB` | Browser / Node | `DayNightCycle`, normal-map baker, `Lighting2DSystem`, `createSceneNormalLitPass` |
-| `@holtjs/stage/world` | `7.8 kB` | `2.8 kB` | Browser / Node | `ItemRegistry`, `InventoryContainer`, `RecipeRegistry`, `WorkstationScheduler`, `HWLD` binary delta saves |
-| `@holtjs/stage/flex` | `5.8 kB` | `2.3 kB` | Browser / Node | `computeFlexLayout`, `computeWrapLayout`, `resolvePadding` |
+| `@holtjs/stage/tilemap` | `10.5 kB` | `4.2 kB` | Browser / Node | Sparse `ChunkedTilemap`, 16-tile Dual-Grid & 47-tile Blob autotilers, island biome generator, `mountChunkedTilemap` |
+| `@holtjs/stage/projection` | `7.5 kB` | `2.8 kB` | Browser / Node | Rotatable `Camera25D` (`worldToScreen` ↔ `screenToGround`) and `mountStage25D` upright billboards & sun shadows |
+| `@holtjs/stage/lighting` | `25.9 kB` | `9.2 kB` | Browser / Node | `DayNightCycle`, normal-map baker, `Lighting2DSystem`, `createSceneNormalLitPass` |
+| `@holtjs/stage/world` | `10.3 kB` | `3.6 kB` | Browser / Node | `ItemRegistry`, `InventoryContainer`, `RecipeRegistry`, `WorkstationScheduler`, `defineWorldCatalog` zero-reset hot-reload, `HWLD` binary delta saves |
+| `@holtjs/stage/flex` | `10.8 kB` | `4.2 kB` | Browser / Node | `computeFlexLayout`, `computeWrapLayout`, `flattenFlexTree`, `mountFlexUi` |
 | `@holtjs/stage/tween` | `3.9 kB` | `1.4 kB` | Browser / Node | `TweenManager` (`to` / `add` / `spring`) and `Easings` |
 | `@holtjs/stage/joystick` | `15.1 kB` | `4.4 kB` | Browser / Node | Multi-touch `VirtualJoystick` and 4/8-way D-pad quantization |
 | `@holtjs/stage/surfaces` | `7.4 kB` | `2.2 kB` | Browser / Node | `SurfaceTree` modal input barriers and companion DOM `z-index` solver |
-| `@holtjs/stage/trace` | `4.6 kB` | `1.9 kB` | Browser / Node | `buildSceneDigest()` scene state snapshots |
+| `@holtjs/stage/trace` | `4.7 kB` | `2.0 kB` | Browser / Node | `buildSceneDigest()` scene state snapshots |
 | `@holtjs/stage/spatial` | `3.0 kB` | `1.2 kB` | Browser / Node | `SpatialHashGrid` broadphase queries and crowd separation |
 | `@holtjs/stage/hit` | `2.4 kB` | `1.1 kB` | Browser / Node | Swept circles, melee arcs, capsules, obstacle push-out, knockback |
 | `@holtjs/stage/nav` | `5.0 kB` | `2.3 kB` | Browser / Node | Multi-target `FlowFieldGrid`, 8-neighbor A*, line-of-sight string-pulling |
 | `@holtjs/stage/particles` | `7.8 kB` | `3.0 kB` | Browser / Node | `ParticlePool`, `AmbientEmitterPool`, `JuiceController` (hitstop + camera shake) |
 | `@holtjs/stage/audio` | `9.4 kB` | `4.0 kB` | Browser / Node | Procedural sound effects (`renderFoley`), `spatialMix`, `renderVoices`, WAV export |
-| `@holtjs/stage/ecs` | `9.9 kB` | `3.5 kB` | Browser / Node | `TypedArray` `SoaWorld` ECS, spatial sync, and 2.5D depth sorting |
+| `@holtjs/stage/ecs` | `12.3 kB` | `4.1 kB` | Browser / Node | `TypedArray` `SoaWorld` relational ECS (`query`, `defineTag`, `defineEvent`), spatial sync, and 2.5D depth sorting |
