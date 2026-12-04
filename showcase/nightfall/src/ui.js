@@ -81,20 +81,42 @@ function setIcon(scene, img, name, cx, cy, size) {
   img.setScale(Math.min(1, size / Math.max(f.w, f.h)));
 }
 
-/** The current goal, in the spirit of the reference game's quest bar. */
-function objective(scene) {
-  const has = (id) => scene.countItem(id) > 0;
-  const built = (id) => scene.structures.some((s) => !s.dead && s.id === id);
-  const made = scene.made ?? (scene.made = new Set());
-  if (!made.has('axe') && !has('axe') && !has('axe_iron')) return [t('goal.axe'), 'items/axe'];
-  if (!made.has('pick') && !has('pick') && !has('pick_iron')) return [t('goal.pick'), 'items/pick'];
-  if (!built('campfire') && !built('firepit')) return [t('goal.fire'), 'struct/campfire#0'];
-  if (!built('chest')) return [t('goal.chest'), 'struct/chest'];
-  if (!scene.structures.some((s) => !s.dead && s.crop)) return [t('goal.farm'), 'items/corn_seeds'];
-  if (!built('science')) return [t('goal.bench'), 'struct/science'];
-  if (!built('tower_arrow')) return [t('goal.tower'), 'struct/tower_arrow'];
-  if (!built('workshop')) return [t('goal.forge'), 'struct/workshop'];
-  return [t('goal.hold'), 'struct/wall'];
+/**
+ * A ring and a bobbing chevron on what the objective points at; an arrow at the edge of the play area, with the
+ * distance, when it is off screen.
+ */
+function drawObjectiveMarker(scene, g, now) {
+  const ui = scene.ui;
+  const tgt = scene.modal ? null : scene.objectiveTarget();
+  if (!tgt) {
+    setText(ui.markerText, '');
+    return;
+  }
+  const pt = scene.tmp2 ?? (scene.tmp2 = { x: 0, y: 0, depth: 0 });
+  scene.cam25.worldToScreen(tgt.x, tgt.y, 0, pt);
+  const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
+  const L = 312;
+  const R = VIEW_W - 96;
+  const T = 70;
+  const B = BAR_Y - 36;
+  if (pt.x >= L && pt.x <= R && pt.y >= T && pt.y <= B) {
+    setText(ui.markerText, '');
+    g.lineStyle(4, OUT, 0.5).strokeEllipse(pt.x, pt.y, 40 + pulse * 12, 20 + pulse * 6);
+    g.lineStyle(2.5, 0xffe066, 0.75 + 0.25 * pulse).strokeEllipse(pt.x, pt.y, 40 + pulse * 12, 20 + pulse * 6);
+    const cy = pt.y - tgt.h - 18 + Math.sin(now * 0.008) * 4;
+    g.fillStyle(OUT, 0.9).fillTriangle(pt.x - 11, cy - 15, pt.x + 11, cy - 15, pt.x, cy + 2);
+    g.fillStyle(0xffe066, 1).fillTriangle(pt.x - 8, cy - 13, pt.x + 8, cy - 13, pt.x, cy);
+    return;
+  }
+  const cx = Math.max(L, Math.min(R, pt.x));
+  const cy = Math.max(T, Math.min(B, pt.y));
+  const a = Math.atan2(pt.y - cy, pt.x - cx);
+  const dx = Math.cos(a);
+  const dy = Math.sin(a);
+  g.fillStyle(OUT, 0.9).fillTriangle(cx + dx * 16, cy + dy * 16, cx - dx * 8 - dy * 12, cy - dy * 8 + dx * 12, cx - dx * 8 + dy * 12, cy - dy * 8 - dx * 12);
+  g.fillStyle(0xffe066, 1).fillTriangle(cx + dx * 13, cy + dy * 13, cx - dx * 6 - dy * 9, cy - dy * 6 + dx * 9, cx - dx * 6 + dy * 9, cy - dy * 6 - dx * 9);
+  setText(ui.markerText, `${Math.max(1, Math.round(Math.hypot(pt.x - cx, pt.y - cy) / 40))}m`);
+  ui.markerText.setPosition(cx - dx * 28, cy - dy * 28);
 }
 
 export function initUi(scene) {
@@ -146,12 +168,13 @@ export function initUi(scene) {
   button(140, BLUE, () => 'II', 'hud.pause', (s) => s.pause());
   button(204, GREEN, () => t('ui.craft'), 'hud.craft', (s) => { s.ui.showCraft = !s.ui.showCraft; }, 14);
 
-  // --- objective bar
-  mkPanel(scene, 12, 652, 268, 50);
-  mkPanel(scene, 20, 660, 34, 34, { fill: YELLOW, radius: 8, borderWidth: 2 });
-  ui.goalIcon = mkIcon(scene, 37, 677);
-  ui.goalText = mkText(scene, 64, 660, '', 13);
-  ui.goalSub = label(64, 680, 'ui.objective', 11, { color: '#ffe9a8', strokeWidth: 2 });
+  // --- objective bar: which step it is, what to do, and how far along
+  mkPanel(scene, 12, 644, 280, 64);
+  mkPanel(scene, 20, 654, 44, 44, { fill: YELLOW, radius: 8, borderWidth: 2 });
+  ui.goalIcon = mkIcon(scene, 42, 676);
+  ui.goalSub = mkText(scene, 72, 650, '', 11, { color: '#ffe9a8', strokeWidth: 2 });
+  ui.goalText = mkText(scene, 72, 667, '', 13);
+  ui.markerText = mkText(scene, 0, 0, '', 12, { origin: [0.5, 0.5], color: '#ffe9a8' });
 
   // --- hotbar
   mkPanel(scene, BAR_X, BAR_Y, BAR_W, SLOT + 16, { fill: YELLOW, radius: 12 });
@@ -268,10 +291,16 @@ export function updateUi(scene, now) {
   setText(ui.dayText, t('ui.day', { day: scene.day, phase: t(`phase.${phaseAt(scene.dayT).id}`) }));
   setText(ui.fps, `FPS: ${Math.round(scene.game.loop.actualFps || 0)}`);
 
-  // objective
-  const [goal, goalIcon] = objective(scene);
-  setText(ui.goalText, goal);
-  setIcon(scene, ui.goalIcon, goalIcon, 37, 677, 28);
+  // objective: the step, and where it points
+  const view = scene.objectiveView();
+  if (view) {
+    setText(ui.goalSub, `${t('ui.objective')} ${Math.min(view.index + 1, view.total)}/${view.total}`);
+    setText(ui.goalText, view.need > 1 ? `${view.title}  ${view.n}/${view.need}` : view.title);
+    setIcon(scene, ui.goalIcon, view.icon, 42, 676, 34);
+  }
+  drawObjectiveMarker(scene, g, now);
+  const pulse = Math.sin(now * 0.009) > 0;
+  const wantCat = view?.recipe ? RECIPE_CATS.findIndex(([id]) => id === RECIPES.find((r) => r.id === view.recipe)?.cat) : -1;
 
   // hotbar
   for (let i = 0; i < INV; i++) {
@@ -292,6 +321,10 @@ export function updateUi(scene, now) {
     }
   }
   if (p.hand >= 0) g.lineStyle(4, 0xffffff, 1).strokeRoundedRect(ui.slots[p.hand].x - 1, ui.slots[p.hand].y - 1, SLOT + 2, SLOT + 2, 9);
+  if (view?.slot && pulse) {
+    const i = p.inv.findIndex((s) => s && s.itemId === view.slot);
+    if (i >= 0) g.lineStyle(4, 0xffe066, 1).strokeRoundedRect(ui.slots[i].x - 1, ui.slots[i].y - 1, SLOT + 2, SLOT + 2, 9);
+  }
   if (scene.placing) {
     const i = p.inv.findIndex((s) => s && s.id === scene.placing);
     if (i >= 0) g.lineStyle(4, 0x8ff06a, 1).strokeRoundedRect(ui.slots[i].x - 1, ui.slots[i].y - 1, SLOT + 2, SLOT + 2, 9);
@@ -300,7 +333,7 @@ export function updateUi(scene, now) {
   // crafting
   const tech = scene.techLevel();
   for (const part of ui.craftParts) part.setVisible(ui.showCraft);
-  ui.tabs.forEach((tab, i) => tab.bg.setFillStyle(i === scene.craftCat ? BLUE : BLUE_DARK, 1));
+  ui.tabs.forEach((tab, i) => tab.bg.setFillStyle(i === scene.craftCat ? BLUE : i === wantCat && pulse ? YELLOW : BLUE_DARK, 1));
   for (const row of ui.rows) {
     const on = ui.showCraft && row.cat === scene.craftCat;
     for (const part of row.parts) part.setVisible(on);
@@ -309,6 +342,7 @@ export function updateUi(scene, now) {
     const why = scene.whyNotCraft(r);
     const cost = Object.entries(r.cost).map(([id, n]) => `${ITEMS[id].name}${Math.min(scene.countItem(id), 99)}/${n}`).join(' ');
     setText(row.costT, cost);
+    row.parts[0].setFillStyle(r.id === view?.recipe && pulse ? 0xffe08a : BLUE_ROW, 1);
     const state = why === 'tech' ? 'tech' : why === 'cost' ? 'cost' : why === 'full' ? 'full' : 'ok';
     if (state !== row.state) {
       row.state = state;
@@ -436,11 +470,11 @@ export function showBanner(scene, title, sub) {
   });
 }
 
-export function showToast(scene, message) {
+export function showToast(scene, message, ms = 1900) {
   const t = scene.ui.toastText;
   setText(t, message);
   t.setAlpha(1);
-  scene.tweens.to({ from: 1, to: 0, durationMs: 500, delayMs: 1900, owner: t, onUpdate: (v) => t.setAlpha(v) });
+  scene.tweens.to({ from: 1, to: 0, durationMs: 500, delayMs: ms, owner: t, onUpdate: (v) => t.setAlpha(v) });
 }
 
 /** The text of a dialog in the current language. */

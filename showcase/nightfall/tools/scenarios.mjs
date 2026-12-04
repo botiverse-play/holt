@@ -624,9 +624,12 @@ export const scenarios = {
     const buttons = await page.evaluate(() => window.__game.modal.buttons.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })));
     await page.mouse.click(buttons.at(-1).x, buttons.at(-1).y);
     await sleep(400);
-    const zh = await page.evaluate(() => ({ lang: window.__demoInfo().lang, heading: window.__game.modal.root.list[1].list[1].text, goal: window.__game.ui.goalText.text }));
+    const zh = await page.evaluate(() => {
+      const g = window.__game;
+      return { lang: window.__demoInfo().lang, heading: g.modal.root.list[1].list[1].text, step: g.ui.goalSub.text, goal: g.ui.goalText.text, title: g.debug.objective().title };
+    });
     console.log('zh', JSON.stringify(zh));
-    check(zh.lang === 'zh' && zh.heading === '孤岛守夜' && /石斧/.test(zh.goal), 'the language button switches the whole screen to Chinese');
+    check(zh.lang === 'zh' && zh.heading === '孤岛守夜' && zh.goal.startsWith(zh.title) && /^目标 \d+\/34$/.test(zh.step), 'the language button switches the whole screen to Chinese, objective bar included');
     await still('title-zh');
     const mapButtons = await page.evaluate(() => window.__game.modal.buttons.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })));
     await Promise.all([page.waitForNavigation(), page.mouse.click(mapButtons[2].x, mapButtons[2].y)]); // the third map: Mire
