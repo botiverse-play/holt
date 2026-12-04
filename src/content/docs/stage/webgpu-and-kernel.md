@@ -40,7 +40,9 @@ const gpu = await requestWebGpuDevice(canvas, { powerPreference: 'high-performan
 new Game({
   type: gpu ? WEBGPU : AUTO,
   canvas,
-  webgpu: gpu ?? undefined,
+  gpuDevice: gpu?.device,
+  gpuContext: gpu?.context,
+  gpuFormat: gpu?.format,
   width: 960,
   height: 540,
   backgroundColor: '#0f172a',
@@ -114,16 +116,22 @@ game.kernel.use(recorder);
 
 ---
 
-## 3. Bun & Node.js Storyboard Editing & Direct FFmpeg Export (`@holtjs/stage/headless`)
+## 3. Bun & Node.js Headless WebGPU, Storyboard Editing & Direct FFmpeg Export (`@holtjs/stage/headless`)
 
-Compose multi-cut timelines (`fastForward` + `createInputTimeline`), render keyframe storyboards, mix frame-accurate stereo WAV audio, and pipe 60 FPS RGBA frames straight into `ffmpeg` in **Bun** or **Node.js** (`bun add -D @napi-rs/canvas` or `pnpm add -D @napi-rs/canvas`):
+Acquire an isomorphic Headless WebGPU device via `requestHeadlessWebGpu()` (automatically discovering Bun `bun:ffi` + `libwgpu_native`, Node.js `koffi` + `libwgpu_native`, Google Dawn `'webgpu'`, or `navigator.gpu`, and cleanly returning `null` to fall back to atlas-sliced Canvas2D when no GPU driver is present), compose multi-cut timelines (`fastForward` + `createInputTimeline`), render keyframe storyboards, mix frame-accurate stereo WAV audio, and stream 60 FPS RGBA frames straight into `ffmpeg` via `stage.encodeVideo()`:
 
 ```ts
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createCanvas, Path2D } from '@napi-rs/canvas';
-import { createAudioTimeline, createHeadlessStage, renderStoryboard } from '@holtjs/stage/headless';
+import {
+  createAudioTimeline,
+  createHeadlessStage,
+  renderStoryboard,
+  requestHeadlessWebGpu,
+} from '@holtjs/stage/headless';
 import { buildStepWoodFoley, renderFoley } from '@holtjs/stage/audio';
+
+const gpu = await requestHeadlessWebGpu(); // Bun FFI / Node Koffi wgpu-native / Dawn / null -> Canvas2D
 
 const stage = createHeadlessStage({
   createCanvas,
@@ -132,6 +140,8 @@ const stage = createHeadlessStage({
   height: 720,
   fps: 60,
   backgroundColor: '#131722',
+  gpuDevice: gpu?.device,
+  gpuFormat: gpu?.format,
   scene: MyTrailerScene,
 });
 
@@ -147,24 +157,16 @@ const board = renderStoryboard(stage, {
 });
 fs.writeFileSync('storyboard.png', board.png!);
 
-// 3. Pipe 60 FPS RGBA frames into ffmpeg
-const ff = spawn('ffmpeg', [
-  '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '1280x720', '-r', '60', '-i', 'pipe:0',
-  '-c:v', 'libx264', '-pix_fmt', 'yuv420p', 'trailer.mp4',
-]);
-
-await stage.recordFrames({
-  frames: 720, // 12.0s @ 60 FPS
-  onFrame: async ({ rgba }) => {
-    if (!ff.stdin.write(rgba)) await new Promise((r) => ff.stdin.once('drain', r));
-  },
-});
-ff.stdin.end();
-
-// 4. Export frame-accurate stereo WAV audio
+// 3. Mix frame-accurate stereo WAV audio & encode 60 FPS H.264 MP4 directly via raw RGBA pipe
 const audio = createAudioTimeline({ sampleRate: 44100 });
 audio.addAtFrame(45, 60, renderFoley(buildStepWoodFoley(1), 44100), { pan: -0.35, gain: 0.8 });
-fs.writeFileSync('soundtrack.wav', audio.toWav(12_000));
+
+await stage.encodeVideo({
+  outputPath: 'trailer.mp4',
+  frames: 720, // 12.0s @ 60 FPS
+  audio,
+});
 
 stage.destroy();
+gpu?.destroy();
 ```
