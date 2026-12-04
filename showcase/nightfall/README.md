@@ -25,11 +25,12 @@ node build.mjs        # → dist/nightfall.html (what the tools open) and ../../
 | `tools/bake/` | Offline 3D → 2D sprite baker (three.js models rendered in headless Chromium at the game's camera angle). `node tools/bake/run.mjs` bakes everything into `assets/`; `--only`, `--held`, `--clip` and `--out` narrow a run. See `tools/bake/README.md` |
 | `tools/shot.mjs`, `tools/scenarios.mjs` | Headless play-through harness and its scripted scenarios (`node tools/shot.mjs --scenario nightfall|save|features`) |
 | `tools/record.mjs`, `tools/headless.mjs` | Clip recorders: frame-stepped in the browser, and pure Node through `createHeadlessStage` |
-| `tools/dbg/` | Probes and one-off checks (animation, tool angles, sprite rotation, …) |
+| `tools/dbg/` | Probes and one-off checks (animation, tool angles, sprite rotation, play-feel regressions, …) |
 
 ## Controls
 
-WASD / arrows move · left click interacts · Space acts on the nearest target · `1`–`9`, `0`, `-`, `=` inventory slots ·
+WASD / arrows move · left click interacts · Space acts on the nearest target · right click on an inventory slot drops
+the stack on the ground · `1`–`9`, `0`, `-`, `=` inventory slots ·
 `C` cycles crafting categories · `N` map · `M` mute · `Esc` pause · `Shift+R` clear the save.
 Touch: a virtual joystick appears on the left.
 

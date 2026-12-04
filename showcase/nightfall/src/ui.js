@@ -163,7 +163,7 @@ export function initUi(scene) {
     const icon = mkIcon(scene, x + SLOT / 2, y + SLOT / 2 - 2);
     const count = mkText(scene, x + SLOT - 4, y + SLOT - 17, '', 12, { origin: [1, 0], depth: 1021 });
     ui.slots.push({ x, y, count, icon });
-    region({ x, y, w: SLOT, h: SLOT, onClick: (s, _x, _y, shift) => s.useSlot(i, shift) });
+    region({ x, y, w: SLOT, h: SLOT, onClick: (s, _x, _y, shift) => s.useSlot(i, shift), onRightClick: (s) => s.dropSlot(i) });
   }
 
   // --- crafting: one row per recipe; only the active category's rows are shown
@@ -390,12 +390,18 @@ export function updateUi(scene, now) {
 // ======================================================================= pointer
 
 export function uiPointerDown(scene, x, y, left) {
-  if (!left) return false;
   const regions = scene.ui.regions;
   for (let i = regions.length - 1; i >= 0; i--) {
     const r = regions[i];
     if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) continue;
     if (r.active && !r.active()) continue;
+    // A right-click only counts on a region that has a right-click action (the hotbar: drop the stack); anywhere
+    // else it falls through to the world, where it cancels placing or closes the chest.
+    if (!left) {
+      if (!r.onRightClick) return false;
+      r.onRightClick(scene, x, y, false);
+      return true;
+    }
     r.onClick?.(scene, x, y, false);
     return true;
   }

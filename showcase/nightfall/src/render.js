@@ -342,7 +342,8 @@ export function drawWorld(scene, now, dt) {
       const bucket = scene.buckets[ty * GRID + tx];
       if (!bucket) continue;
       for (const n of bucket) {
-        if (n.gone) continue;
+        // A harvested plant with no "picked" sprite is simply gone until it grows back; what you see is what is left.
+        if (n.gone || (n.empty && !n.def.empty)) continue;
         const shake = Math.max(0, 1 - (now - n.shakeAt) / 220); // a hit wobbles the sprite for a fifth of a second
         const img = put(scene.nodeFrame(n), n.x, n.y, 0);
         if (img && shake > 0) img.x += Math.sin(now * 0.05) * shake * 3;
