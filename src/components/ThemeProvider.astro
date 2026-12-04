@@ -1,0 +1,8 @@
+{/* Default to HOLT's dark charcoal + spring-lime theme unless the user explicitly selected light mode. */}
+<script is:inline>
+  (() => {
+    const storedTheme =
+      typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+    document.documentElement.dataset.theme = storedTheme === 'light' ? 'light' : 'dark';
+  })();
+</script>

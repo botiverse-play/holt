@@ -1,48 +1,247 @@
-/* Harmonized Starlight documentation theme matching HOLT's KAPLAY-inspired charcoal + spring-lime palette */
+/* Unified HOLT Design System across Homepage and Starlight Documentation:
+   Dark charcoal (#181a22) + subtle 22px grid, #13151c persistent nav/sidebar,
+   Outfit + JetBrains Mono typography, and spring-lime (#a6e236 / #b6ef48) accents.
+   Strict visual rule: zero outside brutal offset drop-shadows. */
+
 :root {
   --sl-font: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --sl-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sl-sidebar-width: 15.5rem;
 
-  --sl-color-accent-low: #263512;
-  --sl-color-accent: #a9e33b;
-  --sl-color-accent-high: #d9f99d;
+  --sl-color-accent-low: #223010;
+  --sl-color-accent: #a6e236;
+  --sl-color-accent-high: #b6ef48;
+  --sl-color-text-accent: #b6ef48;
 
-  --sl-color-white: #f8fafc;
+  --sl-color-white: #ffffff;
   --sl-color-gray-1: #e2e8f0;
-  --sl-color-gray-2: #cbd5e1;
-  --sl-color-gray-3: #94a3b8;
-  --sl-color-gray-4: #475569;
-  --sl-color-gray-5: #262a35;
-  --sl-color-gray-6: #20232c;
-  --sl-color-black: #191b22;
+  --sl-color-gray-2: #d2d9e6;
+  --sl-color-gray-3: #8b95aa;
+  --sl-color-gray-4: #4b5568;
+  --sl-color-gray-5: #262a36;
+  --sl-color-gray-6: #20232d;
+  --sl-color-black: #181a22;
+
+  --sl-color-bg: #181a22;
+  --sl-color-bg-nav: #13151c;
+  --sl-color-bg-sidebar: #13151c;
+  --sl-color-bg-inline-code: #20232d;
+  --sl-color-hairline: rgba(255, 255, 255, 0.07);
+  --sl-color-hairline-light: rgba(255, 255, 255, 0.07);
+  --sl-color-hairline-shade: rgba(255, 255, 255, 0.07);
 }
 
 :root[data-theme='light'] {
   --sl-color-accent-low: #ecfccb;
   --sl-color-accent: #4d7c0f;
   --sl-color-accent-high: #284505;
+  --sl-color-text-accent: #3f6212;
 
-  --sl-color-white: #171920;
+  --sl-color-white: #151821;
   --sl-color-gray-1: #232634;
   --sl-color-gray-2: #3b4054;
   --sl-color-gray-3: #646b82;
   --sl-color-gray-4: #949bb3;
   --sl-color-gray-5: #e4e7f0;
-  --sl-color-gray-6: #f4f5fa;
+  --sl-color-gray-6: #f3f5fa;
   --sl-color-gray-7: #fafbfe;
   --sl-color-black: #ffffff;
+
+  --sl-color-bg: #f8fafc;
+  --sl-color-bg-nav: #ffffff;
+  --sl-color-bg-sidebar: #f4f6fb;
+  --sl-color-bg-inline-code: #eef2f8;
+  --sl-color-hairline: rgba(21, 24, 33, 0.08);
+  --sl-color-hairline-light: rgba(21, 24, 33, 0.08);
+  --sl-color-hairline-shade: rgba(21, 24, 33, 0.08);
 }
 
-.site-title {
+:root:not([data-theme='light']) body {
+  background-color: #181a22;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Header & Search Pill Harmonization */
+header.header {
+  background: var(--sl-color-bg-nav);
+  border-bottom: 1px solid var(--sl-color-hairline-shade);
+}
+
+site-search button[data-open-modal] {
+  border-radius: 10px;
+  background: #1c1f29;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #8b95aa;
+  font-weight: 600;
+}
+
+:root[data-theme='light'] site-search button[data-open-modal] {
+  background: #f1f5f9;
+  border-color: rgba(21, 24, 33, 0.12);
+  color: #475569;
+}
+
+site-search button[data-open-modal]:hover {
+  border-color: rgba(166, 226, 54, 0.45);
+  color: var(--sl-color-white);
+}
+
+/* Left Sidebar Tree: Matches Homepage `.kp-sidebar` & `.kp-tree-link` */
+.sidebar-pane {
+  background: var(--sl-color-bg-sidebar);
+  border-inline-end: 1px solid var(--sl-color-hairline-shade);
+}
+
+.sidebar-content ul.top-level > li + li {
+  margin-top: 0.9rem;
+}
+
+.sidebar-content summary {
+  padding: 4px 8px;
+}
+
+.sidebar-content summary .large {
+  font-family: var(--sl-font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--sl-color-gray-3);
+  letter-spacing: -0.01em;
+}
+
+.sidebar-content ul.top-level ul {
+  margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-content ul.top-level ul li {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
+.sidebar-content ul.top-level ul a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5.5px 10px 5.5px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sl-color-gray-2);
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.sidebar-content ul.top-level ul a::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sl-color-gray-4);
+  flex-shrink: 0;
+}
+
+.sidebar-content ul.top-level ul a:hover {
+  background: #1f2330;
+  color: #ffffff;
+}
+
+:root[data-theme='light'] .sidebar-content ul.top-level ul a:hover {
+  background: #e8ecf4;
+  color: #151821;
+}
+
+.sidebar-content ul.top-level ul a:hover::before {
+  background: #a6e236;
+}
+
+.sidebar-content ul.top-level ul a[aria-current='page'],
+.sidebar-content ul.top-level ul a[aria-current='page']:hover,
+.sidebar-content ul.top-level ul a[aria-current='page']:focus {
+  background: rgba(166, 226, 54, 0.14);
+  color: #b6ef48;
+  font-weight: 700;
+}
+
+:root[data-theme='light'] .sidebar-content ul.top-level ul a[aria-current='page'],
+:root[data-theme='light'] .sidebar-content ul.top-level ul a[aria-current='page']:hover {
+  background: #ecfccb;
+  color: #365314;
+}
+
+.sidebar-content ul.top-level ul a[aria-current='page']::before {
+  background: #a6e236;
+}
+
+/* Content Typography, Code Blocks & Tables */
+.content-panel h1 {
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.sl-markdown-content h2,
+.sl-markdown-content h3 {
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
+.sl-markdown-content a {
+  color: var(--sl-color-text-accent);
+  text-underline-offset: 3px;
+  font-weight: 600;
+}
+
+.sl-markdown-content a:hover {
+  color: #d9f99d;
+}
+
+:root[data-theme='light'] .sl-markdown-content a:hover {
+  color: #1a2e05;
+}
+
+.sl-markdown-content .expressive-code .frame {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.sl-markdown-content .expressive-code pre {
+  background: #1a1d26 !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 12px;
+}
+
+:root[data-theme='light'] .sl-markdown-content .expressive-code pre {
+  background: #1a1d26 !important;
+}
+
 .sl-markdown-content table {
-  border-radius: 10px;
+  display: table;
+  width: 100%;
+  background: var(--sl-color-gray-6);
+  border: 1px solid var(--sl-color-hairline-shade);
+  border-radius: 12px;
   overflow: hidden;
 }
 
 .sl-markdown-content code:not(pre code) {
-  border-radius: 5px;
+  border-radius: 6px;
+  padding: 0.15em 0.42em;
+  border: 1px solid var(--sl-color-hairline-shade);
+  font-size: 0.86em;
+}
+
+.pagination-links a {
+  background: var(--sl-color-gray-6);
+  border: 1px solid var(--sl-color-hairline-shade);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.pagination-links a:hover {
+  border-color: rgba(166, 226, 54, 0.45);
 }

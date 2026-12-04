@@ -1,0 +1,71 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import Select from '@astrojs/starlight/components/Select.astro';
+---
+
+<starlight-theme-select>
+  <Select
+    label={Astro.locals.t('themeSelect.accessibleLabel')}
+    options={[
+      { label: Astro.locals.t('themeSelect.dark'), selected: true, value: 'dark' },
+      { label: Astro.locals.t('themeSelect.light'), selected: false, value: 'light' },
+    ]}
+    width="6.25em"
+  >
+    <Fragment slot="icon">
+      <Icon name="moon" class="sl-theme-icon-dark" />
+      <Icon name="sun" class="sl-theme-icon-light" />
+    </Fragment>
+  </Select>
+</starlight-theme-select>
+
+<script
+  is:inline
+  set:html={`(() => {
+    const stored = typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+    const theme = stored === 'light' ? 'light' : 'dark';
+    document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+  })();`}
+></script>
+
+<style>
+  @layer starlight.components {
+    starlight-theme-select:has([value='dark']:not(:checked)) :global(.sl-theme-icon-dark),
+    starlight-theme-select:has([value='light']:not(:checked)) :global(.sl-theme-icon-light) {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  type Theme = 'dark' | 'light';
+  const storageKey = 'starlight-theme';
+  const parseTheme = (theme: unknown): Theme => (theme === 'light' ? 'light' : 'dark');
+  const loadTheme = (): Theme =>
+    parseTheme(typeof localStorage !== 'undefined' && localStorage.getItem(storageKey));
+
+  function onThemeChange(theme: Theme): void {
+    document
+      .querySelectorAll<HTMLSelectElement>('starlight-theme-select select')
+      .forEach((select) => {
+        select.value = theme;
+      });
+    document.documentElement.dataset.theme = theme;
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(storageKey, theme);
+    }
+  }
+
+  class StarlightThemeSelect extends HTMLElement {
+    constructor() {
+      super();
+      onThemeChange(loadTheme());
+      this.querySelector('select')?.addEventListener('change', (e) => {
+        if (e.currentTarget instanceof HTMLSelectElement) {
+          onThemeChange(parseTheme(e.currentTarget.value));
+        }
+      });
+    }
+  }
+  customElements.define('starlight-theme-select', StarlightThemeSelect);
+</script>

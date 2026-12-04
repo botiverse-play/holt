@@ -1,11 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ffd866"/>
-      <stop offset="100%" stop-color="#5cc8ff"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="16" fill="#131b23"/>
-  <rect x="3" y="3" width="58" height="58" rx="13" fill="none" stroke="rgba(255,248,231,0.18)" stroke-width="2"/>
-  <path d="M18 16h8v12h12V16h8v32h-8V36H26v12h-8V16z" fill="url(#g)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 136 42" fill="none">
+  <rect x="4" y="4" width="128" height="34" rx="12" fill="#1b1e28" stroke="#ffffff" stroke-width="2.2"/>
+  <circle cx="24" cy="21" r="9" fill="#a8643b" stroke="#171921" stroke-width="2"/>
+  <circle cx="21.2" cy="19.5" r="1.4" fill="#ffffff"/>
+  <circle cx="26.8" cy="19.5" r="1.4" fill="#ffffff"/>
+  <ellipse cx="24" cy="23.5" rx="4.8" ry="3" fill="#fef3c7"/>
+  <text x="82" y="28" text-anchor="middle" font-family="Rubik Bubbles, Fredoka, Outfit, sans-serif" font-weight="800" font-size="22" letter-spacing="1.8" fill="#b6ef48">HOLT</text>
 </svg>

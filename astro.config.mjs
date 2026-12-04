@@ -11,19 +11,44 @@ export default defineConfig({
   },
   integrations: [
     starlight({
-      title: 'Holt.js',
+      title: 'HOLT',
       description:
-        'Open-source TypeScript packages for 2D & 2.5D web games, procedural sprite baking, and real-time voice.',
-      logo: {
-        src: './src/assets/logo.svg',
-        alt: 'Holt.js',
-      },
+        'Open-source TypeScript 2D & 2.5D game and video engine for browsers, Bun, and Node.js — with storyboard editing, direct FFmpeg video export, sprite baking, and spatial voice.',
       favicon: '/favicon.svg',
+      head: [
+        {
+          tag: 'link',
+          attrs: { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+        },
+        {
+          tag: 'link',
+          attrs: { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: true },
+        },
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'stylesheet',
+            href: 'https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;600;700;800;900&family=Rubik+Bubbles&display=swap',
+          },
+        },
+      ],
+      components: {
+        ThemeProvider: './src/components/ThemeProvider.astro',
+        ThemeSelect: './src/components/ThemeSelect.astro',
+        SiteTitle: './src/components/SiteTitle.astro',
+      },
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/botiverse-play/holt' },
       ],
       customCss: ['./src/styles/starlight.css'],
       sidebar: [
+        {
+          label: 'Explore',
+          items: [
+            { label: 'Interactive Playground', link: '/' },
+            { label: 'Showcase & Demos', slug: 'stage/examples' },
+          ],
+        },
         {
           label: '@holtjs/stage',
           items: [
@@ -34,7 +59,6 @@ export default defineConfig({
             { label: 'WebGPU, Input & Video', slug: 'stage/webgpu-and-kernel' },
             { label: 'Architecture', slug: 'stage/architecture' },
             { label: 'Debugging & Snapshots', slug: 'stage/tracing' },
-            { label: 'Showcase & Examples', slug: 'stage/examples' },
           ],
         },
         {

@@ -1,15 +1,15 @@
 ---
 title: "@holtjs/stage — Getting Started"
-description: Open-source 2D & 2.5D TypeScript game engine for WebGPU, WebGL2, Canvas2D, and headless Node.js video.
+description: Open-source 2D & 2.5D TypeScript game and video engine for browsers (WebGPU, WebGL2, Canvas2D), Bun, and Node.js with storyboard editing and direct FFmpeg export.
 ---
 
-`@holtjs/stage` (`v0.10.1`) is an open-source 2D and 2.5D game engine written in TypeScript with zero runtime dependencies. It renders the same scene graph across WebGPU, WebGL2, Canvas2D, and Node.js, covering sprite and skeletal animation, chunked tilemaps, rotatable 2.5D projection, dynamic lighting, canvas UI, and offline 60 FPS video capture.
+`@holtjs/stage` (`v0.10.1`) is an open-source 2D and 2.5D game and video engine written in TypeScript with zero runtime dependencies. It runs the same scene graph interactively in browsers (WebGPU, WebGL2, Canvas2D) and headlessly in **Bun** and **Node.js**, covering sprite and skeletal animation, chunked tilemaps, rotatable 2.5D projection, dynamic lighting, canvas UI, multi-cut storyboard editing, and direct 60 FPS `ffmpeg` video output.
 
 :::tip[Guides & Demos]
 - **[2.5D Survival Worlds →](./survival-sandbox/)** — Cutout skeletal rigs, Dual-Grid autotiled maps, rotatable 2.5D camera, night lighting, and delta saves.
 - **[2D Game Systems →](./game-primitives/)** — TypedArray ECS, spatial hashing, flow-field pathfinding, swept hit tests, particles, and synthesized audio.
-- **[WebGPU, Input & Video →](./webgpu-and-kernel/)** — WebGPU setup, plugins and action bindings, scripted input timelines, and Node.js video recording.
-- **[Showcase & Examples →](./examples/)** — Playable browser demos and runnable Node.js scripts.
+- **[WebGPU, Input & Video →](./webgpu-and-kernel/)** — WebGPU setup, plugins and action bindings, scripted input timelines, storyboard cuts, and Bun / Node.js `ffmpeg` video export.
+- **[Showcase & Examples →](./examples/)** — Playable browser demos and runnable Bun / Node.js scripts.
 :::
 
 ## Installation
@@ -90,15 +90,15 @@ const dpr = this.cameras.main.configureHiDpi(this.scale, vw, vh, window.devicePi
 
 ## Modular Imports
 
-Import the main `@holtjs/stage` entry point, or import individual modules directly (`"sideEffects": false`). Pure math and simulation modules run in browsers, Web Workers, and Node.js (`>= 22`).
+Import the main `@holtjs/stage` entry point, or import individual modules directly (`"sideEffects": false`). Pure math, simulation, and headless rendering modules run identically across browsers, Web Workers, **Bun**, and **Node.js** (`>= 22`).
 
 | Import Path | Minified | Gzip | Environment | Purpose |
 |---|---:|---:|:---:|---|
 | `@holtjs/stage` | `261.1 kB` | `71.6 kB` | Browser | `Game`, `Scene`, `SpriteObject`, `ImageObject`, `AnimationManager`, `ShapeBatch`, `InstancedBatch`, `RenderTarget`, `Panel`, `Graphics`, `Container`, `Text`, `StageKernel`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
-| `@holtjs/stage/anims` | `9.2 kB` | `3.2 kB` | Browser / Node | `AnimationManager`, `createFromAtlas()`, `generateFrameNames()`, `generateFrameNumbers()` |
+| `@holtjs/stage/anims` | `9.2 kB` | `3.2 kB` | Browser / Bun / Node | `AnimationManager`, `createFromAtlas()`, `generateFrameNames()`, `generateFrameNumbers()` |
 | `@holtjs/stage/webgpu` | `54.4 kB` | `15.9 kB` | Browser | `RendererWebGpu` and `requestWebGpuDevice()` |
-| `@holtjs/stage/kernel` | `14.4 kB` | `4.9 kB` | Browser / Node | `StageKernel`, `StagePlugin`, `ActionMap`, `createInputTimeline()`, `createInputRecorder()`, `createInputReplay()` |
-| `@holtjs/stage/headless` | `184.5 kB` | `50.8 kB` | Node | `createHeadlessStage()`, `fastForward()`, `toRgbaInto()`, `renderStoryboard()`, `createAudioTimeline()` |
+| `@holtjs/stage/kernel` | `14.4 kB` | `4.9 kB` | Browser / Bun / Node | `StageKernel`, `StagePlugin`, `ActionMap`, `createInputTimeline()`, `createInputRecorder()`, `createInputReplay()` |
+| `@holtjs/stage/headless` | `184.5 kB` | `50.8 kB` | Bun / Node | `createHeadlessStage()`, `fastForward()`, `toRgbaInto()`, `renderStoryboard()`, `createAudioTimeline()` |
 | `@holtjs/stage/rig2d` | `16.8 kB` | `5.7 kB` | Browser / Node | 2D cutout skeletal rigs (`defineRig2DSkeleton`, `Rig2DInstance`, `mountRig2D`, `bakeCutoutAtlas`) |
 | `@holtjs/stage/tilemap` | `10.0 kB` | `4.0 kB` | Browser / Node | Sparse `ChunkedTilemap`, 16-tile Dual-Grid & 47-tile Blob autotilers, island biome generator, `mountChunkedTilemap` |
 | `@holtjs/stage/projection` | `7.4 kB` | `2.8 kB` | Browser / Node | Rotatable `Camera25D` (`worldToScreen` ↔ `screenToGround`) and `mountStage25D` upright billboards & sun shadows |
