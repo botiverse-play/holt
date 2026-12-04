@@ -1,21 +1,23 @@
 ---
-title: "@holtjs/craft — Smooth HD 3D, Pixel & Autotiles"
-description: Zero-dependency smooth 2:1 isometric HD 3D sprite baker (3x3 SSAA + dark ink outlines + true 3D normal maps), procedural pixel-art, 9-socket rig baker, Dual-Grid/Blob autotiler, atlas packer, and AI visual contact-sheet inspector.
+title: "@holtjs/craft — Three.js, CPU HD 3D, Pixel & Autotiles"
+description: Zero-dependency smooth 2:1 isometric 3D sprite baker (Three.js /three + CPU /hd3d with tight silhouette crop, normal maps & night emissive masks), procedural pixel-art, 9-socket rig baker, Dual-Grid/Blob autotiler, atlas packer, and AI visual contact-sheet inspector.
 ---
 
-`@holtjs/craft` (`v0.2.0`, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is the **zero-dependency procedural 3D & 2D asset, character, prop, and tileset companion** to `@holtjs/stage` — built in pure zero-DOM ES2022 TypeScript (`"lib": ["ES2022"]`, zero Three.js, zero native addons, zero browser required).
+`@holtjs/craft` (`v0.3.0`, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is the **zero-forced-dependency procedural 3D & 2D asset, character, prop, and tileset factory** for `@holtjs/stage` — keeping the `@holtjs/stage` runtime 100% lightweight (`57 kB` gz, `0` deps) while automating build-time / offline sprite baking.
 
 ## Why `@holtjs/craft`?
 
-AI coding agents write solid game logic and shaders, yet hit a wall when a game needs **frame-coherent multi-direction sprites, defense turrets, ancient tomb/fortress props, seamless Dual-Grid transitions, and tangent-space normal maps**. `@holtjs/craft` gives agents **two complete zero-DOM baking pipelines** in one lightweight package:
+`@holtjs/craft` provides **three complementary baking pipelines** under one unified `@holtjs/stage` atlas contract:
 
-1. **Smooth 2:1 Isometric HD 3D (`@holtjs/craft/hd3d`)**: Vibrant, saturated *Krafteers: Tomb Defenders* / *Clash*-style `96×96` characters, `4-dir` turrets/obelisks/walls, seamless painted `64×64` Dual-Grid terrain, 3×3 SSAA anti-aliasing, smooth Euclidean dark ink outlines, soft ground AO shadows, and **true 3D camera-space tangent normal maps**.
-2. **Crisp Low-Res Pixel Art (`@holtjs/craft/rig3d` + `/tilemap` + `/pixel`)**: *Graveyard Keeper* / *Eastward*-style `32×32` characters, `26°` oblique props, 9 projected equipment sockets, 4-shade crescent lighting, colored 1px outlines, and textured Dual-Grid / Blob47 tilesets.
+1. **Three.js 2:1 Isometric Mesh & GLB Baker (`@holtjs/craft/three`)**: Full polygon / `LatheGeometry` / `ExtrudeGeometry` / `.glb` turntable baker (`three` as an optional peer dependency) aligned 1:1 with `@holtjs/stage/projection` (`Camera25D` `45°` yaw / `30°` pitch), procedural `createThreeKit` & `createThreeCharKit` (2-bone leg IK + `hand` tool anchor), **automatic tight alpha silhouette cropping** (`~50–75%` smaller atlases while shifting `ax/ay` & `anchors` in exact lockstep), **camera-space GPU normal maps**, and **self-lit emissive glow masks** (`emissiveCenter`).
+2. **Pure-CPU Zero-Browser Smooth HD 3D (`@holtjs/craft/hd3d`)**: Vibrant *Krafteers: Tomb Defenders*-style `96×96` characters, `4-dir` turrets/obelisks/walls, seamless painted `64×64` Dual-Grid terrain, 3×3 SSAA anti-aliasing, smooth Euclidean dark ink outlines, and **true 3D camera-space normal maps** — runs in pure Node with zero GPU/browser.
+3. **Crisp Low-Res Pixel Art (`@holtjs/craft/rig3d` + `/tilemap` + `/pixel`)**: *Graveyard Keeper*-style `32×32` characters, `26°` oblique props, 9 projected equipment sockets, 4-shade crescent lighting, colored 1px outlines, and textured Dual-Grid / Blob47 tilesets.
 
-| Subpath | Gzip | Zero DOM? | What it provides |
+| Subpath | Gzip | Zero Forced Deps? | What it provides |
 |---|---:|:---:|---|
-| `@holtjs/craft` | `37.6 kB` | Yes | Full barrel (`Craft` namespace + all 6 modular subpaths) |
-| `@holtjs/craft/hd3d` | `19.3 kB` | Yes | Smooth `45°/30°` 2:1 isometric 3×3 SSAA HD 3D character, prop & painted Dual-Grid terrain baker + true 3D normal maps + `KRAFTEERS_PRESETS` |
+| `@holtjs/craft` | `46.2 kB` | Yes | Full barrel (`Craft` namespace + all 7 modular subpaths) |
+| `@holtjs/craft/three` | `10.0 kB` | Yes | Three.js `45°/30°` 2:1 isometric mesh/rig/GLB baker, `createThreeKit`, `createThreeCharKit`, tight alpha trim, GPU normal & emissive atlases (`three` optional peer) |
+| `@holtjs/craft/hd3d` | `19.3 kB` | Yes | Pure-CPU `45°/30°` 2:1 isometric 3×3 SSAA HD 3D character, prop & painted Dual-Grid terrain baker + true 3D normal maps + `KRAFTEERS_PRESETS` |
 | `@holtjs/craft/pixel` | `3.7 kB` | Yes | `PixelCanvas`, hue-shifted 4-shade `derivePixelRamp`, 16-variant `derivePaletteVariants`, `compilePixelGrid`, pure-TS Fixed-Huffman LZ77 `encodePngRgba` |
 | `@holtjs/craft/rig3d` | `24.6 kB` | Yes | Crisp pixel 3D→2D character, humanoid, monster & `26°` oblique prop rasterizer (~0.4 ms/frame), 9 projected 2D sockets, `GRAVEYARD_PRESETS` |
 | `@holtjs/craft/tilemap` | `4.9 kB` | Yes | Textured pixel 16-tile Oskar Stålberg Dual-Grid (`bakePixelDualGridSheet`), 47-tile Blob (`bakePixelBlob47Sheet`), 3×3 Sobel `bakeNormalMapRgba` |
@@ -24,7 +26,45 @@ AI coding agents write solid game logic and shaders, yet hit a wall when a game 
 
 ---
 
-## 1. Bake Smooth 2:1 Isometric HD 3D Characters, Turrets & Terrain (`@holtjs/craft/hd3d`)
+## 1. Bake Three.js 2:1 Isometric Meshes, Rigs & Night Emissive Masks (`@holtjs/craft/three`)
+
+```ts
+import * as THREE from 'three';
+import {
+  createThreeBaker,
+  createThreeCharKit,
+  createThreeKit,
+  registerThreeAtlasOnStage,
+} from '@holtjs/craft/three';
+
+const kit = createThreeKit(THREE);
+const ck = createThreeCharKit(THREE);
+
+const baker = createThreeBaker(THREE, {
+  scale: 2,          // 2x HiDPI sprites matching Camera25D (45° yaw, 30° pitch)
+  trim: true,        // 50-75% smaller atlas; shifts ax/ay & hand anchors automatically!
+  bakeNormals: true, // camera-space GPU normal map for @holtjs/stage/lighting
+  bakeEmissive: true // isolates flames/lanterns/eyes + records frame.emissiveCenter!
+});
+
+const { atlas } = baker.bakeGroups({
+  struct: [{
+    name: 'struct/campfire#0',
+    build: () => kit.group(kit.log(3, 18), kit.flame(28, 9, kit.C.fireOrange, { bend: 2 })),
+  }],
+});
+
+// Register color + _normal + _emissive atlases directly onto a @holtjs/stage Scene:
+// registerThreeAtlasOnStage(scene, 'world_atlas', atlas, (w, h) => document.createElement('canvas'));
+const pngBytes = atlas.toPng();
+const normalPngBytes = atlas.toNormalPng();
+const emissivePngBytes = atlas.toEmissivePng();
+baker.dispose();
+```
+
+---
+
+## 2. Bake Pure-CPU Zero-Browser HD 3D (`@holtjs/craft/hd3d`) & Pixel Art (`@holtjs/craft/rig3d`)
 
 ```ts
 import {
@@ -33,82 +73,35 @@ import {
   bakeHdDualGridSheet,
   renderHdPropSheet,
 } from '@holtjs/craft/hd3d';
+import { GRAVEYARD_PRESETS, bakeDirectionalCharacterSheet } from '@holtjs/craft/rig3d';
 
-// 1. Smooth 96x96 2:1 isometric (45°/135°/225°/315°) walk + swing sheet + true 3D normal map!
 const explorer = bakeHdCharacterSheet(KRAFTEERS_PRESETS.explorerBody, {
   cellSize: 96,
   ss: 3,
   dirs: 4,
-  rows: [
-    { clip: 'walk', name: 'walk' },
-    { clip: KRAFTEERS_PRESETS.clips.swing, name: 'swing' },
-  ],
-  cosmetics: [
-    KRAFTEERS_PRESETS.cosmetics.goldenPickaxe,
-    KRAFTEERS_PRESETS.cosmetics.expeditionTorch,
-  ],
+  cosmetics: [KRAFTEERS_PRESETS.cosmetics.goldenPickaxe, KRAFTEERS_PRESETS.cosmetics.expeditionTorch],
   bakeNormals: true,
 });
-
-// 2. Smooth 4-dir defense ballista turret, ancient obelisk & seamless painted 64x64 Dual-Grid turf
 const ballista = renderHdPropSheet(KRAFTEERS_PRESETS.props.ballistaTurret, { resolutionScale: 2.25, ss: 3 });
-const obelisk = renderHdPropSheet(KRAFTEERS_PRESETS.props.pharaohObelisk, { resolutionScale: 2.25, ss: 3 });
-const lushTurf = bakeHdDualGridSheet({
-  id: 'lush_turf',
-  tileSize: 64,
-  baseColor: '#22c55e',
-  accentColor: '#86efac',
-  style: 'grass',
-});
+const lushTurf = bakeHdDualGridSheet({ id: 'lush_turf', tileSize: 64, baseColor: '#22c55e', accentColor: '#86efac', style: 'grass' });
+const keeperPx = bakeDirectionalCharacterSheet(GRAVEYARD_PRESETS.keeperBody, { dirs: 4 });
 ```
 
 ---
 
-## 2. Bake Crisp Multi-Direction Pixel Characters & Autotiles (`@holtjs/craft/rig3d` + `/tilemap`)
-
-```ts
-import {
-  GRAVEYARD_PRESETS,
-  bakeDirectionalCharacterSheet,
-  renderDecorPropSheet,
-} from '@holtjs/craft/rig3d';
-import { bakePixelDualGridSheet, bakePixelBlob47Sheet } from '@holtjs/craft/tilemap';
-
-const keeper = bakeDirectionalCharacterSheet(GRAVEYARD_PRESETS.keeperBody, {
-  dirs: 4,
-  rows: [
-    { clip: 'walk', name: 'walk' },
-    { clip: GRAVEYARD_PRESETS.clips.chop, name: 'chop' },
-  ],
-  cosmetics: [
-    GRAVEYARD_PRESETS.cosmetics.ironAxe,
-    GRAVEYARD_PRESETS.cosmetics.blazingTorch,
-  ],
-});
-
-const tombstone = renderDecorPropSheet(GRAVEYARD_PRESETS.props.tombstone);
-const cobble = bakePixelDualGridSheet({ id: 'graveyard_cobble', tileSize: 32, baseColor: '#64748b', style: 'cobble' });
-const ironFence = bakePixelBlob47Sheet({ id: 'wrought_iron_fence', tileSize: 32, capColor: '#475569', style: 'iron_fence' });
-```
-
----
-
-## 3. Pack Atlases & Inspect Visually (`@holtjs/craft/atlas` + `/inspect`)
+## 3. Visually Inspect Every Atlas (`@holtjs/craft/inspect`)
 
 ```ts
 import fs from 'node:fs';
-import { packSpriteAtlas, registerAtlasOnStage } from '@holtjs/craft/atlas';
 import { renderContactSheet } from '@holtjs/craft/inspect';
 
 const qa = renderContactSheet(
   [
-    { label: 'EXPLORER ISO 4-DIR', sprite: explorer, cellW: 96, cellH: 96 },
-    { label: 'BALLISTA TURRET 4-DIR', sprite: ballista, cellW: ballista.frameW },
-    { label: 'SMOOTH DUAL-GRID TURF', sprite: lushTurf, cellW: 64, cellH: 64 },
+    { label: 'THREE TIGHT ATLAS', sprite: atlas },
+    { label: 'GPU NORMAL ATLAS', sprite: { width: atlas.width, height: atlas.height, rgba: atlas.normalRgba! } },
+    { label: 'EMISSIVE GLOW ATLAS', sprite: { width: atlas.width, height: atlas.height, rgba: atlas.emissiveRgba! } },
   ],
-  { scale: 1, columns: 3, title: 'KRAFTEERS HD 3D QA' },
+  { scale: 1, columns: 3, title: 'THREE.JS BAKER QA' },
 );
-
-// Pure zero-dependency PNG encoder — ready for single-image visual inspection!
-fs.writeFileSync('craft-hd-qa.png', qa.png);
+fs.writeFileSync('three-baker-qa.png', qa.png);
 ```
