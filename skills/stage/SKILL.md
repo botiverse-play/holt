@@ -5,7 +5,7 @@ description: Build zero-dependency WebGPU/WebGL2/Canvas2D 2D & 2.5D games, GPU S
 
 # Building 2D/2.5D Games, WebGPU UI & 60 FPS Video with `@holtjs/stage`
 
-Use this skill whenever creating or modifying a browser 2D/2.5D game, WebGPU/WebGL2 canvas UI, survival sandbox, automated `InputTimeline` test, or pure-Node headless image/storyboard/60 FPS video pipeline built on `@holtjs/stage` (`v0.10.0`, 21 subpaths).
+Use this skill whenever creating or modifying a browser 2D/2.5D game, WebGPU/WebGL2 canvas UI, survival sandbox, automated `InputTimeline` test, or pure-Node headless image/storyboard/60 FPS video pipeline built on `@holtjs/stage` (`v0.10.1`, 21 subpaths).
 
 For the exhaustive exported symbol list across all 21 subpaths, see [references/subpaths.md](references/subpaths.md).
 

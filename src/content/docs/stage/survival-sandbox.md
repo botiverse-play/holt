@@ -3,7 +3,7 @@ title: 2.5D Survival Sandbox Pillars
 description: Cutout skeletal rigs (@holtjs/stage/rig2d), Dual-Grid chunked tilemaps (@holtjs/stage/tilemap), rotatable 2.5D projection (@holtjs/stage/projection), 2D normal-map lighting (@holtjs/stage/lighting), and binary delta saves (@holtjs/stage/world).
 ---
 
-`@holtjs/stage` (`v0.10.0`) includes **five zero-dependency, tree-shakeable subpaths** purpose-built for *Don't Starve* and *Graveyard Keeper*-style 2.5D survival, crafting, and colony simulation games:
+`@holtjs/stage` (`v0.10.1`) includes **five zero-dependency, tree-shakeable subpaths** purpose-built for *Don't Starve* and *Graveyard Keeper*-style 2.5D survival, crafting, and colony simulation games:
 
 | Subpath | Gzip | Core Capability |
 |---|---:|---|
