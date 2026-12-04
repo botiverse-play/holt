@@ -24,10 +24,9 @@ import {
   PARTICLE_SPARKLE,
   PARTICLE_BUBBLE,
 } from '@holtjs/stage/particles';
-import { buildSceneDigest } from '@holtjs/stage/trace';
-import { createSurfaceTree, computeSurfaceDomZ } from '@holtjs/stage/surfaces';
 import {
   bakeKaplayPixelSheet,
+  getAudioContext,
   initCopyButtons,
   playPcm,
   synthSplashAndChime,
@@ -40,15 +39,30 @@ const Knock = defineComponent('KpStageKnock', { kx: 'f32', ky: 'f32' });
 const SwarmPos = defineComponent('KpHeroSwarmPos', { x: 'f32', y: 'f32', depth: 'f32' });
 const SwarmVel = defineComponent('KpHeroSwarmVel', { vx: 'f32', vy: 'f32' });
 
+const DRAG_SLINGSHOT_THRESHOLD_PX = 10;
+
 export function initKaplayHome(): void {
   initCopyButtons();
   initMobileDrawer();
+  installFirstGestureAudioUnlock();
   const heroStage = initGreenHeroPlayground();
   const playground = initStickyCodePlayground();
   (window as unknown as Record<string, unknown>).__holtKaplayHome = {
     heroStage,
     playground,
   };
+}
+
+/** Unlock browser WebAudio on the user's first click, tap, or keypress when audio starts enabled by default. */
+function installFirstGestureAudioUnlock(): void {
+  if (typeof window === 'undefined') return;
+  const unlock = () => {
+    getAudioContext();
+    window.removeEventListener('pointerdown', unlock, true);
+    window.removeEventListener('keydown', unlock, true);
+  };
+  window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+  window.addEventListener('keydown', unlock, { capture: true, passive: true });
 }
 
 function initMobileDrawer(): void {
@@ -75,11 +89,6 @@ function initMobileDrawer(): void {
   });
 }
 
-/**
- * Bakes the double-outlined KAPLAY-style HOLT Sea-Otter Mascot centerpiece
- * onto an offscreen HiDPI canvas (520x300) with open eye sockets so live pupils
- * track the user's cursor in real time!
- */
 function bakeMascotCenterpiece(doc: Document): HTMLCanvasElement {
   const c = doc.createElement('canvas');
   c.width = 520;
@@ -102,7 +111,6 @@ function bakeMascotCenterpiece(doc: Document): HTMLCanvasElement {
     ctx.restore();
   };
 
-  // Coral party crown
   drawStickerShape(() => {
     ctx.beginPath();
     ctx.moveTo(205, 76);
@@ -115,7 +123,6 @@ function bakeMascotCenterpiece(doc: Document): HTMLCanvasElement {
     ctx.closePath();
   }, '#fb7185');
 
-  // Round ears
   for (const ex of [196, 324]) {
     drawStickerShape(() => {
       ctx.beginPath();
@@ -127,20 +134,17 @@ function bakeMascotCenterpiece(doc: Document): HTMLCanvasElement {
     ctx.fill();
   }
 
-  // Plump otter head dome
   drawStickerShape(() => {
     ctx.beginPath();
     ctx.ellipse(260, 114, 70, 56, 0, 0, Math.PI * 2);
   }, '#a8643b');
 
-  // Warm fur highlight arc
   ctx.strokeStyle = '#c87f52';
   ctx.lineWidth = 9;
   ctx.beginPath();
   ctx.arc(260, 112, 48, Math.PI * 1.18, Math.PI * 1.82);
   ctx.stroke();
 
-  // Cream snout & rosy cheeks
   ctx.fillStyle = '#fef3c7';
   ctx.strokeStyle = '#171921';
   ctx.lineWidth = 4.5;
@@ -155,7 +159,6 @@ function bakeMascotCenterpiece(doc: Document): HTMLCanvasElement {
   ctx.arc(300, 128, 8, 0, Math.PI * 2);
   ctx.fill();
 
-  // White sclera sockets (live pupils are rendered dynamically on top!)
   for (const ex of [235, 285]) {
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#171921';
@@ -166,7 +169,6 @@ function bakeMascotCenterpiece(doc: Document): HTMLCanvasElement {
     ctx.stroke();
   }
 
-  // Cute dark nose & smile
   ctx.fillStyle = '#171921';
   ctx.beginPath();
   ctx.ellipse(260, 121, 8.5, 6, 0, 0, Math.PI * 2);
@@ -180,7 +182,6 @@ function bakeMascotCenterpiece(doc: Document): HTMLCanvasElement {
   ctx.quadraticCurveTo(260, 141, 272, 132);
   ctx.stroke();
 
-  // Double-outlined chunky HOLT sticker banner
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.roundRect(72, 142, 376, 116, 38);
@@ -191,7 +192,6 @@ function bakeMascotCenterpiece(doc: Document): HTMLCanvasElement {
   ctx.roundRect(80, 150, 360, 100, 31);
   ctx.fill();
 
-  // Striped neon-lime HOLT bubble letters
   const grad = ctx.createLinearGradient(0, 158, 0, 238);
   grad.addColorStop(0, '#d9f968');
   grad.addColorStop(0.5, '#a6e236');
@@ -206,7 +206,6 @@ function bakeMascotCenterpiece(doc: Document): HTMLCanvasElement {
   ctx.fillStyle = grad;
   ctx.fillText('HOLT', 260, 203);
 
-  // Cute otter paws gripping top of banner
   for (const px of [178, 342]) {
     ctx.fillStyle = '#8b4f2f';
     ctx.strokeStyle = '#171921';
@@ -220,10 +219,6 @@ function bakeMascotCenterpiece(doc: Document): HTMLCanvasElement {
   return c;
 }
 
-/**
- * Bakes 8 crisp double-outlined KAPLAY game toy stickers (96x96 per frame)
- * so every interactive object pops off the spring-lime green canvas!
- */
 function bakeStickerToyAtlas(doc: Document): { canvas: HTMLCanvasElement; frameSize: number } {
   const frameSize = 96;
   const canvas = doc.createElement('canvas');
@@ -247,7 +242,6 @@ function bakeStickerToyAtlas(doc: Document): { canvas: HTMLCanvasElement; frameS
     ctx.restore();
   };
 
-  // Frame 0: Cute Sea Otter Sticker
   {
     const cx = 48;
     const cy = 50;
@@ -272,7 +266,6 @@ function bakeStickerToyAtlas(doc: Document): { canvas: HTMLCanvasElement; frameS
     ctx.fill();
   }
 
-  // Frame 1: Spinning Golden Coin
   {
     const cx = frameSize * 1 + 48;
     const cy = 48;
@@ -289,7 +282,6 @@ function bakeStickerToyAtlas(doc: Document): { canvas: HTMLCanvasElement; frameS
     ctx.stroke();
   }
 
-  // Frame 2: Tangerine Mystery '?' Block
   {
     const ox = frameSize * 2 + 21;
     const oy = 21;
@@ -304,7 +296,6 @@ function bakeStickerToyAtlas(doc: Document): { canvas: HTMLCanvasElement; frameS
     ctx.fillText('?', ox + 27, oy + 29);
   }
 
-  // Frame 3: Happy Star Power-Up
   {
     const cx = frameSize * 3 + 48;
     const cy = 49;
@@ -327,7 +318,6 @@ function bakeStickerToyAtlas(doc: Document): { canvas: HTMLCanvasElement; frameS
     ctx.fill();
   }
 
-  // Frame 4: Coral Glossy Heart
   {
     const cx = frameSize * 4 + 48;
     const cy = 48;
@@ -347,7 +337,6 @@ function bakeStickerToyAtlas(doc: Document): { canvas: HTMLCanvasElement; frameS
     ctx.stroke();
   }
 
-  // Frame 5: Cheeky Pixel Ghost
   {
     const cx = frameSize * 5 + 48;
     const cy = 48;
@@ -371,7 +360,6 @@ function bakeStickerToyAtlas(doc: Document): { canvas: HTMLCanvasElement; frameS
     ctx.fill();
   }
 
-  // Frame 6: Violet Arcade Gamepad
   {
     const ox = frameSize * 6 + 18;
     const oy = 28;
@@ -397,7 +385,6 @@ function bakeStickerToyAtlas(doc: Document): { canvas: HTMLCanvasElement; frameS
     ctx.fill();
   }
 
-  // Frame 7: Sky-Blue Crystal Gem
   {
     const cx = frameSize * 7 + 48;
     const cy = 48;
@@ -441,9 +428,6 @@ interface RippleRing {
   alpha: number;
 }
 
-/**
- * Initializes the full-bleed KAPLAY spring-lime green interactive playground on the right of the Hero!
- */
 function initGreenHeroPlayground() {
   const hostEl = document.getElementById('kp-green-stage-host');
   if (!hostEl) return null;
@@ -451,12 +435,10 @@ function initGreenHeroPlayground() {
   const statEl = document.getElementById('kp-hero-stat');
   const comboEl = document.getElementById('kp-hero-combo');
   const modeBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-hero-mode]'));
-  const burstBtn = document.getElementById('kp-hero-burst') as HTMLButtonElement | null;
   const sfxBtn = document.getElementById('kp-hero-sfx') as HTMLButtonElement | null;
 
   let mode: 'magnet' | 'gravity' | 'swarm' = 'magnet';
-  let sfxEnabled = false;
-  let interactions = 0;
+  let sfxEnabled = true;
   const { splash, coin, chime } = synthSplashAndChime();
 
   const TOY_COUNT = 32;
@@ -487,12 +469,18 @@ function initGreenHeroPlayground() {
     pointerY = 310;
     prevPointerX = 360;
     prevPointerY = 310;
-    pointerActive = false;
     pointerTrailTick = 0;
 
+    // Press vs. drag separation: clicking a sprite bursts immediately on release;
+    // slingshot bands appear ONLY when dragging past DRAG_SLINGSHOT_THRESHOLD_PX!
+    pressedToy: ToyActor | null = null;
+    pressDownX = 0;
+    pressDownY = 0;
+    isDraggingToy = false;
     draggedToy: ToyActor | null = null;
     dragStartX = 0;
     dragStartY = 0;
+    activePointerId: number | null = null;
 
     swarmWorld = new SoaWorld(SWARM_COUNT + 8);
     sPos = this.swarmWorld.store(SwarmPos);
@@ -550,27 +538,48 @@ function initGreenHeroPlayground() {
       this.rebuild();
       this.syncModeVisuals();
 
-      this.input.on('pointermove', (p: { x: number; y: number }) => {
-        const x = p.x / this.dpr;
-        const y = p.y / this.dpr;
-        this.onPointerMove(x, y);
-      });
+      const localCoords = (ev: PointerEvent): { x: number; y: number; inside: boolean } => {
+        const rect = hostEl.getBoundingClientRect();
+        const x = ev.clientX - rect.left;
+        const y = ev.clientY - rect.top;
+        const inside = x >= 0 && x <= rect.width && y >= 0 && y <= rect.height;
+        return { x, y, inside };
+      };
 
-      this.input.on('pointerdown', (p: { x: number; y: number }) => {
-        const x = p.x / this.dpr;
-        const y = p.y / this.dpr;
+      hostEl.addEventListener('pointerdown', (ev: PointerEvent) => {
+        const { x, y } = localCoords(ev);
+        this.activePointerId = ev.pointerId;
         this.onPointerDown(x, y);
       });
 
-      this.input.on('pointerup', (p: { x: number; y: number }) => {
-        const x = p.x / this.dpr;
-        const y = p.y / this.dpr;
-        this.onPointerUp(x, y);
-      });
+      // Global window pointer listeners ensure dragging outside the canvas or viewport never freezes!
+      window.addEventListener(
+        'pointermove',
+        (ev: PointerEvent) => {
+          const { x, y, inside } = localCoords(ev);
+          if (!inside && !this.pressedToy && !this.draggedToy) return;
+          if (this.activePointerId !== null && ev.pointerId !== this.activePointerId && (this.pressedToy || this.draggedToy)) {
+            return;
+          }
+          this.onPointerMove(x, y, inside);
+        },
+        { passive: true },
+      );
+
+      const finishPointer = (ev?: PointerEvent) => {
+        if (ev && this.activePointerId !== null && ev.pointerId !== this.activePointerId) return;
+        const pt = ev ? localCoords(ev) : { x: this.pointerX, y: this.pointerY, inside: true };
+        this.activePointerId = null;
+        this.onPointerUp(pt.x, pt.y);
+      };
+
+      window.addEventListener('pointerup', finishPointer, { passive: true });
+      window.addEventListener('pointercancel', finishPointer, { passive: true });
+      window.addEventListener('blur', () => finishPointer());
 
       const ro = new ResizeObserver(() => {
         const nextW = Math.max(320, Math.round(hostEl.clientWidth || 720));
-        const nextH = Math.max(460, Math.round(hostEl.clientHeight || 620));
+        const nextH = Math.max(420, Math.round(hostEl.clientHeight || 620));
         if (Math.abs(nextW - this.vw) >= 8 || Math.abs(nextH - this.vh) >= 8) {
           this.applyDprCamera();
           this.rebuild();
@@ -584,7 +593,7 @@ function initGreenHeroPlayground() {
       const cap = this.game.renderer?.type === WEBGL ? 2 : 1;
       this.dpr = Math.min(cap, Math.max(1, window.devicePixelRatio || 1));
       const vw = Math.max(320, Math.round(hostEl.clientWidth || 720));
-      const vh = Math.max(460, Math.round(hostEl.clientHeight || 620));
+      const vh = Math.max(420, Math.round(hostEl.clientHeight || 620));
       this.vw = vw;
       this.vh = vh;
       this.game.scale.zoom = 1 / this.dpr;
@@ -607,13 +616,16 @@ function initGreenHeroPlayground() {
       }
       this.toys = [];
       this.swarmBobs = [];
+      this.pressedToy = null;
+      this.draggedToy = null;
+      this.isDraggingToy = false;
 
       const vw = this.vw;
       const vh = this.vh;
       const isWide = vw >= 860;
       const isPhone = vw < 640;
       const cx = isWide ? Math.round(vw * 0.71) : Math.round(vw * 0.5);
-      const cy = isWide ? Math.round(vh * 0.46) : Math.round(vh - 208);
+      const cy = isWide ? Math.round(vh * 0.47) : Math.round(vh - 168);
       this.pointerX = cx + 70;
       this.pointerY = cy - 50;
 
@@ -622,16 +634,15 @@ function initGreenHeroPlayground() {
       this.swarmBlitter = this.add.blitter(0, 0, 'kp-hero-swarm');
       this.toyLayer = this.add.container(0, 0);
 
-      // Centerpiece interactive HOLT Sea-Otter Mascot
       this.mascotGroup = this.add.container(cx, cy);
       const mascotBaseScale = isWide
         ? Math.min(0.86, Math.max(0.68, vw / 1320))
-        : Math.min(0.56, Math.max(0.42, vw / 700));
+        : Math.min(0.52, Math.max(0.39, vw / 760));
       this.mascotScale = mascotBaseScale;
       this.mascotImg = this.add.image(0, 0, 'kp-hero-mascot');
       this.mascotImg.trackId = 'holt.hero.mascot';
       this.mascotImg.role = 'button';
-      this.mascotImg.alt = 'Interactive HOLT Sea Otter Mascot';
+      this.mascotImg.alt = 'HOLT Mascot';
       this.eyeGfx = this.add.graphics();
       this.mascotGroup.add([this.mascotImg, this.eyeGfx]);
       this.mascotGroup.setScale(mascotBaseScale);
@@ -648,12 +659,11 @@ function initGreenHeroPlayground() {
         this.particleGfx,
       ]);
 
-      // Spawn crisp double-outlined physics sticker toys (16 on phone so layout stays airy, 32 on desktop)
-      const activeToyCount = isPhone ? 16 : TOY_COUNT;
+      const activeToyCount = isPhone ? 14 : TOY_COUNT;
       for (let i = 0; i < activeToyCount; i++) {
         const ang = (i / activeToyCount) * Math.PI * 2 + (i % 3) * 0.19;
-        const rx = isWide ? (i % 2 === 0 ? vw * 0.22 : vw * 0.27) : vw * 0.38;
-        const ry = isWide ? (i % 2 === 0 ? vh * 0.31 : vh * 0.39) : 115;
+        const rx = isWide ? (i % 2 === 0 ? vw * 0.22 : vw * 0.27) : vw * 0.36;
+        const ry = isWide ? (i % 2 === 0 ? vh * 0.31 : vh * 0.39) : 95;
         let tx = cx + Math.cos(ang) * rx;
         let ty = cy + Math.sin(ang) * ry;
         if (isWide && i < 8) {
@@ -661,10 +671,10 @@ function initGreenHeroPlayground() {
           ty = i % 2 === 0 ? vh - 108 : 66;
         }
         tx = Math.max(42, Math.min(vw - 42, tx));
-        ty = isWide ? Math.max(66, Math.min(vh - 82, ty)) : Math.max(vh - 345, Math.min(vh - 102, ty));
+        ty = isWide ? Math.max(66, Math.min(vh - 82, ty)) : Math.max(vh - 285, Math.min(vh - 88, ty));
         const frame = i % 8;
         const spr = this.add.image(tx, ty, 'kp-hero-toys', frame);
-        const baseScale = (isPhone ? 0.46 : 0.56) + (i % 3) * 0.06;
+        const baseScale = (isPhone ? 0.44 : 0.56) + (i % 3) * 0.06;
         spr.setScale(baseScale);
         spr.trackId = `holt.hero.toy-${i}`;
         this.toyLayer.add(spr);
@@ -683,7 +693,6 @@ function initGreenHeroPlayground() {
         });
       }
 
-      // Initialize 180-otter SoaWorld + FlowFieldGrid for Swarm Mode!
       this.sIslets = [{ x: cx, y: cy + 8, r: Math.round(135 * mascotBaseScale) }];
       this.sSpatial = new SpatialHashGrid({
         width: vw,
@@ -747,8 +756,7 @@ function initGreenHeroPlayground() {
       }
     }
 
-    boopMascot(x: number, y: number): void {
-      interactions++;
+    burstMascot(x: number, y: number): void {
       const s = this.mascotScale;
       this.tweens.spring({
         from: s * 0.84,
@@ -778,40 +786,68 @@ function initGreenHeroPlayground() {
         toy.vr += (Math.random() - 0.5) * 5;
         toy.squash = 0.32;
       }
-      this.juice.shake(0.35);
-      if (comboEl) {
-        comboEl.textContent = `OTTER BOOP x${interactions}! · Drag or click toys!`;
-      }
+      this.juice.shake(0.3);
       if (sfxEnabled) {
-        playPcm(interactions % 2 === 0 ? chime : coin, 0, 0.26);
+        playPcm(chime, 0, 0.26);
       }
     }
 
-    partyBurst(): void {
-      const cx = this.mascotGroup?.x ?? this.vw * 0.5;
-      const cy = this.mascotGroup?.y ?? this.vh * 0.46;
-      this.boopMascot(cx, cy);
-      if (mode === 'swarm') {
-        this.updateSwarmGoal(
-          80 + Math.random() * (this.vw - 160),
-          80 + Math.random() * (this.vh - 160),
-        );
+    burstToyOnClick(toy: ToyActor): void {
+      this.ripples.push({ x: toy.x, y: toy.y, r: 12, alpha: 0.92 });
+      this.particles.burst(toy.x, toy.y, {
+        count: 24,
+        speed: 215,
+        color: 0xfde047,
+        color2: 0xffffff,
+        size: 4.5,
+        life: 0.52,
+        shape: PARTICLE_SPARKLE,
+      });
+      this.particles.burst(toy.x, toy.y, {
+        count: 8,
+        speed: 90,
+        color: 0x171921,
+        size: 3.6,
+        life: 0.4,
+        shape: PARTICLE_BUBBLE,
+      });
+      const hopAng = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.1;
+      toy.vx += Math.cos(hopAng) * 260;
+      toy.vy += Math.sin(hopAng) * 280 - (mode === 'gravity' ? 140 : 0);
+      toy.vr = (Math.random() >= 0.5 ? 1 : -1) * 5.5;
+      toy.squash = 0.42;
+      this.juice.shake(0.18);
+      if (sfxEnabled) {
+        playPcm(coin, (toy.x / this.vw - 0.5) * 1.1, 0.22);
       }
     }
 
-    onPointerMove(x: number, y: number): void {
+    onPointerMove(x: number, y: number, inside: boolean): void {
       const mvx = x - this.prevPointerX;
       const mvy = y - this.prevPointerY;
       this.prevPointerX = x;
       this.prevPointerY = y;
       this.pointerX = x;
       this.pointerY = y;
-      this.pointerActive = true;
+
+      // Promote a pressed sprite into an elastic slingshot drag ONLY after moving past threshold
+      if (this.pressedToy && !this.isDraggingToy) {
+        if (Math.hypot(x - this.pressDownX, y - this.pressDownY) >= DRAG_SLINGSHOT_THRESHOLD_PX) {
+          this.isDraggingToy = true;
+          this.draggedToy = this.pressedToy;
+          this.dragStartX = this.pressedToy.x;
+          this.dragStartY = this.pressedToy.y;
+          this.pressedToy.vx = 0;
+          this.pressedToy.vy = 0;
+          this.pressedToy.squash = 0.26;
+        }
+      }
+
+      if (!inside) return;
 
       if (mode === 'swarm') {
         this.updateSwarmGoal(x, y);
-      } else if (!this.draggedToy) {
-        // Magnetic tactile wave as mouse sweeps through toys!
+      } else if (!this.draggedToy && !this.pressedToy) {
         const speed = Math.hypot(mvx, mvy);
         for (const toy of this.toys) {
           const dx = toy.x - x;
@@ -821,7 +857,7 @@ function initGreenHeroPlayground() {
             const factor = (1 - d / 92) * Math.min(26, 8 + speed * 0.65);
             toy.vx += (dx / d) * factor + mvx * 0.35;
             toy.vy += (dy / d) * factor + mvy * 0.35;
-            toy.vr += ((dx * mvy - dy * mvx) * 0.0025);
+            toy.vr += (dx * mvy - dy * mvx) * 0.0025;
             toy.squash = Math.max(toy.squash, 0.22);
           }
         }
@@ -844,34 +880,30 @@ function initGreenHeroPlayground() {
     onPointerDown(x: number, y: number): void {
       this.pointerX = x;
       this.pointerY = y;
+      this.prevPointerX = x;
+      this.prevPointerY = y;
       const cx = this.mascotGroup.x;
       const cy = this.mascotGroup.y;
 
-      // Check centerpiece HOLT mascot hit
       if (Math.abs(x - cx) < 138 * this.mascotScale && Math.abs(y - cy) < 92 * this.mascotScale) {
-        this.boopMascot(x, y);
+        this.burstMascot(x, y);
         return;
       }
 
       if (mode !== 'swarm') {
-        // Check if grabbing a sticker toy to pull & slingshot-bounce!
         for (let i = this.toys.length - 1; i >= 0; i--) {
           const toy = this.toys[i];
           if (Math.hypot(x - toy.x, y - toy.y) <= toy.radius + 16) {
-            this.draggedToy = toy;
-            this.dragStartX = toy.x;
-            this.dragStartY = toy.y;
-            toy.vx = 0;
-            toy.vy = 0;
-            toy.squash = 0.3;
-            if (sfxEnabled) playPcm(coin, (x / this.vw - 0.5) * 1.1, 0.2);
+            this.pressedToy = toy;
+            this.pressDownX = x;
+            this.pressDownY = y;
+            this.isDraggingToy = false;
             return;
           }
         }
       }
 
-      // Clicked green turf: shockwave + impulse!
-      interactions++;
+      // Clicked open background: shockwave + particle burst
       this.ripples.push({ x, y, r: 14, alpha: 0.9 });
       this.particles.burst(x, y, {
         count: 24,
@@ -907,50 +939,54 @@ function initGreenHeroPlayground() {
         }
       }
 
-      this.juice.shake(0.24);
-      if (comboEl) {
-        comboEl.textContent = `Combo x${interactions} · Click HOLT otter or drag-fling any sticker!`;
-      }
+      this.juice.shake(0.22);
       if (sfxEnabled) {
         playPcm(splash, (x / this.vw - 0.5) * 1.1, 0.24);
       }
     }
 
     onPointerUp(x: number, _y: number): void {
-      if (!this.draggedToy) return;
-      const toy = this.draggedToy;
-      this.draggedToy = null;
-      interactions++;
-      // True elastic slingshot: shoot OPPOSITE to the pull vector back through the anchor!
-      const launchDx = this.dragStartX - toy.x;
-      const launchDy = this.dragStartY - toy.y;
-      const pullLen = Math.hypot(launchDx, launchDy);
-      if (pullLen < 8) {
-        const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.1;
-        toy.vx = Math.cos(ang) * 560;
-        toy.vy = Math.sin(ang) * 560;
-      } else {
+      if (this.isDraggingToy && this.draggedToy) {
+        const toy = this.draggedToy;
+        this.draggedToy = null;
+        this.pressedToy = null;
+        this.isDraggingToy = false;
+
+        const launchDx = this.dragStartX - toy.x;
+        const launchDy = this.dragStartY - toy.y;
+        const pullLen = Math.hypot(launchDx, launchDy);
         toy.vx = Math.max(-1150, Math.min(1150, launchDx * 7.4));
         toy.vy = Math.max(-1150, Math.min(1150, launchDy * 7.4));
+        toy.vr = (launchDx >= 0 ? 1 : -1) * (5 + Math.min(8, pullLen * 0.05));
+        toy.squash = 0.42;
+
+        // Clamp sprite cleanly back inside canvas walls if pulled near an edge
+        toy.x = Math.max(32, Math.min(this.vw - 32, toy.x));
+        toy.y = Math.max(58, Math.min(this.vh - 68, toy.y));
+
+        this.ripples.push({ x: this.dragStartX, y: this.dragStartY, r: 12, alpha: 0.9 });
+        this.particles.burst(toy.x, toy.y, {
+          count: 22,
+          speed: 210,
+          color: 0xfde047,
+          color2: 0xffffff,
+          size: 4.5,
+          life: 0.5,
+          shape: PARTICLE_SPARKLE,
+        });
+        this.juice.shake(Math.min(0.3, 0.08 + pullLen * 0.0014));
+        if (sfxEnabled) {
+          playPcm(chime, (Math.max(0, Math.min(this.vw, x)) / this.vw - 0.5) * 1.1, 0.26);
+        }
+        return;
       }
-      toy.vr = (launchDx >= 0 ? 1 : -1) * (5 + Math.min(8, pullLen * 0.05));
-      toy.squash = 0.42;
-      this.ripples.push({ x: this.dragStartX, y: this.dragStartY, r: 12, alpha: 0.9 });
-      this.particles.burst(toy.x, toy.y, {
-        count: 22,
-        speed: 210,
-        color: 0xfde047,
-        color2: 0xffffff,
-        size: 4.5,
-        life: 0.5,
-        shape: PARTICLE_SPARKLE,
-      });
-      this.juice.shake(Math.min(0.32, 0.1 + pullLen * 0.0015));
-      if (comboEl) {
-        comboEl.textContent = `SLINGSHOT x${interactions}! · Watch it ricochet!`;
-      }
-      if (sfxEnabled) {
-        playPcm(chime, (x / this.vw - 0.5) * 1.1, 0.26);
+
+      if (this.pressedToy) {
+        const toy = this.pressedToy;
+        this.pressedToy = null;
+        this.draggedToy = null;
+        this.isDraggingToy = false;
+        this.burstToyOnClick(toy);
       }
     }
 
@@ -962,16 +998,14 @@ function initGreenHeroPlayground() {
       const mCx = this.mascotGroup.x;
       const mCy = this.mascotGroup.y;
 
-      // 1. Subtle breathing & cursor tilt on centerpiece HOLT Sea-Otter Mascot + live eye tracking!
       const lookDx = this.pointerX - mCx;
       const lookDy = this.pointerY - mCy;
       const lookAng = Math.atan2(lookDy, lookDx);
       const pupilDist = Math.min(4.2, Math.hypot(lookDx, lookDy) * 0.025);
-      const baseCy = vw >= 860 ? Math.round(vh * 0.46) : Math.round(vh - 208);
+      const baseCy = vw >= 860 ? Math.round(vh * 0.47) : Math.round(vh - 168);
       this.mascotGroup.y = baseCy + Math.sin(t * 2.4) * 4;
       this.mascotGroup.rotation = Math.sin(t * 1.6) * 0.022 + Math.max(-0.04, Math.min(0.04, lookDx * 0.0001));
 
-      // Draw live pupils inside the baked white eye sockets (-25, -42) and (+25, -42) in 520x300 local coords
       this.eyeGfx.clear();
       for (const sockX of [-25, 25]) {
         const sockY = -42;
@@ -983,9 +1017,8 @@ function initGreenHeroPlayground() {
         this.eyeGfx.fillCircle(px - 1.8, py - 2, 2.1);
       }
 
-      // 2. Step Interactive Sticker Toys OR 180-Otter Swarm
       const topWall = 58;
-      const botWall = vw < 640 ? vh - 96 : vh - 68;
+      const botWall = vw < 640 ? vh - 76 : vh - 68;
       const leftWall = 32;
       const rightWall = vw - 32;
       const mascotKeepout = 128 * this.mascotScale;
@@ -994,13 +1027,15 @@ function initGreenHeroPlayground() {
         const isGravity = mode === 'gravity';
         for (let i = 0; i < this.toys.length; i++) {
           const a = this.toys[i];
-          if (a === this.draggedToy) {
+          if (a === this.draggedToy && this.isDraggingToy) {
             const pdx = this.pointerX - this.dragStartX;
             const pdy = this.pointerY - this.dragStartY;
             const pd = Math.hypot(pdx, pdy);
-            const maxPull = 185;
-            const targetX = pd > maxPull ? this.dragStartX + (pdx / pd) * maxPull : this.pointerX;
-            const targetY = pd > maxPull ? this.dragStartY + (pdy / pd) * maxPull : this.pointerY;
+            const maxPull = 175;
+            const rawTargetX = pd > maxPull ? this.dragStartX + (pdx / pd) * maxPull : this.pointerX;
+            const rawTargetY = pd > maxPull ? this.dragStartY + (pdy / pd) * maxPull : this.pointerY;
+            const targetX = Math.max(leftWall, Math.min(rightWall, rawTargetX));
+            const targetY = Math.max(topWall, Math.min(botWall, rawTargetY));
             a.x += (targetX - a.x) * Math.min(1, dt * 24);
             a.y += (targetY - a.y) * Math.min(1, dt * 24);
             a.sprite.x = a.x;
@@ -1024,7 +1059,7 @@ function initGreenHeroPlayground() {
               a.vy += (ox / od) * 14 * dt + Math.sin(t * 1.7 + a.phase) * 12 * dt;
               if (vw >= 860 && a.x < 520 && a.y > 84 && a.y < 525) {
                 a.vx += 135 * dt;
-              } else if (vw < 860 && a.y < vh - 350) {
+              } else if (vw < 860 && a.y < vh - 290) {
                 a.vy += 155 * dt;
               }
             } else {
@@ -1070,11 +1105,10 @@ function initGreenHeroPlayground() {
                 life: 0.32,
                 shape: PARTICLE_SPARKLE,
               });
-              if (sfxEnabled) playPcm(coin, (a.x / vw - 0.5) * 1.1, 0.14);
+              if (sfxEnabled) playPcm(coin, (a.x / vw - 0.5) * 1.1, 0.12);
             }
           }
 
-          // Elastic 0.94 bounce off central HOLT mascot island
           const mdx = a.x - mCx;
           const mdy = a.y - mCy;
           const md = Math.hypot(mdx, mdy) || 1;
@@ -1093,7 +1127,6 @@ function initGreenHeroPlayground() {
           }
         }
 
-        // Elastic pairwise toy-to-toy collisions!
         for (let i = 0; i < this.toys.length; i++) {
           const a = this.toys[i];
           for (let j = i + 1; j < this.toys.length; j++) {
@@ -1131,9 +1164,8 @@ function initGreenHeroPlayground() {
           }
         }
 
-        // Apply squash-and-stretch + spin to sprites
         for (const a of this.toys) {
-          if (a === this.draggedToy) continue;
+          if (a === this.draggedToy && this.isDraggingToy) continue;
           a.squash *= Math.pow(0.84, dt * 60);
           a.vr *= Math.pow(0.988, dt * 60);
           a.sprite.x = a.x;
@@ -1144,7 +1176,6 @@ function initGreenHeroPlayground() {
           a.sprite.setScale(sx, sy);
         }
       } else {
-        // Swarm mode: 180 SoA sea otters streaming via FlowFieldGrid + SpatialHashGrid!
         const n = this.swarmWorld.count;
         this.sSpatial?.rebuild(n, this.sPos.x, this.sPos.y);
         for (let s = 0; s < n; s++) {
@@ -1201,7 +1232,6 @@ function initGreenHeroPlayground() {
         }
       }
 
-      // 3. Draw Lush KAPLAY Spring-Lime Green Backdrop + Organic Contours + Contact Shadows
       this.juice.tick(deltaMs, timeMs);
       const cam = this.cameras.main;
       const ox = cam.width / 2;
@@ -1210,11 +1240,9 @@ function initGreenHeroPlayground() {
 
       const bg = this.bgGfx;
       bg.clear();
-      // Signature KAPLAY Spring-Lime Green (#a6e236)
       bg.fillStyle(0xa6e236, 1);
       bg.fillRect(0, 0, vw, vh);
 
-      // Playful darker-lime organic contour patches across the full-bleed stage
       bg.fillStyle(0x96d326, 0.72);
       bg.fillCircle(vw * 0.08, vh * 0.16, 150);
       bg.fillCircle(vw * 0.52, vh * 0.18, 130);
@@ -1222,12 +1250,10 @@ function initGreenHeroPlayground() {
       bg.fillCircle(vw * 0.84, vh * 0.82, 165);
       bg.fillCircle(vw * 0.38, vh * 0.86, 140);
 
-      // Crisp game-turf grid lines
       bg.lineStyle(1, 0x82be19, 0.42);
       for (let gx = 36; gx < vw; gx += 36) bg.lineBetween(gx, 0, gx, vh);
       for (let gy = 36; gy < vh; gy += 36) bg.lineBetween(0, gy, vw, gy);
 
-      // Soft ground contact shadow beneath centerpiece HOLT mascot (never hard brutal shadow!)
       bg.fillStyle(0x55830b, 0.28);
       bg.fillCircle(mCx, mCy + 78 * this.mascotScale, 118 * this.mascotScale);
 
@@ -1238,7 +1264,6 @@ function initGreenHeroPlayground() {
         }
       }
 
-      // 4. Overlay Ripples & Slingshot Aim Line
       const ov = this.overlayGfx;
       ov.clear();
       for (let i = this.ripples.length - 1; i >= 0; i--) {
@@ -1253,7 +1278,7 @@ function initGreenHeroPlayground() {
         ov.strokeCircle(rp.x, rp.y, rp.r);
       }
 
-      if (this.draggedToy) {
+      if (this.draggedToy && this.isDraggingToy) {
         const ax = this.dragStartX;
         const ay = this.dragStartY;
         const tx = this.draggedToy.x;
@@ -1264,7 +1289,6 @@ function initGreenHeroPlayground() {
         const px = llen > 1 ? (-ldy / llen) * 7 : 0;
         const py = llen > 1 ? (ldx / llen) * 7 : 0;
 
-        // Twin taut slingshot bands
         ov.lineStyle(4, 0x171921, 0.92);
         ov.lineBetween(ax + px, ay + py, tx, ty);
         ov.lineBetween(ax - px, ay - py, tx, ty);
@@ -1273,7 +1297,6 @@ function initGreenHeroPlayground() {
         ov.lineStyle(2.5, 0x171921, 1);
         ov.strokeCircle(ax, ay, 7);
 
-        // Aiming trajectory preview dots shooting FORWARD from anchor!
         if (llen > 8) {
           for (let d = 1; d <= 6; d++) {
             const dotX = ax + ldx * (d * 0.34);
@@ -1297,15 +1320,13 @@ function initGreenHeroPlayground() {
       drawParticlePool(this.particleGfx, this.particles, timeMs);
 
       this.statAccum += deltaMs;
-      if (this.statAccum >= 320 && statEl) {
+      if (this.statAccum >= 400 && statEl) {
         this.statAccum = 0;
         const backend = this.game.renderer?.type === WEBGL ? 'WebGL2' : 'Canvas2D';
-        const fseq = this.game.clock?.frameSeq ?? 0;
-        const label =
+        statEl.textContent =
           mode === 'swarm'
-            ? `${backend} · ${SWARM_COUNT} SoA Otters · frame #${fseq}`
-            : `${backend} · ${this.toys.length} Physics Stickers · frame #${fseq}`;
-        statEl.textContent = label;
+            ? `${backend} · ${SWARM_COUNT} Pathfinding Agents`
+            : `${backend} · Live Playground`;
       }
     }
   }
@@ -1315,7 +1336,7 @@ function initGreenHeroPlayground() {
     type: AUTO,
     parent: hostEl,
     width: Math.max(320, hostEl.clientWidth || 720),
-    height: Math.max(460, hostEl.clientHeight || 620),
+    height: Math.max(420, hostEl.clientHeight || 620),
     backgroundColor: '#a6e236',
     antialias: true,
     scene,
@@ -1330,23 +1351,20 @@ function initGreenHeroPlayground() {
       if (comboEl) {
         comboEl.textContent =
           next === 'swarm'
-            ? '180 SoA Otters chasing your cursor via FlowFieldGrid!'
+            ? 'Move cursor to guide 180 agents around the center'
             : next === 'gravity'
-              ? 'Bouncy Arcade Gravity! Click or drag-toss stickers!'
-              : 'Move, drag-fling & click anywhere!';
+              ? 'Click sprites to burst · Drag to slingshot with gravity'
+              : 'Click sprites to burst · Drag to slingshot';
       }
       if (sfxEnabled) playPcm(coin, 0, 0.22);
     });
   });
 
-  burstBtn?.addEventListener('click', () => {
-    scene.partyBurst();
-  });
-
   sfxBtn?.addEventListener('click', () => {
     sfxEnabled = !sfxEnabled;
     sfxBtn.classList.toggle('is-on', sfxEnabled);
-    sfxBtn.textContent = sfxEnabled ? '8-Bit SFX: ON' : '8-Bit SFX: OFF';
+    sfxBtn.setAttribute('aria-pressed', sfxEnabled ? 'true' : 'false');
+    sfxBtn.title = sfxEnabled ? 'Sound effects: On' : 'Sound effects: Muted';
     if (sfxEnabled) playPcm(chime, 0, 0.24);
   });
 
@@ -1362,18 +1380,14 @@ function initStickyCodePlayground() {
   const sfxBtn = document.getElementById('kp-win-sfx') as HTMLButtonElement | null;
 
   let activeStep = 0;
-  let sfxEnabled = false;
+  let sfxEnabled = true;
   const { splash, coin, chime } = synthSplashAndChime();
 
-  const surfaces = createSurfaceTree();
-  surfaces.register({ id: 'kp.playground.world', band: 'world', scope: 'map', barrier: 'none' });
-  surfaces.register({ id: 'kp.playground.dialog', band: 'hud', scope: 'map', barrier: 'none' });
-
   const stepTitles = [
-    'step 1 · Start stage (click to hop!)',
-    'step 2 · Add SoA crowd & FlowField',
-    'step 3 · Retro pixelStep SDF dialog & shake',
-    'step 4 · Zero-PII SceneDigest & 60fps clock',
+    'Step 1 · Scene & game loop',
+    'Step 2 · Crowd pathfinding',
+    'Step 3 · Canvas UI & sound',
+    'Step 4 · 60 FPS video capture',
   ];
 
   class StickyPlaygroundScene extends Scene {
@@ -1490,18 +1504,12 @@ function initStickyCodePlayground() {
       this.blitter = this.add.blitter(0, 0, 'kp-play');
       this.treatSprite = this.add.image(Math.round(vw * 0.72), Math.round(vh * 0.36), 'kp-play', 2);
       this.treatSprite.setScale(0.85);
-      this.treatSprite.trackId = 'kp.golden-shell';
-      this.treatSprite.role = 'img';
 
       this.heroOtter = this.add.image(Math.round(vw * 0.5), this.heroBaseY, 'kp-play', 0);
       this.heroOtter.setScale(1.45);
-      this.heroOtter.trackId = 'kp.hero-otter';
-      this.heroOtter.role = 'img';
-      this.heroOtter.alt = 'Player sea otter';
-      this.heroOtter.surface = 'kp.playground.world';
 
       const dw = Math.min(390, vw - 36);
-      const dh = 76;
+      const dh = 74;
       this.dialogGroup = this.add.container(Math.round(vw / 2), vh - 56);
       this.dialogPanel = this.add.panel(-dw / 2, -dh / 2, dw, dh, {
         fillColor: 0x171a22,
@@ -1511,14 +1519,11 @@ function initStickyCodePlayground() {
         radius: 12,
         pixelStep: 2,
       });
-      this.dialogPanel.trackId = 'kp.retro-dialog';
-      this.dialogPanel.role = 'status';
-      this.dialogPanel.surface = 'kp.playground.dialog';
 
       this.dialogText = this.add.text(
         -dw / 2 + 16,
-        -dh / 2 + 15,
-        'OTTER: Found a Golden Shell! (+100)\npixelStep: 2px · 1 GPU SDF draw · 0 PNGs',
+        -dh / 2 + 16,
+        'Found a Golden Shell! (+100)\nClick anywhere to steer the group',
         {
           fontFamily: 'JetBrains Mono, monospace',
           fontSize: '12px',
@@ -1527,12 +1532,11 @@ function initStickyCodePlayground() {
           resolution: this.dpr,
         },
       );
-      this.dialogText.trackId = 'kp.retro-dialog.text';
       this.dialogGroup.add([this.dialogPanel, this.dialogText]);
 
       const tw = Math.min(390, vw - 36);
-      const th = 104;
-      this.traceGroup = this.add.container(Math.round(vw / 2), 68);
+      const th = 82;
+      this.traceGroup = this.add.container(Math.round(vw / 2), 58);
       this.tracePanel = this.add.panel(-tw / 2, -th / 2, tw, th, {
         fillColor: 0x13161e,
         fillAlpha: 0.94,
@@ -1540,14 +1544,12 @@ function initStickyCodePlayground() {
         borderWidth: 2,
         radius: 12,
       });
-      this.tracePanel.trackId = 'kp.trace-hud';
-      this.tracePanel.role = 'region';
 
       this.traceText = this.add.text(-tw / 2 + 14, -th / 2 + 12, '', {
         fontFamily: 'JetBrains Mono, monospace',
         fontSize: '11px',
         color: '#e9d5ff',
-        lineSpacing: 4,
+        lineSpacing: 5,
         resolution: this.dpr,
       });
       this.traceGroup.add([this.tracePanel, this.traceText]);
@@ -1666,7 +1668,7 @@ function initStickyCodePlayground() {
       }
       if (this.dialogText) {
         this.dialogText.setText(
-          `OTTER: Collected Shell! Score: ${this.score}\npixelStep: 2px · 1 GPU SDF draw · 0 PNGs`,
+          `Collected Golden Shell! Score: ${this.score}\nClick anywhere to move the target`,
         );
       }
       this.particles.burst(x, y, {
@@ -1794,8 +1796,8 @@ function initStickyCodePlayground() {
       }
 
       if (activeStep >= 3) {
-        bg.lineStyle(1.5, 0xc084fc, 0.85);
-        bg.strokeRect(this.heroOtter.x - 34, this.heroOtter.y - 34, 68, 68);
+        bg.lineStyle(1.5, 0xc084fc, 0.75);
+        bg.strokeRect(10, 10, this.vw - 20, this.vh - 20);
       }
 
       this.particles.step(dt);
@@ -1803,23 +1805,13 @@ function initStickyCodePlayground() {
       drawParticlePool(this.particleGfx, this.particles, timeMs);
 
       this.traceAccum += deltaMs;
-      if (this.traceAccum >= 220 && activeStep >= 3) {
+      if (this.traceAccum >= 240 && activeStep >= 3) {
         this.traceAccum = 0;
-        const dg = buildSceneDigest(this, {
-          traceId: 'kp-live',
-          dpr: this.dpr,
-          surfaces: {
-            active: () => surfaces.active(),
-            topBarrier: () => surfaces.topBarrier(),
-            isWorldBlocked: () => surfaces.isWorldBlocked(),
-            domZ: () => Object.fromEntries(computeSurfaceDomZ(surfaces.active())),
-          },
-        });
+        const simSec = ((this.clock?.simTimeMs ?? 0) / 1000).toFixed(1);
         this.traceText.setText(
-          `SceneDigest · frame #${dg.clock?.frameSeq ?? 0} · sim=${dg.clock?.simTimeMs ?? 0}ms\n` +
-            `nodes: ${dg.nodes.length} tracked ("kp.hero-otter", "kp.retro-dialog")\n` +
-            `privacy: 0 bytes of TextObject.text read\n` +
-            `headless: ready for 60 FPS Node PNG / MP4 pipe`,
+          `● REC 60 FPS · ${simSec}s elapsed · 32 active entities\n` +
+            `Same scene code renders RGBA frames to ffmpeg in Node.js\n` +
+            `Click anywhere inside the frame to interact while recording`,
         );
       }
     }
@@ -1871,7 +1863,8 @@ function initStickyCodePlayground() {
   sfxBtn?.addEventListener('click', () => {
     sfxEnabled = !sfxEnabled;
     sfxBtn.classList.toggle('is-active', sfxEnabled);
-    sfxBtn.textContent = sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
+    sfxBtn.setAttribute('aria-pressed', sfxEnabled ? 'true' : 'false');
+    sfxBtn.title = sfxEnabled ? 'Sound: On' : 'Sound: Muted';
     if (sfxEnabled) playPcm(coin, 0, 0.22);
   });
 
