@@ -3,7 +3,7 @@ title: Interactive Showcase & Runnable Examples
 description: Try @holtjs/stage live in WebGL2 or run deterministic headless simulations in Node.js.
 ---
 
-Every browser demo below runs directly on `@holtjs/stage@0.2.2` pure ESM modules with zero runtime dependencies.
+Every browser demo below runs directly on `@holtjs/stage@0.5.0` pure ESM modules with zero runtime dependencies.
 
 ## 1. Full 2-Tab Interactive Showcase
 

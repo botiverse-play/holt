@@ -1,12 +1,14 @@
 # Holt.js (`@holtjs/*`)
 
-> Zero-dependency, tracing-first JavaScript & TypeScript building blocks for interactive 2D worlds, games, canvas UI, and real-time voice. Official documentation hub at https://holt.js.org.
+> Zero-dependency, tracing-first JavaScript & TypeScript building blocks for interactive 2D/2.5D worlds, games, canvas UI, programmable 60 FPS video, and real-time voice. Official documentation hub at https://holt.js.org.
 
 ## Packages
 
-- **`@holtjs/stage`** (`v0.4.1`, Apache-2.0, 0 runtime deps, 15 subpaths): WebGPU / WebGL2 / Canvas2D 2D game, GPU SDF UI & zero-browser 60 FPS video engine with `StageKernel` plugins, `createInputTimeline()` (`trackId` semantic input), `InstancedBatch`, `RenderTarget` FBOs, Sharp-Bilinear Pixel-AA, MTSDF vector icons, Flex/Wrap layout, damped springs, VirtualJoystick, SurfaceTree barriers, zero-PII `buildSceneDigest()`, plus zero-DOM tree-shakeable subpaths (`./webgpu`, `./kernel`, `./headless`, `./spatial`, `./hit`, `./nav`, `./particles`, `./audio`, `./ecs`).
+- **`@holtjs/stage`** (`v0.5.0`, Apache-2.0, 0 runtime deps, 20 subpaths): WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, GPU SDF UI & zero-browser 60 FPS video engine with `StageKernel` plugins, `createInputTimeline()` (`trackId` semantic input), `InstancedBatch`, `RenderTarget` FBOs, Sharp-Bilinear Pixel-AA, MTSDF vector icons, Flex/Wrap layout, damped springs, VirtualJoystick, SurfaceTree barriers, zero-PII `buildSceneDigest()`, plus zero-DOM tree-shakeable subpaths (`./webgpu`, `./kernel`, `./headless`, `./rig2d`, `./tilemap`, `./projection`, `./lighting`, `./world`, `./spatial`, `./hit`, `./nav`, `./particles`, `./audio`, `./ecs`).
   - npm: https://www.npmjs.com/package/@holtjs/stage
   - Docs: https://holt.js.org/stage/
+  - WebGPU, Kernel & 60 FPS Video: https://holt.js.org/stage/webgpu-and-kernel/
+  - 2.5D Survival Sandbox Pillars: https://holt.js.org/stage/survival-sandbox/
   - Live WebGL2 Showcase: https://holt.js.org/stage/showcase/index.html
   - Agent Skill: https://holt.js.org/stage/SKILL.md
   - Subpath Symbol Reference: https://holt.js.org/stage/subpaths.md
@@ -16,12 +18,14 @@
 
 ## Documentation Pages
 
-- [Homepage](https://holt.js.org/): Ecosystem overview and live WebGL2 `@holtjs/stage` demo.
-- [Stage Getting Started](https://holt.js.org/stage/): Install, 15-subpath size table, Quick Start, DPR HiDPI camera setup.
-- [Stage2D 2D Game Primitives](https://holt.js.org/stage/game-primitives): `SoaWorld` ECS, `SpatialHashGrid`, `FlowFieldGrid` & A*, `sweptCircleHit` & knockback, `ParticlePool` & `JuiceController`, procedural WebAudio foley.
-- [Stage2D Canvas UI & SurfaceTree](https://holt.js.org/stage/ui-and-surfaces): GPU SDF panels, Flex/Wrap layout, damped springs, `VirtualJoystick`, Godot-inspired `SurfaceTree` barriers.
-- [Stage2D Tracing & Observability](https://holt.js.org/stage/tracing): `EngineClock`, zero-PII `buildSceneDigest()`, LIFO `onDispose()`.
-- [Stage2D Architecture](https://holt.js.org/stage/architecture): GPU batching invariants, coordinate contracts, VBO orphaning, SDF shader math.
-- [Stage2D Examples](https://holt.js.org/stage/examples): Interactive Showcase, Minimal 2D Game, Minimal GPU SDF UI, Headless Node simulation.
+- [Homepage](https://holt.js.org/): Ecosystem overview and live WebGL2 `@holtjs/stage` playground.
+- [Stage Getting Started](https://holt.js.org/stage/): Install, 20-subpath size table, WebGPU-first Quick Start, DPR HiDPI camera setup.
+- [WebGPU, StageKernel & 60 FPS Video](https://holt.js.org/stage/webgpu-and-kernel/): Native WGSL `RendererWebGpu`, `StagePlugin` lifecycle, `ActionMap`, `createInputTimeline()` semantic `trackId` automation, and pure-Node 60 FPS video rendering.
+- [2.5D Survival Sandbox Pillars](https://holt.js.org/stage/survival-sandbox/): `rig2d` cutout skeletons, `tilemap` Dual-Grid & Blob47 autotilers, `projection` rotatable `Camera25D` & upright billboards, `lighting` normal-mapped lightmaps, and `world` `HWLD` binary delta saves.
+- [Stage 2D Game Primitives](https://holt.js.org/stage/game-primitives/): `SoaWorld` ECS, `SpatialHashGrid`, `FlowFieldGrid` & A*, `sweptCircleHit` & knockback, `ParticlePool` & `JuiceController`, procedural WebAudio foley.
+- [Stage Canvas UI & SurfaceTree](https://holt.js.org/stage/ui-and-surfaces/): GPU SDF panels, Flex/Wrap layout, damped springs, `VirtualJoystick`, Godot-inspired `SurfaceTree` barriers.
+- [Stage Tracing & Observability](https://holt.js.org/stage/tracing/): `EngineClock`, zero-PII `buildSceneDigest()`, LIFO `onDispose()`.
+- [Stage Architecture](https://holt.js.org/stage/architecture/): WebGPU & WebGL2 GPU batching invariants, coordinate contracts, state hygiene, 2.5D projection math.
+- [Stage Examples](https://holt.js.org/stage/examples/): Interactive Showcase, Minimal 2D Game, Minimal GPU SDF UI, Headless Node simulation.
 - [Holt Live SDK](https://holt.js.org/live/): Voice rooms, dictation, anti-howling, camera-fx, server permits, and origin adapters.
 - [AI Agent Skills](https://holt.js.org/agents/): `npx skills add botiverse-play/holt`, `llms.txt`, `SKILL.md`.

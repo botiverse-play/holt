@@ -6,10 +6,15 @@ const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
 
 const subpaths = [
-  ['.', '48.2kB'],
+  ['.', '57.3kB'],
   ['/webgpu', '7.4kB'],
   ['/kernel', '4.8kB'],
-  ['/headless', '3.2kB'],
+  ['/headless', '38.6kB'],
+  ['/rig2d', '5.7kB'],
+  ['/tilemap', '3.5kB'],
+  ['/projection', '1.6kB'],
+  ['/lighting', '4.1kB'],
+  ['/world', '2.8kB'],
   ['/ecs', '3.5kB'],
   ['/nav', '2.3kB'],
   ['/spatial', '1.2kB'],
@@ -111,7 +116,7 @@ const subpaths = [
               </text>
             </svg>
           </a>
-          <span class="kp-ver-pill">v0.4.1</span>
+          <span class="kp-ver-pill">v0.5.0</span>
         </div>
 
         <a href={url('stage/')} class="kp-search-jump">
@@ -123,7 +128,7 @@ const subpaths = [
           <div class="kp-pkg-group">
             <div class="kp-pkg-title">
               <span>@holtjs/stage</span>
-              <span class="kp-pkg-tag lime">15 subpaths</span>
+              <span class="kp-pkg-tag lime">20 subpaths</span>
             </div>
             <a href={url('')} class="kp-tree-link is-active">
               <span class="kp-tree-dot"></span>
@@ -132,6 +137,14 @@ const subpaths = [
             <a href={url('stage/')} class="kp-tree-link">
               <span class="kp-tree-dot"></span>
               <span>Getting Started</span>
+            </a>
+            <a href={url('stage/webgpu-and-kernel/')} class="kp-tree-link">
+              <span class="kp-tree-dot"></span>
+              <span>WebGPU, Kernel &amp; 60fps Video</span>
+            </a>
+            <a href={url('stage/survival-sandbox/')} class="kp-tree-link">
+              <span class="kp-tree-dot"></span>
+              <span>2.5D Survival Sandbox</span>
             </a>
             <a href={url('stage/game-primitives/')} class="kp-tree-link">
               <span class="kp-tree-dot"></span>
@@ -143,11 +156,11 @@ const subpaths = [
             </a>
             <a href={url('stage/tracing/')} class="kp-tree-link">
               <span class="kp-tree-dot"></span>
-              <span>Tracing &amp; Headless 60fps</span>
+              <span>Tracing &amp; Observability</span>
             </a>
             <a href={url('stage/architecture/')} class="kp-tree-link">
               <span class="kp-tree-dot"></span>
-              <span>Kernel &amp; Architecture</span>
+              <span>Engine Architecture</span>
             </a>
             <a href={url('stage/showcase/index.html')} class="kp-tree-link">
               <span class="kp-tree-dot"></span>
@@ -238,9 +251,9 @@ const subpaths = [
             </h1>
 
             <p class="kp-desc-on-green">
-              <strong>HOLT</strong> (<strong>@holtjs/stage</strong>) is a <strong>44.7 kB</strong>,
-              zero-dependency TypeScript engine for 2D games, GPU SDF UIs, procedural audio, and
-              60 FPS Node video.
+              <strong>HOLT</strong> (<strong>@holtjs/stage</strong>) is a <strong>20-subpath</strong>,
+              zero-dependency TypeScript engine for WebGPU/WebGL2 2D &amp; 2.5D worlds, GPU SDF UIs,
+              and 60 FPS Node video.
             </p>
 
             <div class="kp-hero-btns">
