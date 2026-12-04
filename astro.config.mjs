@@ -41,7 +41,7 @@ export default defineConfig({
         {
           label: '@holtjs/craft',
           items: [
-            { label: 'Pixel, Rig3D & Autotiles', slug: 'craft' },
+            { label: 'HD 3D, Pixel & Autotiles', slug: 'craft' },
           ],
         },
         {

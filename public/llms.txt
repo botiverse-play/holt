@@ -4,7 +4,7 @@
 
 ## Packages
 
-- **`@holtjs/stage`** (`v0.5.0`, Apache-2.0, 0 runtime deps, 20 subpaths): WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, GPU SDF UI & zero-browser 60 FPS video engine with `StageKernel` plugins, `createInputTimeline()` (`trackId` semantic input), `InstancedBatch`, `RenderTarget` FBOs, Sharp-Bilinear Pixel-AA, MTSDF vector icons, Flex/Wrap layout, damped springs, VirtualJoystick, SurfaceTree barriers, zero-PII `buildSceneDigest()`, plus zero-DOM tree-shakeable subpaths (`./webgpu`, `./kernel`, `./headless`, `./rig2d`, `./tilemap`, `./projection`, `./lighting`, `./world`, `./spatial`, `./hit`, `./nav`, `./particles`, `./audio`, `./ecs`).
+- **`@holtjs/stage`** (`v0.5.1`, Apache-2.0, 0 runtime deps, 20 subpaths): WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, GPU SDF UI & zero-browser 60 FPS video engine with `StageKernel` plugins, `createInputTimeline()` (`trackId` semantic input), `InstancedBatch`, `RenderTarget` FBOs, Sharp-Bilinear Pixel-AA, MTSDF vector icons, Flex/Wrap layout, damped springs, VirtualJoystick, SurfaceTree barriers, zero-PII `buildSceneDigest()`, plus zero-DOM tree-shakeable subpaths (`./webgpu`, `./kernel`, `./headless`, `./rig2d`, `./tilemap`, `./projection`, `./lighting`, `./world`, `./spatial`, `./hit`, `./nav`, `./particles`, `./audio`, `./ecs`).
   - npm: https://www.npmjs.com/package/@holtjs/stage
   - Docs: https://holt.js.org/stage/
   - WebGPU, Kernel & 60 FPS Video: https://holt.js.org/stage/webgpu-and-kernel/
@@ -12,7 +12,8 @@
   - Live WebGL2 Showcase: https://holt.js.org/stage/showcase/index.html
   - Agent Skill: https://holt.js.org/stage/SKILL.md
   - Subpath Symbol Reference: https://holt.js.org/stage/subpaths.md
-- **`@holtjs/craft`** (`v0.1.0`, Apache-2.0, 0 runtime deps, 6 subpaths): Zero-dependency procedural pixel-art (`./pixel`), analytical 3D->2D character/humanoid/monster/prop & 9-socket baker (`./rig3d`), textured 16-tile Dual-Grid & 47-tile Blob autotiler + Sobel normal-map baker (`./tilemap`), sprite/normal atlas packer (`./atlas`), and 4x AI visual contact-sheet inspector (`./inspect`).
+- **`@holtjs/craft`** (`v0.2.0`, Apache-2.0, 0 runtime deps, 7 subpaths): Zero-dependency smooth 2:1 isometric HD 3D sprite & painted Dual-Grid baker (`./hd3d`, 3x3 SSAA + dark ink outlines + true 3D normal maps + `KRAFTEERS_PRESETS`), procedural pixel-art (`./pixel`), analytical 3D->2D character/humanoid/monster/prop & 9-socket baker (`./rig3d`, `GRAVEYARD_PRESETS`), textured 16-tile Dual-Grid & 47-tile Blob autotiler + Sobel normal-map baker (`./tilemap`), sprite/normal atlas packer (`./atlas`), and AI visual contact-sheet inspector (`./inspect`).
+  - npm: https://www.npmjs.com/package/@holtjs/craft
   - GitHub: https://github.com/botiverse-play/craft
   - Docs: https://holt.js.org/craft/
 - **`@holtjs/live`** (`v0.1.3`, Apache-2.0, 0 runtime deps, 25 subpaths): Browser voice rooms (`/client`), web/desktop voice dictation (`/dictation`, `/dictation-worklet`), server voice permits (`/server`), anti-howling co-location (`/howl`), WebGL2 camera effects (`/camera-fx`), and streaming provider bridges.
