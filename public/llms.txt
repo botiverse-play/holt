@@ -4,7 +4,7 @@
 
 ## Packages
 
-- **`@holtjs/stage`** (`v0.5.2`, Apache-2.0, 0 runtime deps, 20 subpaths): WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, GPU SDF UI & zero-browser 60 FPS video engine with `StageKernel` plugins, `createInputTimeline()` (`trackId` semantic input), `InstancedBatch`, `RenderTarget` FBOs, Sharp-Bilinear Pixel-AA, MTSDF vector icons, Flex/Wrap layout, damped springs, VirtualJoystick, SurfaceTree barriers, zero-PII `buildSceneDigest()`, plus zero-DOM tree-shakeable subpaths (`./webgpu`, `./kernel`, `./headless`, `./rig2d`, `./tilemap`, `./projection`, `./lighting`, `./world`, `./spatial`, `./hit`, `./nav`, `./particles`, `./audio`, `./ecs`).
+- **`@holtjs/stage`** (`v0.6.0`, Apache-2.0, 0 runtime deps, 20 subpaths): WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, GPU SDF UI & zero-browser 60 FPS video engine with `StageKernel` plugins, `Scene.preRender()` simulation/presentation split, `createInputTimeline()` (`trackId` semantic input), `ShapeBatch` (zero-texture SoA analytical SDF shapes), `InstancedBatch`, self-contained `RenderTarget` FBOs (`rt.camera` + `rt.readPixels()`), Sharp-Bilinear Pixel-AA, MTSDF vector icons, Flex/Wrap layout, damped springs, VirtualJoystick, SurfaceTree barriers, `Scale.FIT` HiDPI viewport management, zero-PII `buildSceneDigest()`, plus zero-DOM tree-shakeable subpaths (`./webgpu`, `./kernel`, `./headless`, `./rig2d`, `./tilemap`, `./projection`, `./lighting`, `./world`, `./spatial`, `./hit`, `./nav`, `./particles`, `./audio`, `./ecs`).
   - npm: https://www.npmjs.com/package/@holtjs/stage
   - Docs: https://holt.js.org/stage/
   - WebGPU, Kernel & 60 FPS Video: https://holt.js.org/stage/webgpu-and-kernel/
