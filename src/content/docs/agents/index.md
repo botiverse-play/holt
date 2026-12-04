@@ -22,8 +22,8 @@ Or read the skill directly from your installed npm package — `@holtjs/stage@0.
 ## Direct Machine-Readable Endpoints
 
 - **Site Index**: <a href="../llms.txt"><code>llms.txt</code></a>
-- **Stage2D Agent Skill**: <a href="../stage/SKILL.md"><code>stage/SKILL.md</code></a>
-- **Verified 12-Subpath Symbol Reference**: <a href="../stage/subpaths.md"><code>stage/subpaths.md</code></a>
+- **Stage Agent Skill**: <a href="../stage/SKILL.md"><code>stage/SKILL.md</code></a>
+- **Verified 20-Subpath Symbol Reference**: <a href="../stage/subpaths.md"><code>stage/subpaths.md</code></a>
 
 ## Why Coding Agents Thrive on Stage2D
 

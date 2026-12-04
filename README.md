@@ -14,7 +14,7 @@ Official public documentation hub, live WebGL2 showcase, and AI Agent Skills rep
 
 | Package | Version | Runtime Deps | Description |
 |---|---:|:---:|---|
-| [`@holtjs/stage`](https://www.npmjs.com/package/@holtjs/stage) | `0.4.1` | `0` | Tracing-first WebGPU / WebGL2 / Canvas2D 2D game, UI & programmable 60 FPS video engine (15 tree-shakeable subpaths: WebGPU WGSL, Headless 60 FPS Video, StageKernel & InputTimeline, GPU SDF, InstancedBatch, RenderTarget, Flex/Wrap, Tween/Spring, VirtualJoystick, SurfaceTree, Tracing, SpatialHash, Hit, FlowField/A* Nav, Particles/Juice, Procedural Foley Audio, SoA ECS) |
+| [`@holtjs/stage`](https://www.npmjs.com/package/@holtjs/stage) | `0.5.0` | `0` | Tracing-first WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, UI & programmable 60 FPS video engine (20 tree-shakeable subpaths: WebGPU WGSL, StageKernel & InputTimeline, Headless 60 FPS Video, Rig2D Cutout Skeletons, Dual-Grid ChunkedTilemap, Camera25D Projection, 2D Normal-Map Lighting, WorldDeltaSave, GPU SDF, InstancedBatch, RenderTarget, Flex/Wrap, Tween/Spring, VirtualJoystick, SurfaceTree, Tracing, SpatialHash, Hit, FlowField/A* Nav, Particles/Juice, Procedural Foley Audio, SoA ECS) |
 | [`@holtjs/live`](https://www.npmjs.com/package/@holtjs/live) | `0.1.3` | `0` | Browser voice rooms (`/client`), web/desktop dictation (`/dictation`, `/dictation-worklet`), server voice permits (`/server`), anti-howling (`/howl`), WebGL2 camera effects (`/camera-fx`), and realtime provider bridges |
 
 ## Local Development
