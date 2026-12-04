@@ -10,8 +10,9 @@ import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC } from '
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
 import { generateWorld, mapById, BIOME } from './world.js';
-import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, zombiesForNight } from './data.js';
+import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, zombiesForNight } from './data.js';
 import { t, saveLang } from './i18n.js';
+import { OBJECTIVES, YIELD, need, counts } from './objectives.js';
 import { dist, clamp } from './util.js';
 import { initRender, drawWorld } from './render.js';
 import { initUi, updateUi, uiPointerDown, uiPointerMove, showBanner, showToast, openModal, closeModal, refreshTexts } from './ui.js';
@@ -98,6 +99,10 @@ export class Nightfall extends Scene {
     this.kills = 0;
     this.nightSpawned = 0;
     this.spawnT = 0;
+    this.obj = { i: 0, n: 0 }; // the current step of the objective chain, and how far along it is
+    this.ever = {}; // what has happened, by kind: so a step that was done early is skipped at once
+    this.objTarget = null;
+    this.objTargetAt = -1e9;
     this.mode = 'title';
     this.phase = 'day';
     this.mouse = { x: VIEW_W / 2, y: VIEW_H / 2 };
@@ -198,6 +203,7 @@ export class Nightfall extends Scene {
     const resumed = !this.started && this.loadRun(); // the first start continues a saved run, when there is one
     this.started = true;
     showBanner(this, t('banner.day', { day: this.day }), t(resumed ? 'banner.resumed' : 'banner.daySub'));
+    this.announceObjective(true);
   }
 
   pause() {
@@ -234,9 +240,9 @@ export class Nightfall extends Scene {
     else if (this.modal.kind === 'over') this.restart();
   }
 
-  toast(message) {
+  toast(message, ms) {
     this.lastToast = message;
-    showToast(this, message);
+    showToast(this, message, ms);
   }
 
   // =================================================================== input
@@ -383,6 +389,12 @@ export class Nightfall extends Scene {
   /** One simulation step. Deterministic: the same inputs and clock give the same world. */
   step(dt, now) {
     this.elapsed += dt;
+    if ((this.objTick = ((this.objTick ?? 0) + 1) % 12) === 0) this.checkObjective();
+    if (this.storyFor && now >= this.storyAt) { // the next step's story line, once the "done" notice has had a moment
+      const id = this.storyFor;
+      this.storyFor = null;
+      this.toast(t(`obj.${id}.story`), 6000);
+    }
     this.saveT = (this.saveT ?? 0) + dt;
     if (this.saveT > 15) { this.saveT = 0; this.saveRun(); }
     for (let i = this.corpses.length - 1; i >= 0; i--) if ((this.corpses[i].t += dt) > 0.7) this.corpses.splice(i, 1);
@@ -422,6 +434,7 @@ export class Nightfall extends Scene {
 
   onDawn() {
     showBanner(this, t('banner.dawn', { day: this.day }), t('banner.dawnSub'));
+    this.onEvent('wave');
     this.sfx.play('dawn');
     for (let s = 0; s < this.zworld.count; s++) if (MOBS[this.zstat.kind[s]].undead) this.zstat.burn[s] = 2.5;
     this.respawnAnimals();
@@ -566,6 +579,7 @@ export class Nightfall extends Scene {
     const p = this.player;
     const slot = p.inv[i];
     const food = ITEMS[slot.itemId].food;
+    this.onEvent('eat', slot.itemId);
     p.hunger = clamp(p.hunger + food.hunger, 0, 100);
     if (food.hp < 0) this.hurtPlayer(-food.hp, p.x, p.y);
     else p.hp = Math.min(100, p.hp + food.hp);
@@ -664,6 +678,7 @@ export class Nightfall extends Scene {
     this.syncHand();
     this.sfx.play('craft');
     this.toast(t('toast.crafted', { name: `${ITEMS[r.id].name}${r.out > 1 ? ` ×${r.out}` : ''}` }));
+    this.onEvent('craft', r.id, r.out);
     return true;
   }
 
@@ -712,6 +727,7 @@ export class Nightfall extends Scene {
     this.placing = null;
     this.sfx.play('build');
     this.puff(s.x, s.y, 4, { life: 0.5, color: 0xe9dcb4, size: 10, alpha: 0.55, grow: 22 });
+    this.onEvent('build', id);
     return true;
   }
 
@@ -1205,6 +1221,7 @@ export class Nightfall extends Scene {
         }
         if (--inv[si].count <= 0) inv[si] = null;
         s.crop = { t: 0 };
+        this.onEvent('plant');
         this.sfx.play('pick', { ...this.sight(s.x, s.y) });
         this.burst(s.x, s.y, 6, { count: 8, speed: 60, up: 50, color: 0x8f6238, color2: 0x7a5234, size: 2.4, life: 0.4, shape: PARTICLE_RECT });
         this.toast(t('toast.farmPlanted', { s: CROP.time }));
@@ -1228,6 +1245,7 @@ export class Nightfall extends Scene {
       const hand = p.hand >= 0 ? inv[p.hand] : null;
       const cook = (slot) => {
         slot.itemId = ITEMS[slot.itemId].cook;
+        this.onEvent('cook', slot.itemId);
         this.sfx.play('ignite');
         this.burst(s.x, s.y, 30, { count: 8, speed: 60, color: 0xffb347, color2: 0xffe9a0, size: 2.2, life: 0.5, shape: PARTICLE_SPARKLE });
         this.toast(t('toast.cooked', { name: ITEMS[slot.itemId].name }));
@@ -1602,6 +1620,7 @@ export class Nightfall extends Scene {
     this.burst(x, y, 22, { count: 16, speed: 150, color: def.undead ? 0x7f9a6a : 0xc24a4a, color2: def.undead ? 0x3a4a34 : 0x7a1f1f, size: 3, life: 0.5, shape: PARTICLE_RECT });
     this.sfx.play('splat', { ...this.sight(x, y), gapMs: 90 });
     this.kills++;
+    this.onEvent('kill', def.sprite);
     for (const [id, min, max, chance] of def.drops) {
       if (this.rand() >= chance) continue;
       for (let i = min + Math.floor(this.rand() * (max - min + 1)); i > 0; i--) {
@@ -1850,7 +1869,7 @@ export class Nightfall extends Scene {
     const { zworld, zpos, zstat } = this;
     for (let s = 0; s < zworld.count; s++) test(zpos.x[s], zpos.y[s], `chars/${MOBS[zstat.kind[s]].sprite}/walk/d0/f0`, { kind: 'mob', entity: zworld.entityAt(s) }, 4, CHAR_SCALE * (MOBS[zstat.kind[s]].scale ?? 1));
     for (const it of this.ground) test(it.x, it.y, ITEMS[it.id].icon, { kind: 'item', item: it }, 8);
-    for (const s of this.structures) if (!s.dead) test(s.x, s.y, this.structFrame(s), { kind: 'struct', s });
+    for (const s of this.structures) if (!s.dead) test(s.x, s.y, this.pickFrame(s), { kind: 'struct', s });
     const g = this.cam25.screenToGround(sx, sy, 0, pt);
     const tx = Math.floor(g.x / TILE);
     const ty = Math.floor(g.y / TILE);
@@ -1881,6 +1900,11 @@ export class Nightfall extends Scene {
     if (d.fire && s.fuel <= 0) return d.spriteOut;
     if (s.open && d.spriteOpen) return d.spriteOpen;
     return d.sprite;
+  }
+
+  /** The frame a structure's click box comes from. A burning fire is drawn as one of its animated frames, and its box is that frame's. */
+  pickFrame(s) {
+    return s.def.fire && s.fuel > 0 ? `${this.structFrame(s)}#0` : this.structFrame(s);
   }
 
   /** A short line for the HUD about a thing. */
@@ -2041,7 +2065,7 @@ export class Nightfall extends Scene {
       if (s.dead) continue;
       entities.push({ id: `s${s.uid}`, kind: 'struct', x: s.x, y: s.y, state: { id: s.id, hp: s.hp, fuel: s.fuel, ammo: s.ammo, cd: s.cd, crop: s.crop ? s.crop.t : -1, chest: s.bag ? JSON.stringify(s.bag.toJSON()) : '' } });
     }
-    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq } });
+    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n] } });
     return captureWorldDelta({ seed: this.seed, dayCount: this.day, time01: this.dayT / DAY_LEN, tilemap: this.world.tilemap, spawnedOrModifiedEntities: entities, removedSeedEntityIds: removed, playerInventory: p.bag });
   }
 
@@ -2087,6 +2111,12 @@ export class Nightfall extends Scene {
       this.elapsed = pl.state.elapsed;
       this.nightSpawned = pl.state.nightSpawned;
       this.spawnT = pl.state.spawnT;
+      if (pl.state.obj) {
+        this.obj.i = pl.state.obj[0];
+        this.obj.n = pl.state.obj[1];
+      } else {
+        this.seedObjectivesFromWorld(); // a save from before the chain: take what the world shows as done
+      }
       this.syncHand();
     }
     this.world.rebuildBlocked(this.structures);
@@ -2149,6 +2179,132 @@ export class Nightfall extends Scene {
     if (this.modal?.kind === 'title') openModal(this, 'title');
   }
 
+  // =================================================================== objectives
+
+  /** Something the chain can count happened (`kind`, about `id`, `n` times). */
+  onEvent(kind, id, n = 1) {
+    if (!this.obj || this.mode !== 'play') return;
+    const seen = (this.ever[kind] ??= new Map());
+    seen.set(id, (seen.get(id) ?? 0) + n);
+    const o = OBJECTIVES[this.obj.i];
+    if (!o || !counts(o, kind, id)) return;
+    this.obj.n += n;
+    if (this.obj.n >= need(o)) this.advanceObjective();
+  }
+
+  /** A step whose requirement is a state (the pack holds something) is checked now and then, not by events. */
+  checkObjective() {
+    const o = OBJECTIVES[this.obj.i];
+    if (o && o.kind === 'have' && this.mode === 'play' && this.countItem(o.item) >= need(o)) this.advanceObjective();
+  }
+
+  /** The current step is done: say so, and move on. */
+  advanceObjective() {
+    const done = OBJECTIVES[this.obj.i];
+    this.obj.i++;
+    this.obj.n = 0;
+    this.objTargetAt = -1e9;
+    this.toast(t('toast.objectiveDone', { what: t(`obj.${done.id}`) }), 2600);
+    this.sfx.play('craft', { vol: 0.5 });
+    this.announceObjective();
+  }
+
+  /** Enter the current step: skip it at once when it was already done, else say what it is. */
+  announceObjective(atOnce = false) {
+    const o = OBJECTIVES[this.obj.i];
+    if (!o || o.kind === 'end' || this.mode !== 'play') return;
+    if (this.alreadyDone(o)) { this.advanceObjective(); return; }
+    const story = t(`obj.${o.id}.story`);
+    if (story === `obj.${o.id}.story`) return;
+    if (atOnce) this.toast(story, 6000);
+    else { this.storyFor = o.id; this.storyAt = this.clock.simTimeMs + 1400; }
+  }
+
+  /** Was this step's requirement met before it became current? */
+  alreadyDone(o) {
+    if (o.kind === 'have') return this.countItem(o.item) >= need(o);
+    if (o.kind === 'wave') return this.day > 1;
+    const seen = this.ever[o.kind];
+    if (!seen) return false;
+    if (o.kind === 'kill') return o.mob === 'animal' ? MOBS.some((m) => !m.undead && seen.get(m.sprite)) : !!seen.get(o.mob);
+    return (seen.get(o.item) ?? 0) >= need(o);
+  }
+
+  /** What the objective panel shows: the step, its text and icon, and how far along it is. */
+  objectiveView() {
+    const o = OBJECTIVES[this.obj.i];
+    if (!o) return null;
+    const n = o.kind === 'have' ? this.countItem(o.item) : this.obj.n;
+    return {
+      index: this.obj.i, total: OBJECTIVES.length - 1, id: o.id, title: t(`obj.${o.id}`), icon: o.icon,
+      n: Math.min(need(o), n), need: need(o),
+      recipe: o.kind === 'craft' || o.kind === 'build' ? o.item : null, // the recipe row to point out
+      slot: o.kind === 'eat' || o.kind === 'build' ? o.item : null, // the pack slot to point out
+    };
+  }
+
+  /** Where the current step points in the world: { x, y, h } (a ground point and the sprite height above it), or null. */
+  objectiveTarget() {
+    const now = this.clock.simTimeMs;
+    if (now - this.objTargetAt < 400) return this.objTarget;
+    this.objTargetAt = now;
+    this.objTarget = this.findObjectiveTarget();
+    return this.objTarget;
+  }
+
+  findObjectiveTarget() {
+    const o = OBJECTIVES[this.obj.i];
+    if (!o || this.mode !== 'play') return null;
+    const p = this.player;
+    const nearest = (list) => list.reduce((best, n) => (!best || dist(n.x, n.y, p.x, p.y) < dist(best.x, best.y, p.x, p.y) ? n : best), null);
+    const node = (types) => {
+      const n = nearest(this.nodes.filter((x) => types.includes(x.type) && !x.gone && !x.empty));
+      return n ? { x: n.x, y: n.y, h: this.spriteSize(this.nodeFrame(n))?.h ?? 40 } : null;
+    };
+    const struct = (test) => {
+      const s = nearest(this.structures.filter((x) => !x.dead && test(x)));
+      return s ? { x: s.x, y: s.y, h: this.spriteSize(this.structFrame(s))?.h ?? 40 } : null;
+    };
+    if (o.kind === 'have') {
+      if (o.node) return node(o.node);
+      if (o.drop) {
+        const it = nearest(this.ground.filter((x) => x.id === o.drop && !x.gone));
+        return it ? { x: it.x, y: it.y, h: 26 } : null;
+      }
+      return null;
+    }
+    if (o.kind === 'craft' || o.kind === 'build') {
+      const r = RECIPES.find((x) => x.id === o.item);
+      if (!r) return null;
+      const missing = Object.entries(r.cost).find(([id, n]) => this.countItem(id) < n);
+      if (missing) return YIELD[missing[0]] ? node(YIELD[missing[0]]) : null; // where the missing ingredient comes from
+      if (r.tech > this.techLevel()) return struct((s) => s.def.tech === r.tech); // the station it needs
+      return null;
+    }
+    if (o.kind === 'kill') {
+      let best = null;
+      let bestD = Infinity;
+      for (let s = 0; s < this.zworld.count; s++) {
+        const m = MOBS[this.zstat.kind[s]];
+        if (o.mob === 'animal' ? m.undead : m.sprite !== o.mob) continue;
+        const d = dist(this.zpos.x[s], this.zpos.y[s], p.x, p.y);
+        if (d < bestD) { bestD = d; best = { x: this.zpos.x[s], y: this.zpos.y[s], h: 56 }; }
+      }
+      return best;
+    }
+    if (o.station === 'fire') return struct((s) => !!s.def.fire);
+    if (o.station === 'farm') return struct((s) => !!s.def.farm && !s.crop);
+    return null;
+  }
+
+  /** A save from before the chain has no position in it: take what the world already shows as done. */
+  seedObjectivesFromWorld() {
+    for (const s of this.structures) if (!s.dead) this.onEvent('build', s.id);
+    for (const slot of this.player.inv) {
+      if (slot && (ITEMS[slot.itemId].tool || ITEMS[slot.itemId].place)) this.onEvent('craft', slot.itemId);
+    }
+  }
+
   // =================================================================== test hooks
 
   /** Hooks for automated play-throughs (tools/scenarios.mjs, tools/record.mjs); not used by the game itself. */
@@ -2160,6 +2316,14 @@ export class Nightfall extends Scene {
         if (phase === 'day') this.nightSpawned = 0; // as a real dawn does, so a skipped night still spawns its wave
       },
       give: (id, n = 1) => this.addItem(id, n),
+      objective: () => this.objectiveView(),
+      objectiveTarget: () => this.objectiveTarget(),
+      objectives: OBJECTIVES,
+      recipes: RECIPES,
+      structs: STRUCTURES,
+      nodeTypes: NODE_TYPES,
+      items: ITEMS,
+      charScale: CHAR_SCALE,
       teleport: (x, y) => {
         this.player.x = x;
         this.player.y = y;
@@ -2176,7 +2340,7 @@ export class Nightfall extends Scene {
       },
       spawnZombie: (kind, x, y) => this.spawnZombie(kind, x, y),
       spawnMob: (name, x, y) => this.spawnMob(MOBS.findIndex((m) => m.sprite === name), x, y),
-      mobs: () => Array.from({ length: this.zworld.count }, (_, s) => ({ name: MOBS[this.zstat.kind[s]].name, x: this.zpos.x[s], y: this.zpos.y[s], hp: this.zstat.hp[s], mode: this.zstat.mode[s] })),
+      mobs: () => Array.from({ length: this.zworld.count }, (_, s) => ({ name: MOBS[this.zstat.kind[s]].name, sprite: MOBS[this.zstat.kind[s]].sprite, scale: MOBS[this.zstat.kind[s]].scale, x: this.zpos.x[s], y: this.zpos.y[s], hp: this.zstat.hp[s], mode: this.zstat.mode[s] })),
       title: () => openModal(this, 'title'),
       save: () => this.saveRun(),
       load: () => this.loadRun(),
