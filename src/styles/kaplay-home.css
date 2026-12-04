@@ -749,9 +749,102 @@ body.kp-body {
 .cn { color: #60a5fa; }
 .cc { color: #73829c; }
 
+/* Featured Showcase Banner */
+.kp-showcase-banner {
+  margin-top: 40px;
+  padding: 26px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  background: linear-gradient(135deg, rgba(166, 226, 54, 0.09) 0%, rgba(26, 29, 39, 0.96) 55%);
+  border-color: rgba(166, 226, 54, 0.36);
+}
+
+.kp-showcase-copy {
+  max-width: 680px;
+  min-width: 0;
+}
+
+.kp-win-col,
+.kp-code-col,
+.kp-eco-box {
+  min-width: 0;
+}
+
+.kp-showcase-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.kp-showcase-pill {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(166, 226, 54, 0.18);
+  border: 1px solid rgba(166, 226, 54, 0.45);
+  color: var(--kp-lime-bright);
+}
+
+.kp-showcase-meta {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--kp-muted);
+}
+
+.kp-showcase-title {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.kp-showcase-desc {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.58;
+  color: var(--kp-soft);
+}
+
+.kp-showcase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.kp-cta-lime {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px 14px;
+  border-radius: 12px;
+  background: var(--kp-lime-bright);
+  border: 2px solid #151821;
+  box-shadow: inset 0 -3px 0 var(--kp-lime-lip);
+  color: #151e06;
+  font-size: 14.5px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 0.1s ease;
+}
+
+.kp-cta-lime:hover {
+  transform: translateY(-1px);
+}
+
 /* Bottom Ecosystem Bento (3 balanced package cards) */
 .kp-eco-row {
-  margin-top: 44px;
+  margin-top: 20px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
@@ -846,6 +939,11 @@ body.kp-body {
   .kp-split-shell,
   .kp-eco-row {
     grid-template-columns: 1fr;
+  }
+  .kp-showcase-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 20px 18px;
   }
   .kp-win-col {
     position: static;

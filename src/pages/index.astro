@@ -91,7 +91,7 @@ const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
               </text>
             </svg>
           </a>
-          <span class="kp-ver-pill">v0.10.1</span>
+          <span class="kp-ver-pill">v0.10.3</span>
         </div>
 
         <a href={url('stage/')} class="kp-search-jump">
@@ -413,12 +413,38 @@ juice.<span class="cf">shake</span>(<span class="cn">0.32</span>);
   createCanvas, width: <span class="cn">1280</span>, height: <span class="cn">720</span>, fps: <span class="cn">60</span>, scene: IslandScene,
 &#125;);
 <span class="cf">renderStoryboard</span>(stage, &#123; frames: [<span class="cn">0</span>, <span class="cn">120</span>, <span class="cn">240</span>], columns: <span class="cn">3</span>, createCanvas &#125;);
-<span class="ck">await</span> stage.<span class="cf">recordFrames</span>(&#123;
-  frames: <span class="cn">600</span>,
-  onFrame: (&#123; rgba &#125;) =&gt; ffmpeg.stdin.<span class="cf">write</span>(rgba), <span class="cc">// direct MP4 pipe</span>
+<span class="ck">await</span> stage.<span class="cf">encodeVideo</span>(&#123;
+  outputPath: <span class="cs">"trailer.mp4"</span>, frames: <span class="cn">600</span>, audio, <span class="cc">// raw RGBA8888 → FFmpeg</span>
 &#125;);</code></pre>
                 </article>
               </div>
+            </div>
+          </section>
+
+          <!-- Featured Showcase Game: Nightfall -->
+          <section class="kp-card kp-showcase-banner" aria-label="Featured Showcase Game">
+            <div class="kp-showcase-copy">
+              <div class="kp-showcase-eyebrow">
+                <span class="kp-showcase-pill">Featured Showcase</span>
+                <span class="kp-showcase-meta">@holtjs/stage + @holtjs/craft · EN / 中文</span>
+              </div>
+              <h2 class="kp-showcase-title">Nightfall — Isometric 2.5D Survival Game</h2>
+              <p class="kp-showcase-desc">
+                Gather wood, flint, and iron ore by day, farm corn, swim across channels, craft tools
+                and towers, and hold your island camp through the night across five playable maps
+                (Lone Isle, Archipelago, Mire, Highlands, Deep Woods).
+              </p>
+            </div>
+            <div class="kp-showcase-actions">
+              <a href={url('showcase/nightfall/')} class="kp-cta-lime">Play Nightfall →</a>
+              <a
+                href="https://github.com/botiverse-play/holt/tree/main/showcase/nightfall"
+                target="_blank"
+                rel="noreferrer"
+                class="kp-key-slate"
+              >
+                Source Code ↗
+              </a>
             </div>
           </section>
 
