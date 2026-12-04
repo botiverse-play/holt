@@ -229,8 +229,16 @@ function crossbow(len = 26, span = 13) {
   return g;
 }
 
-/** Watchtower: four braced legs, a railed platform with a crossbow, a mast with a pennant. */
-function tower({ poison = false } = {}) {
+/** The colour that marks what a tower does: the pennant, and a glow on the things that burn or freeze. */
+const TOWER_TINT = { arrow: 0xd83a2e, poison: C.venom, fire: C.fireOrange, ice: 0x8fdcff };
+const TOWER_ROOF = { arrow: 0xa8402e, poison: C.cloth, fire: 0x8a3a24, ice: 0x3f6fb4 };
+
+/**
+ * Watchtower: four braced legs, a railed platform, a mast with a pennant. `kind` says what stands on the platform:
+ * a crossbow (arrow), a crossbow and venom jars (poison), a brazier of burning pitch (fire) or a shard of ice in an
+ * iron claw (ice). `level` 2 adds a roof on taller posts, iron bands on the legs and a gilt finial.
+ */
+function tower({ kind = 'arrow', level = 1 } = {}) {
   const g = new THREE.Group();
   const B = 19, T = 13, PH = 62;
   const w = (y) => B + (T - B) * (y / PH);
@@ -261,14 +269,39 @@ function tower({ poison = false } = {}) {
   }
   g.add(at(box(30, 9, 1.8, C.woodLight), 0, ry + 6, -15.2));
   g.add(at(box(1.8, 9, 30, C.woodLight), 15.2, ry + 6, 0));
-  // crossbow on a swivel, pointing down-left
-  g.add(at(cyl(4.6, 5.6, 13, C.woodDark, { seg: 8 }), 0, ry + 6.5, 0));
-  g.add(at(crossbow(30, 15), 0, ry + 16.5, 0, 0, Math.PI, 0));
-  // mast and pennant on the far corner
-  g.add(at(box(2.4, 22, 2.4, C.woodDark), 15.2, ry + 28, -15.2));
-  const flag = prism([[0, 0], [13, 3.6], [0, 7.4]], 1.2, poison ? C.venom : 0xd83a2e, { emissive: poison ? C.venom : 0x000000, emissiveIntensity: poison ? 0.3 : 0 });
-  g.add(at(flag, 15.2, ry + 31.4, -15.2, 0, -Math.PI / 4, 0));
-  if (poison) {
+  if (kind === 'fire') {
+    // an iron brazier of burning pitch
+    g.add(at(cyl(9.5, 6.5, 9, C.ironDark, { seg: 8 }), 0, ry + 10.5, 0));
+    g.add(at(cyl(10.2, 10.2, 1.8, C.iron, { seg: 8 }), 0, ry + 15.4, 0));
+    g.add(at(flames(0, 0.62), 0, ry + 15.2, 0));
+  } else if (kind === 'ice') {
+    // a shard of blue ice held in an iron claw
+    g.add(at(cyl(5, 7.4, 8, C.ironDark, { seg: 6 }), 0, ry + 10, 0));
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.094 + 0.4;
+      g.add(at(box(2.2, 13, 2.2, C.iron), Math.cos(a) * 6.4, ry + 17.5, Math.sin(a) * 6.4, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4));
+    }
+    const ice = (r, emissive) => ball(r, 0xa8ecff, { sy: 1.9, seg: 6, flat: true, rough: 0.2, emissive: 0x5cc8ff, emissiveIntensity: emissive });
+    g.add(at(ice(7.5, 0.75), 0, ry + 26, 0));
+    for (const [x, z, k, rz] of [[9.5, 3, 0.5, -0.5], [-8.5, -4, 0.42, 0.55], [2, -9.5, 0.36, -0.2]]) g.add(at(ice(7.5 * k, 0.6), x, ry + 11, z, 0.25, 0, rz));
+  } else {
+    // crossbow on a swivel, pointing down-left
+    g.add(at(cyl(4.6, 5.6, 13, C.woodDark, { seg: 8 }), 0, ry + 6.5, 0));
+    g.add(at(crossbow(30, 15), 0, ry + 16.5, 0, 0, Math.PI, 0));
+  }
+  // mast and pennant: on the far corner, or on the peak of the roof at the second level
+  const mast = level > 1 ? [0, ry + 62, 0, 12] : [15.2, ry + 28, -15.2, 22];
+  g.add(at(box(2.4, mast[3], 2.4, C.woodDark), mast[0], mast[1], mast[2]));
+  const tint = TOWER_TINT[kind];
+  const flag = prism([[0, 0], [13, 3.6], [0, 7.4]], 1.2, tint, { emissive: kind === 'arrow' ? 0x000000 : tint, emissiveIntensity: kind === 'arrow' ? 0 : 0.35 });
+  g.add(at(flag, mast[0], mast[1] + mast[3] / 2 - 7.6, mast[2], 0, -Math.PI / 4, 0));
+  if (level > 1) {
+    for (const [sx, sz] of corners) g.add(at(box(3.6, 22, 3.6, C.woodDark), sx * 15.2, ry + 28, sz * 15.2));
+    g.add(at(cone(29, 17, TOWER_ROOF[kind], { seg: 4, flat: true }), 0, ry + 47.5, 0, 0, Math.PI / 4, 0));
+    for (const [sx, sz] of corners) g.add(at(box(7.5, 4, 7.5, C.iron), sx * w(42), 42, sz * w(42)));
+    g.add(at(ball(3, C.gold, { seg: 8, emissive: C.gold, emissiveIntensity: 0.3 }), 0, ry + 57, 0));
+  }
+  if (kind === 'poison') {
     // skull banner on the lit −X side
     const banner = prism([[-9, 0], [9, 0], [9, -19], [0, -25], [-9, -19]], 1.4, C.cloth);
     g.add(at(banner, -18.2, PH + 1, 0, 0, HALF_PI, 0)); // turned so that it hangs flat against the −X side
@@ -289,8 +322,8 @@ function tower({ poison = false } = {}) {
 
 // ───────────────────────── siege ─────────────────────────
 
-/** Repeating crossbow on a tripod, pointing down-left (−X). */
-function ballista() {
+/** Repeating crossbow on a tripod, pointing down-left (−X). Level 2: an iron shield with a gilt boss, iron shoes. */
+function ballista(level = 1) {
   const g = new THREE.Group();
   const pivot = [0, 30, 0];
   for (const foot of [[-19, 0, 0], [12, 0, 17], [12, 0, -17]]) g.add(beam(pivot, foot, 2.4, C.woodDark));
@@ -313,11 +346,18 @@ function ballista() {
   g.add(at(cyl(3.6, 3.6, 13, C.woodDark, { seg: 8 }), 21, 33, 0, HALF_PI, 0, 0));
   g.add(at(box(2.2, 11, 2.2, C.woodLight), 21, 33, 8));
   g.add(at(box(2.2, 2.2, 6, C.woodLight), 21, 38, 10));
+  if (level > 1) {
+    g.add(at(box(3, 18, 26, C.iron), -25, 36, 0));
+    g.add(at(ball(4.2, C.gold, { seg: 8, sx: 0.5, emissive: C.gold, emissiveIntensity: 0.3 }), -26.8, 36, 0));
+    for (const foot of [[-19, 0, 0], [12, 0, 17], [12, 0, -17]]) g.add(at(cyl(4.4, 5, 4, C.iron, { seg: 8 }), foot[0], 2, foot[2]));
+    g.add(at(box(46, 1.6, 7.6, C.iron), 0, 33.2, 0));
+    g.add(at(cone(3.4, 9, C.gold, { seg: 6, emissive: C.gold, emissiveIntensity: 0.3 }), -8, 43.6, 0, 0, 0, HALF_PI));
+  }
   return g;
 }
 
-/** Mangonel: wheeled frame, braced uprights, a throwing arm with a stone in its bucket. */
-function catapult() {
+/** Mangonel: wheeled frame, braced uprights, a throwing arm with a stone in its bucket. Level 2: iron plating, a gilt band. */
+function catapult(level = 1) {
   const g = new THREE.Group();
   for (const s of [-1, 1]) g.add(at(box(60, 5, 5, C.woodDark), 0, 5.5, s * 11));
   for (const x of [-26, 0, 26]) g.add(at(box(5, 4, 27, C.wood), x, 5, 0));
@@ -345,6 +385,12 @@ function catapult() {
   // winch at the back
   g.add(at(cyl(3.8, 3.8, 24, C.wood, { seg: 8 }), -24, 10, 0, HALF_PI, 0, 0));
   for (const s of [-1, 1]) g.add(at(box(2.4, 12, 2.4, C.woodLight), -24, 10, s * 13.5));
+  if (level > 1) {
+    for (const s of [-1, 1]) g.add(at(box(6.6, 30, 6.6, C.iron), 8, 30, s * 11));
+    g.add(at(box(13, 3.2, 15, C.gold, { emissive: C.gold, emissiveIntensity: 0.25 }), 14, 12, 0));
+    g.add(at(cone(3.4, 10, C.ironLight, { seg: 6 }), 8, 63, 0));
+    for (const x of [-26, 0, 26]) g.add(at(box(6.4, 5.6, 28, C.iron), x, 5, 0));
+  }
   return g;
 }
 
@@ -454,10 +500,18 @@ export const struct = [
   def('struct/science', workbench),
   def('struct/workshop', forge),
   def('struct/wall', palisade),
-  def('struct/tower_arrow', () => tower({ poison: false })),
-  def('struct/tower_poison', () => tower({ poison: true })),
-  def('struct/ballista', ballista),
-  def('struct/catapult', catapult),
+  def('struct/tower_arrow', () => tower({ kind: 'arrow' })),
+  def('struct/tower_arrow2', () => tower({ kind: 'arrow', level: 2 })),
+  def('struct/tower_poison', () => tower({ kind: 'poison' })),
+  def('struct/tower_poison2', () => tower({ kind: 'poison', level: 2 })),
+  def('struct/tower_fire', () => tower({ kind: 'fire' })),
+  def('struct/tower_fire2', () => tower({ kind: 'fire', level: 2 })),
+  def('struct/tower_ice', () => tower({ kind: 'ice' })),
+  def('struct/tower_ice2', () => tower({ kind: 'ice', level: 2 })),
+  def('struct/ballista', () => ballista(1)),
+  def('struct/ballista2', () => ballista(2)),
+  def('struct/catapult', () => catapult(1)),
+  def('struct/catapult2', () => catapult(2)),
   def('struct/trap', spikeTrap),
   def('struct/farm_plot', farmPlot),
   def('struct/shelter', shelter),

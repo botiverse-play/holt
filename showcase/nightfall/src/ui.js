@@ -25,7 +25,7 @@ const GAP = 6;
 const BAR_W = INV * SLOT + (INV - 1) * GAP + 18;
 const BAR_X = Math.round((VIEW_W - BAR_W) / 2);
 const BAR_Y = VIEW_H - 68;
-const CRAFT = { x: 12, y: 92, w: 272, rowH: 38, top: 36 };
+const CRAFT = { x: 12, y: 92, w: 284, rowH: 38, top: 36 };
 const CHEST = { x: 742, y: 360, w: 226, h: 252 };
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
 const PHASE_COLOR = { day: 0xf2d16b, dusk: 0xe8963a, night: 0x3c4f8a };
@@ -216,12 +216,14 @@ export function initUi(scene) {
   }
 
   // --- crafting: one row per recipe; only the active category's rows are shown
+  const tabStep = (CRAFT.w - 12) / RECIPE_CATS.length; // the tabs share the panel's width, however many there are
+  const tabW = tabStep - 2;
   RECIPE_CATS.forEach(([id], i) => {
-    const x = CRAFT.x + 6 + i * 66;
-    const tab = mkPanel(scene, x, CRAFT.y, 64, 26, { fill: BLUE_DARK, radius: 8, borderWidth: 2.5, depth: 1002 });
-    label(x + 32, CRAFT.y + 13, `cat.${id}`, 12, { origin: [0.5, 0.5] });
-    ui.tabs.push({ x, y: CRAFT.y, w: 64, h: 26, bg: tab });
-    region({ x, y: CRAFT.y, w: 64, h: 26, onClick: (s) => { s.craftCat = i; } });
+    const x = CRAFT.x + 6 + i * tabStep;
+    const tab = mkPanel(scene, x, CRAFT.y, tabW, 26, { fill: BLUE_DARK, radius: 8, borderWidth: 2.5, depth: 1002 });
+    label(x + tabW / 2, CRAFT.y + 13, `cat.${id}`, 11, { origin: [0.5, 0.5] });
+    ui.tabs.push({ x, y: CRAFT.y, w: tabW, h: 26, bg: tab });
+    region({ x, y: CRAFT.y, w: tabW, h: 26, onClick: (s) => { s.craftCat = i; } });
   });
   const maxRows = Math.max(...RECIPE_CATS.map(([id]) => RECIPES.filter((r) => r.cat === id).length));
   ui.craftParts = [mkPanel(scene, CRAFT.x, CRAFT.y + 30, CRAFT.w, CRAFT.top + maxRows * CRAFT.rowH + 8, { fill: BLUE, radius: 12 })];
@@ -566,7 +568,8 @@ function wrapLine(text, width) {
 function modalContent(scene, kind) {
   if (kind === 'title') {
     return {
-      heading: t('title.heading'), lines: [1, 2, 3, 4].map((i) => t(`title.${i}`)), button: t('title.start'), lang: t('title.lang'),
+      // 700 px: the longest English line is about 650 px, and it used to poke out of a 620-wide dialog.
+      heading: t('title.heading'), w: 700, lines: [1, 2, 3, 4].map((i) => t(`title.${i}`)), button: t('title.start'), lang: t('title.lang'),
       chips: [{ text: t('title.help'), onClick: () => openModal(scene, 'help', 'title') }],
     };
   }
