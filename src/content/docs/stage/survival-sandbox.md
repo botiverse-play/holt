@@ -3,7 +3,7 @@ title: 2.5D Survival Sandbox Pillars
 description: Cutout skeletal rigs (@holtjs/stage/rig2d), Dual-Grid chunked tilemaps (@holtjs/stage/tilemap), rotatable 2.5D projection (@holtjs/stage/projection), 2D normal-map lighting (@holtjs/stage/lighting), and binary delta saves (@holtjs/stage/world).
 ---
 
-`@holtjs/stage` (`v0.9.0`) includes **five zero-dependency, tree-shakeable subpaths** purpose-built for *Don't Starve* and *Graveyard Keeper*-style 2.5D survival, crafting, and colony simulation games:
+`@holtjs/stage` (`v0.10.0`) includes **five zero-dependency, tree-shakeable subpaths** purpose-built for *Don't Starve* and *Graveyard Keeper*-style 2.5D survival, crafting, and colony simulation games:
 
 | Subpath | Gzip | Core Capability |
 |---|---:|---|
@@ -40,6 +40,17 @@ rig.playOverlay('chop', { maskBones: ['arm_r', 'hand_r'] });
 const view = mountRig2D(scene, rig, { depth: 20, trackId: 'actor.survivor' });
 // In Scene.update(_t, deltaMs): view.update(deltaMs);
 ```
+
+### 3D->2D Equipment Layering (`bindEquipment`) & 6-DOF Affine Sockets (`syncAttachment`)
+
+When using `@holtjs/craft/three` (`v0.5.0+`) 3D->2D atlases with `SpriteObject`, `@holtjs/stage` provides **two first-class equipment workflows**:
+
+1. **Zero-Clipping 3D Z-Holdout Equipment (`SpriteObject.bindEquipment`)**: Bake `<tool>/<clip>/d<dir>/f<frame>` layers via `baker.bakeEquipment(survivorDef, tools)` (where the character mesh acts as a 3D depth holdout mask so fingers, forearms, and torsos occlude the weapon per-pixel). At runtime, bind and hot-swap in O(1) — `bindEquipment` automatically hides `1x1` / `<=4x4` all-transparent occluded cells:
+   ```ts
+   const equipSlot = survivor.bindEquipment(equipImage, 'equip/axe');
+   equipSlot.setPrefix('equip/spear'); // O(1) hot-swap mid-stride; pass null to unequip!
+   ```
+2. **Single-PNG Procedural Weapons (`ImageObject.syncAttachment` + `handBasisSocket`)**: Bake an 8-tuple `2x2` projected basis socket `[x, y, angleRad, zBias, ux, uy, vx, vy]` via `charKit.handBasisSocket(rig)`. `syncAttachment` solves exact `2x2` polar decomposition (`scaleX`, `scaleY`, `rotation`, `skewY`), automatically applying shaft foreshortening, `45°/30°` isometric blade shear, and per-clip 3D grip-plane wrist angles (`clipAngles: { walk: 0.66, thrust: 0 }`)!
 
 ---
 
