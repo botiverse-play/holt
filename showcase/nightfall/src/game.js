@@ -24,6 +24,11 @@ const REACH = 26; // how far beyond a target's radius the player can work on it
 const MELEE_REACH = 48;
 const INV_SLOTS = 12;
 const PLACE_RANGE = 360;
+const RESPAWN_HP = 60; // health after waking at a shelter
+const RESPAWN_SAFE = 3; // seconds nothing can hurt the survivor after waking
+const RESPAWN_CLEAR = 170; // the dead this close to the shelter are thrown back and dazed when the survivor wakes
+// Where the survivor steps out of the shelter: the first of these tiles with land under it (the open side faces the camera).
+const RESPAWN_SPOTS = [[0, 1], [-1, 0], [1, 0], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]];
 const TECH_RANGE = 300;
 const STATION_KIND = [null, 'workbench', 'forge']; // recipe tier → the engine's workstation kind
 const SAVE_KEY = 'nightfall-v4-save';
@@ -97,6 +102,8 @@ export class Nightfall extends Scene {
     this.dayT = 0;
     this.elapsed = 0;
     this.kills = 0;
+    this.deaths = 0;
+    this.safeT = 0;
     this.nightSpawned = 0;
     this.spawnT = 0;
     this.obj = { i: 0, n: 0 }; // the current step of the objective chain, and how far along it is
@@ -219,12 +226,83 @@ export class Nightfall extends Scene {
     closeModal(this);
   }
 
+  /**
+   * The survivor's health reached zero. With a shelter standing this is a fall, not the end: the run waits on a dialog
+   * until they wake there. Without one the run is over and the save is gone, as before.
+   */
   die() {
     this.player.dead = true;
-    this.mode = 'over';
-    this.clearSave();
     this.deadT = 0;
-    openModal(this, 'over');
+    if (this.findShelter()) {
+      this.mode = 'down';
+      this.deaths++;
+      openModal(this, 'down');
+    } else {
+      this.mode = 'over';
+      this.clearSave();
+      openModal(this, 'over');
+    }
+  }
+
+  /** The nearest shelter still standing, or null. */
+  findShelter() {
+    const p = this.player;
+    let best = null;
+    for (const s of this.structures) {
+      if (s.dead || !s.def.shelter) continue;
+      if (!best || dist(s.x, s.y, p.x, p.y) < dist(best.x, best.y, p.x, p.y)) best = s;
+    }
+    return best;
+  }
+
+  /** Wake at the shelter after a fall: same day, same pack. The dead around it are thrown back and dazed. */
+  respawn() {
+    if (this.mode !== 'down') return;
+    const shelter = this.findShelter();
+    if (!shelter) { // nothing can be built while the survivor is down, but never wake with nowhere to wake
+      this.mode = 'over';
+      this.clearSave();
+      openModal(this, 'over');
+      return;
+    }
+    const p = this.player;
+    p.dead = false;
+    p.hp = RESPAWN_HP;
+    p.hunger = Math.max(20, p.hunger - 15);
+    p.order = null;
+    p.path = null;
+    p.pathKey = '';
+    p.workT = 0;
+    p.swingT = 0;
+    p.hurtT = 0;
+    p.moving = false;
+    if (this.openChest) this.closeChest();
+    this.placing = null;
+    const spot = RESPAWN_SPOTS.map(([dx, dy]) => [shelter.x + dx * TILE, shelter.y + dy * TILE])
+      .find(([x, y]) => this.world.isLand(x, y) && this.world.isLand(shelter.x + (x - shelter.x) * 0.55, shelter.y + (y - shelter.y) * 0.55));
+    if (spot) {
+      p.x = spot[0];
+      p.y = spot[1];
+    } else {
+      p.x = shelter.x;
+      p.y = shelter.y + shelter.r + p.r + 4;
+    }
+    this.movePlayer(0, 0); // out of anything solid that stands on the spot
+    this.safeT = RESPAWN_SAFE;
+    for (let s = 0; s < this.zworld.count; s++) {
+      const d = dist(this.zpos.x[s], this.zpos.y[s], p.x, p.y);
+      if (d > RESPAWN_CLEAR) continue;
+      const nx = d > 1 ? (this.zpos.x[s] - p.x) / d : 1;
+      const ny = d > 1 ? (this.zpos.y[s] - p.y) / d : 0;
+      this.zvel.kx[s] = nx * 260;
+      this.zvel.ky[s] = ny * 260;
+      this.zstat.stun[s] = Math.max(this.zstat.stun[s], 3);
+    }
+    this.mode = 'play';
+    closeModal(this);
+    this.updateCamera(0, true);
+    showBanner(this, t('banner.respawn'), t('banner.respawnSub'));
+    this.saveRun();
   }
 
   restart() {
@@ -237,6 +315,7 @@ export class Nightfall extends Scene {
     if (!this.modal) return;
     if (this.modal.kind === 'title') this.start();
     else if (this.modal.kind === 'pause') this.resume();
+    else if (this.modal.kind === 'down') this.respawn();
     else if (this.modal.kind === 'over') this.restart();
   }
 
@@ -366,7 +445,7 @@ export class Nightfall extends Scene {
     const now = this.clock.simTimeMs;
     const dt = Math.min(0.05, this.juice.tick(deltaMs, now, this.mode !== 'play'));
     if (this.mode === 'play') this.step(dt, now);
-    else if (this.mode === 'over') this.deadT += Math.min(0.05, deltaMs / 1000);
+    else if (this.mode === 'over' || this.mode === 'down') this.deadT += Math.min(0.05, deltaMs / 1000);
     this.particles.step(this.mode === 'play' ? dt : 0, now);
     // What is under a resting pointer changes too (corn ripens, a creature dies): refresh the hint a few times a second.
     this.hoverT = (this.hoverT ?? 0) + deltaMs;
@@ -389,6 +468,7 @@ export class Nightfall extends Scene {
   /** One simulation step. Deterministic: the same inputs and clock give the same world. */
   step(dt, now) {
     this.elapsed += dt;
+    if (this.safeT > 0) this.safeT -= dt;
     if ((this.objTick = ((this.objTick ?? 0) + 1) % 12) === 0) this.checkObjective();
     if (this.storyFor && now >= this.storyAt) { // the next step's story line, once the "done" notice has had a moment
       const id = this.storyFor;
@@ -1310,7 +1390,7 @@ export class Nightfall extends Scene {
 
   hurtPlayer(dmg, fromX, fromY, silent = false) {
     const p = this.player;
-    if (p.dead) return;
+    if (p.dead || this.safeT > 0) return;
     if (!silent) {
       // Hide armor in the bag soaks up part of every blow until it wears out.
       const i = p.inv.findIndex((s) => s && ITEMS[s.itemId].armor);
@@ -1925,6 +2005,7 @@ export class Nightfall extends Scene {
         return { text: t(s.crop.t >= CROP.time ? 'hint.farmRipe' : 'hint.farmGrowing', { name: d.name, s: Math.ceil(CROP.time - s.crop.t) }) };
       }
       if (d.fire) return { text: t(s.fuel > 0 ? 'hint.fire' : 'hint.fireOut', { name: d.name, s: Math.ceil(s.fuel) }) };
+      if (d.shelter) return { text: t('hint.shelter', { name: d.name }) };
       if (d.ammo) return { text: t('hint.ammo', { name: d.name, have: s.ammo, cap: d.cap }) };
       if (s.id === 'chest') return { text: t('hint.chest', { name: d.name }) };
       if (d.tech) return { text: t('hint.tech', { name: d.name, hp: Math.ceil(s.hp) }) };
@@ -2065,7 +2146,7 @@ export class Nightfall extends Scene {
       if (s.dead) continue;
       entities.push({ id: `s${s.uid}`, kind: 'struct', x: s.x, y: s.y, state: { id: s.id, hp: s.hp, fuel: s.fuel, ammo: s.ammo, cd: s.cd, crop: s.crop ? s.crop.t : -1, chest: s.bag ? JSON.stringify(s.bag.toJSON()) : '' } });
     }
-    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n] } });
+    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n], deaths: this.deaths } });
     return captureWorldDelta({ seed: this.seed, dayCount: this.day, time01: this.dayT / DAY_LEN, tilemap: this.world.tilemap, spawnedOrModifiedEntities: entities, removedSeedEntityIds: removed, playerInventory: p.bag });
   }
 
@@ -2111,6 +2192,7 @@ export class Nightfall extends Scene {
       this.elapsed = pl.state.elapsed;
       this.nightSpawned = pl.state.nightSpawned;
       this.spawnT = pl.state.spawnT;
+      this.deaths = pl.state.deaths ?? 0;
       if (pl.state.obj) {
         this.obj.i = pl.state.obj[0];
         this.obj.n = pl.state.obj[1];
@@ -2332,6 +2414,8 @@ export class Nightfall extends Scene {
       nearestNode: (type) => this.nodes.filter((n) => n.type === type && !n.gone && !n.empty)
         .sort((a, b) => dist(a.x, a.y, this.player.x, this.player.y) - dist(b.x, b.y, this.player.x, this.player.y))[0],
       hurt: (hp) => { this.player.hp = hp; if (hp <= 0 && this.mode === 'play') this.die(); },
+      respawn: () => this.respawn(),
+      shelter: () => this.findShelter(),
       set: (key, value) => { this.player[key] = value; },
       craft: (id) => this.craft(RECIPES.find((r) => r.id === id)),
       build: (id, x, y) => {

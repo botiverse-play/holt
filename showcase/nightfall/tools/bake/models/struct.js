@@ -381,6 +381,43 @@ function farmPlot() {
   return g;
 }
 
+// ───────────────────────── shelter ─────────────────────────
+
+/**
+ * A-frame shelter, open toward the +Z face (the one the camera sees beside the lit −X side): crossed poles carry a ridge,
+ * each slope is thatch in three overlapping courses, a bedroll lies under it with its pillow at the opening.
+ */
+function shelter() {
+  const g = new THREE.Group();
+  const HX = 19, TOP = 30, HZ = 17;
+  for (const z of [-HZ + 1.5, HZ - 1.5]) {
+    g.add(beam([-HX, 0, z], [3.5, TOP + 4, z], 2, C.bark)); // crossed end poles
+    g.add(beam([HX, 0, z], [-3.5, TOP + 4, z], 2, C.barkDark));
+  }
+  g.add(logBetween([0, TOP, -HZ - 3], [0, TOP, HZ + 4], 2.3, C.woodLight)); // ridge pole
+  const slope = Math.atan2(TOP, HX - 1);
+  const L = Math.hypot(TOP, HX - 1);
+  const tones = [C.grassDark, C.grass, C.dry];
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const t = (i + 0.5) / 3; // 0 = the course on the ground, 1 = the one at the ridge
+      const x = s * (HX - (HX - 1) * t), y = 1 + TOP * t + i * 0.9;
+      g.add(at(box(L / 3 + 3, 2.6, 2 * HZ - 3, tones[i]), x, y, 0, 0, 0, -s * slope));
+    }
+    for (let k = 0; k < 7; k++) {
+      // loose leaves lying on the thatch
+      const t = 0.12 + ((k * 37) % 10) / 13, z = -HZ + 4 + ((k * 53) % 26);
+      const x = s * (HX - (HX - 1) * t);
+      g.add(at(blob(3.4, k % 2 ? C.leafLight : C.leaf, { seed: k + 3, bump: 0.25, detail: 0, sy: 0.45, flat: true }), x, 1 + TOP * t + 3, z, 0, k, -s * slope));
+    }
+  }
+  g.add(at(prism([[-HX + 2, 0], [HX - 2, 0], [0, TOP - 3]], 2, C.grassDark), 0, 0, -HZ + 1.5)); // closed back
+  g.add(at(box(28, 1.2, 34, C.dryDark), 0, 0.6, 2)); // ground mat
+  g.add(at(box(12, 2.8, 27, 0xb5523a), 1, 2.6, 6.5)); // bedroll
+  g.add(at(cyl(2.7, 2.7, 11, C.paper, { seg: 8 }), 1, 4.6, 18.6, 0, 0, HALF_PI)); // pillow
+  return g;
+}
+
 // ───────────────────────── exports ─────────────────────────
 
 const def = (name, build, meta) => (meta ? { name, build, meta } : { name, build });
@@ -402,4 +439,5 @@ export const struct = [
   def('struct/catapult', catapult),
   def('struct/trap', spikeTrap),
   def('struct/farm_plot', farmPlot),
+  def('struct/shelter', shelter),
 ];

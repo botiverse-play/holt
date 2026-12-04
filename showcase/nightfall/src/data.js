@@ -61,6 +61,7 @@ export const ITEMS = {
   catapult: { name: 'catapult', icon: 'struct/catapult', stack: 1, place: 'catapult' },
   trap: { name: 'trap', icon: 'struct/trap', stack: 1, place: 'trap' },
   farm_plot: { name: 'farm_plot', icon: 'struct/farm_plot', stack: 1, place: 'farm_plot' },
+  shelter: { name: 'shelter', icon: 'struct/shelter', stack: 1, place: 'shelter' },
 };
 
 /** Categories of the crafting panel: [id, name]. */
@@ -76,6 +77,7 @@ export const RECIPES = [
   { id: 'axe_iron', out: 1, cost: { twigs: 2, ore: 2, rope: 1 }, tech: 2, cat: 'tool' },
   { id: 'pick_iron', out: 1, cost: { twigs: 2, ore: 2, rope: 1 }, tech: 2, cat: 'tool' },
   { id: 'campfire', out: 1, cost: { log: 2, grass: 3 }, tech: 0, cat: 'survival' },
+  { id: 'shelter', out: 1, cost: { grass: 6, twigs: 4, log: 2 }, tech: 0, cat: 'survival' },
   { id: 'chest', out: 1, cost: { log: 3, twigs: 2 }, tech: 0, cat: 'survival' },
   { id: 'farm_plot', out: 1, cost: { grass: 2, twigs: 2 }, tech: 0, cat: 'survival' },
   { id: 'hide_armor', out: 1, cost: { hide: 3, rope: 1 }, tech: 0, cat: 'survival' },
@@ -101,7 +103,7 @@ export const CROP = { time: 75, seedChance: 0.12, drops: { corn: [2, 2], corn_se
 /**
  * Structures. `fuel` = max seconds of burn; `ammo`/`cap` = loaded ammunition; `light` = radius in px when lit.
  * `sprite` has four flame frames (`#0`–`#3`) when `fire` is set, and `spriteOut` is the unlit state.
- * A `farm` plot holds one crop (`s.crop = { t }`, seconds grown).
+ * A `farm` plot holds one crop (`s.crop = { t }`, seconds grown). A `shelter` is where the survivor wakes after a fall.
  */
 export const STRUCTURES = {
   campfire: { name: 'campfire', sprite: 'struct/campfire', spriteOut: 'struct/campfire_out', r: 13, hp: 30, solid: false, fuel: 100, light: 240, fire: true },
@@ -116,6 +118,7 @@ export const STRUCTURES = {
   catapult: { name: 'catapult', sprite: 'struct/catapult', r: 20, hp: 170, solid: true, range: 400, cd: 3.2, dmg: 34, splash: 72, ammo: 'rock', cap: 20, light: 110, muzzle: 60 },
   trap: { name: 'trap', sprite: 'struct/trap', r: 12, hp: 30, solid: false, trap: true, dmg: 14 },
   farm_plot: { name: 'farm_plot', sprite: 'struct/farm_plot', r: 16, hp: 40, solid: false, farm: true },
+  shelter: { name: 'shelter', sprite: 'struct/shelter', r: 18, hp: 60, solid: true, shelter: true },
 };
 
 /**

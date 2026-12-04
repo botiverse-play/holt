@@ -19,6 +19,8 @@ export const OBJECTIVES = [
   { id: 'log', kind: 'have', item: 'log', n: 2, icon: 'items/log', node: ['tree_a', 'tree_b', 'palm', 'tree_dead'] },
   { id: 'campfire', kind: 'craft', item: 'campfire', n: 1, icon: 'struct/campfire#0' },
   { id: 'light', kind: 'build', item: 'campfire', n: 1, icon: 'struct/campfire#0' },
+  { id: 'shelter', kind: 'craft', item: 'shelter', n: 1, icon: 'struct/shelter' },
+  { id: 'shelterUp', kind: 'build', item: 'shelter', n: 1, icon: 'struct/shelter' },
   { id: 'torch', kind: 'craft', item: 'torch', n: 1, icon: 'items/torch' },
   { id: 'berries', kind: 'have', item: 'berries', n: 3, icon: 'items/berries', node: ['berry_bush'] },
   { id: 'eat', kind: 'eat', item: 'berries', n: 1, icon: 'items/berries' },
