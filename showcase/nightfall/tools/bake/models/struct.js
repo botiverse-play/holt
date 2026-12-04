@@ -418,6 +418,27 @@ function shelter() {
   return g;
 }
 
+// ───────────────────────── rift ─────────────────────────
+
+/** A rift: five leaning stones around a glowing pool the dead climb out of. */
+function rift() {
+  const g = new THREE.Group();
+  g.add(at(cyl(19, 20, 1.2, 0x2a2230, { seg: 14 }), 0, 0.6, 0)); // scorched ground
+  g.add(at(cyl(14, 14, 1.8, 0x7a3cff, { seg: 14, emissive: 0x7a3cff, emissiveIntensity: 0.85, rough: 0.3 }), 0, 1.0, 0)); // the pool
+  g.add(at(cyl(8, 8, 2.2, 0xc8ff6a, { seg: 12, emissive: 0xc8ff6a, emissiveIntensity: 1, rough: 0.3 }), 0, 1.2, 0)); // its bright heart
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU + 0.5;
+    const h = 15 + (i % 2) * 6;
+    const holder = new THREE.Group();
+    holder.position.set(Math.cos(a) * 17.5, 0, Math.sin(a) * 17.5);
+    holder.rotation.y = -a; // the holder's +X points away from the centre
+    holder.add(at(box(6.5, h, 5.5, i % 2 ? C.slate : C.slateDark), 0, h / 2, 0, 0, 0, 0.2)); // leaning in
+    holder.add(at(cone(3.6, 6, i % 2 ? C.slateLight : C.slate, { seg: 4 }), -h * 0.1 - 0.6, h + 2.6, 0, 0, Math.PI / 4, 0.2)); // a jagged tip
+    g.add(holder);
+  }
+  return g;
+}
+
 // ───────────────────────── exports ─────────────────────────
 
 const def = (name, build, meta) => (meta ? { name, build, meta } : { name, build });
@@ -440,4 +461,5 @@ export const struct = [
   def('struct/trap', spikeTrap),
   def('struct/farm_plot', farmPlot),
   def('struct/shelter', shelter),
+  def('struct/rift', rift),
 ];

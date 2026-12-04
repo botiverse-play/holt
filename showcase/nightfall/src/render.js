@@ -269,6 +269,10 @@ function drawMinimap(scene) {
     ctx.fillStyle = s.def.fire ? '#ffb347' : '#f4ead2';
     ctx.fillRect(px(s.x / TILE, s.y / TILE) - 1.5, py(s.x / TILE, s.y / TILE) - 1.5, 3, 3);
   }
+  for (const r of scene.rifts) {
+    ctx.fillStyle = r.open ? '#b06cff' : '#7a5a9a';
+    ctx.fillRect(px(r.x / TILE, r.y / TILE) - 2, py(r.x / TILE, r.y / TILE) - 2, 4, 4);
+  }
   const p = scene.player;
   const mx = px(p.x / TILE, p.y / TILE);
   const my = py(p.x / TILE, p.y / TILE);
@@ -351,6 +355,9 @@ export function drawWorld(scene, now, dt) {
       }
     }
   }
+
+  // rifts: a faint, pulsing mark while they stir, the open pool once the night has come
+  for (const r of scene.rifts) put('struct/rift', r.x, r.y, 0, 0, r.open ? 1 : 0.4 + 0.2 * Math.sin(now * 0.005));
 
   // structures
   for (const s of scene.structures) {

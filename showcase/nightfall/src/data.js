@@ -170,4 +170,24 @@ export const MOBS = [
   { name: 'crocodile', sprite: 'crocodile', hp: 110, speed: 62, r: 13, dmg: 16, cd: 1.9, scale: 1.15, aggro: 150, leash: 460, swimmer: 1.9, drops: [['raw_meat', 2, 2, 1], ['hide', 1, 2, 0.8]] },
 ];
 export const UNDEAD = MOBS.length - 3; // kinds below this index are the undead
-export const zombiesForNight = (day) => Math.min(60, 1 + day * 2);
+// ───────────────────────── waves, levels ─────────────────────────
+
+/** How many of the dead a wave sends: 5 on the first night, 2 more each night, 36 at most. */
+export const waveSize = (wave) => Math.min(36, 3 + 2 * wave);
+/** The level of the dead in a wave: the wave's own number, up to 30. */
+export const waveLevel = (wave) => Math.min(30, Math.max(1, wave));
+export const mobHp = (level) => 1 + 0.08 * (level - 1);
+export const mobDmg = (level) => 1 + 0.05 * (level - 1);
+/** How many rifts open around the camp each night, and how far from it they may open (world px). */
+export const RIFTS = 3;
+export const RIFT_RANGE = [240, 360];
+/** While there is a camp to besiege, two in every five of a wave go for its buildings instead of the survivor. */
+export const SIEGE_EVERY = 5;
+
+export const LEVEL_CAP = 30;
+/** Experience needed to go from `level` to the next one. */
+export const xpForLevel = (level) => 40 + 25 * (level - 1);
+/** What each thing is worth in experience: a kill (scaled by the creature's level), and the other deeds. */
+export const XP = { zombie: 12, zombie_runner: 10, zombie_brute: 40, dog: 10, boar: 18, crocodile: 28, craft: 3, build: 5, step: 10 };
+export const xpForKill = (sprite, level) => Math.round((XP[sprite] ?? 0) * (1 + 0.2 * (Math.max(1, level) - 1)));
+export const xpForWave = (wave) => 30 + 10 * wave;
