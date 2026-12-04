@@ -631,8 +631,9 @@ export const scenarios = {
     console.log('zh', JSON.stringify(zh));
     check(zh.lang === 'zh' && zh.heading === '孤岛守夜' && zh.goal.startsWith(zh.title) && new RegExp(`^目标 \\d+\\/${zh.total}$`).test(zh.step), 'the language button switches the whole screen to Chinese, objective bar included');
     await still('title-zh');
-    const mapButtons = await page.evaluate(() => window.__game.modal.buttons.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })));
-    await Promise.all([page.waitForNavigation(), page.mouse.click(mapButtons[2].x, mapButtons[2].y)]); // the third map: Mire
+    // The map chips (108 px wide), in order, the map being played left out: the second of the others is Mire.
+    const mapButtons = await page.evaluate(() => window.__game.modal.buttons.filter((b) => b.w === 108).map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })));
+    await Promise.all([page.waitForNavigation(), page.mouse.click(mapButtons[1].x, mapButtons[1].y)]);
     await sleep(1000);
     const mire = await page.evaluate(() => ({ map: window.__demoInfo().map, lang: window.__demoInfo().lang, url: window.location.search }));
     console.log('mire', JSON.stringify(mire));

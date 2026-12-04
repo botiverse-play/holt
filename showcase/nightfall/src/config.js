@@ -14,5 +14,8 @@ export const ISO = { yaw: Math.PI / 4, pitch: Math.PI / 6, zoom: 1.25 };
 /** Characters are drawn this much larger than baked, so they read as chunky as the reference game's. */
 export const CHAR_SCALE = 1.5;
 
+/** A finger held on a pack slot this long drops the stack (ms). */
+export const HOLD_MS = 550;
+
 /** A swing covers this wide an arc in front of the survivor (radians). */
 export const MELEE_ARC = 2.0;

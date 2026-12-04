@@ -33,6 +33,11 @@ const TECH_RANGE = 300;
 const STATION_KIND = [null, 'workbench', 'forge']; // recipe tier → the engine's workstation kind
 const SAVE_KEY = 'nightfall-v4-save';
 const MAP_KEY = 'nightfall-v4-map';
+const SETTINGS_KEY = 'nightfall-v4-settings';
+const DEFAULT_SETTINGS = { sound: true, vibrate: true, leftHand: true, markers: true };
+// Where a finger may start the movement stick: the left half by default, the right half for a left-handed player.
+const STICK_LEFT = { left: 0, top: 0.25, right: 0.55, bottom: 0.8 };
+const STICK_RIGHT = { left: 0.45, top: 0.25, right: 1, bottom: 0.8 };
 const SWIM_SPEED = 0.55; // swimming is this much slower than walking
 const DROP_DIST = 36; // a dropped stack lands this far from the survivor
 const DROP_ARM = 46; // …and is picked up again only after the survivor has been this far away from it
@@ -92,6 +97,9 @@ export class Nightfall extends Scene {
     let savedMap = null;
     try { savedMap = localStorage.getItem(MAP_KEY); } catch { /* storage unavailable */ }
     this.mapId = mapById(q.get('map') ?? savedMap ?? 'island').id;
+    this.settings = { ...DEFAULT_SETTINGS };
+    try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* storage unavailable */ }
+    this.hold = null; // a finger resting on a pack slot (see uiPointerDown)
     this.world = generateWorld(this.seed, this.mapId);
     this.rand = this.world.rand;
     this.nodes = this.world.nodes;
@@ -175,6 +183,7 @@ export class Nightfall extends Scene {
     initUi(this);
     this.spawnAnimals();
     this.initInput();
+    this.applySettings();
     this.updateCamera(0, true);
     if (q.get('autostart')) this.start();
     else openModal(this, 'title');
@@ -226,6 +235,28 @@ export class Nightfall extends Scene {
     this.started = true;
     showBanner(this, t('banner.day', { day: this.day }), t(resumed ? 'banner.resumed' : 'banner.daySub'));
     this.announceObjective(true);
+  }
+
+  /** Change one setting, remember it, and make it take effect. */
+  setSetting(key, value) {
+    this.settings[key] = value;
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { /* storage unavailable */ }
+    this.applySettings();
+  }
+
+  applySettings() {
+    this.sfx.muted = !this.settings.sound;
+    this.joystick?.setZone(this.settings.leftHand ? STICK_LEFT : STICK_RIGHT);
+  }
+
+  /** A short buzz on a phone, when the player wants it. */
+  buzz(ms) {
+    if (this.settings.vibrate && typeof navigator !== 'undefined') navigator.vibrate?.(ms);
+  }
+
+  /** Leave the settings or the help page for wherever it was opened from. */
+  modalBack() {
+    openModal(this, this.modal?.back ?? 'title');
   }
 
   pause() {
@@ -425,6 +456,7 @@ export class Nightfall extends Scene {
     else if (this.modal.kind === 'pause') this.resume();
     else if (this.modal.kind === 'down') this.respawn();
     else if (this.modal.kind === 'over') this.restart();
+    else this.modalBack(); // settings, help
   }
 
   toast(message, ms) {
@@ -449,6 +481,7 @@ export class Nightfall extends Scene {
       .bind('act', ['Space', 'KeyJ']);
     this.input.on('pointermove', (p) => this.onPointerMove(p));
     this.input.on('pointerdown', (p) => this.onPointerDown(p));
+    this.input.on('pointerup', () => this.onPointerUp());
     this.game.canvas.addEventListener?.('contextmenu', (e) => e.preventDefault());
     this.joystick = new VirtualJoystick(this, {
       mode: 'floating', follow: true, touchOnly: true, baseRadius: 46, knobRadius: 19,
@@ -469,6 +502,7 @@ export class Nightfall extends Scene {
       // Space is the attack key: mashing it over a death screen must not restart the run.
       if (e.code === 'Enter' || (e.code === 'Space' && this.modal.kind === 'title')) this.modalAction();
       else if (e.code === 'Escape' && this.modal.kind === 'pause') this.resume();
+      else if (e.code === 'Escape' && (this.modal.kind === 'settings' || this.modal.kind === 'help')) this.modalBack();
       return;
     }
     if (e.code === 'Escape') {
@@ -478,8 +512,8 @@ export class Nightfall extends Scene {
       return;
     }
     if (e.code === 'KeyM') {
-      this.sfx.muted = !this.sfx.muted;
-      this.toast(t(this.sfx.muted ? 'toast.muted' : 'toast.unmuted'));
+      this.setSetting('sound', !this.settings.sound);
+      this.toast(t(this.settings.sound ? 'toast.unmuted' : 'toast.muted'));
     }
     if (e.code === 'KeyT') this.toggleDigest();
     if (e.code === 'KeyR' && e.shiftKey) { this.clearSave(); this.restart(); return; }
@@ -499,6 +533,8 @@ export class Nightfall extends Scene {
     this.mouse.x = x;
     this.mouse.y = y;
     this.hover = null;
+    // A finger that slides off the slot it was holding is no longer holding it.
+    if (this.hold && !this.hold.fired && Math.hypot(x - this.hold.x, y - this.hold.y) > 14) this.endHold();
     if (this.mode !== 'play' || this.modal) return;
     if (uiPointerMove(this, x, y)) return;
     if (!this.placing) {
@@ -519,7 +555,8 @@ export class Nightfall extends Scene {
       return;
     }
     if (this.mode !== 'play') return;
-    if (uiPointerDown(this, x, y, p.button === 0)) return; // a right-click on the hotbar drops the stack
+    this.endHold();
+    if (uiPointerDown(this, x, y, p.button === 0, p.event?.pointerType === 'touch')) return; // a right-click on the hotbar drops the stack
     if (p.button === 2) {
       this.placing = null;
       if (this.openChest) this.closeChest();
@@ -542,6 +579,20 @@ export class Nightfall extends Scene {
     else if (hit.kind === 'item') this.setOrder({ kind: 'item', item: hit.item });
     else if (hit.kind === 'struct') this.setOrder({ kind: 'struct', s: hit.s });
     else this.setOrder({ kind: 'node', node: hit.node });
+  }
+
+  endHold() {
+    if (!this.hold) return;
+    clearTimeout(this.hold.timer);
+    this.hold = null;
+  }
+
+  /** A finger lifted: a slot that was held has dropped its stack, a slot that was tapped is used. */
+  onPointerUp() {
+    const hold = this.hold;
+    if (!hold) return;
+    this.endHold();
+    if (!hold.fired) hold.r.onClick?.(this, hold.x, hold.y, false);
   }
 
   // =================================================================== frame
@@ -1632,6 +1683,7 @@ export class Nightfall extends Scene {
       }
       p.hurtT = 0.35;
       this.hurtFlash = 1;
+      this.buzz(60);
       this.juice.hitstop(55, this.clock.simTimeMs, 120);
       this.juice.shake(0.5);
       this.sfx.play('hurt', { gapMs: 120 });
@@ -2576,7 +2628,7 @@ export class Nightfall extends Scene {
 
   /** Autosave entry point: the delta, framed by the engine, as base64 in localStorage. */
   saveRun() {
-    if (typeof localStorage === 'undefined' || this.mode !== 'play' || this.player.dead) return false;
+    if (typeof localStorage === 'undefined' || (this.mode !== 'play' && this.mode !== 'pause') || this.player.dead) return false;
     try {
       const bytes = encodeWorldDeltaBytes(this.snapshotRun());
       let bin = '';
@@ -2624,7 +2676,7 @@ export class Nightfall extends Scene {
   setLanguage(lang) {
     saveLang(lang);
     refreshTexts(this);
-    if (this.modal?.kind === 'title') openModal(this, 'title');
+    if (this.modal) openModal(this, this.modal.kind, this.modal.back); // the dialog shows its texts in the new language
   }
 
   // =================================================================== objectives
@@ -2802,6 +2854,8 @@ export class Nightfall extends Scene {
       spawnMob: (name, x, y) => this.spawnMob(MOBS.findIndex((m) => m.sprite === name), x, y),
       mobs: () => Array.from({ length: this.zworld.count }, (_, s) => ({ name: MOBS[this.zstat.kind[s]].name, sprite: MOBS[this.zstat.kind[s]].sprite, scale: MOBS[this.zstat.kind[s]].scale, x: this.zpos.x[s], y: this.zpos.y[s], hp: this.zstat.hp[s], mode: this.zstat.mode[s] })),
       title: () => openModal(this, 'title'),
+      settings: () => ({ ...this.settings }),
+      modal: (kind, back) => openModal(this, kind, back),
       save: () => this.saveRun(),
       load: () => this.loadRun(),
       clearSave: () => this.clearSave(),
