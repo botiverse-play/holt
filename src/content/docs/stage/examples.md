@@ -1,18 +1,22 @@
 ---
 title: Showcase & Runnable Examples
-description: Playable browser demos and runnable Node.js simulation examples built on @holtjs/stage.
+description: Playable browser showcase games, interactive demos, and headless Bun / Node.js video & simulation examples built on @holtjs/stage.
 ---
 
-Try `@holtjs/stage` directly in your browser or run deterministic simulations from Node.js.
+Play complete games and interactive demos built on `@holtjs/stage` and `@holtjs/craft` in your browser, or run deterministic simulations and 60 FPS video renders in Bun and Node.js.
 
-## 1. Interactive Browser Demos
+## 1. Featured Game Showcase
+
+- **<a href="/showcase/nightfall/">Nightfall · Isometric 2.5D Survival Game →</a>** — Gather resources by day, craft tools and workbenches, farm corn, swim between islands, and defend your camp with walls and towers against night waves across five distinct island maps (`Lone Isle`, `Archipelago`, `Mire`, `Highlands`, `Deep Woods`). Built with `@holtjs/stage` and `@holtjs/craft` (Dual-Grid chunked tilemaps, 2.5D depth-sorted billboards & sun shadows, Z-holdout equipment layering, dynamic night lighting, procedural audio, and English / 中文 toggle; source in [`showcase/nightfall/`](https://github.com/botiverse-play/holt/tree/main/showcase/nightfall)).
+
+## 2. Interactive Playground & Bite-Size Demos
 
 - **[Interactive Homepage Playground →](/)** — Full-screen interactive physics, gravity ricochets, and interactive maze pathfinding (`Click` to move the goal flag, `Drag` to build or clear walls), paired with a four-step live code walkthrough.
-- **<a href="/stage/examples/minimal-game.html">Crowd Pathfinding &amp; Shockwaves (~160 lines) →</a>** — Click to move the target flag or trigger a knockback shockwave, and drag to place or clear stone walls while 80 characters continuously route around obstacles.
+- **<a href="/stage/examples/minimal-game.html">Crowd Pathfinding &amp; Shockwaves (~160 lines) →</a>** — Click to move the target flag or trigger a knockback shockwave, and drag to place or clear stone walls while characters continuously route around obstacles.
 
-## 2. Headless Node.js Simulation
+## 3. Headless Bun & Node.js Simulation & Video
 
-All simulation modules (`ecs`, `spatial`, `nav`, `hit`, `particles`, `audio`) run directly in Node.js without a browser:
+All simulation modules (`ecs`, `spatial`, `nav`, `hit`, `particles`, `audio`) and `createHeadlessStage` run directly in Bun and Node.js without a browser:
 
 ```ts
 import { SoaWorld, defineComponent } from '@holtjs/stage/ecs';
