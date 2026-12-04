@@ -4,7 +4,7 @@
   "type": "module",
   "description": "孤岛守夜 v4 — Krafteers-style isometric survival demo on @holtjs/stage 0.10.1",
   "dependencies": {
-    "@holtjs/stage": "^0.10.1"
+    "@holtjs/stage": "^0.10.2"
   },
   "devDependencies": {
     "@holtjs/craft": "^0.5.0",
