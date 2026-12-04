@@ -442,7 +442,7 @@ function initGreenHeroPlayground() {
   const { splash, coin, chime } = synthSplashAndChime();
 
   const TOY_COUNT = 32;
-  const SWARM_COUNT = 180;
+  const SWARM_COUNT = 56;
 
   class GreenHeroScene extends Scene {
     dpr = 1;
@@ -488,9 +488,18 @@ function initGreenHeroPlayground() {
     sSort = new Int32Array(SWARM_COUNT + 8);
     sSpatial: SpatialHashGrid | null = null;
     sFlow: FlowFieldGrid | null = null;
-    sIslets: Array<{ x: number; y: number; r: number }> = [];
-    sGoal = { x: 360, y: 310 };
-    sLastGoalKey = '';
+    sCols = 20;
+    sRows = 16;
+    sBlocked = new Set<string>();
+    sMascotBlocked = new Set<string>();
+    sPath: Array<[number, number]> = [];
+    sSpawn = { x: 162, y: 520 };
+    sGoal = { x: 560, y: 180 };
+    sPointerDown = false;
+    sDraggingWall = false;
+    sPaintAdd = true;
+    sDownX = 0;
+    sDownY = 0;
     sSep = { x: 0, y: 0 };
     sWp: [number, number] = [0, 0];
     sTmp = { x: 0, y: 0 };
@@ -526,9 +535,16 @@ function initGreenHeroPlayground() {
         });
 
         const { canvas: pxCanvas, frameSize: pxSize } = bakeKaplayPixelSheet(document);
-        const pxTex = this.textures.addSpriteSheet('kp-hero-swarm', pxCanvas, {
-          frameWidth: pxSize,
-          frameHeight: pxSize,
+        const swarmCell = 36;
+        const smallSwarm = document.createElement('canvas');
+        smallSwarm.width = swarmCell * 3;
+        smallSwarm.height = swarmCell;
+        const sctx = smallSwarm.getContext('2d')!;
+        sctx.imageSmoothingEnabled = false;
+        sctx.drawImage(pxCanvas, 0, 0, pxSize * 3, pxSize, 0, 0, swarmCell * 3, swarmCell);
+        const pxTex = this.textures.addSpriteSheet('kp-hero-swarm', smallSwarm, {
+          frameWidth: swarmCell,
+          frameHeight: swarmCell,
         });
         pxTex?.source[0]?.setFilter(FilterMode.NEAREST);
         this.texReady = true;
@@ -557,8 +573,12 @@ function initGreenHeroPlayground() {
         'pointermove',
         (ev: PointerEvent) => {
           const { x, y, inside } = localCoords(ev);
-          if (!inside && !this.pressedToy && !this.draggedToy) return;
-          if (this.activePointerId !== null && ev.pointerId !== this.activePointerId && (this.pressedToy || this.draggedToy)) {
+          if (!inside && !this.pressedToy && !this.draggedToy && !this.sPointerDown) return;
+          if (
+            this.activePointerId !== null &&
+            ev.pointerId !== this.activePointerId &&
+            (this.pressedToy || this.draggedToy || this.sPointerDown)
+          ) {
             return;
           }
           this.onPointerMove(x, y, inside);
@@ -693,53 +713,279 @@ function initGreenHeroPlayground() {
         });
       }
 
-      this.sIslets = [{ x: cx, y: cy + 8, r: Math.round(135 * mascotBaseScale) }];
+      const SWARM_CELL = 36;
+      this.sCols = Math.max(9, Math.floor(vw / SWARM_CELL));
+      this.sRows = Math.max(10, Math.floor(vh / SWARM_CELL));
       this.sSpatial = new SpatialHashGrid({
         width: vw,
         height: vh,
         cellSize: 28,
         maxItems: SWARM_COUNT + 8,
       });
-      const grid = buildCircleObstacleGrid(this.sIslets, {
-        width: vw,
-        height: vh,
-        cellSize: 24,
-        wallMargin: 16,
-        obstacleMargin: 10,
+      this.sFlow = new FlowFieldGrid({
+        cols: this.sCols,
+        rows: this.sRows,
+        cellSize: SWARM_CELL,
+        free: new Uint8Array(this.sCols * this.sRows).fill(1),
       });
-      this.sFlow = new FlowFieldGrid(grid);
 
-      while (this.swarmWorld.count < SWARM_COUNT) {
+      this.sMascotBlocked.clear();
+      const mascotKeepR = Math.round(118 * mascotBaseScale);
+      const textKeepRightCol = isWide ? Math.min(this.sCols - 8, 13) : -1;
+      const textKeepBottomRow = !isWide ? Math.min(this.sRows - 7, 12) : -1;
+      for (let r = 0; r < this.sRows; r++) {
+        for (let c = 0; c < this.sCols; c++) {
+          const wx = (c + 0.5) * SWARM_CELL;
+          const wy = (r + 0.5) * SWARM_CELL;
+          if (Math.hypot(wx - cx, wy - (cy + 6)) < mascotKeepR) {
+            this.sMascotBlocked.add(`${c},${r}`);
+          } else if (isWide && c <= textKeepRightCol && r >= 2 && r <= Math.min(this.sRows - 3, 18)) {
+            this.sMascotBlocked.add(`${c},${r}`);
+          } else if (!isWide && r <= textKeepBottomRow) {
+            this.sMascotBlocked.add(`${c},${r}`);
+          }
+        }
+      }
+
+      if (isWide) {
+        const sc = Math.min(this.sCols - 6, Math.max(14, textKeepRightCol + 2));
+        const sr = Math.max(3, this.sRows - 4);
+        const gc = Math.max(sc + 3, this.sCols - 4);
+        const gr = 3;
+        this.sSpawn = { x: (sc + 0.5) * SWARM_CELL, y: (sr + 0.5) * SWARM_CELL };
+        this.sGoal = { x: (gc + 0.5) * SWARM_CELL, y: (gr + 0.5) * SWARM_CELL };
+      } else {
+        const sc = 2;
+        const sr = Math.max(textKeepBottomRow + 2, this.sRows - 3);
+        const gc = Math.max(4, this.sCols - 3);
+        const gr = Math.max(textKeepBottomRow + 1, this.sRows - 6);
+        this.sSpawn = { x: (sc + 0.5) * SWARM_CELL, y: (sr + 0.5) * SWARM_CELL };
+        this.sGoal = { x: (gc + 0.5) * SWARM_CELL, y: (gr + 0.5) * SWARM_CELL };
+      }
+
+      this.seedSwarmMaze(isWide);
+
+      const desiredSwarm = isPhone ? 20 : SWARM_COUNT;
+      while (this.swarmWorld.count < desiredSwarm) {
         const e = this.swarmWorld.spawn();
-        const a = (e / SWARM_COUNT) * Math.PI * 2;
-        this.sTmp.x = cx + Math.cos(a) * (150 + (e % 5) * 26);
-        this.sTmp.y = cy + Math.sin(a) * (130 + (e % 4) * 24);
-        resolveCircleObstacles(this.sTmp, 16, this.sIslets);
         this.swarmWorld.add(e, SwarmPos, {
-          x: Math.max(24, Math.min(vw - 24, this.sTmp.x)),
-          y: Math.max(58, Math.min(vh - 70, this.sTmp.y)),
-          depth: this.sTmp.y,
+          x: this.sSpawn.x,
+          y: this.sSpawn.y,
+          depth: this.sSpawn.y,
         });
         this.swarmWorld.add(e, SwarmVel, { vx: 0, vy: 0 });
       }
       this.sPos = this.swarmWorld.store(SwarmPos);
       this.sVel = this.swarmWorld.store(SwarmVel);
+      this.distributeSwarmAlongPath(desiredSwarm);
 
-      for (let i = 0; i < SWARM_COUNT; i++) {
+      for (let i = 0; i < desiredSwarm; i++) {
         this.swarmBobs.push(this.swarmBlitter.create(0, 0, i % 2));
       }
-      this.updateSwarmGoal(vw * 0.76, vh * 0.28);
     }
 
-    updateSwarmGoal(x: number, y: number): void {
-      this.sGoal.x = Math.max(28, Math.min(this.vw - 28, x));
-      this.sGoal.y = Math.max(60, Math.min(this.vh - 72, y));
-      resolveCircleObstacles(this.sGoal, 18, this.sIslets);
-      const key = `${Math.floor(this.sGoal.x / 24)},${Math.floor(this.sGoal.y / 24)}`;
-      if (key !== this.sLastGoalKey && this.sFlow) {
-        this.sLastGoalKey = key;
-        this.sFlow.compute(0, this.sGoal.x, this.sGoal.y);
+    seedSwarmMaze(isWide: boolean): void {
+      this.sBlocked.clear();
+      const addWall = (c: number, r: number) => {
+        if (c <= 1 || r <= 1 || c >= this.sCols - 2 || r >= this.sRows - 2) return;
+        const key = `${c},${r}`;
+        if (this.sMascotBlocked.has(key)) return;
+        const sc = Math.floor(this.sSpawn.x / 36);
+        const sr = Math.floor(this.sSpawn.y / 36);
+        const gc = Math.floor(this.sGoal.x / 36);
+        const gr = Math.floor(this.sGoal.y / 36);
+        if (Math.abs(c - sc) <= 1 && Math.abs(r - sr) <= 1) return;
+        if (Math.abs(c - gc) <= 1 && Math.abs(r - gr) <= 1) return;
+        this.sBlocked.add(key);
+      };
+
+      if (isWide) {
+        const sc = Math.floor(this.sSpawn.x / 36);
+        const gc = Math.floor(this.sGoal.x / 36);
+        const wallColA = Math.min(gc - 3, sc + 3);
+        const wallColB = Math.max(wallColA + 3, gc - 3);
+        for (let r = Math.floor(this.sRows * 0.56); r < this.sRows - 2; r++) addWall(wallColA, r);
+        for (let r = 2; r <= Math.floor(this.sRows * 0.44); r++) addWall(wallColB, r);
+      } else {
+        const midC = Math.floor(this.sCols * 0.5);
+        for (let r = Math.max(3, this.sRows - 6); r <= this.sRows - 3; r++) addWall(midC, r);
       }
+
+      if (!this.rebuildSwarmFlow()) {
+        this.sBlocked.clear();
+        this.rebuildSwarmFlow();
+      }
+    }
+
+    distributeSwarmAlongPath(activeCount = this.swarmWorld.count): void {
+      const n = Math.min(activeCount, this.swarmWorld.count);
+      const plen = this.sPath.length;
+      for (let s = 0; s < n; s++) {
+        const base =
+          plen > 0
+            ? this.sPath[Math.min(plen - 1, Math.floor((s / n) * plen))]
+            : ([this.sSpawn.x, this.sSpawn.y] as [number, number]);
+        const jitterA = (s * 2.39996) % (Math.PI * 2);
+        const jitterR = (s % 4) * 2.6;
+        this.sPos.x[s] = base[0] + Math.cos(jitterA) * jitterR;
+        this.sPos.y[s] = base[1] + Math.sin(jitterA) * jitterR;
+        this.sPos.depth[s] = this.sPos.y[s];
+        this.sVel.vx[s] = 0;
+        this.sVel.vy[s] = 0;
+      }
+    }
+
+    rebuildSwarmFlow(): boolean {
+      if (!this.sFlow) return false;
+      const cols = this.sCols;
+      const rows = this.sRows;
+      const free = this.sFlow.free;
+      free.fill(1);
+      for (let c = 0; c < cols; c++) {
+        free[c] = 0;
+        free[(rows - 1) * cols + c] = 0;
+      }
+      for (let r = 0; r < rows; r++) {
+        free[r * cols] = 0;
+        free[r * cols + (cols - 1)] = 0;
+      }
+      for (const key of this.sMascotBlocked) {
+        const [c, r] = key.split(',').map(Number);
+        if (c >= 0 && r >= 0 && c < cols && r < rows) free[r * cols + c] = 0;
+      }
+      for (const key of this.sBlocked) {
+        const [c, r] = key.split(',').map(Number);
+        if (c >= 0 && r >= 0 && c < cols && r < rows) free[r * cols + c] = 0;
+      }
+      const sc = Math.max(1, Math.min(cols - 2, Math.floor(this.sSpawn.x / 36)));
+      const sr = Math.max(1, Math.min(rows - 2, Math.floor(this.sSpawn.y / 36)));
+      const gc = Math.max(1, Math.min(cols - 2, Math.floor(this.sGoal.x / 36)));
+      const gr = Math.max(1, Math.min(rows - 2, Math.floor(this.sGoal.y / 36)));
+      free[sr * cols + sc] = 1;
+      free[gr * cols + gc] = 1;
+
+      this.sFlow.compute(0, this.sGoal.x, this.sGoal.y);
+      const dist = this.sFlow.fields[0];
+      const reachable = dist[sr * cols + sc] >= 0;
+
+      this.sPath = [];
+      if (reachable) {
+        let cx = sc;
+        let cy = sr;
+        const dirs = [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+          [1, 1],
+          [1, -1],
+          [-1, 1],
+          [-1, -1],
+        ];
+        for (let step = 0; step < cols * rows; step++) {
+          this.sPath.push([(cx + 0.5) * 36, (cy + 0.5) * 36]);
+          const cur = dist[cy * cols + cx];
+          if (cur <= 0) break;
+          let bestX = cx;
+          let bestY = cy;
+          let bestD = cur;
+          for (const [dx, dy] of dirs) {
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+            if (dx && dy && (!free[cy * cols + nx] || !free[ny * cols + cx])) continue;
+            const nd = dist[ny * cols + nx];
+            if (nd >= 0 && nd < bestD) {
+              bestD = nd;
+              bestX = nx;
+              bestY = ny;
+            }
+          }
+          if (bestX === cx && bestY === cy) break;
+          cx = bestX;
+          cy = bestY;
+        }
+      }
+      return reachable;
+    }
+
+    paintSwarmWallAt(x: number, y: number, add: boolean): void {
+      const c = Math.floor(x / 36);
+      const r = Math.floor(y / 36);
+      if (c <= 1 || r <= 1 || c >= this.sCols - 2 || r >= this.sRows - 2) return;
+      const key = `${c},${r}`;
+      if (this.sMascotBlocked.has(key)) return;
+      const sc = Math.floor(this.sSpawn.x / 36);
+      const sr = Math.floor(this.sSpawn.y / 36);
+      const gc = Math.floor(this.sGoal.x / 36);
+      const gr = Math.floor(this.sGoal.y / 36);
+      if ((c === sc && r === sr) || (c === gc && r === gr)) return;
+
+      const had = this.sBlocked.has(key);
+      if (add && !had) {
+        this.sBlocked.add(key);
+        if (!this.rebuildSwarmFlow()) {
+          this.sBlocked.delete(key);
+          this.rebuildSwarmFlow();
+          this.juice.shake(0.12);
+          return;
+        }
+        this.particles.burst((c + 0.5) * 36, (r + 0.5) * 36, {
+          count: 8,
+          speed: 90,
+          color: 0xffffff,
+          size: 3.2,
+          life: 0.28,
+          shape: PARTICLE_SPARKLE,
+        });
+        if (sfxEnabled) playPcm(coin, (x / this.vw - 0.5) * 1.1, 0.14);
+      } else if (!add && had) {
+        this.sBlocked.delete(key);
+        this.rebuildSwarmFlow();
+        this.particles.burst((c + 0.5) * 36, (r + 0.5) * 36, {
+          count: 12,
+          speed: 120,
+          color: 0xfde047,
+          size: 3.6,
+          life: 0.34,
+          shape: PARTICLE_SPARKLE,
+        });
+        if (sfxEnabled) playPcm(coin, (x / this.vw - 0.5) * 1.1, 0.16);
+      }
+    }
+
+    moveSwarmGoalTo(x: number, y: number): void {
+      const c = Math.max(2, Math.min(this.sCols - 3, Math.floor(x / 36)));
+      const r = Math.max(2, Math.min(this.sRows - 3, Math.floor(y / 36)));
+      const key = `${c},${r}`;
+      if (this.sMascotBlocked.has(key)) return;
+      const sc = Math.floor(this.sSpawn.x / 36);
+      const sr = Math.floor(this.sSpawn.y / 36);
+      if (c === sc && r === sr) return;
+      const prevX = this.sGoal.x;
+      const prevY = this.sGoal.y;
+      const removedWall = this.sBlocked.delete(key);
+      this.sGoal.x = (c + 0.5) * 36;
+      this.sGoal.y = (r + 0.5) * 36;
+      if (!this.rebuildSwarmFlow()) {
+        this.sGoal.x = prevX;
+        this.sGoal.y = prevY;
+        if (removedWall) this.sBlocked.add(key);
+        this.rebuildSwarmFlow();
+        return;
+      }
+      this.ripples.push({ x: this.sGoal.x, y: this.sGoal.y, r: 14, alpha: 0.92 });
+      this.particles.burst(this.sGoal.x, this.sGoal.y, {
+        count: 24,
+        speed: 190,
+        color: 0xfde047,
+        color2: 0xffffff,
+        size: 4.4,
+        life: 0.5,
+        shape: PARTICLE_SPARKLE,
+      });
+      this.juice.shake(0.2);
+      if (sfxEnabled) playPcm(chime, (this.sGoal.x / this.vw - 0.5) * 1.1, 0.24);
     }
 
     syncModeVisuals(): void {
@@ -843,22 +1089,32 @@ function initGreenHeroPlayground() {
         }
       }
 
-      if (!inside) return;
-
       if (mode === 'swarm') {
-        this.updateSwarmGoal(x, y);
-      } else if (!this.draggedToy && !this.pressedToy) {
-        const speed = Math.hypot(mvx, mvy);
-        for (const toy of this.toys) {
-          const dx = toy.x - x;
-          const dy = toy.y - y;
-          const d = Math.hypot(dx, dy);
-          if (d > 0.1 && d < 92) {
-            const factor = (1 - d / 92) * Math.min(26, 8 + speed * 0.65);
-            toy.vx += (dx / d) * factor + mvx * 0.35;
-            toy.vy += (dy / d) * factor + mvy * 0.35;
-            toy.vr += (dx * mvy - dy * mvx) * 0.0025;
-            toy.squash = Math.max(toy.squash, 0.22);
+        if (this.sPointerDown) {
+          if (!this.sDraggingWall && Math.hypot(x - this.sDownX, y - this.sDownY) >= 12) {
+            this.sDraggingWall = true;
+            this.paintSwarmWallAt(this.sDownX, this.sDownY, this.sPaintAdd);
+          }
+          if (this.sDraggingWall) {
+            this.paintSwarmWallAt(x, y, this.sPaintAdd);
+          }
+        }
+        if (!inside) return;
+      } else {
+        if (!inside) return;
+        if (!this.draggedToy && !this.pressedToy) {
+          const speed = Math.hypot(mvx, mvy);
+          for (const toy of this.toys) {
+            const dx = toy.x - x;
+            const dy = toy.y - y;
+            const d = Math.hypot(dx, dy);
+            if (d > 0.1 && d < 92) {
+              const factor = (1 - d / 92) * Math.min(26, 8 + speed * 0.65);
+              toy.vx += (dx / d) * factor + mvx * 0.35;
+              toy.vy += (dy / d) * factor + mvy * 0.35;
+              toy.vr += (dx * mvy - dy * mvx) * 0.0025;
+              toy.squash = Math.max(toy.squash, 0.22);
+            }
           }
         }
       }
@@ -890,16 +1146,25 @@ function initGreenHeroPlayground() {
         return;
       }
 
-      if (mode !== 'swarm') {
-        for (let i = this.toys.length - 1; i >= 0; i--) {
-          const toy = this.toys[i];
-          if (Math.hypot(x - toy.x, y - toy.y) <= toy.radius + 16) {
-            this.pressedToy = toy;
-            this.pressDownX = x;
-            this.pressDownY = y;
-            this.isDraggingToy = false;
-            return;
-          }
+      if (mode === 'swarm') {
+        this.sPointerDown = true;
+        this.sDraggingWall = false;
+        this.sDownX = x;
+        this.sDownY = y;
+        const c = Math.floor(x / 36);
+        const r = Math.floor(y / 36);
+        this.sPaintAdd = !this.sBlocked.has(`${c},${r}`);
+        return;
+      }
+
+      for (let i = this.toys.length - 1; i >= 0; i--) {
+        const toy = this.toys[i];
+        if (Math.hypot(x - toy.x, y - toy.y) <= toy.radius + 16) {
+          this.pressedToy = toy;
+          this.pressDownX = x;
+          this.pressDownY = y;
+          this.isDraggingToy = false;
+          return;
         }
       }
 
@@ -923,19 +1188,15 @@ function initGreenHeroPlayground() {
         shape: PARTICLE_BUBBLE,
       });
 
-      if (mode === 'swarm') {
-        this.updateSwarmGoal(x, y);
-      } else {
-        for (const toy of this.toys) {
-          const dx = toy.x - x;
-          const dy = toy.y - y;
-          const d = Math.hypot(dx, dy) || 1;
-          if (d < 260) {
-            const f = (1 - d / 260) * 320;
-            toy.vx += (dx / d) * f;
-            toy.vy += (dy / d) * f - (mode === 'gravity' ? 210 : 0);
-            toy.squash = 0.26;
-          }
+      for (const toy of this.toys) {
+        const dx = toy.x - x;
+        const dy = toy.y - y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d < 260) {
+          const f = (1 - d / 260) * 320;
+          toy.vx += (dx / d) * f;
+          toy.vy += (dy / d) * f - (mode === 'gravity' ? 210 : 0);
+          toy.squash = 0.26;
         }
       }
 
@@ -945,7 +1206,24 @@ function initGreenHeroPlayground() {
       }
     }
 
-    onPointerUp(x: number, _y: number): void {
+    onPointerUp(x: number, y: number): void {
+      if (mode === 'swarm' && this.sPointerDown) {
+        const wasDrag = this.sDraggingWall;
+        this.sPointerDown = false;
+        this.sDraggingWall = false;
+        if (!wasDrag) {
+          const c = Math.floor(x / 36);
+          const r = Math.floor(y / 36);
+          if (this.sBlocked.has(`${c},${r}`)) {
+            this.paintSwarmWallAt(x, y, false);
+          } else {
+            this.moveSwarmGoalTo(x, y);
+          }
+        }
+        return;
+      }
+      this.sPointerDown = false;
+      this.sDraggingWall = false;
       if (this.isDraggingToy && this.draggedToy) {
         const toy = this.draggedToy;
         this.draggedToy = null;
@@ -1176,13 +1454,35 @@ function initGreenHeroPlayground() {
           a.sprite.setScale(sx, sy);
         }
       } else {
-        const n = this.swarmWorld.count;
+        const n = this.swarmBobs.length;
         this.sSpatial?.rebuild(n, this.sPos.x, this.sPos.y);
+        const free = this.sFlow?.free;
+        const cols = this.sCols;
+        const rows = this.sRows;
         for (let s = 0; s < n; s++) {
           let px = this.sPos.x[s];
           let py = this.sPos.y[s];
           let vx = this.sVel.vx[s];
           let vy = this.sVel.vy[s];
+
+          if (Math.hypot(this.sGoal.x - px, this.sGoal.y - py) < 22) {
+            if (s % 4 === 0) {
+              this.particles.burst(this.sGoal.x, this.sGoal.y - 8, {
+                count: 2,
+                speed: 65,
+                color: 0xfde047,
+                size: 3,
+                life: 0.26,
+                shape: PARTICLE_SPARKLE,
+              });
+            }
+            const ang = (s * 1.7 + t * 2.1) % (Math.PI * 2);
+            px = this.sSpawn.x + Math.cos(ang) * 10;
+            py = this.sSpawn.y + Math.sin(ang) * 10;
+            vx = 0;
+            vy = 0;
+          }
+
           let dx = 0;
           let dy = 0;
           const wp = this.sFlow?.sample(0, px, py, this.sGoal.x, this.sGoal.y, undefined, {
@@ -1195,25 +1495,48 @@ function initGreenHeroPlayground() {
             dx = rx / d;
             dy = ry / d;
           }
-          const gd = Math.hypot(this.sGoal.x - px, this.sGoal.y - py);
-          if (gd < 54 && gd > 1) {
-            dx = -(this.sGoal.y - py) / gd;
-            dy = (this.sGoal.x - px) / gd;
-          }
           if (this.sSpatial) {
-            this.sSpatial.accumulateSeparation(s, px, py, 20, this.sPos.x, this.sPos.y, this.sSep, 1);
-            dx += this.sSep.x * 2.1;
-            dy += this.sSep.y * 2.1;
+            this.sSpatial.accumulateSeparation(s, px, py, 19, this.sPos.x, this.sPos.y, this.sSep, 1);
+            dx += this.sSep.x * 1.9;
+            dy += this.sSep.y * 1.9;
           }
-          vx += (dx * 135 - vx) * Math.min(1, dt * 4.5);
-          vy += (dy * 135 - vy) * Math.min(1, dt * 4.5);
-          px += vx * dt;
-          py += vy * dt;
-          this.sTmp.x = px;
-          this.sTmp.y = py;
-          resolveCircleObstacles(this.sTmp, 16, this.sIslets);
-          this.sPos.x[s] = Math.max(leftWall, Math.min(rightWall, this.sTmp.x));
-          this.sPos.y[s] = Math.max(topWall, Math.min(botWall, this.sTmp.y));
+          vx += (dx * 145 - vx) * Math.min(1, dt * 5.0);
+          vy += (dy * 145 - vy) * Math.min(1, dt * 5.0);
+          let nx = px + vx * dt;
+          let ny = py + vy * dt;
+
+          if (free) {
+            const nc = Math.floor(nx / 36);
+            const nr = Math.floor(ny / 36);
+            if (nc <= 0 || nr <= 0 || nc >= cols - 1 || nr >= rows - 1 || !free[nr * cols + nc]) {
+              const oc = Math.floor(px / 36);
+              const or = Math.floor(py / 36);
+              if (nc !== oc && oc > 0 && oc < cols - 1 && or > 0 && or < rows - 1 && free[or * cols + nc]) {
+                ny = py;
+                vy *= -0.25;
+              } else if (nr !== or && oc > 0 && oc < cols - 1 && or > 0 && or < rows - 1 && free[nr * cols + oc]) {
+                nx = px;
+                vx *= -0.25;
+              } else {
+                nx = px;
+                ny = py;
+                vx *= -0.25;
+                vy *= -0.25;
+              }
+            }
+          }
+
+          const mdx = nx - mCx;
+          const mdy = ny - (mCy + 6);
+          const md = Math.hypot(mdx, mdy) || 1;
+          const minM = 114 * this.mascotScale;
+          if (md < minM) {
+            nx = mCx + (mdx / md) * minM;
+            ny = mCy + 6 + (mdy / md) * minM;
+          }
+
+          this.sPos.x[s] = Math.max(leftWall, Math.min(rightWall, nx));
+          this.sPos.y[s] = Math.max(topWall, Math.min(botWall, ny));
           this.sPos.depth[s] = this.sPos.y[s];
           this.sVel.vx[s] = vx;
           this.sVel.vy[s] = vy;
@@ -1227,8 +1550,8 @@ function initGreenHeroPlayground() {
           const bob = this.swarmBobs[i];
           if (!bob) continue;
           bob.frame = tex.get(Math.floor(t * 5 + s) % 2);
-          bob.x = Math.round(this.sPos.x[s] - 32);
-          bob.y = Math.round(this.sPos.y[s] - 32);
+          bob.x = Math.round(this.sPos.x[s] - 18);
+          bob.y = Math.round(this.sPos.y[s] - 18);
         }
       }
 
@@ -1261,6 +1584,34 @@ function initGreenHeroPlayground() {
         bg.fillStyle(0x55830b, 0.22);
         for (const toy of this.toys) {
           bg.fillCircle(toy.x, toy.y + toy.radius * 0.65, toy.radius * 0.72);
+        }
+      } else {
+        // Shortest-path animated breadcrumbs from Start Gate -> Goal Flag
+        for (let i = 0; i < this.sPath.length; i++) {
+          const [px, py] = this.sPath[i];
+          const wave = 0.35 + 0.45 * Math.sin(t * 7.5 - i * 0.55);
+          bg.fillStyle(0x171921, wave * 0.6);
+          bg.fillCircle(px, py, 5.2);
+          bg.fillStyle(0xfde047, wave);
+          bg.fillCircle(px, py, 3.4);
+        }
+
+        // Crisp sticker-styled stone maze walls on the 36x36 grid
+        for (const key of this.sBlocked) {
+          const [c, r] = key.split(',').map(Number);
+          const rx = c * 36 + 2;
+          const ry = r * 36 + 2;
+          const rw = 32;
+          bg.fillStyle(0x55830b, 0.34);
+          bg.fillRoundedRect(rx, ry + 4, rw, rw, 8);
+          bg.fillStyle(0xffffff, 1);
+          bg.fillRoundedRect(rx - 1.5, ry - 1.5, rw + 3, rw + 3, 9);
+          bg.fillStyle(0x171921, 1);
+          bg.fillRoundedRect(rx, ry, rw, rw, 8);
+          bg.fillStyle(0x334155, 1);
+          bg.fillRoundedRect(rx + 3, ry + 3, rw - 6, rw - 8, 6);
+          bg.fillStyle(0x64748b, 0.7);
+          bg.fillRoundedRect(rx + 5, ry + 5, rw - 10, 6, 3);
         }
       }
 
@@ -1311,8 +1662,34 @@ function initGreenHeroPlayground() {
       }
 
       if (mode === 'swarm') {
-        ov.lineStyle(2.5, 0x171921, 0.75);
-        ov.strokeCircle(this.sGoal.x, this.sGoal.y, 18 + Math.sin(t * 5) * 3);
+        // Start Gate ring (blue portal)
+        const sx = this.sSpawn.x;
+        const sy = this.sSpawn.y;
+        ov.fillStyle(0x171921, 0.85);
+        ov.fillCircle(sx, sy, 18);
+        ov.lineStyle(3, 0xffffff, 1);
+        ov.strokeCircle(sx, sy, 18);
+        ov.fillStyle(0x38bdf8, 0.95);
+        ov.fillCircle(sx, sy, 11 + Math.sin(t * 4) * 1.8);
+
+        // Waving Golden Goal Flag & Target Beacon
+        const gx = this.sGoal.x;
+        const gy = this.sGoal.y;
+        ov.fillStyle(0xfde047, 0.34);
+        ov.fillCircle(gx, gy, 22 + Math.sin(t * 5) * 3);
+        ov.lineStyle(3, 0x171921, 0.92);
+        ov.strokeCircle(gx, gy, 16);
+        ov.fillStyle(0xffffff, 1);
+        ov.fillCircle(gx, gy, 5.5);
+        ov.lineStyle(5, 0x171921, 1);
+        ov.lineBetween(gx - 4, gy + 4, gx - 4, gy - 26);
+        ov.lineStyle(2.5, 0xffffff, 1);
+        ov.lineBetween(gx - 4, gy + 4, gx - 4, gy - 26);
+        const flutter = Math.sin(t * 7) * 2.5;
+        ov.fillStyle(0x171921, 1);
+        ov.fillTriangle(gx - 3, gy - 28, gx + 21, gy - 19 + flutter, gx - 3, gy - 10);
+        ov.fillStyle(0xfde047, 1);
+        ov.fillTriangle(gx - 2, gy - 26, gx + 18, gy - 19 + flutter, gx - 2, gy - 12);
       }
 
       this.particles.step(dt);
@@ -1325,7 +1702,7 @@ function initGreenHeroPlayground() {
         const backend = this.game.renderer?.type === WEBGL ? 'WebGL2' : 'Canvas2D';
         statEl.textContent =
           mode === 'swarm'
-            ? `${backend} · ${SWARM_COUNT} Pathfinding Agents`
+            ? `${backend} · ${this.swarmBobs.length} Pathfinding Agents`
             : `${backend} · Live Playground`;
       }
     }
@@ -1351,7 +1728,7 @@ function initGreenHeroPlayground() {
       if (comboEl) {
         comboEl.textContent =
           next === 'swarm'
-            ? 'Move cursor to guide 180 agents around the center'
+            ? 'Click grass to move Goal Flag · Drag to build or clear walls'
             : next === 'gravity'
               ? 'Click sprites to burst · Drag to slingshot with gravity'
               : 'Click sprites to burst · Drag to slingshot';
@@ -1810,7 +2187,7 @@ function initStickyCodePlayground() {
         const simSec = ((this.clock?.simTimeMs ?? 0) / 1000).toFixed(1);
         this.traceText.setText(
           `● REC 60 FPS · ${simSec}s elapsed · 32 active entities\n` +
-            `Same scene code renders RGBA frames to ffmpeg in Node.js\n` +
+            `Bun / Node.js · Storyboard cuts + direct FFmpeg MP4 pipe\n` +
             `Click anywhere inside the frame to interact while recording`,
         );
       }

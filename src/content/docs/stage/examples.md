@@ -7,8 +7,8 @@ Try `@holtjs/stage` directly in your browser or run deterministic simulations fr
 
 ## 1. Interactive Browser Demos
 
-- **[Interactive Homepage Playground →](../../)** — Full-screen interactive physics, gravity ricochets, and 180-character crowd pathfinding, paired with a four-step live code walkthrough.
-- **<a href="./examples/minimal-game.html">Crowd Pathfinding &amp; Shockwaves (~140 lines) →</a>** — Move your cursor to guide 80 characters smoothly around two islands, and click anywhere to trigger a knockback shockwave with particles and camera shake.
+- **[Interactive Homepage Playground →](/)** — Full-screen interactive physics, gravity ricochets, and interactive maze pathfinding (`Click` to move the goal flag, `Drag` to build or clear walls), paired with a four-step live code walkthrough.
+- **<a href="/stage/examples/minimal-game.html">Crowd Pathfinding &amp; Shockwaves (~160 lines) →</a>** — Click to move the target flag or trigger a knockback shockwave, and drag to place or clear stone walls while 80 characters continuously route around obstacles.
 
 ## 2. Headless Node.js Simulation
 

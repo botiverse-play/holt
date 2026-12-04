@@ -11,10 +11,10 @@ const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>HOLT — Open-Source 2D &amp; 2.5D TypeScript Game Engine</title>
+    <title>HOLT — 2D &amp; 2.5D TypeScript Game &amp; Video Engine</title>
     <meta
       name="description"
-      content="Holt (@holtjs/stage, @holtjs/craft, @holtjs/live) is an open-source TypeScript game engine and toolset for 2D & 2.5D web games, procedural sprite baking, headless 60 FPS video, and spatial voice."
+      content="Holt (@holtjs/stage, @holtjs/craft, @holtjs/live) is an open-source TypeScript 2D & 2.5D game and video engine for browsers, Bun, and Node.js — with storyboard timeline editing, direct FFmpeg 60 FPS video export, procedural sprite baking, and spatial voice."
     />
     <link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -208,13 +208,15 @@ const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
             <h1 class="kp-h1-on-green">
               Open-source <span class="kp-sticker-word kp-sw-yellow">2D</span> &amp;{' '}
               <span class="kp-sticker-word kp-sw-orange">2.5D</span><br />
-              <span class="kp-sticker-word kp-sw-white">game engine</span><br />
-              for the <span class="kp-sticker-word kp-sw-purple">Web</span>
+              <span class="kp-sticker-word kp-sw-white">game &amp; video</span><br />
+              engine in <span class="kp-sticker-word kp-sw-purple">TypeScript</span>
             </h1>
 
             <p class="kp-desc-on-green">
-              <strong>HOLT</strong> (<strong>@holtjs/stage</strong>) builds browser games, canvas UIs,
-              and headless 60 FPS video in TypeScript across WebGPU, WebGL2, and Canvas2D.
+              <strong>HOLT</strong> (<strong>@holtjs/stage</strong>) runs the same scene interactively
+              in browsers (WebGPU, WebGL2, Canvas2D) and headlessly in <strong>Bun</strong> &amp;{' '}
+              <strong>Node.js</strong> — with storyboard editing and direct <strong>FFmpeg</strong>{' '}
+              60 FPS video output.
             </p>
 
             <div class="kp-hero-btns">
@@ -404,18 +406,17 @@ juice.<span class="cf">shake</span>(<span class="cn">0.32</span>);
 
                 <article class="kp-code-step" data-kp-step="3">
                   <div class="kp-step-head">
-                    <span>Record <span style="color:var(--kp-purple);">60 FPS video in Node.js</span></span>
+                    <span>Edit &amp; pipe <span style="color:var(--kp-purple);">60 FPS to FFmpeg in Bun / Node</span></span>
                     <span class="kp-step-pill">Step 4</span>
                   </div>
                   <pre class="kp-pre"><code><span class="ck">const</span> stage = <span class="cf">createHeadlessStage</span>(&#123;
-  createCanvas,
-  width: <span class="cn">1280</span>,
-  height: <span class="cn">720</span>,
-  fps: <span class="cn">60</span>,
-  scene: IslandScene,
+  createCanvas, width: <span class="cn">1280</span>, height: <span class="cn">720</span>, fps: <span class="cn">60</span>, scene: IslandScene,
 &#125;);
-
-<span class="ck">await</span> stage.<span class="cf">recordFrames</span>(&#123; frames: <span class="cn">300</span>, onFrame &#125;);</code></pre>
+<span class="cf">renderStoryboard</span>(stage, &#123; frames: [<span class="cn">0</span>, <span class="cn">120</span>, <span class="cn">240</span>], columns: <span class="cn">3</span>, createCanvas &#125;);
+<span class="ck">await</span> stage.<span class="cf">recordFrames</span>(&#123;
+  frames: <span class="cn">600</span>,
+  onFrame: (&#123; rgba &#125;) =&gt; ffmpeg.stdin.<span class="cf">write</span>(rgba), <span class="cc">// direct MP4 pipe</span>
+&#125;);</code></pre>
                 </article>
               </div>
             </div>
@@ -426,8 +427,9 @@ juice.<span class="cf">shake</span>(<span class="cn">0.32</span>);
             <article class="kp-card kp-eco-box">
               <h3 style="color:var(--kp-lime-bright);">@holtjs/stage</h3>
               <p>
-                2D &amp; 2.5D game engine for WebGPU, WebGL2, and Canvas2D — sprites, chunked
-                tilemaps, skeletal rigs, dynamic lighting, canvas UI, and headless Node.js video.
+                2D &amp; 2.5D game and video engine for browsers (WebGPU, WebGL2, Canvas2D), Bun,
+                and Node.js — tilemaps, skeletal rigs, lighting, storyboard cuts, and direct FFmpeg
+                60 FPS export.
               </p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <a href={url('stage/')} class="kp-key-slate">Stage Docs →</a>

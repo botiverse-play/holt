@@ -1,9 +1,9 @@
 ---
 title: WebGPU, Input & Video
-description: WebGPU rendering (@holtjs/stage/webgpu), StageKernel plugins & scripted InputTimeline (@holtjs/stage/kernel), and Node.js 60 FPS video capture (@holtjs/stage/headless).
+description: WebGPU rendering (@holtjs/stage/webgpu), StageKernel plugins & scripted InputTimeline (@holtjs/stage/kernel), and Bun / Node.js storyboard editing & direct FFmpeg 60 FPS video export (@holtjs/stage/headless).
 ---
 
-`@holtjs/stage` provides dedicated modules for native WebGPU rendering, action-based input plugins and replay, and headless 60 FPS video generation in Node.js.
+`@holtjs/stage` provides dedicated modules for native WebGPU rendering, action-based input plugins and replay, and headless storyboard editing and direct `ffmpeg` 60 FPS video export in **Bun** and **Node.js**.
 
 ---
 
@@ -114,9 +114,9 @@ game.kernel.use(recorder);
 
 ---
 
-## 3. Node.js 60 FPS Video & Storyboard Capture (`@holtjs/stage/headless`)
+## 3. Bun & Node.js Storyboard Editing & Direct FFmpeg Export (`@holtjs/stage/headless`)
 
-Render multi-frame PNG storyboards or 60 FPS MP4 videos with synchronized stereo WAV audio directly in Node.js (`pnpm add -D @napi-rs/canvas`):
+Compose multi-cut timelines (`fastForward` + `createInputTimeline`), render keyframe storyboards, mix frame-accurate stereo WAV audio, and pipe 60 FPS RGBA frames straight into `ffmpeg` in **Bun** or **Node.js** (`bun add -D @napi-rs/canvas` or `pnpm add -D @napi-rs/canvas`):
 
 ```ts
 import { spawn } from 'node:child_process';
