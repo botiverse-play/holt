@@ -3,7 +3,7 @@ title: "@holtjs/stage — Getting Started"
 description: Zero-dependency, tracing-native WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, UI & 60 FPS video engine in strict TypeScript (20 tree-shakeable subpaths).
 ---
 
-`@holtjs/stage` (`v0.5.1`) is a **zero-dependency, tracing-native WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, UI & 60 FPS headless video engine** written in strict TypeScript. Extracted from production interactive multiplayer worlds and canvas-native UI suites, it pairs high-FPS GPU rendering (`RendererWebGpu`, `InstancedBatch`, `RenderTarget`, analytical SDF) with `StageKernel` plugins, `InputTimeline` semantic automation, 2.5D survival sandbox primitives, and zero-PII structural observability.
+`@holtjs/stage` (`v0.5.2`) is a **zero-dependency, tracing-native WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, UI & 60 FPS headless video engine** written in strict TypeScript. Extracted from production interactive multiplayer worlds and canvas-native UI suites, it pairs high-FPS GPU rendering (`RendererWebGpu`, `InstancedBatch`, `RenderTarget`, analytical SDF) with `StageKernel` plugins, `InputTimeline` semantic automation, 2.5D survival sandbox primitives, and zero-PII structural observability.
 
 :::tip[Explore New Guides]
 - **[WebGPU, StageKernel & 60 FPS Video →](./webgpu-and-kernel/)** — `requestWebGpuDevice()`, `StagePlugin`, `ActionMap`, `createInputTimeline()` (`trackId` semantic clicks), and zero-browser Node video pipelines.
