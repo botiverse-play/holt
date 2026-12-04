@@ -1,5 +1,5 @@
 // Headless-Chromium harness: opens dist/nightfall.html, optionally runs a scenario, saves screenshots, reports errors.
-// Usage: node tools/shot.mjs [--w 1280] [--h 720] [--dpr 1] [--query "seed=1"] [--scenario name]
+// Usage: node tools/shot.mjs [--w 1280] [--h 720] [--dpr 1] [--query "seed=1"] [--scenario name] [--html path]
 import { chromium } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -16,6 +16,7 @@ const width = Number(opt('w', 1280));
 const height = Number(opt('h', 720));
 const dpr = Number(opt('dpr', 1));
 const query = opt('query', 'autostart=1');
+const pageUrl = pathToFileURL(path.resolve(opt('html', 'dist/nightfall.html'))).href; // --html: another build of the page
 const scenarioName = opt('scenario', null);
 
 const candidates = [
@@ -62,7 +63,7 @@ const shot = async (label) => {
 const sleep = (ms) => page.waitForTimeout(ms);
 const info = () => page.evaluate(() => window.__demoInfo?.() ?? null);
 
-await page.goto(pathToFileURL(path.resolve('dist/nightfall.html')).href + (query ? `?${query}` : ''));
+await page.goto(pageUrl + (query ? `?${query}` : ''));
 await page.waitForFunction(() => window.__game, null, { timeout: 20000 }).catch(() => problems.push('[boot] window.__game never appeared'));
 
 try {
@@ -70,7 +71,7 @@ try {
     const { scenarios } = await import('./scenarios.mjs');
     if (!scenarios[scenarioName]) throw new Error(`No scenario "${scenarioName}"`);
     const goto = async (q = '') => {
-      await page.goto(pathToFileURL(path.resolve('dist/nightfall.html')).href + (q ? `?${q}` : ''));
+      await page.goto(pageUrl + (q ? `?${q}` : ''));
       await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
     };
     await scenarios[scenarioName]({ page, shot, sleep, info, goto, width, height });
