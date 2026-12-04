@@ -30,15 +30,19 @@ const SURVIVOR = {
   walk: { frameRate: 8.5, events: { 1: 'footstep', 4: 'footstep' } },
   work: { frameRate: 12 },
   attack: { frameRate: 9.5 },
+  shoot: { frameRate: 9 },
   die: { frameRate: 6.25 },
   swim: { frameRate: 5, events: { 0: 'footstep', 2: 'footstep' } }, // each stroke throws up a splash
 };
 const CLIPS = {};
 for (const [clip, rule] of Object.entries(SURVIVOR)) CLIPS[`survivor/${clip}`] = rule;
-for (const who of ['zombie', 'zombie_runner', 'zombie_brute']) {
+for (const who of ['zombie', 'zombie_runner', 'zombie_brute', 'zombie_leader']) {
   CLIPS[`${who}/attack`] = { frameRate: 4 / 0.45 }; // one strike
   CLIPS[`${who}/die`] = { frameRate: 4 / 0.7 }; // the fall, then gone
 }
+// The archer's "attack" is a shot: its clip plays over the whole wind-up, the arrow leaving as the draw is let go.
+CLIPS['zombie_archer/attack'] = { frameRate: 4 / 0.7 };
+CLIPS['zombie_archer/die'] = { frameRate: 4 / 0.7 };
 // The animals stand and graze, amble or charge, and bite.
 for (const who of ['dog', 'boar', 'crocodile']) {
   CLIPS[`${who}/idle`] = { frameRate: 2.5 };

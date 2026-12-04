@@ -10,7 +10,7 @@ import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC } from '
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
 import { generateWorld, mapById, BIOME } from './world.js';
-import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave } from './data.js';
+import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave } from './data.js';
 import { t, saveLang } from './i18n.js';
 import { OBJECTIVES, YIELD, need, counts } from './objectives.js';
 import { dist, clamp } from './util.js';
@@ -37,6 +37,10 @@ const SWIM_SPEED = 0.55; // swimming is this much slower than walking
 const DROP_DIST = 36; // a dropped stack lands this far from the survivor
 const DROP_ARM = 46; // …and is picked up again only after the survivor has been this far away from it
 const WORK_IMPACT = 0.64; // where in the 6-frame work clip the tool meets its target: the hand is down from frame 3 on
+const BOW_SPEED = 640; // px/s of an arrow the survivor looses
+const BOW_RELEASE = 0.5; // where in the 4-frame shoot clip the string is let go: the drawn frame ends there
+const ARCHER_KIND = MOBS.findIndex((m) => m.archer);
+const LEADER_KIND = MOBS.findIndex((m) => m.leader);
 const nodeId = (n) => `n${n.tx}_${n.ty}`;
 
 const ZPos = defineComponent('ZPos', { x: 'f32', y: 'f32' });
@@ -45,6 +49,8 @@ const ZStat = defineComponent('ZStat', {
   hp: 'f32', r: 'f32', speed: 'f32', dmg: 'f32', cd: 'f32', flash: 'f32', poison: 'f32', burn: 'f32', anim: 'f32', atk: 'f32',
   kind: 'u8', dir: 'u8', mode: 'u8', hx: 'f32', hy: 'f32', wx: 'f32', wy: 'f32', wait: 'f32', stun: 'f32', rage: 'f32',
   lvl: 'u8', // the creature's level: scales its health, its blows and what it is worth
+  fired: 'u8', // an archer in its wind-up: has the arrow of this draw left yet?
+  buff: 'u8', // roused by a leader this step (it moves and hits harder)
 });
 
 /** Facing direction index 0..7 for a ground vector (matches the baker: d × 45° from +X toward +Y). */
@@ -66,7 +72,7 @@ function makePlayer(x, y, bag) {
     hp: 100, hunger: 100,
     bag, get inv() { return this.bag.slots; }, hand: -1,
     order: null, path: null, pathI: 0, pathKey: '', stuckT: 0,
-    swingT: 0, swingDur: 0.4, swingHit: true, swingKind: '', workT: 0, useCd: 0,
+    swingT: 0, swingDur: 0.4, swingHit: true, swingKind: '', workT: 0, useCd: 0, shotAt: null,
     hurtT: 0, dead: false, swim: false,
   };
 }
@@ -114,6 +120,7 @@ export class Nightfall extends Scene {
     this.hungryWarned = false;
     this.nightSpawned = 0;
     this.spawnT = 0;
+    this.leaderDue = false; // tonight's wave brings a leader
     this.obj = { i: 0, n: 0 }; // the current step of the objective chain, and how far along it is
     this.ever = {}; // what has happened, by kind: so a step that was done early is skipped at once
     this.objTarget = null;
@@ -292,6 +299,17 @@ export class Nightfall extends Scene {
     return waveSize(this.wave) - this.nightSpawned + alive;
   }
 
+  /** The leader abroad tonight, if any: its health, its level and where it stands. */
+  leaderInfo() {
+    for (let s = 0; s < this.zworld.count; s++) {
+      const def = MOBS[this.zstat.kind[s]];
+      if (!def.leader) continue;
+      const lvl = this.zstat.lvl[s] || 1;
+      return { hp: Math.max(0, this.zstat.hp[s]), max: def.hp * mobHp(lvl), lvl, x: this.zpos.x[s], y: this.zpos.y[s] };
+    }
+    return null;
+  }
+
   /** Skip what is left of the day: the night, and the wave it brings, starts now. */
   callNight() {
     if (this.mode !== 'play' || this.phase === 'night' || this.modal) return false;
@@ -412,6 +430,12 @@ export class Nightfall extends Scene {
   toast(message, ms) {
     this.lastToast = message;
     showToast(this, message, ms);
+  }
+
+  /** A toast from a table key. The lookup lives here, away from the long methods whose own `x` and `y` the bundler
+   *  may give the same name as the `t` import. */
+  say(key, ms) {
+    this.toast(t(key), ms);
   }
 
   // =================================================================== input
@@ -609,6 +633,7 @@ export class Nightfall extends Scene {
       for (const r of this.rifts) r.open = true;
       this.nightSpawned = 0;
       this.spawnT = 1.5;
+      this.leaderDue = this.wave % LEADER_EVERY === 0;
       this.sfx.play('horn');
     }
   }
@@ -1008,6 +1033,9 @@ export class Nightfall extends Scene {
       if (!p.swingHit && p.swingKind === 'attack' && p.swingT <= p.swingDur * 0.45) {
         p.swingHit = true;
         this.applySwing();
+      } else if (!p.swingHit && p.swingKind === 'shoot' && p.swingT <= p.swingDur * (1 - BOW_RELEASE)) {
+        p.swingHit = true;
+        this.looseArrow();
       }
     }
 
@@ -1050,7 +1078,9 @@ export class Nightfall extends Scene {
       const s = this.zworld.slotOf(o.entity);
       tx = this.zpos.x[s]; ty = this.zpos.y[s]; tr = this.zstat.r[s];
     }
-    const reach = tr + p.r + (o.kind === 'mob' ? MELEE_REACH - 20 : REACH);
+    // With a bow in hand a creature is shot at from afar: walk only until it is in range.
+    const bow = o.kind === 'mob' ? this.handTool() : null;
+    const reach = bow?.kind === 'bow' ? bow.range : tr + p.r + (o.kind === 'mob' ? MELEE_REACH - 20 : REACH);
     if (dist(p.x, p.y, tx, ty) > reach) {
       p.workT = 0;
       this.followPath(tx, ty, dt, dist(p.x, p.y, tx, ty) > reach + 34);
@@ -1065,6 +1095,7 @@ export class Nightfall extends Scene {
     if (o.kind === 'node') this.workNode(o.node, dt);
     else if (o.kind === 'struct') this.useStructure(o.s);
     else if (o.kind === 'item') { o.item.dropped = false; this.stepPickup(); if (o.item.gone) p.order = null; } // asked for by name
+    else if (bow?.kind === 'bow') this.tryShoot(o.entity);
     else {
       if (!this.handTool() || this.handTool().kind !== 'weapon') this.equipFor('weapon');
       this.trySwing();
@@ -1151,6 +1182,23 @@ export class Nightfall extends Scene {
   /** Space: hit what is close, otherwise work on the nearest thing, otherwise swing at the air. */
   smartAction() {
     const p = this.player;
+    const bow = this.handTool();
+    if (bow?.kind === 'bow') {
+      // A bow in hand: loose at the nearest thing that is hunting the survivor, else where the pointer is.
+      let best = -1;
+      let bestD = bow.range;
+      for (let s = 0; s < this.zworld.count; s++) {
+        if (this.zstat.mode[s] !== 0 && this.zstat.mode[s] !== 3) continue;
+        const d = dist(p.x, p.y, this.zpos.x[s], this.zpos.y[s]);
+        if (d < bestD) { bestD = d; best = s; }
+      }
+      if (best >= 0) this.tryShoot(this.zworld.entityAt(best));
+      else {
+        const g = this.cam25.screenToGround(this.mouse.x, this.mouse.y, 0, this.tmp2);
+        this.tryShoot(-1, g.x, g.y);
+      }
+      return;
+    }
     const z = this.nearestMob(p.x, p.y, MELEE_REACH + 26);
     if (z >= 0) {
       this.setOrder({ kind: 'mob', entity: this.zworld.entityAt(z) });
@@ -1230,6 +1278,66 @@ export class Nightfall extends Scene {
       this.kickDir(p.face, 5);
     }
   }
+  /**
+   * Draw the bow on a creature (an entity) or on a point. The arrow leaves at the top of the draw, half-way through
+   * the shot. The bow must be in hand and the pack must hold an arrow. Returns false when no shot was started.
+   */
+  tryShoot(entity = -1, x = 0, y = 0) {
+    const p = this.player;
+    if (p.dead || p.swim || p.useCd > 0 || p.swingT > 0) return false;
+    const tool = this.handTool();
+    if (!tool || tool.kind !== 'bow') return false;
+    if (this.countItem(tool.ammo) <= 0) {
+      this.say('toast.noArrows');
+      this.sfx.play('deny');
+      p.order = null;
+      return false;
+    }
+    if (entity >= 0) {
+      if (!this.zworld.alive(entity)) { p.order = null; return false; }
+      const s = this.zworld.slotOf(entity);
+      x = this.zpos.x[s];
+      y = this.zpos.y[s];
+    }
+    p.face = Math.atan2(y - p.y, x - p.x);
+    p.dir = dir8(Math.cos(p.face), Math.sin(p.face));
+    p.swingDur = tool.speed;
+    p.swingT = tool.speed;
+    p.useCd = tool.speed + 0.08;
+    p.swingHit = false;
+    p.swingKind = 'shoot';
+    p.shotAt = { entity, x, y };
+    return true;
+  }
+
+  /** The string is let go: the arrow leaves toward whatever the shot was aimed at. */
+  looseArrow() {
+    const p = this.player;
+    const tool = this.handTool();
+    if (!tool || tool.kind !== 'bow' || !p.shotAt) return;
+    if (!this.removeItem(tool.ammo, 1)) return;
+    const a = p.shotAt;
+    const alive = a.entity >= 0 && this.zworld.alive(a.entity);
+    this.shots.push({
+      kind: 'arrow', mine: true, x: p.x + Math.cos(p.face) * 12, y: p.y + Math.sin(p.face) * 12, z: 26,
+      entity: alive ? a.entity : -1, tx: a.x, ty: a.y, tz: alive ? this.zstat.r[this.zworld.slotOf(a.entity)] * 1.6 : 8,
+      speed: BOW_SPEED, delay: 0, dmg: tool.dmg, poison: 0, life: 1.6,
+    });
+    this.wearTool();
+    this.sfx.play('bow', { gapMs: 40 });
+    this.onEvent('shoot');
+  }
+
+  /** An archer lets fly: the arrow goes to where the survivor stands at this moment, so moving aside dodges it. */
+  mobShoot(s) {
+    const p = this.player;
+    const x = this.zpos.x[s];
+    const y = this.zpos.y[s];
+    const A = MOBS[this.zstat.kind[s]].archer;
+    this.shots.push({ kind: 'arrow', foe: true, x, y, z: 26, entity: -1, tx: p.x, ty: p.y, tz: 14, speed: A.speed, delay: 0, dmg: this.zstat.dmg[s], life: 1.5, fromX: x, fromY: y });
+    this.sfx.play('bow', { ...this.sight(x, y), gapMs: 40 });
+  }
+
   workNode(node, dt) {
     const p = this.player;
     const def = node.def;
@@ -1633,6 +1741,24 @@ export class Nightfall extends Scene {
         continue;
       }
       sh.life -= dt;
+      if (sh.foe) {
+        // An arrow from the dead flies to where the survivor stood when it was loosed: keep moving and it misses.
+        const p = this.player;
+        const dx = sh.tx - sh.x;
+        const dy = sh.ty - sh.y;
+        const k = Math.min(1, (sh.speed * dt) / (Math.hypot(dx, dy) || 1));
+        sh.x += dx * k;
+        sh.y += dy * k;
+        sh.z += (sh.tz - sh.z) * k;
+        if (dist(sh.x, sh.y, p.x, p.y) < PLAYER_R + 8) {
+          this.hurtPlayer(sh.dmg, sh.fromX, sh.fromY);
+          this.shots.splice(i, 1);
+        } else if (k >= 1 || sh.life <= 0) {
+          this.burst(sh.tx, sh.ty, 4, { count: 4, speed: 60, up: 40, color: 0xcdbb95, color2: 0x8a6a45, size: 2, life: 0.3 });
+          this.shots.splice(i, 1);
+        }
+        continue;
+      }
       if (z.alive(sh.entity)) {
         const s = z.slotOf(sh.entity);
         sh.tx = this.zpos.x[s];
@@ -1647,7 +1773,14 @@ export class Nightfall extends Scene {
         if (z.alive(sh.entity)) {
           const s = z.slotOf(sh.entity);
           if (sh.poison) this.zstat.poison[s] = Math.max(this.zstat.poison[s], sh.poison);
-          this.damageMob(s, sh.dmg, sh.x - dx, sh.y - dy, 70);
+          this.damageMob(s, sh.mine ? sh.dmg * this.damageMul() : sh.dmg, sh.x - dx, sh.y - dy, sh.mine ? 110 : 70, sh.mine);
+        } else if (sh.mine) {
+          // A shot aimed at the ground, or at a creature that has since died, hits whatever stands where it lands.
+          for (let s = z.count - 1; s >= 0; s--) {
+            if (dist(this.zpos.x[s], this.zpos.y[s], sh.tx, sh.ty) > this.zstat.r[s] + 12) continue;
+            this.damageMob(s, sh.dmg * this.damageMul(), sh.x - dx, sh.y - dy, 110, true);
+            break;
+          }
         }
         this.burst(sh.tx, sh.ty, sh.tz, { count: 4, speed: 120, up: 40, color: sh.poison ? 0x7fbf4a : 0xfff2c0, color2: sh.poison ? 0x4f8a2e : 0xff9f6b, size: 2, life: 0.22, shape: PARTICLE_SPARKLE });
         this.shots.splice(i, 1);
@@ -1696,7 +1829,7 @@ export class Nightfall extends Scene {
     z.add(e, ZStat, {
       hp: k.hp * mobHp(level), r: k.r, speed: k.speed * (0.9 + this.rand() * 0.2), dmg: k.dmg * mobDmg(level), cd: 0.6, flash: 0, poison: 0, burn: 0,
       anim: this.rand() * 10, atk: 0, kind, dir: 0,
-      mode: k.undead ? 0 : 1, hx: x, hy: y, wx: x, wy: y, wait: this.rand() * 4, stun: 0, rage: 0, lvl: level,
+      mode: k.undead ? 0 : 1, hx: x, hy: y, wx: x, wy: y, wait: this.rand() * 4, stun: 0, rage: 0, lvl: level, fired: 0, buff: 0,
     });
     if (z.capacity !== this.zCap) {
       this.zCap = z.capacity;
@@ -1735,7 +1868,8 @@ export class Nightfall extends Scene {
   rollKind() {
     const r = this.rand();
     if (this.wave >= 4 && r < 0.12) return 2; // brutes from the fourth wave
-    if (this.wave >= 2 && r < 0.37) return 1; // runners from the second
+    if (this.wave >= 3 && r < 0.27) return ARCHER_KIND; // archers from the third
+    if (this.wave >= 2 && r < 0.52) return 1; // runners from the second
     return 0;
   }
 
@@ -1827,6 +1961,14 @@ export class Nightfall extends Scene {
         this.dropItem(id, 1, x + (this.rand() - 0.5) * 24, y + (this.rand() - 0.5) * 16);
       }
     }
+    if (def.leader) {
+      // The dead lose heart: those near the fallen leader are dazed.
+      for (let j = 0; j < z.count; j++) {
+        if (MOBS[this.zstat.kind[j]].undead && dist(x, y, this.zpos.x[j], this.zpos.y[j]) < 260) this.zstat.stun[j] = Math.max(this.zstat.stun[j], 2.5);
+      }
+      this.say('toast.leaderDown', 3200);
+      this.juice.shake(0.5);
+    }
   }
   stepMobs(dt, now) {
     const z = this.zworld;
@@ -1839,13 +1981,32 @@ export class Nightfall extends Scene {
         const rift = this.rifts.length ? this.rifts[this.nightSpawned % this.rifts.length] : null;
         const at = rift ? [rift.x + (this.rand() - 0.5) * 22, rift.y + (this.rand() - 0.5) * 22] : this.pickShore();
         if (at) {
-          const siege = !!camp && this.nightSpawned % SIEGE_EVERY < 2; // two in five go for the camp's buildings
-          const e = this.spawnMob(this.rollKind(), at[0], at[1], waveLevel(this.wave));
+          const kind = this.rollKind();
+          const def = MOBS[kind];
+          // Two in five of the plain dead go for the camp's buildings; archers and the leader hunt the survivor.
+          const siege = !!camp && !def.archer && !def.leader && this.nightSpawned % SIEGE_EVERY < 2;
+          const e = this.spawnMob(kind, at[0], at[1], waveLevel(this.wave));
           if (siege) this.zstat.mode[this.zworld.slotOf(e)] = 3;
           if (rift) rift.n++;
           this.nightSpawned++;
         }
       }
+      if (this.leaderDue && this.nightSpawned >= Math.min(3, waveSize(this.wave))) {
+        // Every fifth wave a leader comes out of the first rift, once the wave has begun to arrive.
+        const rift = this.rifts[0] ?? null;
+        const at = rift ? [rift.x, rift.y] : this.pickShore();
+        if (at) {
+          this.spawnMob(LEADER_KIND, at[0], at[1], waveLevel(this.wave));
+          if (rift) rift.n++;
+          this.leaderDue = false;
+          this.say('toast.leader', 3200);
+          this.sfx.play('horn', { vol: 0.7 });
+        }
+      }
+    }
+    let leaderEntity = -1;
+    for (let s = 0; s < z.count; s++) {
+      if (MOBS[this.zstat.kind[s]].leader) { leaderEntity = z.entityAt(s); break; }
     }
     const cell = Math.floor(p.y / TILE) * GRID + Math.floor(p.x / TILE);
     if ((cell !== this.navCell || this.navDirty) && now - this.navAt > 220) {
@@ -1892,6 +2053,17 @@ export class Nightfall extends Scene {
       const y = zpos.y[s];
       const r = zstat.r[s];
       const def = MOBS[zstat.kind[s]];
+      // A blow spoils an archer's draw: the shot waits.
+      if (def.archer && zstat.stun[s] > 0 && zstat.atk[s] > 0) {
+        zstat.atk[s] = 0;
+        zstat.cd[s] = Math.max(zstat.cd[s], 0.9);
+      }
+      // The leader rouses the dead around it: they move and hit harder while it stands.
+      const ls = leaderEntity >= 0 && z.alive(leaderEntity) ? z.slotOf(leaderEntity) : -1;
+      const leader = ls >= 0 && MOBS[zstat.kind[ls]].leader ? MOBS[zstat.kind[ls]].leader : null;
+      const buffed = !!leader && s !== ls && def.undead && dist(x, y, zpos.x[ls], zpos.y[ls]) < leader.aura;
+      zstat.buff[s] = buffed ? 1 : 0;
+      const dmgMul = buffed ? leader.dmg : 1;
       // The dead fear fire: stepping into a lit fire's embers burns them. A campfire is also a weapon.
       let scorched = false;
       for (const b of this.structures) {
@@ -1921,7 +2093,7 @@ export class Nightfall extends Scene {
       const d = Math.hypot(dx, dy) || 1;
       let gx = 0;
       let gy = 0;
-      let speed = zstat.speed[s];
+      let speed = zstat.speed[s] * (buffed ? leader.speed : 1);
       let chase = true;
       if (def.undead && zstat.mode[s] === 3) {
         // Besieging the camp: the nearest building, reached along the flow field that leads to the camp.
@@ -2009,6 +2181,24 @@ export class Nightfall extends Scene {
           }
         }
       }
+      if (def.archer && zstat.mode[s] === 0) {
+        // An archer keeps its distance: it closes in until the survivor is in range, then stands and shoots.
+        chase = false;
+        const A = def.archer;
+        if (d > A.range) {
+          const wp = this.flow.sample(0, x, y, p.x, p.y, 520, { out: this.flowOut });
+          const wx = wp ? wp[0] - x : dx;
+          const wy = wp ? wp[1] - y : dy;
+          const wd = Math.hypot(wx, wy) || 1;
+          gx = wx / wd;
+          gy = wy / wd;
+        } else if (d < A.near && !p.dead) {
+          gx = -dx / d; // too close for a bow: back away
+          gy = -dy / d;
+          speed *= 0.75;
+        } else speed = 0;
+        if (d <= A.range) zstat.dir[s] = dir8(dx, dy);
+      }
       if (chase) {
         gx = dx / d;
         gy = dy / d;
@@ -2057,6 +2247,20 @@ export class Nightfall extends Scene {
       zvel.vx[s] = vx;
       zvel.vy[s] = vy;
       if (gx || gy) zstat.dir[s] = dir8(gx, gy);
+      if (def.archer && zstat.mode[s] === 0 && d <= def.archer.range && !p.dead) {
+        // In range: draw, and let go half-way through the wind-up. An archer in range does not bite.
+        if (zstat.atk[s] > 0) {
+          if (!zstat.fired[s] && zstat.atk[s] <= def.archer.windup * 0.5) {
+            zstat.fired[s] = 1;
+            this.mobShoot(s);
+          }
+        } else if (zstat.cd[s] <= 0 && zstat.stun[s] <= 0) {
+          zstat.cd[s] = def.cd;
+          zstat.atk[s] = def.archer.windup;
+          zstat.fired[s] = 0;
+        }
+        continue;
+      }
       if (zstat.cd[s] > 0) continue;
       if (circleOverlapsCircle(t.x, t.y, r, p.x, p.y, PLAYER_R + 2)) {
         // Only a few may strike at once; the rest shove and wait their turn, so a swarm is a siege, not a wall.
@@ -2065,7 +2269,7 @@ export class Nightfall extends Scene {
         if (attackers < 3) {
           zstat.cd[s] = def.cd;
           zstat.atk[s] = 0.45;
-          this.hurtPlayer(zstat.dmg[s], t.x, t.y);
+          this.hurtPlayer(zstat.dmg[s] * dmgMul, t.x, t.y);
         }
         continue;
       }
@@ -2074,7 +2278,7 @@ export class Nightfall extends Scene {
         if ((!b.def.solid && zstat.mode[s] !== 3) || !circleOverlapsCircle(t.x, t.y, r + 3, b.x, b.y, b.r)) continue;
         zstat.cd[s] = 1.1;
         zstat.atk[s] = 0.45;
-        this.damageStructure(b, zstat.dmg[s]);
+        this.damageStructure(b, zstat.dmg[s] * dmgMul);
         break;
       }
     }
@@ -2150,7 +2354,8 @@ export class Nightfall extends Scene {
       const s = this.zworld.slotOf(hit.entity);
       const k = this.zstat.kind[s];
       const lvl = this.zstat.lvl[s] || 1;
-      return { text: `${t('hint.attack', { name: MOBS[k].name })}${lvl > 1 ? ` · ${t('ui.level')} ${lvl}` : ''}`, hostile: MOBS[k].undead || this.zstat.mode[s] === 0 || this.zstat.mode[s] === 3 };
+      const bow = this.handTool()?.kind === 'bow';
+      return { text: `${t(bow ? 'hint.shoot' : 'hint.attack', { name: MOBS[k].name })}${lvl > 1 ? ` · ${t('ui.level')} ${lvl}` : ''}`, hostile: MOBS[k].undead || this.zstat.mode[s] === 0 || this.zstat.mode[s] === 3 };
     }
     if (hit.kind === 'item') return { text: t('hint.pickup', { name: ITEMS[hit.item.id].name, n: hit.item.n }) };
     if (hit.kind === 'struct') {
@@ -2302,7 +2507,7 @@ export class Nightfall extends Scene {
       if (s.dead) continue;
       entities.push({ id: `s${s.uid}`, kind: 'struct', x: s.x, y: s.y, state: { id: s.id, hp: s.hp, fuel: s.fuel, ammo: s.ammo, cd: s.cd, crop: s.crop ? s.crop.t : -1, chest: s.bag ? JSON.stringify(s.bag.toJSON()) : '' } });
     }
-    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n], deaths: this.deaths, wave: this.wave, xp: this.xp, level: this.level, rifts: this.rifts.map((r) => [Math.round(r.x), Math.round(r.y), r.open ? 1 : 0]) } });
+    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n], deaths: this.deaths, wave: this.wave, xp: this.xp, level: this.level, leaderDue: this.leaderDue ? 1 : 0, rifts: this.rifts.map((r) => [Math.round(r.x), Math.round(r.y), r.open ? 1 : 0]) } });
     return captureWorldDelta({ seed: this.seed, dayCount: this.day, time01: this.dayT / DAY_LEN, tilemap: this.world.tilemap, spawnedOrModifiedEntities: entities, removedSeedEntityIds: removed, playerInventory: p.bag });
   }
 
@@ -2352,6 +2557,7 @@ export class Nightfall extends Scene {
       this.wave = pl.state.wave ?? 0;
       this.xp = pl.state.xp ?? 0;
       this.level = pl.state.level ?? 1;
+      this.leaderDue = !!pl.state.leaderDue;
       this.rifts = (pl.state.rifts ?? []).map(([x, y, open]) => ({ x, y, open: !!open, n: 0 }));
       if (pl.state.obj) {
         this.obj.i = pl.state.obj[0];
@@ -2584,6 +2790,8 @@ export class Nightfall extends Scene {
         rifts: this.rifts.map((r) => ({ x: r.x, y: r.y, open: r.open, n: r.n })), left: this.waveLeft(), size: waveSize(Math.max(1, this.wave)), timeToNight: this.timeToNight(),
       }),
       shelter: () => this.findShelter(),
+      leader: () => this.leaderInfo(),
+      shots: () => this.shots.map((sh) => ({ kind: sh.kind, mine: !!sh.mine, foe: !!sh.foe, x: sh.x, y: sh.y, tx: sh.tx, ty: sh.ty })),
       set: (key, value) => { this.player[key] = value; },
       craft: (id) => this.craft(RECIPES.find((r) => r.id === id)),
       build: (id, x, y) => {

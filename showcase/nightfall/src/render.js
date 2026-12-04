@@ -470,7 +470,7 @@ export function drawWorld(scene, now, dt) {
   } else if (p.swim) {
     clip = 'swim';
   } else if (p.swingT > 0) {
-    clip = p.swingKind === 'attack' ? 'attack' : 'work';
+    clip = p.swingKind === 'attack' ? 'attack' : p.swingKind === 'shoot' ? 'shoot' : 'work';
     opts = { cameraYaw: ISO.yaw, repeat: 0 };
     if (p.swingT > scene.heroSwingT) {
       const len = scene.anims.resolveDirectionalOrThrow(`survivor/${clip}`).dirClips[0].totalDurationMs / 1000;
@@ -537,6 +537,23 @@ export function drawWorld(scene, now, dt) {
   // particles, projected one by one
   const gfx = scene.fx;
   gfx.clear();
+  // The leader's rally: a ring round the leader, a small one under each of the dead it rouses.
+  for (let s = 0; s < zworld.count; s++) {
+    const def = MOBS[zstat.kind[s]];
+    if (!def.leader && !zstat.buff[s]) continue;
+    cam.worldToScreen(zpos.x[s], zpos.y[s], 0, pt);
+    if (def.leader) {
+      const r = def.leader.aura * ISO.zoom;
+      gfx.lineStyle(2, 0xb06cff, 0.4 + 0.2 * Math.sin(now * 0.004)).strokeEllipse(pt.x, pt.y, r * 2, r);
+    } else gfx.lineStyle(1.5, 0xc8a2ff, 0.75).strokeEllipse(pt.x, pt.y, 30, 15);
+  }
+  // With a bow in hand, a faint ring shows how far it reaches.
+  const bow = scene.handTool();
+  if (bow?.kind === 'bow' && !p.dead && scene.mode === 'play') {
+    cam.worldToScreen(p.x, p.y, 0, pt);
+    const r = bow.range * ISO.zoom;
+    gfx.lineStyle(1.5, 0xfff2c0, 0.22).strokeEllipse(pt.x, pt.y, r * 2, r);
+  }
   const pool = scene.particles;
   for (let i = 0; i < pool.capacity; i++) {
     const rem = pool.life[i];

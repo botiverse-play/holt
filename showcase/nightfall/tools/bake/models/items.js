@@ -1,7 +1,7 @@
 // Inventory icons: one per item id, compact and centred on the origin (the game centres the frame in a 44×44 slot).
 import * as THREE from 'three';
 import { C, TAU, at, ball, blade, blob, box, cone, cyl, group, rng, sblob, log, stick, icon } from './env-kit.js';
-import { axe, axeIron, pick, pickIron, spear, torch } from './tools.js';
+import { axe, axeIron, bow, pick, pickIron, spear, torch } from './tools.js';
 
 const DOUBLE = THREE.DoubleSide;
 const HALF_PI = Math.PI / 2;
@@ -235,4 +235,5 @@ export const items = [
   def('items/torch', toolIcon(torch)),
   def('items/axe_iron', toolIcon(axeIron)),
   def('items/pick_iron', toolIcon(pickIron)),
+  def('items/bow', toolIcon(bow)),
 ];

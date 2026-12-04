@@ -482,7 +482,7 @@ export const scenarios = {
       g.mode = 'play';
       g.debug.give('spear', 1);
       p.hand = p.inv.findIndex((s) => s && s.itemId === 'spear');
-      const s = Array.from({ length: g.zworld.count }, (_, i) => i).find((i) => g.zstat.kind[i] === 3);
+      const s = Array.from({ length: g.zworld.count }, (_, i) => i).find((i) => g.debug.mobs()[i].sprite === 'dog');
       const e = g.zworld.entityAt(s);
       g.setOrder({ kind: 'mob', entity: e });
       const hp0 = g.zstat.hp[s];
@@ -517,7 +517,7 @@ export const scenarios = {
       const g = window.__game;
       const p = g.player;
       p.hp = 100;
-      const s = Array.from({ length: g.zworld.count }, (_, i) => i).find((i) => g.zstat.kind[i] === 4);
+      const s = Array.from({ length: g.zworld.count }, (_, i) => i).find((i) => g.debug.mobs()[i].sprite === 'boar');
       const before = g.zstat.mode[s];
       const e = g.zworld.entityAt(s);
       g.damageMob(s, 5, p.x, p.y, 100, true); // a blow rouses it
