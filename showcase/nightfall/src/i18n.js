@@ -257,6 +257,6 @@ export function applyNames() {
     d.name = t(`node.${id}`);
     d.verb = t(`verb.${id}`);
   }
-  for (const d of MOBS) d.name = t(`mob.${d.name}`); // MOBS is a list: each entry's name is its id until rewritten here
+  for (const d of MOBS) d.name = t(`mob.${d.sprite}`); // MOBS is a list: the sprite id is the key, so rewriting twice is harmless
   for (const c of RECIPE_CATS) c[1] = t(`cat.${c[0]}`);
 }

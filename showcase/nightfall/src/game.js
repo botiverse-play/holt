@@ -2094,6 +2094,7 @@ export class Nightfall extends Scene {
       spawnZombie: (kind, x, y) => this.spawnZombie(kind, x, y),
       spawnMob: (name, x, y) => this.spawnMob(MOBS.findIndex((m) => m.sprite === name), x, y),
       mobs: () => Array.from({ length: this.zworld.count }, (_, s) => ({ name: MOBS[this.zstat.kind[s]].name, x: this.zpos.x[s], y: this.zpos.y[s], hp: this.zstat.hp[s], mode: this.zstat.mode[s] })),
+      title: () => openModal(this, 'title'),
       save: () => this.saveRun(),
       load: () => this.loadRun(),
       clearSave: () => this.clearSave(),

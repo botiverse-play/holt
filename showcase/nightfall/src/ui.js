@@ -371,9 +371,9 @@ export function updateUi(scene, now) {
   }
 
   // a red frame when hurt, and a faint pulsing one when nearly dead
-  const edge = Math.max(scene.hurtFlash * 0.5, p.hp < 25 && !p.dead ? 0.12 + 0.08 * Math.sin(now * 0.008) : 0);
+  const edge = Math.max(scene.hurtFlash * 0.34, p.hp < 25 && !p.dead ? 0.12 + 0.08 * Math.sin(now * 0.008) : 0);
   if (edge > 0.01) {
-    const d = 34;
+    const d = 28;
     g.fillStyle(0xd9281e, edge);
     g.fillRect(0, 0, VIEW_W, d);
     g.fillRect(0, VIEW_H - d, VIEW_W, d);
