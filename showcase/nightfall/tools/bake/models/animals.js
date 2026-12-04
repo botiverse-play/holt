@@ -1,0 +1,255 @@
+// Animals: wild dog, boar, crocodile. Quadrupeds on a small jointed rig (body, head, jaw, tail, four legs).
+// The front is +Z; the legs hang from the body and swing about X (negative = forward); poses are plain tables.
+import { THREE, TAU, at, ball, box, cone, cyl, group, limb, mat, spike } from './char-kit.js';
+
+const EYE = 0x1c1410;
+const HALF_PI = Math.PI / 2;
+
+/**
+ * Build a quadruped. Spec (px): `bodyR` with scale factors `bodySx/Sy/Sz`, `legLen` (joint to ground), `legR`,
+ * `legX` (half the stance width), `legZf` / `legZb` (front / hind legs along the body), `splay` (legs angled out),
+ * `headY` / `headZ`, `tailY` / `tailZ`. The builder adds the trunk and the legs; the animal adds the rest.
+ */
+function quadruped(s) {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  const drop = s.bodyR * s.bodySy * 0.45; // the leg joints sit this far below the body centre
+  const stand = s.legLen * Math.cos(s.splay ?? 0) + drop; // body centre height with the paws on the ground
+  body.position.y = stand;
+  root.add(body);
+  body.add(ball(s.bodyR, s.color, { sx: s.bodySx, sy: s.bodySy, sz: s.bodySz, seg: 18 }));
+  const rig = { root, body, stand, dim: s };
+  for (const [name, sx, z] of [['FL', 1, s.legZf], ['FR', -1, s.legZf], ['HL', 1, s.legZb], ['HR', -1, s.legZb]]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * s.legX, -drop, z);
+    leg.add(limb(s.legR, s.legLen + s.legR * 0.5, s.legColor ?? s.color));
+    leg.add(at(ball(s.legR * 1.25, s.pawColor ?? s.legColor ?? s.color, { sy: 0.7 }), 0, -s.legLen + s.legR * 0.6, s.legR * 0.6));
+    body.add(leg);
+    rig[name] = leg;
+  }
+  const head = new THREE.Group();
+  head.position.set(0, s.headY, s.headZ);
+  body.add(head);
+  const tail = new THREE.Group();
+  tail.position.set(0, s.tailY, s.tailZ);
+  body.add(tail);
+  rig.head = head;
+  rig.tail = tail;
+  return { root, rig };
+}
+
+/**
+ * Pose a quadruped.
+ *   body: [x, dy, z, rx, ry, rz] relative to standing (dy relative to the standing body height)
+ *   FL, FR, HL, HR: [rx, rz]     head: [rx, ry, rz]     tail: [rx, ry]     jaw: [rx]
+ */
+function poseQuad(rig, p) {
+  const b = p.body ?? [0, 0, 0, 0, 0, 0];
+  rig.body.position.set(b[0], rig.stand + b[1], b[2]);
+  rig.body.rotation.set(b[3], b[4], b[5]);
+  for (const [k, sign] of [['FL', 1], ['FR', -1], ['HL', 1], ['HR', -1]]) {
+    const l = p[k] ?? [0, 0];
+    rig[k].rotation.set(l[0], 0, l[1] + sign * (rig.dim.splay ?? 0));
+  }
+  const h = p.head ?? [0, 0, 0];
+  rig.head.rotation.set(h[0], h[1], h[2]);
+  const t = p.tail ?? [0, 0];
+  rig.tail.rotation.set(t[0], t[1], 0);
+  if (rig.jaw) rig.jaw.rotation.x = (p.jaw ?? [0])[0];
+}
+
+/** A trot for `phase` 0..1: diagonal pairs swing together, the body bobs twice, the tail wags. */
+function trot(phase, { swing = 0.6, bob = 0.6, pitch = 0.04, wag = 0.5, headBob = 0.06, sway = 0.04 } = {}) {
+  const a = phase * TAU, s = Math.sin(a), c = Math.cos(a);
+  return {
+    body: [0, bob * Math.cos(2 * a), 0, pitch * Math.cos(2 * a), sway * s, 0],
+    FL: [swing * s, 0], HR: [swing * s, 0], FR: [-swing * s, 0], HL: [-swing * s, 0],
+    head: [headBob * Math.cos(2 * a + 0.6), 0, 0],
+    tail: [0, wag * s],
+  };
+}
+
+// ───────────────────────────── dog ─────────────────────────────
+
+const FUR = 0xb9824a, FUR_D = 0x8a5a30, FUR_L = 0xe8cfa0, NOSE = 0x1c1410;
+const DOG = {
+  bodyR: 7.2, bodySx: 0.95, bodySy: 0.95, bodySz: 1.55, legLen: 10.5, legR: 2.2, legX: 4.3, legZf: 7.5, legZb: -7.5,
+  headY: 5.5, headZ: 12, tailY: 3.5, tailZ: -10.5, color: FUR, legColor: FUR_D, pawColor: FUR_D,
+};
+
+function buildDog() {
+  const { root, rig } = quadruped(DOG);
+  rig.body.add(at(ball(6.4, FUR_L, { sy: 0.75, sz: 1.5 }), 0, -3.4, 1)); // pale chest and belly
+  rig.body.add(at(ball(6.4, FUR, { sy: 1.08 }), 0, 1.4, 7)); // shoulders
+  rig.body.add(at(ball(5.8, FUR_D, { sy: 1.02 }), 0, 1, -7)); // haunches
+  rig.body.add(at(limb(3.8, 7.5, FUR), 0, 1.5, 7.5, -2.2, 0, 0)); // neck, up and forward
+  const h = rig.head;
+  h.add(ball(6.3, FUR, { seg: 16 }));
+  h.add(at(ball(3.7, FUR_L, { sz: 1.5 }), 0, -1.8, 6)); // muzzle
+  h.add(at(ball(1.5, NOSE), 0, -0.9, 11.2));
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -3.6, 3);
+  jaw.add(at(ball(2.5, FUR_L, { sz: 1.9 }), 0, 0, 3.4));
+  h.add(jaw);
+  rig.jaw = jaw;
+  for (const s of [1, -1]) {
+    h.add(at(cone(2.5, 5.4, FUR_D, { seg: 5 }), s * 3.7, 4.6, -1.2, -0.2, 0, -s * 0.3)); // ears
+    h.add(at(ball(1.05, EYE), s * 2.9, 1.3, 5.2));
+    h.add(at(ball(3, FUR_L, { sy: 0.8 }), s * 4.2, -2.2, 1.2)); // cheek ruff
+  }
+  rig.tail.add(at(limb(1.7, 11, FUR_D), 0, 0, 0, 2.1, 0, 0), at(ball(2.1, FUR_L), 0, 5.4, -9.4));
+  return { root, rig };
+}
+
+const DOG_IDLE = [
+  { head: [-0.05, 0, 0], tail: [0, 0.35] },
+  { body: [0, -0.5, 0, 0.02, 0, 0], head: [0.08, 0.12, 0], tail: [0, -0.35] },
+];
+// Crouch, spring, bite, recover.
+const DOG_ATTACK = [
+  { body: [0, -2.5, -3.5, -0.18, 0, 0], FL: [0.35, 0], FR: [0.35, 0], HL: [-0.3, 0], HR: [-0.3, 0], head: [0.25, 0, 0], jaw: [0.5], tail: [-0.3, 0] },
+  { body: [0, 2.5, 5, -0.22, 0, 0], FL: [-1.0, 0], FR: [-1.0, 0], HL: [0.8, 0], HR: [0.8, 0], head: [-0.2, 0, 0], jaw: [0.75], tail: [0.5, 0] },
+  { body: [0, 0.5, 6.5, 0.12, 0, 0], FL: [-0.6, 0], FR: [-0.6, 0], HL: [0.6, 0], HR: [0.6, 0], head: [0.2, 0, 0], jaw: [0], tail: [0.3, 0] },
+  { body: [0, -0.5, 2, 0, 0, 0], FL: [-0.1, 0], FR: [-0.1, 0], HL: [0.1, 0], HR: [0.1, 0], head: [0, 0, 0], jaw: [0.15], tail: [0, 0.2] },
+];
+// Staggers and goes over onto its side, legs stiff.
+const DOG_DIE = [
+  { body: [0, -1.5, 0, 0, 0, 0.3], head: [0.3, 0, 0.3], FL: [0.2, 0], FR: [-0.2, 0], tail: [0.4, 0] },
+  { body: [1.5, -5.5, 0, 0, 0, 1.0], head: [0.3, 0, 0.5], FL: [0.4, 0], FR: [-0.4, 0], HL: [0.3, 0], HR: [-0.3, 0], tail: [0.5, 0] },
+  { body: [2.5, -6.4, 0, 0, 0, 1.5], head: [0.1, 0, 0.6], FL: [0.5, -0.4], FR: [-0.5, 0], HL: [0.4, -0.4], HR: [-0.4, 0], tail: [0.3, 0], jaw: [0.4] },
+  { body: [2.5, -6.74, 0, 0, 0, HALF_PI], head: [0.05, 0, 0.6], FL: [0.55, -0.5], FR: [-0.5, 0], HL: [0.45, -0.5], HR: [-0.4, 0], tail: [0.2, 0], jaw: [0.45] },
+];
+
+function poseDog(rig, clip, phase, f) {
+  if (clip === 'idle') poseQuad(rig, DOG_IDLE[f]);
+  else if (clip === 'walk') poseQuad(rig, trot(phase, { swing: 0.62, bob: 0.7, wag: 0.5 }));
+  else if (clip === 'attack') poseQuad(rig, DOG_ATTACK[f]);
+  else if (clip === 'die') poseQuad(rig, DOG_DIE[f]);
+}
+
+// ───────────────────────────── boar ─────────────────────────────
+
+const BROWN = 0x6e4c33, BROWN_D = 0x4a3222, BROWN_L = 0x8f6a4a, SNOUT = 0xa07a62, TUSK = 0xf2eedc, HOOF = 0x2a1c14;
+const BOAR = {
+  bodyR: 9.5, bodySx: 0.98, bodySy: 1, bodySz: 1.5, legLen: 8.5, legR: 2.7, legX: 5.6, legZf: 8.5, legZb: -8.5,
+  headY: -1.5, headZ: 13, tailY: 3, tailZ: -13.5, color: BROWN, legColor: BROWN_D, pawColor: HOOF,
+};
+
+function buildBoar() {
+  const { root, rig } = quadruped(BOAR);
+  rig.body.add(at(ball(8, BROWN_D, { sy: 0.9, sz: 1.15 }), 0, 5.2, 3.5)); // hump over the shoulders
+  rig.body.add(at(ball(6.5, BROWN_L, { sy: 0.6, sz: 1.6 }), 0, -5.5, 0)); // belly
+  // bristle mane along the spine, following the back's curve
+  for (const [z, y, len] of [[10, 9.8, 4.2], [5.8, 11.7, 4.8], [1.6, 11.9, 4.8], [-2.6, 10.1, 4.2], [-6.8, 7.8, 3.6], [-11, 5.5, 3]]) {
+    rig.body.add(at(spike(1.7, len, BROWN_D), 0, y, z, -0.3, 0, 0));
+  }
+  const h = rig.head;
+  h.add(ball(7.4, BROWN, { seg: 16 }));
+  h.add(at(cyl(3.5, 4.1, 8.5, SNOUT, { seg: 10 }), 0, -2.2, 7.6, HALF_PI, 0, 0)); // snout
+  h.add(at(cyl(3.4, 3.4, 0.9, BROWN_D, { seg: 10 }), 0, -2.2, 12, HALF_PI, 0, 0)); // nose disc
+  for (const s of [1, -1]) {
+    h.add(at(spike(1.15, 4.6, TUSK), s * 3.2, -2.4, 8.2, 0.25, 0, -s * 0.45)); // tusks
+    h.add(at(cone(2.5, 4.8, BROWN_D, { seg: 5 }), s * 4.9, 5.2, -1.5, -0.25, 0, -s * 0.5)); // ears
+    h.add(at(ball(0.95, EYE), s * 3.5, 1.6, 5.6));
+  }
+  rig.tail.add(at(limb(0.9, 5.5, BROWN_D), 0, 0, 0, 1.05, 0, 0), at(ball(1.5, BROWN_D), 0, -2.6, -4.6));
+  return { root, rig };
+}
+
+const BOAR_IDLE = [
+  { head: [0.22, 0, 0], tail: [0, 0.2] },
+  { body: [0, -0.4, 0, 0.02, 0, 0], head: [0.36, 0.15, 0], tail: [0, -0.2] },
+];
+// Paws the ground, charges, tosses its head, recovers.
+const BOAR_ATTACK = [
+  { body: [0, -1.5, -2.5, 0.1, 0, 0], head: [0.5, 0, 0], FL: [0.3, 0], FR: [-0.4, 0], HL: [-0.2, 0], HR: [0.2, 0], tail: [0.3, 0] },
+  { body: [0, 1, 6, 0.06, 0, 0], head: [0.3, 0, 0], FL: [-0.9, 0], FR: [-0.5, 0], HL: [0.8, 0], HR: [0.4, 0], tail: [-0.3, 0] },
+  { body: [0, 2, 8.5, -0.16, 0, 0], head: [-0.55, 0, 0], FL: [-0.5, 0], FR: [-0.2, 0], HL: [0.5, 0], HR: [0.2, 0], tail: [0.4, 0] },
+  { body: [0, -0.5, 4, 0.02, 0, 0], head: [0.1, 0, 0], FL: [-0.1, 0], FR: [0.1, 0], tail: [0, 0.2] },
+];
+const BOAR_DIE = [
+  { body: [0, -1, 0, 0, 0, 0.3], head: [0.3, 0, 0.3] },
+  { body: [2, -5, 0, 0, 0, 1.0], head: [0.3, 0, 0.5], FL: [0.4, 0], FR: [-0.4, 0], HL: [0.3, 0], HR: [-0.3, 0] },
+  { body: [3.5, -3.2, 0, 0, 0, 1.5], head: [0.1, 0, 0.6], FL: [0.5, -0.4], FR: [-0.5, 0], HL: [0.4, -0.4], HR: [-0.4, 0] },
+  { body: [3.5, -3.5, 0, 0, 0, HALF_PI], head: [0.05, 0, 0.6], FL: [0.55, -0.5], FR: [-0.5, 0], HL: [0.45, -0.5], HR: [-0.4, 0] },
+];
+
+function poseBoar(rig, clip, phase, f) {
+  if (clip === 'idle') poseQuad(rig, BOAR_IDLE[f]);
+  else if (clip === 'walk') poseQuad(rig, trot(phase, { swing: 0.5, bob: 0.5, wag: 0.3, headBob: 0.05 }));
+  else if (clip === 'attack') poseQuad(rig, BOAR_ATTACK[f]);
+  else if (clip === 'die') poseQuad(rig, BOAR_DIE[f]);
+}
+
+// ───────────────────────────── crocodile ─────────────────────────────
+
+const GREEN = 0x5f8f3e, GREEN_D = 0x3f6c2e, BELLY = 0xcfc78f, TOOTH = 0xf6f2de, EYE_Y = 0xf0c23a;
+const CROC = {
+  bodyR: 5.8, bodySx: 1.3, bodySy: 0.82, bodySz: 2.6, legLen: 5.8, legR: 2.1, legX: 6.2, legZf: 8.5, legZb: -8.5, splay: 0.55,
+  headY: 0.3, headZ: 13.5, tailY: 0, tailZ: -13.5, color: GREEN, legColor: GREEN_D, pawColor: GREEN_D,
+};
+
+function buildCroc() {
+  const { root, rig } = quadruped(CROC);
+  rig.body.add(at(ball(5.4, BELLY, { sx: 1.25, sy: 0.6, sz: 2.5 }), 0, -2, 0)); // belly
+  for (let i = 0; i < 5; i++) {
+    for (const s of [1, -1]) rig.body.add(at(cone(1.6, 2.8, GREEN_D, { seg: 4 }), s * 2.5, 4.1, 9 - i * 4.6, 0, 0, -s * 0.25)); // back ridges
+  }
+  const h = rig.head;
+  h.add(at(ball(5, GREEN, { sx: 1.15, sy: 0.78, sz: 1.3 }), 0, 1, 1.5)); // skull
+  h.add(at(box(7.8, 2.8, 12.5, GREEN), 0, 0.2, 10)); // upper jaw
+  h.add(at(ball(1.3, GREEN_D), 0, 1.5, 15.2)); // nostril bump
+  for (const s of [1, -1]) {
+    h.add(at(ball(1.7, GREEN), s * 2.8, 3.3, 2.6)); // brow
+    h.add(at(ball(0.95, EYE_Y), s * 3.1, 3.6, 3.3));
+    for (let z = 6; z <= 15.5; z += 2.4) h.add(at(spike(0.6, 1.7, TOOTH), s * 3.2, -1, z, Math.PI, 0, 0)); // upper teeth
+  }
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -1.3, 3);
+  jaw.add(at(box(6.6, 1.7, 11.5, BELLY), 0, -0.5, 6));
+  for (const s of [1, -1]) for (let z = 2.5; z <= 11; z += 2.4) jaw.add(at(spike(0.55, 1.5, TOOTH), s * 2.9, 0.3, z));
+  h.add(jaw);
+  rig.jaw = jaw;
+  // tail: a flattened cone running back from the hips, with a ridge on top
+  const tail = at(cone(3.8, 22, GREEN, { seg: 8 }), 0, 0, -11, -HALF_PI, 0, 0);
+  tail.scale.set(1.2, 1, 0.62);
+  rig.tail.add(tail);
+  for (let i = 0; i < 4; i++) rig.tail.add(at(cone(1.3, 2.3, GREEN_D, { seg: 4 }), 0, 2.1 - i * 0.5, -2.5 - i * 4.6));
+  return { root, rig };
+}
+
+const CROC_IDLE = [
+  { head: [-0.06, 0, 0], jaw: [0.1], tail: [0, 0.18] },
+  { head: [-0.02, 0.1, 0], jaw: [0.16], tail: [0, -0.18] },
+];
+// Draws back with the jaws opening, lunges, snaps, settles.
+const CROC_ATTACK = [
+  { body: [0, 0, -3, -0.05, 0, 0], head: [-0.15, 0, 0], jaw: [0.5], tail: [0, 0.5], FL: [0.3, 0], FR: [0.3, 0], HL: [-0.3, 0], HR: [-0.3, 0] },
+  { body: [0, 0.8, 6, 0, 0, 0], head: [-0.25, 0, 0], jaw: [0.85], tail: [0, -0.5], FL: [-0.6, 0], FR: [-0.6, 0], HL: [0.6, 0], HR: [0.6, 0] },
+  { body: [0, 0, 8, 0.04, 0, 0], head: [0.05, 0, 0], jaw: [0], tail: [0, 0.3], FL: [-0.5, 0], FR: [-0.5, 0], HL: [0.5, 0], HR: [0.5, 0] },
+  { body: [0, 0, 3, 0, 0, 0], head: [0, 0, 0], jaw: [0.2], tail: [0, 0] },
+];
+// Rolls over onto its back, belly up.
+const CROC_DIE = [
+  { body: [0, 0, 0, 0, 0, 0.5], head: [0, 0, 0.2], jaw: [0.5], tail: [0, 0.4] },
+  { body: [0, 1.6, 0, 0, 0, 1.6], head: [0, 0, 0.3], jaw: [0.7], tail: [0, -0.3], FL: [0, 0.3], FR: [0, -0.3], HL: [0, 0.3], HR: [0, -0.3] },
+  { body: [0, -1.2, 0, 0, 0, 2.8], head: [0, 0, 0.2], jaw: [0.8], tail: [0, 0.2], FL: [0, 0.5], FR: [0, -0.5], HL: [0, 0.5], HR: [0, -0.5] },
+  { body: [0, -1.6, 0, 0, 0, Math.PI], head: [0, 0, 0.15], jaw: [0.85], tail: [0, 0.1], FL: [0, 0.6], FR: [0, -0.6], HL: [0, 0.6], HR: [0, -0.6] },
+];
+
+function poseCroc(rig, clip, phase, f) {
+  if (clip === 'idle') poseQuad(rig, CROC_IDLE[f]);
+  else if (clip === 'walk') poseQuad(rig, trot(phase, { swing: 0.5, bob: 0.3, pitch: 0.02, wag: 0.55, headBob: 0.03, sway: 0.12 }));
+  else if (clip === 'attack') poseQuad(rig, CROC_ATTACK[f]);
+  else if (clip === 'die') poseQuad(rig, CROC_DIE[f]);
+}
+
+// ───────────────────────────── definitions ─────────────────────────────
+
+const CLIPS = { idle: { frames: 2 }, walk: { frames: 4 }, attack: { frames: 4 }, die: { frames: 4, loop: false } };
+
+export const animals = [
+  { name: 'chars/dog', build: buildDog, dirs: 8, motion: 12, clips: CLIPS, pose: poseDog },
+  { name: 'chars/boar', build: buildBoar, dirs: 8, motion: 14, clips: CLIPS, pose: poseBoar },
+  { name: 'chars/crocodile', build: buildCroc, dirs: 8, motion: 16, clips: CLIPS, pose: poseCroc },
+];

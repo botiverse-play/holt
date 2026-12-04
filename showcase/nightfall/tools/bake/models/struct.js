@@ -1,0 +1,405 @@
+// Buildings. Origin = footprint centre on the ground; sizes are world px.
+import * as THREE from 'three';
+import { C, TAU, at, ball, blob, box, cone, cyl, rng, flame, log, prism, beam, bar, logBetween, frameBox } from './env-kit.js';
+
+const HALF_PI = Math.PI / 2;
+
+// ───────────────────────── fire ─────────────────────────
+
+/** Log pile shared by every campfire frame: three logs lying in a star, three leaning together. */
+function fireLogs() {
+  const g = new THREE.Group();
+  g.add(at(cyl(15, 16.5, 1.4, C.ash, { seg: 12 }), 0, 0.7, 0));
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * TAU + 0.5, c = Math.cos(a), s = Math.sin(a);
+    g.add(logBetween([c * 2, 3.3, s * 2], [c * 18, 4.4, s * 18], 3.5, C.bark));
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * TAU + 1.55, c = Math.cos(a), s = Math.sin(a);
+    g.add(logBetween([c * 14, 3.2, s * 14], [c * 1.2, 19, s * 1.2], 3.1, i % 2 ? C.bark : C.barkDark));
+  }
+  return g;
+}
+
+// One looping fire: the same flame with a different height, lean and side tongues in each frame.
+const FLAME_FRAMES = [
+  { h: 1.0, bend: [2, 0], rot: 0.0, tongue: 0.95, sparks: [[-6, 40, 3], [7, 34, -2]] },
+  { h: 0.84, bend: [-4, 1], rot: 0.6, tongue: 1.2, sparks: [[5, 36, 4], [-3, 31, -1]] },
+  { h: 1.1, bend: [1, -3], rot: 1.3, tongue: 0.8, sparks: [[-8, 43, 1], [4, 38, 5]] },
+  { h: 0.92, bend: [5, 2], rot: 2.0, tongue: 1.1, sparks: [[8, 39, 2], [-5, 35, 4]] },
+];
+
+function flames(frame, k = 1) {
+  const f = FLAME_FRAMES[frame];
+  const g = new THREE.Group();
+  const H = 31 * k * f.h;
+  g.add(at(flame(H, 10.5 * k, C.fireRed, { bend: f.bend[0] * k, bendZ: f.bend[1] * k, glow: 0.35 }), 0, 3, 0));
+  g.add(at(flame(H * 0.8, 8.2 * k, C.fireOrange, { bend: f.bend[0] * 0.5 * k, glow: 0.5 }), -2 * k, 3, 3.6 * k));
+  g.add(at(flame(H * 0.5, 5 * k, C.fireYellow, { glow: 0.7 }), -3.2 * k, 3.5, 6 * k));
+  for (let i = 0; i < 2; i++) {
+    const a = i * Math.PI + f.rot;
+    g.add(at(flame(H * 0.5 * f.tongue, 5 * k, i ? C.fireOrange : C.fireRed, { bend: (i ? -2 : 2) * k, glow: 0.45 }), Math.cos(a) * 7.5 * k, 3, Math.sin(a) * 5.5 * k));
+  }
+  for (const [x, y, z] of f.sparks) g.add(at(ball(1.4 * k, C.fireYellow, { seg: 6, emissive: C.fireYellow, emissiveIntensity: 0.9 }), x * k, y * k, z * k));
+  return g;
+}
+
+function campfire(frame) {
+  const g = new THREE.Group();
+  g.add(fireLogs());
+  if (frame >= 0) {
+    g.add(flames(frame));
+    g.add(frameBox(30, 47, 30)); // every frame of the loop gets the same rectangle
+  }
+  return g;
+}
+
+function firepit(frame) {
+  const g = new THREE.Group();
+  const rand = rng(11);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU + 0.2;
+    const r = 4.8 + rand();
+    g.add(at(blob(r, [C.stone, C.stoneDark, C.stoneLight][i % 3], { seed: 20 + i, bump: 0.22, sy: 0.8, flat: true }), Math.cos(a) * 14.5, r * 0.62, Math.sin(a) * 14.5, 0, rand() * 3, 0));
+  }
+  g.add(at(cyl(12, 12.5, 1.4, C.ash, { seg: 12 }), 0, 0.7, 0));
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * TAU + 0.9, c = Math.cos(a), s = Math.sin(a);
+    g.add(logBetween([c * 9, 2.8, s * 9], [-c * 9, 4.4, -s * 9], 2.9, i % 2 ? C.char : 0x3a2e28));
+  }
+  if (frame >= 0) {
+    g.add(flames(frame, 0.8));
+    g.add(frameBox(30, 40, 30));
+  }
+  return g;
+}
+
+// ───────────────────────── chest ─────────────────────────
+
+/** Chest with its long side along Z, so the lock faces the lit −X side. */
+function chest(open) {
+  const g = new THREE.Group();
+  const W = 22, H = 15, D = 34;
+  const x0 = -W / 2;
+  const top = 2 + H;
+  for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.add(at(box(5, 2.6, 5, C.woodDeep), x * (W / 2 - 2), 1.3, z * (D / 2 - 2)));
+  g.add(at(box(W, H, D, C.wood), 0, 2 + H / 2, 0));
+  for (const y of [7, 12]) g.add(at(box(0.7, 1, D - 2, C.woodDark), x0 - 0.05, y, 0));
+  for (const z of [-11, 11]) g.add(at(box(W + 1.2, H + 0.4, 3.2, C.ironDark), 0, 2 + H / 2, z));
+  g.add(at(box(1.6, 6.5, 6.5, C.gold), x0 - 0.6, top - 1.5, 0));
+  g.add(at(box(1.9, 2.2, 1.8, C.woodDeep), x0 - 0.8, top - 2, 0));
+  // lid: half-round, hinged along the back top edge
+  const lid = new THREE.Group();
+  const r = W / 2 + 0.5, lh = 7.5;
+  const pts = [];
+  for (let i = 0; i <= 12; i++) {
+    const a = (i / 12) * Math.PI;
+    pts.push([-W / 2 + Math.cos(a) * r, Math.sin(a) * lh]);
+  }
+  lid.add(prism(pts, D + 0.6, C.woodLight));
+  const band = pts.map(([x, y]) => [-W / 2 + (x + W / 2) * 1.05, y * 1.08]);
+  for (const z of [-11, 11]) lid.add(at(prism(band, 3.2, C.ironDark), 0, 0, z));
+  lid.add(at(box(W - 3, 0.8, D - 3, C.woodDeep), -W / 2, 0.3, 0));
+  lid.position.set(W / 2, top, 0);
+  if (open) {
+    lid.rotation.z = -1.75;
+    g.add(at(box(W - 3, 1, D - 3, C.woodDeep), 0, top + 0.2, 0));
+    for (const [x, z, c] of [[-4, 6, C.gold], [3, 9, C.goldDark], [-2, -3, C.gold], [4, 1, C.gold]]) g.add(at(cyl(3, 3, 1.2, c, { seg: 8 }), x, top + 1.2, z));
+    g.add(at(blob(3, 0x4fc3f7, { seed: 2, bump: 0.2, detail: 0, flat: true }), -5, top + 2.6, -9));
+    g.add(at(blob(2.8, 0xe8383a, { seed: 4, bump: 0.2, detail: 0, flat: true }), 4, top + 2.4, -7));
+  }
+  g.add(lid);
+  return g;
+}
+
+// ───────────────────────── science / workshop ─────────────────────────
+
+/** Tier-1 station: workbench with a vise, a hammer on the back board, a blueprint and a lantern. */
+function workbench() {
+  const g = new THREE.Group();
+  for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.add(at(box(6, 22, 6, C.woodDark), x * 24, 11, z * 9));
+  g.add(at(box(48, 3.6, 3, C.woodDark), 0, 7, 9.5));
+  g.add(at(box(48, 3.6, 3, C.woodDark), 0, 7, -9.5));
+  g.add(at(box(3, 3.6, 18, C.woodDark), -24, 7, 0));
+  g.add(at(box(3, 3.6, 18, C.woodDark), 24, 7, 0));
+  [[-8.7, C.wood], [0, C.woodLight], [8.7, C.wood]].forEach(([z, c]) => g.add(at(box(58, 4, 8.4, c), 0, 24, z)));
+  // back board with the hammer hanging on it
+  g.add(at(box(58, 15, 2.6, C.woodDark), 0, 33.5, -11.6));
+  g.add(at(box(3, 14, 3, C.woodPale), -6, 31.5, -9.2));
+  g.add(at(box(11.5, 5.6, 5.6, C.ironLight), -6, 38.2, -8.9));
+  for (const x of [6, 15]) g.add(at(cyl(1.3, 1.3, 3, C.woodPale, { seg: 6 }), x, 36, -9.6, HALF_PI, 0, 0));
+  // vise on the near-left corner
+  g.add(at(box(10, 2.6, 10, C.ironDark), -19, 27.3, 3));
+  g.add(at(box(3.6, 8, 11, C.iron), -22.4, 32.4, 3));
+  g.add(at(box(3.6, 8, 11, C.iron), -17, 32.4, 3));
+  g.add(at(cyl(1.5, 1.5, 9, C.ironLight, { seg: 6 }), -12, 31, 3, 0, 0, HALF_PI));
+  g.add(at(cyl(1.3, 1.3, 10, C.ironLight, { seg: 6 }), -8.6, 31, 3, HALF_PI, 0, 0));
+  // blueprint: a sheet with the roll on its far edge
+  const sheet = new THREE.Group();
+  sheet.add(at(box(19, 0.8, 12, C.blueprint), 0, 0, 0));
+  sheet.add(at(box(11, 0.5, 1.3, C.paper), -2, 0.5, 2.2));
+  sheet.add(at(box(7, 0.5, 1.3, C.paper), -4, 0.5, -0.6));
+  sheet.add(at(box(4.4, 0.5, 4.4, C.paper), 5.4, 0.5, 0.6));
+  sheet.add(at(log(2.9, 19, C.blueprint, { cap: C.paper, heart: C.blueprint }), 0, 2.4, -6.6, 0, 0, HALF_PI));
+  sheet.position.set(5, 26.5, 3.4);
+  sheet.rotation.y = 0.14;
+  g.add(sheet);
+  // lantern on a post at the far-right corner
+  g.add(at(box(3, 21, 3, C.woodDark), 25, 36.5, -9.5));
+  g.add(at(box(3, 2.6, 12, C.woodDark), 25, 45.5, -5));
+  g.add(at(cone(4, 3.2, C.ironDark, { seg: 8 }), 25, 42.6, -0.5));
+  g.add(at(cyl(3.3, 3.3, 6, C.glass, { seg: 8, emissive: C.glass, emissiveIntensity: 0.75, rough: 0.4 }), 25, 38.2, -0.5));
+  g.add(at(cyl(3.8, 3.8, 1.5, C.ironDark, { seg: 8 }), 25, 34.8, -0.5));
+  return g;
+}
+
+/** Tier-2 station: stone forge with a chimney and a glowing mouth, anvil on a stump beside it. */
+function forge() {
+  const g = new THREE.Group();
+  const bx = -11; // centre of the stone body
+  g.add(at(box(43, 3, 33, C.stoneDark), bx, 1.5, 0));
+  g.add(at(box(40, 20, 30, C.stone), bx, 13, 0));
+  g.add(at(box(40.6, 1, 30.6, C.stoneDark), bx, 12.5, 0)); // course line
+  for (const x of [-25, -15, -5, 4]) g.add(at(box(1, 9, 30.5, C.stoneDark), x, 17.5, 0));
+  for (const z of [-9, 0, 9]) g.add(at(box(40.5, 9, 1, C.stoneDark), bx, 7.5, z));
+  g.add(at(box(43, 3, 33, C.stoneLight), bx, 24.5, 0));
+  // hood and chimney
+  g.add(at(box(27, 10, 23, C.stoneDark), bx - 2, 31, -2));
+  g.add(at(box(29, 2.4, 25, C.stoneLight), bx - 2, 36.8, -2));
+  g.add(at(box(15, 28, 15, C.stone), bx - 2, 51, -3));
+  g.add(at(box(15.5, 1, 15.5, C.stoneDark), bx - 2, 50, -3));
+  g.add(at(box(18, 3.6, 18, C.stoneLight), bx - 2, 66.6, -3));
+  g.add(at(box(9.5, 0.8, 9.5, C.ash), bx - 2, 68.5, -3));
+  // glowing mouth on the +Z face
+  const arch = (s) => [[-9.5 * s, 0], [9.5 * s, 0], [9.5 * s, 9 * s], [6.2 * s, 13.6 * s], [0, 15.4 * s], [-6.2 * s, 13.6 * s], [-9.5 * s, 9 * s]];
+  g.add(at(prism(arch(1.1), 1.6, 0x2c2826), bx - 1, 4, 15.2));
+  g.add(at(prism(arch(0.86), 1.6, 0xff7a1a, { emissive: 0xff7a1a, emissiveIntensity: 0.45 }), bx - 1, 4, 15.7));
+  g.add(at(prism(arch(0.5), 1.6, C.fireYellow, { emissive: C.fireYellow, emissiveIntensity: 0.7 }), bx - 1, 4, 16.2));
+  g.add(at(box(27, 2.6, 6, C.stoneDark), bx - 1, 3.2, 17));
+  // anvil on a stump
+  const ax = 23, az = 6;
+  g.add(at(cyl(7.4, 8.2, 10, C.bark, { seg: 10 }), ax, 5, az));
+  g.add(at(cyl(6.9, 6.9, 0.7, C.woodPale, { seg: 10 }), ax, 10.2, az));
+  g.add(at(box(11, 3, 7.5, C.ironDark), ax, 12, az));
+  g.add(at(box(5.5, 4, 5, C.ironDark), ax, 15.2, az));
+  g.add(at(box(15, 4.4, 7, C.iron), ax + 1.5, 19.2, az));
+  const horn = cone(3, 10, C.iron, { seg: 8 });
+  g.add(at(horn, ax - 10.5, 19.4, az, 0, 0, HALF_PI));
+  return g;
+}
+
+// ───────────────────────── wall ─────────────────────────
+
+/** One tile of palisade: a 40×40 block of upright pointed logs bound with rope. */
+function palisade() {
+  const g = new THREE.Group();
+  const rand = rng(5);
+  const tones = [C.bark, C.barkDark, 0x9a6a40];
+  for (let ix = 0; ix < 4; ix++) {
+    for (let iz = 0; iz < 4; iz++) {
+      const x = -15 + ix * 10, z = -15 + iz * 10;
+      const h = 26 + rand() * 2.5;
+      const c = tones[(ix + iz * 2 + (rand() > 0.55 ? 1 : 0)) % 3];
+      g.add(at(cyl(5.05, 5.05, h, c, { seg: 8 }), x, h / 2, z));
+      g.add(at(cone(5.05, 7.5, C.woodLight, { seg: 8 }), x, h + 3.75, z));
+    }
+  }
+  for (const s of [-1, 1]) {
+    g.add(at(box(41, 3.4, 1.2, C.rope), 0, 15, s * 20));
+    g.add(at(box(1.2, 3.4, 41, C.rope), s * 20, 15, 0));
+  }
+  return g;
+}
+
+// ───────────────────────── towers ─────────────────────────
+
+/** Crossbow built along +X (the caller turns it): stock, swept bow arms, string and a bolt. */
+function crossbow(len = 26, span = 13) {
+  const g = new THREE.Group();
+  const fx = len / 2 - 1;
+  g.add(at(box(len, 4, 4.6, C.wood), 0, 0, 0));
+  for (const s of [-1, 1]) {
+    g.add(beam([fx, 0.6, 0], [fx - 5, 0.6, s * span], 2.1, C.woodPale));
+    g.add(beam([fx - 5, 0.6, s * span], [fx - 2.5, 0.6, s * (span + 1.5)], 1.7, C.woodPale));
+    g.add(beam([fx - 2.5, 0.6, s * (span + 1.5)], [-len / 2 + 5, 0.6, 0], 1.1, C.rope));
+  }
+  g.add(at(cyl(1.2, 1.2, len + 2, C.woodPale, { seg: 6 }), 1, 2.9, 0, 0, 0, HALF_PI));
+  g.add(at(cone(2.5, 6, C.stoneLight, { seg: 6 }), len / 2 + 4, 2.9, 0, 0, 0, -HALF_PI));
+  g.add(at(box(2.6, 6, 2.6, C.woodDark), -len / 2 + 5, -4.5, 0));
+  return g;
+}
+
+/** Watchtower: four braced legs, a railed platform with a crossbow, a mast with a pennant. */
+function tower({ poison = false } = {}) {
+  const g = new THREE.Group();
+  const B = 19, T = 13, PH = 62;
+  const w = (y) => B + (T - B) * (y / PH);
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (const [sx, sz] of corners) g.add(beam([sx * B, 0, sz * B], [sx * T, PH, sz * T], 2.9, C.woodDark));
+  for (let i = 0; i < 4; i++) {
+    const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
+    for (const y of [30, 50]) g.add(beam([ax * w(y), y, az * w(y)], [bx * w(y), y, bz * w(y)], 1.9, C.wood));
+    g.add(beam([ax * w(5), 5, az * w(5)], [bx * w(28), 28, bz * w(28)], 1.6, C.wood));
+    g.add(beam([bx * w(5), 5, bz * w(5)], [ax * w(28), 28, az * w(28)], 1.6, C.wood));
+  }
+  // ladder on the +Z side
+  const lt = (t) => [21.5 - t * 3.9, t * (PH + 9)];
+  for (const s of [-1, 1]) g.add(beam([s * 4.6, 0, 21.5], [s * 4.6, PH + 9, 17.6], 1.4, C.woodLight));
+  for (let i = 1; i <= 8; i++) {
+    const [z, y] = lt(i / 9.2);
+    g.add(beam([-4.6, y, z], [4.6, y, z], 1.2, C.woodLight));
+  }
+  // platform and railing
+  g.add(at(box(34, 4, 34, C.wood), 0, PH + 2, 0));
+  g.add(at(box(30, 3, 3, C.woodDark), 0, PH - 1, 12));
+  g.add(at(box(30, 3, 3, C.woodDark), 0, PH - 1, -12));
+  const ry = PH + 4;
+  for (const [sx, sz] of corners) g.add(at(box(3.6, 17, 3.6, C.woodDark), sx * 15.2, ry + 8.5, sz * 15.2));
+  for (const s of [-1, 1]) {
+    g.add(at(box(34, 3.2, 2.8, C.wood), 0, ry + 14, s * 15.2));
+    g.add(at(box(2.8, 3.2, 34, C.wood), s * 15.2, ry + 14, 0));
+  }
+  g.add(at(box(30, 9, 1.8, C.woodLight), 0, ry + 6, -15.2));
+  g.add(at(box(1.8, 9, 30, C.woodLight), 15.2, ry + 6, 0));
+  // crossbow on a swivel, pointing down-left
+  g.add(at(cyl(4.6, 5.6, 13, C.woodDark, { seg: 8 }), 0, ry + 6.5, 0));
+  g.add(at(crossbow(30, 15), 0, ry + 16.5, 0, 0, Math.PI, 0));
+  // mast and pennant on the far corner
+  g.add(at(box(2.4, 22, 2.4, C.woodDark), 15.2, ry + 28, -15.2));
+  const flag = prism([[0, 0], [13, 3.6], [0, 7.4]], 1.2, poison ? C.venom : 0xd83a2e, { emissive: poison ? C.venom : 0x000000, emissiveIntensity: poison ? 0.3 : 0 });
+  g.add(at(flag, 15.2, ry + 31.4, -15.2, 0, -Math.PI / 4, 0));
+  if (poison) {
+    // skull banner on the lit −X side
+    const banner = prism([[-9, 0], [9, 0], [9, -19], [0, -25], [-9, -19]], 1.4, C.cloth);
+    g.add(at(banner, -18.2, PH + 1, 0, 0, HALF_PI, 0)); // turned so that it hangs flat against the −X side
+    g.add(at(box(2.4, 2.4, 21, C.woodDark), -18.2, PH + 1.6, 0));
+    g.add(at(ball(4.9, C.bone, { sx: 0.45, seg: 10 }), -19.1, PH - 8, 0));
+    g.add(at(box(1.4, 2.8, 3.6, C.bone), -19.2, PH - 12.4, 0));
+    g.add(at(ball(1.5, 0x1c1410, { seg: 6 }), -20.7, PH - 7.4, 2.1), at(ball(1.5, 0x1c1410, { seg: 6 }), -20.7, PH - 7.4, -2.1));
+    // venom jars on the two near posts, and a venom sac on the crossbow
+    for (const sz of [-1, 1]) {
+      g.add(at(cyl(3.7, 3.7, 7.5, C.venom, { seg: 8, emissive: C.venom, emissiveIntensity: 0.45, rough: 0.3 }), -15.2, ry + 21.2, sz * 15.2));
+      g.add(at(cyl(2.4, 2.4, 2.2, C.rope, { seg: 7 }), -15.2, ry + 26, sz * 15.2));
+      g.add(at(cyl(4.1, 4.1, 1.5, C.ironDark, { seg: 8 }), -15.2, ry + 17.8, sz * 15.2));
+    }
+    g.add(at(ball(3.8, C.venom, { seg: 8, emissive: C.venom, emissiveIntensity: 0.45, rough: 0.3 }), 5, ry + 20.6, 0));
+  }
+  return g;
+}
+
+// ───────────────────────── siege ─────────────────────────
+
+/** Repeating crossbow on a tripod, pointing down-left (−X). */
+function ballista() {
+  const g = new THREE.Group();
+  const pivot = [0, 30, 0];
+  for (const foot of [[-19, 0, 0], [12, 0, 17], [12, 0, -17]]) g.add(beam(pivot, foot, 2.4, C.woodDark));
+  g.add(at(cyl(4.2, 5.2, 6, C.woodDark, { seg: 8 }), 0, 30.5, 0));
+  // stock with a rail
+  g.add(at(box(46, 5, 6, C.wood), 0, 35.5, 0));
+  g.add(at(box(46, 1.8, 3, C.ironDark), 0, 38.6, 0));
+  // bow arms swept back from the front (−X) end
+  for (const s of [-1, 1]) {
+    g.add(beam([-19, 35.5, 0], [-13, 35.5, s * 17], 2.3, C.woodLight));
+    g.add(beam([-13, 35.5, s * 17], [-9.5, 35.5, s * 19.5], 1.8, C.woodLight));
+    g.add(beam([-9.5, 35.5, s * 19.5], [3, 37, 0], 1.2, C.rope));
+  }
+  // magazine on top with the next bolt showing
+  g.add(at(box(13, 10, 7.5, C.woodDark), 2, 44.2, 0));
+  g.add(at(box(14.5, 2.2, 8.6, C.woodLight), 2, 50, 0));
+  g.add(at(cone(2.6, 7, C.stoneLight, { seg: 6 }), -8, 43.6, 0, 0, 0, HALF_PI));
+  g.add(at(box(5, 3, 5, C.woodLight), 2, 40, 0));
+  // winch and crank at the back
+  g.add(at(cyl(3.6, 3.6, 13, C.woodDark, { seg: 8 }), 21, 33, 0, HALF_PI, 0, 0));
+  g.add(at(box(2.2, 11, 2.2, C.woodLight), 21, 33, 8));
+  g.add(at(box(2.2, 2.2, 6, C.woodLight), 21, 38, 10));
+  return g;
+}
+
+/** Mangonel: wheeled frame, braced uprights, a throwing arm with a stone in its bucket. */
+function catapult() {
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) g.add(at(box(60, 5, 5, C.woodDark), 0, 5.5, s * 11));
+  for (const x of [-26, 0, 26]) g.add(at(box(5, 4, 27, C.wood), x, 5, 0));
+  for (const [x, z] of [[-19, 15.5], [19, 15.5], [-19, -15.5], [19, -15.5]]) {
+    g.add(at(cyl(5.6, 5.6, 3, C.woodDeep, { seg: 10 }), x, 5.6, z, HALF_PI, 0, 0));
+    g.add(at(cyl(2.1, 2.1, 3.8, C.woodLight, { seg: 8 }), x, 5.6, z, HALF_PI, 0, 0));
+  }
+  for (const s of [-1, 1]) {
+    g.add(at(box(5, 47, 5, C.woodDark), 8, 31.5, s * 11));
+    g.add(bar([24, 8, s * 11], [9.5, 38, s * 11], 3.6, C.wood));
+    g.add(bar([-9, 8, s * 11], [6.5, 36, s * 11], 3.6, C.wood));
+  }
+  g.add(at(box(6.5, 5.5, 29, C.woodDark), 8, 55.5, 0));
+  // axle with rope skeins
+  g.add(at(cyl(2.4, 2.4, 30, C.woodLight, { seg: 8 }), 6, 16, 0, HALF_PI, 0, 0));
+  for (const s of [-1, 1]) g.add(at(cyl(4.4, 4.4, 6.5, C.rope, { seg: 8 }), 6, 16, s * 6.5, HALF_PI, 0, 0));
+  // arm, counterweight, bucket and stone
+  const A = [6, 16, 0], B = [-23, 49, 0];
+  g.add(bar(A, B, 4.8, C.woodLight));
+  g.add(at(box(11, 11, 13, C.ironDark), 14, 9.5, 0));
+  g.add(at(box(12, 2.4, 14, C.iron), 14, 15.6, 0));
+  g.add(at(cyl(7.6, 5.6, 7, C.woodDeep, { seg: 10 }), B[0] - 1, B[1] + 1.5, 0));
+  g.add(at(cyl(8.1, 8.1, 1.6, C.ironDark, { seg: 10 }), B[0] - 1, B[1] + 4.4, 0));
+  g.add(at(ball(6.2, C.stoneLight, { seg: 10 }), B[0] - 1.5, B[1] + 6, 0));
+  // winch at the back
+  g.add(at(cyl(3.8, 3.8, 24, C.wood, { seg: 8 }), -24, 10, 0, HALF_PI, 0, 0));
+  for (const s of [-1, 1]) g.add(at(box(2.4, 12, 2.4, C.woodLight), -24, 10, s * 13.5));
+  return g;
+}
+
+/** Low spike trap: a plank frame with a grid of iron-tipped stakes. */
+function spikeTrap() {
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) {
+    g.add(at(box(36, 4.2, 4.2, C.woodDark), 0, 2.1, s * 15.9));
+    g.add(at(box(4.2, 4.2, 27.6, C.woodDark), s * 15.9, 2.1, 0));
+  }
+  g.add(at(box(29, 2, 29, C.woodDeep), 0, 1.2, 0));
+  for (let ix = 0; ix < 4; ix++) {
+    for (let iz = 0; iz < 4; iz++) {
+      const x = -10.2 + ix * 6.8, z = -10.2 + iz * 6.8;
+      g.add(at(cyl(2.5, 2.5, 3.4, C.wood, { seg: 6 }), x, 3.6, z));
+      g.add(at(cone(2.7, 7.6, C.ironLight, { seg: 6 }), x, 9, z));
+    }
+  }
+  return g;
+}
+
+/** A tilled plot that fills one tile: a bed of soil in furrows inside a low wooden frame. */
+function farmPlot() {
+  const g = new THREE.Group();
+  g.add(at(box(36, 3, 36, 0x7a5234), 0, 1.5, 0));
+  for (let i = 0; i < 4; i++) {
+    g.add(at(box(32, 2.6, 4.8, 0x8f6238), 0, 3.4, -12 + i * 8)); // furrows
+    for (let k = 0; k < 5; k++) g.add(at(blob(2.4, 0x9a6c42, { seed: i * 7 + k, bump: 0.25, detail: 0, sy: 0.6, flat: true }), -12.5 + k * 6.2 + (i % 2) * 2.2, 4.6, -12 + i * 8)); // clods
+  }
+  for (const [x, z, w, d] of [[0, -18.2, 38.6, 2.6], [0, 18.2, 38.6, 2.6], [-18.2, 0, 2.6, 38.6], [18.2, 0, 2.6, 38.6]]) {
+    g.add(at(box(w, 4.8, d, C.woodDark), x, 2.4, z)); // frame
+  }
+  for (const [x, z] of [[-18.2, -18.2], [18.2, -18.2], [-18.2, 18.2], [18.2, 18.2]]) g.add(at(box(4.4, 6.4, 4.4, C.wood), x, 3.2, z)); // corner posts
+  return g;
+}
+
+// ───────────────────────── exports ─────────────────────────
+
+const def = (name, build, meta) => (meta ? { name, build, meta } : { name, build });
+const FIRE_META = { loop: true, frames: 4 };
+
+export const struct = [
+  ...[0, 1, 2, 3].map((f) => def(`struct/campfire#${f}`, () => campfire(f), FIRE_META)),
+  def('struct/campfire_out', () => campfire(-1)),
+  ...[0, 1, 2, 3].map((f) => def(`struct/firepit#${f}`, () => firepit(f), FIRE_META)),
+  def('struct/firepit_out', () => firepit(-1)),
+  def('struct/chest', () => chest(false)),
+  def('struct/chest_open', () => chest(true)),
+  def('struct/science', workbench),
+  def('struct/workshop', forge),
+  def('struct/wall', palisade),
+  def('struct/tower_arrow', () => tower({ poison: false })),
+  def('struct/tower_poison', () => tower({ poison: true })),
+  def('struct/ballista', ballista),
+  def('struct/catapult', catapult),
+  def('struct/trap', spikeTrap),
+  def('struct/farm_plot', farmPlot),
+];
