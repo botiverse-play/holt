@@ -4,15 +4,29 @@ import { AUTO, Game, Scale } from '@holtjs/stage';
 import { Nightfall } from './game.js';
 import { loadAtlas, setAtlasCanvas } from './atlas.js';
 import { VIEW_W, VIEW_H } from './config.js';
-import { initLang, getLang } from './i18n.js';
+import { initLang, getLang, t } from './i18n.js';
 
 async function boot() {
   initLang(); // English unless the URL (?lang=zh) or the last choice says otherwise
-  setAtlasCanvas(await loadAtlas());
-  window.__stage = new Game({
-    type: AUTO, parent: document.getElementById('stage'), width: VIEW_W, height: VIEW_H, backgroundColor: '#17222b',
-    scale: { mode: Scale.NONE }, scene: [Nightfall],
-  });
+  const screen = document.getElementById('boot');
+  const label = screen?.querySelector('span');
+  if (label) label.textContent = t('boot.loading');
+  try {
+    // Let the browser paint the loading screen before the heavy work: decoding the 8 MB atlas and starting WebGL.
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    setAtlasCanvas(await loadAtlas());
+    window.__stage = new Game({
+      type: AUTO, parent: document.getElementById('stage'), width: VIEW_W, height: VIEW_H, backgroundColor: '#17222b',
+      scale: { mode: Scale.NONE }, scene: [Nightfall],
+    });
+  } catch (err) {
+    // Nothing would replace the loading screen: say what went wrong instead of spinning forever.
+    if (screen) {
+      screen.classList.add('failed');
+      if (label) label.textContent = t('boot.failed', { error: err?.message ?? String(err) });
+    }
+    throw err;
+  }
 }
 
 // The scene publishes itself as window.__game when its create() runs.

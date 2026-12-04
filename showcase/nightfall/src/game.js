@@ -345,6 +345,15 @@ export class Nightfall extends Scene {
   // =================================================================== frame
 
   update(time, deltaMs) {
+    // The page's loading screen goes once a frame is on the canvas.
+    if (this.bootFrames === undefined) this.bootFrames = 0;
+    else if (++this.bootFrames === 2 && typeof document !== 'undefined') {
+      const screen = document.getElementById('boot');
+      if (screen) {
+        screen.classList.add('done');
+        setTimeout(() => screen.remove(), 300);
+      }
+    }
     const now = this.clock.simTimeMs;
     const dt = Math.min(0.05, this.juice.tick(deltaMs, now, this.mode !== 'play'));
     if (this.mode === 'play') this.step(dt, now);
