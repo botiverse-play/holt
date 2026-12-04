@@ -626,10 +626,10 @@ export const scenarios = {
     await sleep(400);
     const zh = await page.evaluate(() => {
       const g = window.__game;
-      return { lang: window.__demoInfo().lang, heading: g.modal.root.list[1].list[1].text, step: g.ui.goalSub.text, goal: g.ui.goalText.text, title: g.debug.objective().title };
+      return { lang: window.__demoInfo().lang, heading: g.modal.root.list[1].list[1].text, step: g.ui.goalSub.text, goal: g.ui.goalText.text, title: g.debug.objective().title, total: g.debug.objectives.length - 1 };
     });
     console.log('zh', JSON.stringify(zh));
-    check(zh.lang === 'zh' && zh.heading === '孤岛守夜' && zh.goal.startsWith(zh.title) && /^目标 \d+\/34$/.test(zh.step), 'the language button switches the whole screen to Chinese, objective bar included');
+    check(zh.lang === 'zh' && zh.heading === '孤岛守夜' && zh.goal.startsWith(zh.title) && new RegExp(`^目标 \\d+\\/${zh.total}$`).test(zh.step), 'the language button switches the whole screen to Chinese, objective bar included');
     await still('title-zh');
     const mapButtons = await page.evaluate(() => window.__game.modal.buttons.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })));
     await Promise.all([page.waitForNavigation(), page.mouse.click(mapButtons[2].x, mapButtons[2].y)]); // the third map: Mire

@@ -483,9 +483,16 @@ function modalContent(scene, kind) {
     return { heading: t('title.heading'), lines: [1, 2, 3, 4].map((i) => t(`title.${i}`)), button: t('title.start'), lang: t('title.lang') };
   }
   if (kind === 'pause') return { heading: t('pause.heading'), lines: [1, 2, 3].map((i) => t(`pause.${i}`)), button: t('pause.resume') };
+  if (kind === 'down') {
+    return {
+      heading: t('down.heading'),
+      lines: [t('down.1'), t('down.2', { day: scene.day, kills: scene.kills, deaths: scene.deaths })],
+      button: t('down.respawn'),
+    };
+  }
   return {
     heading: t('over.heading'),
-    lines: [t('over.1', { day: scene.day, kills: scene.kills }), t('over.2', { min: Math.floor(scene.elapsed / 60), sec: Math.floor(scene.elapsed % 60) })],
+    lines: [t('over.1', { day: scene.day, kills: scene.kills }), t('over.2', { min: Math.floor(scene.elapsed / 60), sec: Math.floor(scene.elapsed % 60) }), t('over.3')],
     button: t('over.again'),
   };
 }
@@ -519,7 +526,7 @@ export function openModal(scene, kind) {
   const button = scene.add.container(bx, by, [buttonBg, t(bw / 2, 16, content.button, 18)]);
   button.setTrackId(`nightfall.${kind}.action`).setRole('button').setSurface(`nightfall.${kind}`);
   children.push(button);
-  const buttons = [{ x: x + bx, y: y + by, w: bw, h: bh, onClick: kind === 'title' ? () => scene.start() : kind === 'pause' ? () => scene.resume() : () => scene.restart() }];
+  const buttons = [{ x: x + bx, y: y + by, w: bw, h: bh, onClick: kind === 'title' ? () => scene.start() : kind === 'pause' ? () => scene.resume() : kind === 'down' ? () => scene.respawn() : () => scene.restart() }];
   if (kind === 'title') {
     // The map to play on: one button each, the current one highlighted; picking another one reloads the page onto it.
     const lang = getLang();
