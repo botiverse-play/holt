@@ -1,13 +1,13 @@
 ---
-title: 2D Game Engine Primitives
-description: Six standalone zero-DOM, zero-GC game simulation subpaths — SoaWorld ECS, SpatialHashGrid, FlowFieldGrid/A*, deterministic hit detection, ParticlePool/JuiceController, and procedural WebAudio foley.
+title: 2D Game Systems
+description: Standalone simulation modules for ECS, spatial hashing, pathfinding, hit detection, particles, and synthesized audio.
 ---
 
-`@holtjs/stage` ships six standalone, zero-DOM, zero-GC game simulation subpaths. Because `"sideEffects": false` and none of these are re-exported from the core barrel, they add **0 bytes** unless imported — and run identically in browsers, Web Workers, and Node.js servers.
+`@holtjs/stage` includes six standalone simulation modules that run in browsers, Web Workers, and Node.js servers. Because they are imported separately from the core renderer, unused modules add nothing to your bundle.
 
-## Zero-GC SoA ECS (`@holtjs/stage/ecs`)
+## TypedArray SoA ECS (`@holtjs/stage/ecs`)
 
-`SoaWorld` stores components in contiguous `TypedArray` columns (`f32`, `f64`, `i32`, `u32`, `u16`, `u8`) with swap-remove dense packing and generational 32-bit `EntityId` handles:
+`SoaWorld` stores component fields in contiguous `TypedArray` columns (`f32`, `f64`, `i32`, `u32`, `u16`, `u8`) with dense swap-remove packing and generational 32-bit `EntityId` handles:
 
 ```ts
 import {
@@ -29,24 +29,24 @@ const hero = world.spawn();
 world.add(hero, Pos, { x: 120, y: 180, depth: 180 });
 world.add(hero, Tex, { primary: 2 });
 
-// Zero-GC Y-depth sort with optional primary texture tie-breaking (minimizes GPU batch switches)
+// Sort active slots by Y-depth (with optional texture tie-breaking to reduce draw flushes)
 const slots = new Int32Array(world.count);
 for (let s = 0; s < world.count; s++) slots[s] = s;
 sortSlotsByDepth(slots, world.count, pos.depth, tex.primary);
 
-// Partition into minimal 2.5D painter's-order bands around sorted static blockers
+// Split into painter's-order bands around static foreground/background blockers
 const bands: DepthBand[] = [];
 const blockers = new Float32Array([100, 220]);
 const bandCount = partitionDepthBands(slots, world.count, pos.depth, blockers, blockers.length, bands);
 ```
 
 :::caution[Re-bind column views after growth]
-If bulk `world.spawn()` calls grow `SoaWorld` past its initial capacity, its internal TypedArrays reallocate. Re-fetch `pos = world.store(Pos)` after spawning past capacity.
+If `world.spawn()` grows `SoaWorld` past its initial capacity, its internal `TypedArray`s reallocate. Re-fetch `pos = world.store(Pos)` after spawning past capacity.
 :::
 
 ## Spatial Hash Grid (`@holtjs/stage/spatial`)
 
-CSR (Compressed Sparse Row) uniform spatial hash rebuilt in O(N) with zero heap allocations:
+Uniform spatial grid for neighbor queries and crowd separation:
 
 ```ts
 import { SpatialHashGrid } from '@holtjs/stage/spatial';
@@ -66,7 +66,7 @@ const sep = { x: 0, y: 0 };
 grid.accumulateSeparation(slot, pos.x[slot], pos.y[slot], 16, pos.x, pos.y, sep);
 ```
 
-## Multi-Target FlowField & A* Navigation (`@holtjs/stage/nav`)
+## Flow-Field & A* Pathfinding (`@holtjs/stage/nav`)
 
 ```ts
 import { FlowFieldGrid, buildCircleObstacleGrid, findGridPath } from '@holtjs/stage/nav';
@@ -83,7 +83,6 @@ const flow = new FlowFieldGrid(
 );
 flow.compute(0, targetX, targetY);
 
-// Reusable output tuple keeps per-agent sampling zero-GC
 const flowOut: [number, number] = [0, 0];
 const wp = flow.sample(0, x, y, targetX, targetY, undefined, { out: flowOut });
 const goalX = wp ? wp[0] : targetX;
@@ -91,10 +90,10 @@ const goalY = wp ? wp[1] : targetY;
 ```
 
 :::tip[`FlowFieldGrid.sample()` returns a world waypoint, not a unit vector]
-When an obstacle blocks line-of-sight, `sample()` returns `[wx, wy]` at the center of the next BFS neighbor cell. When straight-line sight is clear, it returns `null` — steer directly toward `(targetX, targetY)`.
+When an obstacle blocks line-of-sight, `sample()` returns `[wx, wy]` at the center of the next neighbor cell. When straight-line sight is clear, it returns `null` — steer directly toward `(targetX, targetY)`.
 :::
 
-## Deterministic Hit Detection & Knockback (`@holtjs/stage/hit`)
+## Hit Detection & Knockback (`@holtjs/stage/hit`)
 
 ```ts
 import {
@@ -104,7 +103,7 @@ import {
   stepKnockback,
 } from '@holtjs/stage/hit';
 
-// Displacement (+400, 0), NOT endpoint! Returns t in [0, 1], or -1 on miss.
+// Pass displacement (+400, 0), not the endpoint! Returns t in [0, 1], or -1 on miss.
 const hitT = sweptCircleHit(0, 150, 400, 0, 170, 115, 42);
 
 const pt = { x: 250, y: 205 };
@@ -114,7 +113,7 @@ const vel = { x: 220, y: -80 };
 stepKnockback(vel, knockbackDecay(dt, 0.14), 4);
 ```
 
-## Particles & Hit-Feel Juice (`@holtjs/stage/particles`)
+## Particles & Camera Feel (`@holtjs/stage/particles`)
 
 ```ts
 import {
@@ -142,7 +141,7 @@ juice.hitstop(28, clock.simTimeMs, 140);
 juice.shake(0.65);
 ```
 
-## Procedural WebAudio Foley & Voices (`@holtjs/stage/audio`)
+## Synthesized Sound Effects (`@holtjs/stage/audio`)
 
 ```ts
 import {

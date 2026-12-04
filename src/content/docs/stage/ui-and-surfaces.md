@@ -1,13 +1,13 @@
 ---
-title: Canvas UI, Layout & SurfaceTree
-description: Analytic GPU SDF rounded panels with pixelStep, pure Flex/Wrap layout, EngineClock damped springs, multi-touch VirtualJoystick, and Godot-inspired SurfaceTree barriers.
+title: Canvas UI & Layout
+description: Shader-rendered rounded and pixel-art panels, Flex/Wrap layout, spring animations, multi-touch VirtualJoystick, and SurfaceTree modal barriers.
 ---
 
-Stage2D treats canvas-native UI as a first-class engineering problem: zero texture-baked rounded boxes, pure math layout, deterministic springs, multi-touch joysticks, and Godot-inspired unified input barriers.
+`@holtjs/stage` includes UI primitives for drawing crisp HUD panels, computing responsive layouts, animating springs, handling touch joysticks, and blocking background input when modals open.
 
-## Analytic GPU SDF Panels (`PanelObject`)
+## Rounded & Pixel-Stepped Panels (`PanelObject`)
 
-`scene.add.panel(...)` renders crisp rounded rectangles directly in a batched WebGL2 SDF shader (with isomorphic Canvas2D fallback), supporting per-corner radii `[tl, tr, br, bl]`, inner borders, and optional `pixelStep` for razor-sharp pixel-art stair-stepped corners:
+`scene.add.panel(...)` draws rounded rectangles directly in shaders on WebGPU and WebGL2 (with a matching Canvas2D fallback), supporting per-corner radii `[tl, tr, br, bl]`, borders, and `pixelStep` for stepped pixel-art corners without nine-slice textures:
 
 ```ts
 const smooth = scene.add.panel(20, 20, 180, 76, {
@@ -26,7 +26,7 @@ const pixelArt = scene.add.panel(212, 20, 180, 76, {
 });
 ```
 
-## Pure Flex & Wrap Layout (`@holtjs/stage/flex`)
+## Flex & Wrap Layout (`@holtjs/stage/flex`)
 
 ```ts
 import { computeFlexLayout, computeWrapLayout } from '@holtjs/stage/flex';
@@ -61,7 +61,7 @@ scene.tweens.spring({
 ## Multi-Touch `VirtualJoystick` (`@holtjs/stage/joystick`)
 
 ```ts
-import { VirtualJoystick, quantizeJoystickDpad } from '@holtjs/stage/joystick';
+import { VirtualJoystick } from '@holtjs/stage/joystick';
 
 const joystick = new VirtualJoystick(scene, {
   mode: 'floating',
@@ -74,10 +74,10 @@ const joystick = new VirtualJoystick(scene, {
 });
 ```
 
-## Unified Visual Stacking = Input Barrier (`@holtjs/stage/surfaces`)
+## Modal Input Barriers (`@holtjs/stage/surfaces`)
 
 ```ts
-import { createSurfaceTree, computeSurfaceDomZ } from '@holtjs/stage/surfaces';
+import { createSurfaceTree } from '@holtjs/stage/surfaces';
 
 const surfaces = createSurfaceTree();
 
