@@ -1,6 +1,7 @@
 // HUD for 孤岛守夜 v4, in the chunky outlined-panel style of the reference game: thick dark borders, glossy
 // rounded panels in yellow (inventory), blue (crafting), green (storage) and grey (dialogs).
 import { FONT, MONO, VIEW_W, VIEW_H } from './config.js';
+import { HOLD_MS } from './config.js';
 import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, DAY_LEN, PHASES, phaseAt, waveSize, RIFTS, LEVEL_CAP, xpForLevel } from './data.js';
 import { t, getLang } from './i18n.js';
 import { MAPS } from './world.js';
@@ -87,7 +88,7 @@ function setIcon(scene, img, name, cx, cy, size) {
  */
 function drawObjectiveMarker(scene, g, now) {
   const ui = scene.ui;
-  const tgt = scene.modal ? null : scene.objectiveTarget();
+  const tgt = scene.modal || !scene.settings.markers ? null : scene.objectiveTarget();
   if (!tgt) {
     setText(ui.markerText, '');
     return;
@@ -476,7 +477,7 @@ export function updateUi(scene, now) {
 
 // ======================================================================= pointer
 
-export function uiPointerDown(scene, x, y, left) {
+export function uiPointerDown(scene, x, y, left, touch = false) {
   const regions = scene.ui.regions;
   for (let i = regions.length - 1; i >= 0; i--) {
     const r = regions[i];
@@ -487,6 +488,15 @@ export function uiPointerDown(scene, x, y, left) {
     if (!left) {
       if (!r.onRightClick) return false;
       r.onRightClick(scene, x, y, false);
+      return true;
+    }
+    if (touch && r.onRightClick) {
+      // A finger has no right button: holding the slot drops the stack, a tap uses it (the game decides on release).
+      scene.hold = { r, x, y, fired: false, timer: setTimeout(() => {
+        if (scene.hold?.r !== r) return;
+        scene.hold.fired = true;
+        r.onRightClick(scene, x, y, false);
+      }, HOLD_MS) };
       return true;
     }
     r.onClick?.(scene, x, y, false);
@@ -531,11 +541,68 @@ export function showToast(scene, message, ms = 1900) {
 }
 
 /** The text of a dialog in the current language. */
+/** Break a help line into pieces that fit `width` px of 15 px bold text (Latin letters about 8.4 px, CJK glyphs 15 px). */
+function wrapLine(text, width) {
+  const w = (s) => [...s].reduce((n, ch) => n + (ch.codePointAt(0) > 0x2e7f ? 15 : 8.4), 0);
+  const words = [];
+  for (const word of text.split(/(?<=\s)/)) {
+    if (w(word) <= width) { words.push(word); continue; }
+    let part = ''; // a run without spaces (Chinese): cut it by width
+    for (const ch of word) {
+      if (w(part + ch) > width) { words.push(part); part = ''; }
+      part += ch;
+    }
+    if (part) words.push(part);
+  }
+  const out = [];
+  let line = '';
+  for (const word of words) {
+    if (line && w(line + word) > width) { out.push(line.trimEnd()); line = word.trimStart(); } else line += word;
+  }
+  if (line.trim()) out.push(line.trimEnd());
+  return out;
+}
+
 function modalContent(scene, kind) {
   if (kind === 'title') {
-    return { heading: t('title.heading'), lines: [1, 2, 3, 4].map((i) => t(`title.${i}`)), button: t('title.start'), lang: t('title.lang') };
+    return {
+      heading: t('title.heading'), lines: [1, 2, 3, 4].map((i) => t(`title.${i}`)), button: t('title.start'), lang: t('title.lang'),
+      chips: [{ text: t('title.help'), onClick: () => openModal(scene, 'help', 'title') }],
+    };
   }
-  if (kind === 'pause') return { heading: t('pause.heading'), lines: [1, 2, 3].map((i) => t(`pause.${i}`)), button: t('pause.resume') };
+  if (kind === 'pause') {
+    return {
+      heading: t('pause.heading'), lines: [1, 2, 3].map((i) => t(`pause.${i}`)), button: t('pause.resume'),
+      chips: [
+        { text: t('pause.settings'), onClick: () => openModal(scene, 'settings', 'pause') },
+        { text: t('title.help'), right: true, onClick: () => openModal(scene, 'help', 'pause') },
+      ],
+    };
+  }
+  if (kind === 'settings') {
+    // One row per setting: the label, and a button that shows its value and flips it.
+    const s = scene.settings;
+    const onOff = (v) => t(v ? 'ui.on' : 'ui.off');
+    const row = (label, value, onClick) => ({ label, value, onClick });
+    // A flipped setting redraws the page in place, so the row shows what it now is.
+    const flip = (key) => () => { scene.setSetting(key, !scene.settings[key]); openModal(scene, 'settings', 'pause', true); };
+    return {
+      heading: t('settings.heading'), h: 446, button: t('ui.back'),
+      rows: [
+        row(t('settings.sound'), onOff(s.sound), flip('sound')),
+        row(t('settings.vibrate'), onOff(s.vibrate), flip('vibrate')),
+        row(t('settings.joystick'), t(s.leftHand ? 'settings.left' : 'settings.right'), flip('leftHand')),
+        row(t('settings.markers'), onOff(s.markers), flip('markers')),
+        row(t('settings.language'), t('settings.langName'), () => scene.setLanguage(getLang() === 'zh' ? 'en' : 'zh')),
+        row(t('settings.save'), t('settings.saveNow'), () => { scene.saveRun(); scene.toast(t('settings.saved')); }),
+        row(t('settings.reset'), t('settings.resetDo'), () => { scene.clearSave(); scene.restart(); }),
+      ],
+    };
+  }
+  if (kind === 'help') {
+    const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((i) => wrapLine(t(`help.${i}`), 720));
+    return { heading: t('help.heading'), w: 780, h: 182 + lines.length * 26, lines, button: t('ui.back') };
+  }
   if (kind === 'down') {
     return {
       heading: t('down.heading'),
@@ -550,13 +617,17 @@ function modalContent(scene, kind) {
   };
 }
 
-export function openModal(scene, kind) {
+/**
+ * `quiet` redraws a dialog where it stands (a setting was flipped) instead of letting it drop in again.
+ */
+export function openModal(scene, kind, back = null, quiet = false) {
   closeModal(scene);
   const content = modalContent(scene, kind);
-  const w = 620;
-  const h = 340;
+  const w = content.w ?? 620;
+  const h = content.h ?? 340;
   const x = (VIEW_W - w) / 2;
   const y = (VIEW_H - h) / 2 - 10;
+  const chip = { borderColor: OUT, borderWidth: 2.5, radius: 9, topGlintColor: 0xffffff, topGlintAlpha: 0.3, topGlintHeight: 8 };
   const root = scene.add.container(0, 0).setDepth(1100);
   scene.hudRoot.add(root);
   const scrim = scene.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x070b10, 0.6).setOrigin(0, 0);
@@ -568,7 +639,8 @@ export function openModal(scene, kind) {
     fillColor: GREY, borderColor: OUT, borderWidth: 4, radius: 18, topGlintColor: 0xffffff, topGlintAlpha: 0.35, topGlintHeight: 16,
   });
   const children = [bg, t(w / 2, 26, content.heading, 36, '#5a3d12')];
-  content.lines.forEach((line, i) => children.push(t(w / 2, 96 + i * (kind === 'title' ? 27 : 30), line, 15, '#3a2a1e', 0)));
+  const gap = kind === 'title' ? 27 : kind === 'help' ? 26 : 30;
+  (content.lines ?? []).forEach((line, i) => children.push(t(w / 2, 96 + i * gap, line, 15, '#3a2a1e', 0)));
   const bw = 230;
   const bh = 52;
   const bx = (w - bw) / 2;
@@ -579,7 +651,28 @@ export function openModal(scene, kind) {
   const button = scene.add.container(bx, by, [buttonBg, t(bw / 2, 16, content.button, 18)]);
   button.setTrackId(`nightfall.${kind}.action`).setRole('button').setSurface(`nightfall.${kind}`);
   children.push(button);
-  const buttons = [{ x: x + bx, y: y + by, w: bw, h: bh, onClick: kind === 'title' ? () => scene.start() : kind === 'pause' ? () => scene.resume() : kind === 'down' ? () => scene.respawn() : () => scene.restart() }];
+  const act = kind === 'title' ? () => scene.start() : kind === 'pause' ? () => scene.resume() : kind === 'down' ? () => scene.respawn() : kind === 'over' ? () => scene.restart() : () => scene.modalBack();
+  const buttons = [{ x: x + bx, y: y + by, w: bw, h: bh, onClick: act }];
+  // Small buttons in the top corners (help on the title, settings and help on pause).
+  const cw = 104;
+  const ch = 30;
+  for (const c of content.chips ?? []) {
+    const cx = c.right ? w - cw - 16 : 16;
+    children.push(scene.add.panel(cx, 16, cw, ch, { ...chip, fillColor: 0xcfc8b6 }));
+    children.push(t(cx + cw / 2, 16 + ch / 2 - 9, c.text, 14, '#3a2a1e', 0));
+    buttons.push({ x: x + cx, y: y + 16, w: cw, h: ch, onClick: c.onClick });
+  }
+  // Settings: a label on the left, a button with the value on the right.
+  const rw = 200;
+  const rh = 32;
+  (content.rows ?? []).forEach((row, i) => {
+    const ry = 92 + i * 38;
+    const rx = w - 40 - rw;
+    children.push(t(40, ry + 6, row.label, 16, '#3a2a1e', 0).setOrigin(0, 0));
+    children.push(scene.add.panel(rx, ry, rw, rh, { ...chip, fillColor: YELLOW }));
+    children.push(t(rx + rw / 2, ry + rh / 2 - 9, row.value, 14, '#3a2a1e', 0));
+    buttons.push({ x: x + rx, y: y + ry, w: rw, h: rh, onClick: row.onClick });
+  });
   if (kind === 'title') {
     // The map to play on: one button each, the current one highlighted; picking another one reloads the page onto it.
     const lang = getLang();
@@ -588,7 +681,6 @@ export function openModal(scene, kind) {
     const gap = 8;
     const mx0 = (w - (MAPS.length * mw + (MAPS.length - 1) * gap)) / 2;
     const my = 204;
-    const chip = { borderColor: OUT, borderWidth: 2.5, radius: 9, topGlintColor: 0xffffff, topGlintAlpha: 0.3, topGlintHeight: 8 };
     MAPS.forEach((m, i) => {
       const on = m.id === scene.mapId;
       const cx = mx0 + i * (mw + gap);
@@ -608,7 +700,7 @@ export function openModal(scene, kind) {
   }
   box.add(children);
   root.add([scrim, box]);
-  scene.modal = { kind, root, buttons };
+  scene.modal = { kind, back, root, buttons };
   scene.disposeModal = scene.surfaces.register({
     id: `nightfall.${kind}`, band: 'modal', barrier: 'modal',
     onCancel: () => {
@@ -616,8 +708,11 @@ export function openModal(scene, kind) {
       return true;
     },
   });
-  box.y = y + 46;
-  scene.tweens.spring({ from: y + 46, to: y, stiffness: 240, damping: 17, owner: box, onUpdate: (v) => { box.y = v; } });
+  if (quiet) box.y = y;
+  else {
+    box.y = y + 46;
+    scene.tweens.spring({ from: y + 46, to: y, stiffness: 240, damping: 17, owner: box, onUpdate: (v) => { box.y = v; } });
+  }
 }
 
 export function closeModal(scene) {
