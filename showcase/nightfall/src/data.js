@@ -59,15 +59,24 @@ export const ITEMS = {
   wall: { name: 'wall', icon: 'struct/wall', stack: 1, place: 'wall' },
   tower_arrow: { name: 'tower_arrow', icon: 'struct/tower_arrow', stack: 1, place: 'tower_arrow' },
   tower_poison: { name: 'tower_poison', icon: 'struct/tower_poison', stack: 1, place: 'tower_poison' },
+  tower_fire: { name: 'tower_fire', icon: 'struct/tower_fire', stack: 1, place: 'tower_fire' },
+  tower_ice: { name: 'tower_ice', icon: 'struct/tower_ice', stack: 1, place: 'tower_ice' },
   ballista: { name: 'ballista', icon: 'struct/ballista', stack: 1, place: 'ballista' },
   catapult: { name: 'catapult', icon: 'struct/catapult', stack: 1, place: 'catapult' },
   trap: { name: 'trap', icon: 'struct/trap', stack: 1, place: 'trap' },
   farm_plot: { name: 'farm_plot', icon: 'struct/farm_plot', stack: 1, place: 'farm_plot' },
   shelter: { name: 'shelter', icon: 'struct/shelter', stack: 1, place: 'shelter' },
+  // An upgrade kit is used by clicking the tower it is for: it takes that tower to its second level.
+  up_tower_arrow: { name: 'up_tower_arrow', icon: 'struct/tower_arrow', stack: 1, upgrade: 'tower_arrow' },
+  up_tower_poison: { name: 'up_tower_poison', icon: 'struct/tower_poison', stack: 1, upgrade: 'tower_poison' },
+  up_ballista: { name: 'up_ballista', icon: 'struct/ballista', stack: 1, upgrade: 'ballista' },
+  up_catapult: { name: 'up_catapult', icon: 'struct/catapult', stack: 1, upgrade: 'catapult' },
+  up_tower_fire: { name: 'up_tower_fire', icon: 'struct/tower_fire', stack: 1, upgrade: 'tower_fire' },
+  up_tower_ice: { name: 'up_tower_ice', icon: 'struct/tower_ice', stack: 1, upgrade: 'tower_ice' },
 };
 
 /** Categories of the crafting panel: [id, name]. */
-export const RECIPE_CATS = [['tool', 'Tools'], ['survival', 'Survival'], ['fight', 'Defense'], ['build', 'Building']];
+export const RECIPE_CATS = [['tool', 'Tools'], ['survival', 'Survival'], ['fight', 'Defense'], ['build', 'Building'], ['upgrade', 'Upgrade']];
 
 /** `out` = how many the craft yields; `cost` in items; `tech` = required tier (see TECH). */
 export const RECIPES = [
@@ -95,6 +104,16 @@ export const RECIPES = [
   { id: 'tower_poison', out: 1, cost: { planks: 6, ore: 4, arrows: 8, meat: 3 }, tech: 2, cat: 'fight' },
   { id: 'ballista', out: 1, cost: { planks: 8, ore: 6, arrows: 10 }, tech: 2, cat: 'fight' },
   { id: 'catapult', out: 1, cost: { planks: 12, rock: 10, ore: 6 }, tech: 2, cat: 'fight' },
+  // Fire arrows set what they hit alight; ice arrows slow it. Both towers are made at the forge.
+  { id: 'tower_fire', out: 1, cost: { planks: 6, ore: 4, arrows: 6, log: 2 }, tech: 2, cat: 'fight' },
+  { id: 'tower_ice', out: 1, cost: { planks: 6, rock: 8, ore: 2, clay: 2 }, tech: 2, cat: 'fight' },
+  // Upgrade kits: click the tower with the kit in the pack.
+  { id: 'up_tower_arrow', out: 1, cost: { planks: 4, ore: 2, arrows: 6 }, tech: 2, cat: 'upgrade' },
+  { id: 'up_tower_poison', out: 1, cost: { planks: 4, ore: 3, meat: 2 }, tech: 2, cat: 'upgrade' },
+  { id: 'up_ballista', out: 1, cost: { planks: 6, ore: 5 }, tech: 2, cat: 'upgrade' },
+  { id: 'up_catapult', out: 1, cost: { planks: 6, ore: 5, rope: 2 }, tech: 2, cat: 'upgrade' },
+  { id: 'up_tower_fire', out: 1, cost: { planks: 4, ore: 4, log: 2 }, tech: 2, cat: 'upgrade' },
+  { id: 'up_tower_ice', out: 1, cost: { planks: 4, ore: 3, rock: 4 }, tech: 2, cat: 'upgrade' },
 ];
 
 /** Fuel each item adds to a fire, in seconds of burn. */
@@ -104,7 +123,18 @@ export const FUEL = { log: 26, planks: 14, twigs: 8, grass: 6 };
 export const CROP = { time: 75, seedChance: 0.12, drops: { corn: [2, 2], corn_seeds: [1, 2] } };
 
 /**
+ * What a tower's second level does to each of its numbers (an upgrade kit is used on the tower).
+ */
+export const UPGRADE = { dmg: 1.6, range: 1.15, cd: 0.8, poison: 1.6, splash: 1.25, cap: 1.5, hp: 1.5 };
+/** A creature alight from a fire tower loses this much health a second. */
+export const SCORCH_DPS = 6;
+/** A creature chilled by an ice tower moves at this share of its speed. */
+export const CHILL_SLOW = 0.5;
+
+/**
  * Structures. `fuel` = max seconds of burn; `ammo`/`cap` = loaded ammunition; `light` = radius in px when lit.
+ * `sprite2` = the second level's sprite (after an upgrade kit); `scorch` / `chill` = seconds a hit sets the target
+ * alight / slows it.
  * `sprite` has four flame frames (`#0`–`#3`) when `fire` is set, and `spriteOut` is the unlit state.
  * A `farm` plot holds one crop (`s.crop = { t }`, seconds grown). A `shelter` is where the survivor wakes after a fall.
  */
@@ -115,10 +145,12 @@ export const STRUCTURES = {
   workshop: { name: 'workshop', sprite: 'struct/workshop', r: 24, hp: 140, solid: true, tech: 2, station: 'forge' },
   chest: { name: 'chest', sprite: 'struct/chest', spriteOpen: 'struct/chest_open', r: 12, hp: 60, solid: true, slots: 9 },
   wall: { name: 'wall', sprite: 'struct/wall', r: 12, hp: 150, solid: true },
-  tower_arrow: { name: 'tower_arrow', sprite: 'struct/tower_arrow', r: 14, hp: 120, solid: true, range: 270, cd: 0.7, dmg: 12, ammo: 'arrows', cap: 40, light: 120, muzzle: 92 },
-  tower_poison: { name: 'tower_poison', sprite: 'struct/tower_poison', r: 14, hp: 120, solid: true, range: 280, cd: 0.8, dmg: 6, poison: 5, ammo: 'arrows', cap: 40, light: 120, muzzle: 92 },
-  ballista: { name: 'ballista', sprite: 'struct/ballista', r: 18, hp: 150, solid: true, range: 330, cd: 1.6, dmg: 12, volley: 3, ammo: 'arrows', cap: 60, light: 110, muzzle: 40 },
-  catapult: { name: 'catapult', sprite: 'struct/catapult', r: 20, hp: 170, solid: true, range: 400, cd: 3.2, dmg: 34, splash: 72, ammo: 'rock', cap: 20, light: 110, muzzle: 60 },
+  tower_arrow: { name: 'tower_arrow', sprite: 'struct/tower_arrow', sprite2: 'struct/tower_arrow2', r: 14, hp: 120, solid: true, range: 270, cd: 0.7, dmg: 12, ammo: 'arrows', cap: 40, light: 120, muzzle: 92 },
+  tower_poison: { name: 'tower_poison', sprite: 'struct/tower_poison', sprite2: 'struct/tower_poison2', r: 14, hp: 120, solid: true, range: 280, cd: 0.8, dmg: 6, poison: 5, ammo: 'arrows', cap: 40, light: 120, muzzle: 92 },
+  ballista: { name: 'ballista', sprite: 'struct/ballista', sprite2: 'struct/ballista2', r: 18, hp: 150, solid: true, range: 330, cd: 1.6, dmg: 12, volley: 3, ammo: 'arrows', cap: 60, light: 110, muzzle: 40 },
+  catapult: { name: 'catapult', sprite: 'struct/catapult', sprite2: 'struct/catapult2', r: 20, hp: 170, solid: true, range: 400, cd: 3.2, dmg: 34, splash: 72, ammo: 'rock', cap: 20, light: 110, muzzle: 60 },
+  tower_fire: { name: 'tower_fire', sprite: 'struct/tower_fire', sprite2: 'struct/tower_fire2', r: 14, hp: 130, solid: true, range: 260, cd: 1.1, dmg: 8, scorch: 3, ammo: 'arrows', cap: 40, light: 150, muzzle: 92 },
+  tower_ice: { name: 'tower_ice', sprite: 'struct/tower_ice', sprite2: 'struct/tower_ice2', r: 14, hp: 130, solid: true, range: 260, cd: 0.9, dmg: 5, chill: 2.5, ammo: 'arrows', cap: 40, light: 130, muzzle: 92 },
   trap: { name: 'trap', sprite: 'struct/trap', r: 12, hp: 30, solid: false, trap: true, dmg: 14 },
   farm_plot: { name: 'farm_plot', sprite: 'struct/farm_plot', r: 16, hp: 40, solid: false, farm: true },
   shelter: { name: 'shelter', sprite: 'struct/shelter', r: 18, hp: 60, solid: true, shelter: true },

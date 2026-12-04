@@ -10,7 +10,7 @@ import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC } from '
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
 import { generateWorld, mapById, BIOME } from './world.js';
-import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave } from './data.js';
+import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW } from './data.js';
 import { t, saveLang } from './i18n.js';
 import { OBJECTIVES, YIELD, need, counts } from './objectives.js';
 import { dist, clamp } from './util.js';
@@ -56,6 +56,8 @@ const ZStat = defineComponent('ZStat', {
   lvl: 'u8', // the creature's level: scales its health, its blows and what it is worth
   fired: 'u8', // an archer in its wind-up: has the arrow of this draw left yet?
   buff: 'u8', // roused by a leader this step (it moves and hits harder)
+  scorch: 'f32', // seconds it stays alight after a fire tower's arrow
+  chill: 'f32', // seconds it stays slowed after an ice tower's arrow
 });
 
 /** Facing direction index 0..7 for a ground vector (matches the baker: d × 45° from +X toward +Y). */
@@ -956,7 +958,7 @@ export class Nightfall extends Scene {
       fuel: def.fire ? def.fuel * 0.6 : 0, ammo: 0, cd: this.rand() * 0.5,
       bag: def.slots ? new InventoryContainer(this.items, def.slots) : null,
       get slots() { return this.bag ? this.bag.slots : null; },
-      open: false, uid: ++this.structSeq,
+      open: false, uid: ++this.structSeq, level: 1,
       anim: this.rand() * 10, hitT: 0, warnAt: -1e9, dead: false,
     };
   }
@@ -1617,11 +1619,18 @@ export class Nightfall extends Scene {
       p.order = null;
       return;
     }
+    // An upgrade kit in the pack goes onto the tower that was clicked, before anything else is done to it.
+    if (def.ammo && s.level < 2 && this.countItem(`up_${s.id}`) > 0) {
+      this.removeItem(`up_${s.id}`, 1);
+      this.upgradeStructure(s);
+      p.order = null;
+      return;
+    }
     if (def.ammo) {
       const have = this.countItem(def.ammo);
       if (have <= 0) this.toast(t('toast.needAmmo', { name: def.name, ammo: ITEMS[def.ammo].name }));
       else {
-        const n = Math.min(have, def.cap - s.ammo);
+        const n = Math.min(have, this.towerStat(s, 'cap') - s.ammo);
         this.removeItem(def.ammo, n);
         s.ammo += n;
         this.toast(t('toast.loaded', { name: def.name, n, have: s.ammo }));
@@ -1633,6 +1642,24 @@ export class Nightfall extends Scene {
     if (def.tech) this.toast(t('toast.techHint', { name: def.name }));
     p.order = null;
   }
+  /** A tower's number for `key` at its level: the second level hits harder, reaches further and fires faster. */
+  towerStat(s, key) {
+    const v = s.def[key] ?? 0;
+    return s.level > 1 ? v * UPGRADE[key] : v;
+  }
+
+  /** An upgrade kit was used: the tower becomes its second level. */
+  upgradeStructure(s) {
+    s.level = 2;
+    s.hp = Math.max(s.hp, s.def.hp * UPGRADE.hp);
+    this.puff(s.x, s.y, 40, { life: 0.7, color: 0xffe066, size: 18, alpha: 0.7, grow: 44 });
+    this.burst(s.x, s.y, 70, { count: 24, speed: 160, up: 150, color: 0xffe066, color2: 0xffffff, size: 2.8, life: 0.7, shape: PARTICLE_SPARKLE });
+    this.sfx.play('build');
+    this.toast(t('toast.upgraded', { name: s.def.name }));
+    this.onEvent('upgrade', s.id);
+    this.gainXp(XP.build * 2);
+  }
+
   addFuel(s, i) {
     const p = this.player;
     const slot = p.inv[i];
@@ -1734,7 +1761,7 @@ export class Nightfall extends Scene {
       if (def.range) {
         s.cd -= dt;
         if (s.cd > 0 || this.zworld.count === 0) continue;
-        const target = this.nearestMob(s.x, s.y, def.range, true);
+        const target = this.nearestMob(s.x, s.y, this.towerStat(s, 'range'), true);
         if (target < 0) continue;
         if (s.ammo <= 0) {
           if (now - s.warnAt > 6000) {
@@ -1743,7 +1770,7 @@ export class Nightfall extends Scene {
           }
           continue;
         }
-        s.cd = def.cd;
+        s.cd = this.towerStat(s, 'cd');
         this.fire(s, target);
       }
     }
@@ -1758,11 +1785,14 @@ export class Nightfall extends Scene {
     this.sfx.play(def.splash ? 'thunk' : 'bow', { ...this.sight(s.x, s.y), gapMs: 40 });
     if (def.splash) {
       const T = Math.max(0.45, dist(s.x, s.y, zx, zy) / 420);
-      this.shots.push({ kind: 'stone', x: s.x, y: s.y, z: s.def.muzzle, sx: s.x, sy: s.y, sz: s.def.muzzle, tx: zx, ty: zy, t: 0, T, dmg: def.dmg, splash: def.splash });
+      this.shots.push({ kind: 'stone', x: s.x, y: s.y, z: s.def.muzzle, sx: s.x, sy: s.y, sz: s.def.muzzle, tx: zx, ty: zy, t: 0, T, dmg: this.towerStat(s, 'dmg'), splash: this.towerStat(s, 'splash') });
       return;
     }
     for (let i = 0; i < (def.volley ?? 1); i++) {
-      this.shots.push({ kind: 'arrow', x: s.x, y: s.y, z: s.def.muzzle, entity: z.entityAt(target), tx: zx, ty: zy, tz: this.zstat.r[target] * 1.6, speed: 560, delay: i * 0.09, dmg: def.dmg, poison: def.poison ?? 0, life: 2.2 });
+      this.shots.push({
+        kind: 'arrow', x: s.x, y: s.y, z: s.def.muzzle, entity: z.entityAt(target), tx: zx, ty: zy, tz: this.zstat.r[target] * 1.6, speed: 560, delay: i * 0.09,
+        dmg: this.towerStat(s, 'dmg'), poison: this.towerStat(s, 'poison'), scorch: def.scorch ?? 0, chill: def.chill ?? 0, life: 2.2,
+      });
     }
   }
 
@@ -1825,6 +1855,8 @@ export class Nightfall extends Scene {
         if (z.alive(sh.entity)) {
           const s = z.slotOf(sh.entity);
           if (sh.poison) this.zstat.poison[s] = Math.max(this.zstat.poison[s], sh.poison);
+          if (sh.scorch) this.zstat.scorch[s] = Math.max(this.zstat.scorch[s], sh.scorch);
+          if (sh.chill) this.zstat.chill[s] = Math.max(this.zstat.chill[s], sh.chill);
           this.damageMob(s, sh.mine ? sh.dmg * this.damageMul() : sh.dmg, sh.x - dx, sh.y - dy, sh.mine ? 110 : 70, sh.mine);
         } else if (sh.mine) {
           // A shot aimed at the ground, or at a creature that has since died, hits whatever stands where it lands.
@@ -1881,7 +1913,7 @@ export class Nightfall extends Scene {
     z.add(e, ZStat, {
       hp: k.hp * mobHp(level), r: k.r, speed: k.speed * (0.9 + this.rand() * 0.2), dmg: k.dmg * mobDmg(level), cd: 0.6, flash: 0, poison: 0, burn: 0,
       anim: this.rand() * 10, atk: 0, kind, dir: 0,
-      mode: k.undead ? 0 : 1, hx: x, hy: y, wx: x, wy: y, wait: this.rand() * 4, stun: 0, rage: 0, lvl: level, fired: 0, buff: 0,
+      mode: k.undead ? 0 : 1, hx: x, hy: y, wx: x, wy: y, wait: this.rand() * 4, stun: 0, rage: 0, lvl: level, fired: 0, buff: 0, scorch: 0, chill: 0,
     });
     if (z.capacity !== this.zCap) {
       this.zCap = z.capacity;
@@ -2086,6 +2118,19 @@ export class Nightfall extends Scene {
           continue;
         }
       }
+      if (zstat.scorch[s] > 0) {
+        // Alight from a fire tower: it burns at a steady rate until the fire goes out.
+        zstat.scorch[s] -= dt;
+        zstat.hp[s] -= SCORCH_DPS * dt;
+        if (this.rand() < dt * 9) {
+          this.particles.spawn({ x: zpos.x[s], y: zpos.y[s], z: 24, vx: (this.rand() - 0.5) * 16, vy: (this.rand() - 0.5) * 16, vz: 50 + this.rand() * 40, life: 0.45, color: 0xffb347, size: 2.4, shape: PARTICLE_SPARKLE, fade: FADE_PUNCH });
+        }
+        if (zstat.hp[s] <= 0) {
+          this.killMob(s);
+          continue;
+        }
+      }
+      if (zstat.chill[s] > 0) zstat.chill[s] -= dt;
       if (zstat.burn[s] > 0) {
         zstat.burn[s] -= dt;
         zstat.hp[s] -= 45 * dt;
@@ -2267,6 +2312,7 @@ export class Nightfall extends Scene {
         }
         if (def.swimmer && !this.world.isLand(x, y)) speed *= def.swimmer;
       }
+      if (zstat.chill[s] > 0) speed *= CHILL_SLOW;
       if (zstat.stun[s] > 0) speed = 0;
       let vx = zvel.vx[s];
       let vy = zvel.vy[s];
@@ -2388,6 +2434,7 @@ export class Nightfall extends Scene {
   /** Atlas frame name of a structure in its current state. */
   structFrame(s) {
     const d = s.def;
+    if (s.level > 1 && d.sprite2) return d.sprite2;
     if (d.fire && s.fuel <= 0) return d.spriteOut;
     if (s.open && d.spriteOpen) return d.spriteOpen;
     return d.sprite;
@@ -2419,7 +2466,11 @@ export class Nightfall extends Scene {
       }
       if (d.fire) return { text: t(s.fuel > 0 ? 'hint.fire' : 'hint.fireOut', { name: d.name, s: Math.ceil(s.fuel) }) };
       if (d.shelter) return { text: t('hint.shelter', { name: d.name }) };
-      if (d.ammo) return { text: t('hint.ammo', { name: d.name, have: s.ammo, cap: d.cap }) };
+      if (d.ammo) {
+        const kit = ITEMS[`up_${s.id}`].name;
+        const up = s.level > 1 ? ` · ${t('hint.level2')}` : this.countItem(`up_${s.id}`) > 0 ? ` · ${t('hint.upgradeNow', { name: kit })}` : ` · ${t('hint.upgrade', { name: kit })}`;
+        return { text: t('hint.ammo', { name: d.name, have: s.ammo, cap: this.towerStat(s, 'cap') }) + up };
+      }
       if (s.id === 'chest') return { text: t('hint.chest', { name: d.name }) };
       if (d.tech) return { text: t('hint.tech', { name: d.name, hp: Math.ceil(s.hp) }) };
       return { text: t('hint.hp', { name: d.name, hp: Math.ceil(s.hp) }) };
@@ -2557,7 +2608,7 @@ export class Nightfall extends Scene {
     }
     for (const s of this.structures) {
       if (s.dead) continue;
-      entities.push({ id: `s${s.uid}`, kind: 'struct', x: s.x, y: s.y, state: { id: s.id, hp: s.hp, fuel: s.fuel, ammo: s.ammo, cd: s.cd, crop: s.crop ? s.crop.t : -1, chest: s.bag ? JSON.stringify(s.bag.toJSON()) : '' } });
+      entities.push({ id: `s${s.uid}`, kind: 'struct', x: s.x, y: s.y, state: { id: s.id, hp: s.hp, fuel: s.fuel, ammo: s.ammo, cd: s.cd, level: s.level, crop: s.crop ? s.crop.t : -1, chest: s.bag ? JSON.stringify(s.bag.toJSON()) : '' } });
     }
     entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n], deaths: this.deaths, wave: this.wave, xp: this.xp, level: this.level, leaderDue: this.leaderDue ? 1 : 0, rifts: this.rifts.map((r) => [Math.round(r.x), Math.round(r.y), r.open ? 1 : 0]) } });
     return captureWorldDelta({ seed: this.seed, dayCount: this.day, time01: this.dayT / DAY_LEN, tilemap: this.world.tilemap, spawnedOrModifiedEntities: entities, removedSeedEntityIds: removed, playerInventory: p.bag });
@@ -2587,6 +2638,7 @@ export class Nightfall extends Scene {
       s.fuel = e.state.fuel;
       s.ammo = e.state.ammo;
       s.cd = e.state.cd;
+      s.level = e.state.level ?? 1;
       if (e.state.crop >= 0) s.crop = { t: e.state.crop };
       if (s.bag && e.state.chest) s.bag.loadJSON(JSON.parse(e.state.chest));
       this.structures.push(s);
@@ -2842,6 +2894,7 @@ export class Nightfall extends Scene {
         rifts: this.rifts.map((r) => ({ x: r.x, y: r.y, open: r.open, n: r.n })), left: this.waveLeft(), size: waveSize(Math.max(1, this.wave)), timeToNight: this.timeToNight(),
       }),
       shelter: () => this.findShelter(),
+      towers: () => this.structures.filter((s) => !s.dead && s.def.ammo).map((s) => ({ id: s.id, level: s.level, hp: s.hp, ammo: s.ammo, frame: this.structFrame(s) })),
       leader: () => this.leaderInfo(),
       shots: () => this.shots.map((sh) => ({ kind: sh.kind, mine: !!sh.mine, foe: !!sh.foe, x: sh.x, y: sh.y, tx: sh.tx, ty: sh.ty })),
       set: (key, value) => { this.player[key] = value; },

@@ -255,6 +255,25 @@ const doStep = async (v) => {
     }
     return 'loosed arrows with Space';
   }
+  if (o.kind === 'upgrade') {
+    // An upgrade kit in the pack, then a real click on the arrow tower the chain placed earlier.
+    await page.evaluate(() => { window.__probe.makeRoom(3); window.__game.debug.give('up_tower_arrow', 1); });
+    let pt = await page.evaluate(() => window.__probe.structPoint('tower_arrow'));
+    if (!pt) {
+      // The night before may have taken the tower (or a wall now stands in front of it): build another one.
+      await page.evaluate(() => window.__game.debug.give('tower_arrow', 1));
+      const spot = await page.evaluate(() => window.__probe.placeSpot('tower_arrow'));
+      if (!spot) return 'nowhere to put an arrow tower';
+      await page.mouse.click(spot.slot[0], spot.slot[1]);
+      await page.mouse.click(spot.tile[0], spot.tile[1]);
+      await ff(0.5);
+      pt = await page.evaluate(() => window.__probe.structPoint('tower_arrow'));
+    }
+    if (!pt) return 'no arrow tower to upgrade';
+    await page.mouse.click(pt.x, pt.y);
+    await ff(4);
+    return 'clicked the arrow tower with its upgrade kit';
+  }
   if (o.kind === 'wave') {
     await page.evaluate(() => window.__game.debug.skipTo('night'));
     for (let i = 0; i < 40 && !(await changed()); i++) { await page.evaluate(() => window.__game.debug.set('hp', 1e6)); await ff(4); } // eating capped the health earlier

@@ -421,11 +421,12 @@ export function drawWorld(scene, now, dt) {
     // The engine steps every sprite each frame; the dead stand still while the game is not being played.
     if (scene.mode === 'play') spr.resume(); else spr.pause();
     // A white silhouette at the instant of a blow, then red while the wound shows.
-    const tint = zstat.flash[s] > 0.6 ? 2 : zstat.flash[s] > 0.15 ? 1 : 0;
+    const tint = zstat.flash[s] > 0.6 ? 2 : zstat.flash[s] > 0.15 ? 1 : zstat.chill[s] > 0 ? 3 : 0;
     if (tint !== st.tint) {
       st.tint = tint;
       if (tint === 2) spr.setTintMode(TintModes.FILL).setTint(0xffffff);
       else if (tint === 1) spr.setTintMode(TintModes.MULTIPLY).setTint(0xff9a8a);
+      else if (tint === 3) spr.setTintMode(TintModes.MULTIPLY).setTint(0x9ad0ff); // chilled by an ice tower
       else spr.clearTint();
     }
     if (scene.world.isLand(zpos.x[s], zpos.y[s])) shadow(zpos.x[s], zpos.y[s], zstat.r[s] * 1.3);
@@ -620,10 +621,10 @@ export function drawWorld(scene, now, dt) {
   // lights
   const seen = scene.lightsSeen;
   seen.clear();
-  const light = (id, x, y, z, radius, intensity, flicker) => {
+  const light = (id, x, y, z, radius, intensity, flicker, color = 0xffb45e) => {
     let l = scene.lights.get(id);
     if (!l) {
-      l = scene.lighting.addLight({ id, x, y, z, radius, color: 0xffb45e, intensity, flicker });
+      l = scene.lighting.addLight({ id, x, y, z, radius, color, intensity, flicker });
       scene.lights.set(id, l);
     }
     l.x = x; l.y = y; l.z = z; l.radius = radius; l.intensity = intensity;
@@ -635,6 +636,9 @@ export function drawWorld(scene, now, dt) {
     light(`s${s.uid}`, s.x, s.y, 18, s.def.light * 0.75, lit ? (s.def.fire ? 1 : 0.45) : 0, s.def.fire ? 0.16 : 0.05);
   }
   if (tool?.light) light('torch', p.x, p.y, 30, tool.light * 0.75, 0.9, 0.2);
+  // The leader carries a faint violet glow, so its robe and crown read at night (it burns at dawn with the rest).
+  const leader = scene.leaderInfo();
+  if (leader) light('leader', leader.x, leader.y, 34, 100, 0.5, 0.06, 0xb89cff);
   for (const id of scene.lights.keys()) {
     if (seen.has(id)) continue;
     scene.lighting.removeLight(id);
