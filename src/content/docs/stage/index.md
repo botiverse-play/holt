@@ -3,7 +3,7 @@ title: "@holtjs/stage — Getting Started"
 description: Zero-dependency, tracing-native WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, UI & 60 FPS video engine in strict TypeScript (21 tree-shakeable subpaths).
 ---
 
-`@holtjs/stage` (`v0.7.0`) is a **zero-dependency, tracing-native WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, UI & 60 FPS headless video engine** written in strict TypeScript. Extracted from production interactive multiplayer worlds and canvas-native UI suites, it pairs high-FPS GPU rendering (`RendererWebGpu`, `SpriteObject` + `scene.anims`, `ShapeBatch`, `InstancedBatch`, self-contained `RenderTarget`, analytical SDF) with `StageKernel` plugins, `Scene.preRender()` simulation/presentation separation, `InputTimeline` semantic automation, 2.5D survival sandbox primitives, and zero-PII structural observability.
+`@holtjs/stage` (`v0.8.0`) is a **zero-dependency, tracing-native WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, UI & 60 FPS headless video engine** written in strict TypeScript. Extracted from production interactive multiplayer worlds and canvas-native UI suites, it pairs high-FPS GPU rendering (`RendererWebGpu`, `SpriteObject` + `scene.anims`, `syncAttachment` `O(2)` weapon sockets, `ShapeBatch`, `InstancedBatch`, self-contained `RenderTarget`, analytical SDF) with `StageKernel` plugins, `Scene.preRender()` simulation/presentation separation, `InputTimeline` semantic automation, 2.5D survival sandbox primitives, and zero-PII structural observability.
 
 :::tip[Explore New Guides]
 - **[WebGPU, StageKernel & 60 FPS Video →](./webgpu-and-kernel/)** — `requestWebGpuDevice()`, `StagePlugin`, `ActionMap`, `createInputTimeline()` (`trackId` semantic clicks), and zero-browser Node video pipelines.
@@ -25,7 +25,7 @@ Every subpath declares `"sideEffects": false` with zero runtime dependencies. Pu
 
 | Import Path | Minified | Gzip | Zero DOM? | What it provides |
 |---|---:|---:|:---:|---|
-| `@holtjs/stage` | `249.4 kB` | `68.0 kB` | Browser | WebGPU / WebGL2 / Canvas2D renderers, `Game`, `Scene`, `SpriteObject`, `AnimationManager`, `ShapeBatch`, `InstancedBatch`, `RenderTarget`, `Panel`, `Graphics`, `Container`, `Text`, `StageKernel`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
+| `@holtjs/stage` | `252.2 kB` | `68.9 kB` | Browser | WebGPU / WebGL2 / Canvas2D renderers, `Game`, `Scene`, `SpriteObject` (`syncAttachment`), `AnimationManager`, `ShapeBatch`, `InstancedBatch`, `RenderTarget`, `Panel`, `Graphics`, `Container`, `Text`, `StageKernel`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
 | `@holtjs/stage/anims` | `7.4 kB` | `2.6 kB` | Yes | `AnimationManager`, `createFromAtlas()` (bare actor aliases & 4/8-directional clips), `generateFrameNames()`, `generateFrameNumbers()` |
 | `@holtjs/stage/webgpu` | `53.0 kB` | `15.4 kB` | Browser | Zero-dependency `RendererWebGpu` + `requestWebGpuDevice()` (WGSL batch + WGSL analytical SDF) |
 | `@holtjs/stage/kernel` | `14.1 kB` | `4.8 kB` | Yes | `StageKernel`, `StagePlugin`, `ActionMap`, `createInputTimeline()`, `createInputRecorder()`, `createInputReplay()` |
