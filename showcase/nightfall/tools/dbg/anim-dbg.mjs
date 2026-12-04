@@ -1,0 +1,24 @@
+import { chromium } from 'playwright-core';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { homedir } from 'node:os';
+const browser = await chromium.launch({ executablePath: path.join(homedir(), '.cache/ms-playwright/chromium-1254/chrome-linux64/chrome'), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+await page.goto(pathToFileURL(path.resolve('dist/nightfall.html')).href + '?autostart=1');
+await page.waitForFunction(() => window.__game);
+await page.waitForTimeout(2500);
+const out = await page.evaluate(() => {
+  const g = window.__game, hero = g.hero;
+  g.game.loop.sleep();
+  const render = () => g.game.step(g.clock.wallTimeMs, 0);
+  const snap = (tag) => ({ tag, key: hero.currentAnimKey, idx: hero.currentFrameIndex, elapsed: +hero._frameElapsedMs.toFixed(1), progress: +hero.cycleProgress.toFixed(3), playing: hero._playing, base: hero._activeDirBase, ts: hero.timeScale, total: +hero.currentAnim.totalDurationMs.toFixed(1), repeat: hero.currentAnim.repeat });
+  const log = [];
+  render(); log.push(snap('idle'));
+  hero.playDirectional('survivor/walk', 0.2, { cameraYaw: Math.PI / 4 }); log.push(snap('walk d0'));
+  g.debug.ff(0.23); log.push(snap('after ff 0.23'));
+  hero.playDirectional('survivor/walk', 2.2, { cameraYaw: Math.PI / 4 }); log.push(snap('turn to d3'));
+  return log;
+});
+for (const r of out) console.log(JSON.stringify(r));
+await browser.close();

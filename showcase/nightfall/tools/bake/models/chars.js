@@ -1,0 +1,445 @@
+// Characters: the survivor (the player) and the three kinds of undead.
+// All of them are built on the jointed rig in char-kit.js; a pose is a plain table of joint angles (see REST there).
+import { THREE, TAU, at, ball, box, cap, cyl, gait, group, handAnchor, humanoid, boot, mat, rag, ring, spike, apply } from './char-kit.js';
+import { axe, axeIron, pick, pickIron, spear, torch } from './tools.js';
+
+// ───────────────────────────── survivor ─────────────────────────────
+
+const SKIN = 0xf0b88a, SKIN_D = 0xd99f74, HAIR = 0xa5672e, HAIR_D = 0x7c4a22, EYE = 0x1c1410, MOUTH = 0x7a3b2a;
+const RED = 0xd23a2e, RED_D = 0xa92b22, SHIRT = 0x45a84f, PANTS = 0x73502f, BOOT = 0x3b2717, BELT = 0x2e1f14, BUCKLE = 0xe0b84c;
+
+const SURVIVOR = {
+  hipY: 15, pelvisY: -1, pelvisR: 7.1, pelvisH: 4.6, hipW: 4.2,
+  thigh: 6.5, shin: 6, sole: 1.5, legR: 3.5, shinR: 3.2,
+  boot: { w: 7, h: 4.6, d: 10.5, z: 1.8, sole: 1.5 },
+  waist: 2, torsoH: 13, chestR: 8.3, waistR: 6.7, depth: 0.68, belt: BELT, beltH: 2,
+  shoulderY: 11.3, shoulderW: 8.5, upper: 6.5, fore: 6.5, armR: 3, foreR: 2.6, handR: 3,
+  headY: 19.5,
+  colors: { skin: SKIN, shirt: SHIRT, sleeve: SHIRT, pants: PANTS, boot: BOOT },
+};
+
+/** Big head, brown hair with a fringe, red bandana tied at the back: the face and the band show from all eight sides. */
+function survivorHead() {
+  const g = group();
+  g.add(ball(9, SKIN, { sy: 0.95, seg: 18 }));
+  g.add(at(ball(1.9, SKIN_D), 8.7, -1.4, 0.6), at(ball(1.9, SKIN_D), -8.7, -1.4, 0.6)); // ears
+  g.add(at(ball(1.6, EYE, { sy: 1.25 }), 3.4, -2.0, 7.9), at(ball(1.6, EYE, { sy: 1.25 }), -3.4, -2.0, 7.9));
+  g.add(at(box(3.6, 1.5, 1.4, MOUTH), 0, -5.5, 6.8));
+  // Hair: a cap tilted back so the forehead stays open, a fringe over the band and a few rounded tufts on the crown.
+  g.add(at(cap(9.6, HAIR, { theta: 0.56, sy: 0.95 }), 0, 0.2, -0.3, -0.42));
+  g.add(at(ball(4.2, HAIR, { sy: 0.7, sz: 0.9 }), 0, 7.3, 4.2));
+  g.add(at(ball(3.3, HAIR_D, { sy: 0.72 }), -4.6, 6.5, 2.4), at(ball(3.3, HAIR_D, { sy: 0.72 }), 4.6, 6.5, 2.4));
+  g.add(at(ball(3.6, HAIR, { sy: 0.8 }), 1.6, 8.4, -2.6), at(ball(3, HAIR_D, { sy: 0.8 }), -3.2, 7.6, -4.2), at(ball(2.6, HAIR, { sy: 0.8 }), 4.6, 6.8, -5.2));
+  // Bandana: a round band, knot and two tails at the back.
+  const band = ring(9.15, 1.5, RED, { tilt: 0.15 });
+  band.position.set(0, 2.3, 0);
+  g.add(band);
+  g.add(at(ball(2.5, RED), 0, 0.9, -10.7));
+  g.add(at(rag(3, 7, 1.8, RED_D), 1.9, 0.2, -11.0, 0.3, 0, 0.35));
+  g.add(at(rag(3, 5.5, 1.8, RED_D), -1.9, 0.2, -11.0, 0.3, 0, -0.4));
+  return g;
+}
+
+function buildSurvivor() {
+  const { root, rig } = humanoid(SURVIVOR);
+  rig.footL.add(boot(SURVIVOR.boot, BOOT));
+  rig.footR.add(boot(SURVIVOR.boot, BOOT));
+  rig.torso.add(at(box(2.8, 2.2, 1.2, BUCKLE), 0, 1.1, 5.0));
+  rig.head.add(survivorHead());
+  return { root, rig, anchors: handAnchor };
+}
+
+const SURV_IDLE = [
+  { armR: [-0.3, 0, -0.14], foreR: [-0.75] },
+  { hips: [0, -0.8, 0, 0, 0, 0], torso: [0.04, 0, 0], head: [0.05, 0, 0], armL: [0, 0, 0.2], armR: [-0.3, 0, -0.2], foreR: [-0.8], stepL: [0, 0], stepR: [0, 0] },
+];
+
+// One overhead swing with the right arm: raise, top, strike, impact, follow through, recover.
+const SURV_WORK = [
+  { hips: [0, 0, 0, 0, -0.1, 0], torso: [-0.12, -0.25, 0], head: [-0.1, 0.15, 0], armR: [-2.6, 0, -0.5], foreR: [-1.2], armL: [-0.4, 0, 0.25], foreL: [-0.5], stepL: [1, 0], stepR: [-1, 0] },
+  { hips: [0, 0.4, -0.6, 0, -0.15, 0], torso: [-0.28, -0.3, 0], head: [-0.15, 0.2, 0], armR: [-3.2, 0, -0.6], foreR: [-0.9], armL: [-0.9, 0, 0.3], foreL: [-0.6], stepL: [1.5, 0], stepR: [-1.5, 0] },
+  { hips: [0, -0.6, 1, 0, 0.05, 0], torso: [0.22, 0.1, 0], head: [0.1, 0, 0], armR: [-1.9, 0, -0.25], foreR: [-0.35], armL: [0.3, 0, 0.3], foreL: [-0.4], stepL: [3, 0], stepR: [-2, 0] },
+  { hips: [0, -2.2, 2, 0, 0.12, 0], torso: [0.42, 0.2, 0], head: [-0.2, 0, 0], armR: [-0.95, 0, -0.1], foreR: [-0.1], armL: [0.6, 0, 0.35], foreL: [-0.5], stepL: [4.5, 0], stepR: [-3, 0] },
+  { hips: [0, -1.4, 1.5, 0, 0.08, 0], torso: [0.36, 0.12, 0], head: [-0.15, 0, 0], armR: [-0.35, 0, -0.12], foreR: [-0.15], armL: [0.4, 0, 0.3], foreL: [-0.4], stepL: [3.5, 0], stepR: [-2.5, 0] },
+  { hips: [0, -0.3, 0.5, 0, 0, 0], torso: [0.1, 0, 0], armR: [-0.5, 0, -0.16], foreR: [-0.6], armL: [0.05, 0, 0.2], foreL: [-0.3], stepL: [1.5, 0], stepR: [-1, 0] },
+];
+
+// A forward thrust with the right arm: wind up, thrust, full reach, recover.
+const SURV_ATTACK = [
+  { hips: [0, -1, -1.5, 0, -0.25, 0], torso: [0.05, -0.35, 0], head: [0, 0.4, 0], armR: [0.7, 0, -0.25], foreR: [-1.5], armL: [-0.6, 0, 0.25], foreL: [-0.7], stepL: [3, 0], stepR: [-2.5, 0] },
+  { hips: [0, -2.4, 3.5, 0, 0.2, 0], torso: [0.38, 0.35, 0], head: [-0.3, -0.3, 0], armR: [-1.5, 0, -0.05], foreR: [-0.05], armL: [0.6, 0, 0.35], foreL: [-0.6], stepL: [7, 0], stepR: [-5, 0] },
+  { hips: [0, -3, 5, 0, 0.25, 0], torso: [0.48, 0.4, 0], head: [-0.4, -0.35, 0], armR: [-1.6, 0, 0.05], foreR: [0], armL: [0.8, 0, 0.4], foreL: [-0.5], stepL: [8, 0], stepR: [-6, 0] },
+  { hips: [0, -1, 1, 0, 0.05, 0], torso: [0.12, 0.1, 0], head: [-0.05, -0.05, 0], armR: [-0.7, 0, -0.12], foreR: [-0.9], armL: [0.1, 0, 0.25], foreL: [-0.4], stepL: [3, 0], stepR: [-2, 0] },
+];
+
+// Knocked over backwards: stagger, going over, hits the ground, lying face up and still.
+const SURV_DIE = [
+  { hips: [0, -2.6, -1, -0.22, 0, 0.06], torso: [-0.3, 0, 0.1], head: [-0.5, 0, 0.15], armL: [-0.7, 0, 1.0], foreL: [-0.5], armR: [-1.0, 0, -1.1], foreR: [-0.6], stepL: [1.5, 0], stepR: [-1, 0] },
+  { hips: [0, -6.5, -1.5, -0.95, 0, 0.04], torso: [-0.15, 0, 0.05], head: [0.25, 0, 0.1], armL: [-1.4, 0, 0.9], foreL: [-0.4], armR: [-1.6, 0, -0.9], foreR: [-0.4], legL: [-0.3, 0, 0.12], shinL: [0.5], legR: [-0.1, 0, -0.12], shinR: [0.7], footL: [0.3], footR: [0.3] },
+  { hips: [0, -8.8, 1, -1.5, 0, 0], torso: [0.16, 0, 0], head: [0.3, 0.2, 0], armL: [-0.4, 0, 1.35], foreL: [-0.3], armR: [-0.5, 0, -1.35], foreR: [-0.3], legL: [-0.5, 0, 0.15], shinL: [0.8], legR: [-0.2, 0, -0.15], shinR: [0.45], footL: [0.4], footR: [0.4] },
+  { hips: [0, -9.4, 2, -1.5708, 0, 0], torso: [0.1, 0, 0], head: [0.05, 0.45, 0], armL: [-0.2, 0, 1.25], foreL: [-0.25], armR: [-0.3, 0, -1.1], foreR: [-0.4], legL: [-0.2, 0, 0.2], shinL: [0.45], legR: [-0.05, 0, -0.2], shinR: [0.2], footL: [0.7], footR: [0.7] },
+];
+
+// Crawl: the body lies forward in the water and is cut at the waterline (y = 0). One arm reaches ahead along the
+// surface while the other pulls back under it; half-way through, both hands are in the water.
+const SURV_SWIM = [
+  { hips: [0, -16, 0, 1.0, 0, 0.07], torso: [0.06, 0.14, 0], head: [-0.75, 0, 0], armR: [-2.5, 0, -0.15], foreR: [-0.1], armL: [-0.5, 0, 0.7], foreL: [-0.3], legL: [-0.5, 0, 0.1], shinL: [0.2], legR: [-0.7, 0, -0.1], shinR: [0.3] },
+  { hips: [0, -16.8, 0, 1.04, 0, 0], torso: [0.06, 0, 0], head: [-0.8, 0, 0], armR: [-1.9, 0, -0.8], foreR: [-0.3], armL: [-1.2, 0, 0.35], foreL: [-0.4], legL: [-0.7, 0, 0.1], shinL: [0.3], legR: [-0.5, 0, -0.1], shinR: [0.2] },
+  { hips: [0, -16, 0, 1.0, 0, -0.07], torso: [0.06, -0.14, 0], head: [-0.75, 0, 0], armR: [-0.5, 0, -0.7], foreR: [-0.3], armL: [-2.5, 0, 0.15], foreL: [-0.1], legL: [-0.7, 0, 0.1], shinL: [0.3], legR: [-0.5, 0, -0.1], shinR: [0.2] },
+  { hips: [0, -16.8, 0, 1.04, 0, 0], torso: [0.06, 0, 0], head: [-0.8, 0, 0], armR: [-1.2, 0, -0.35], foreR: [-0.4], armL: [-1.9, 0, 0.8], foreL: [-0.3], legL: [-0.5, 0, 0.1], shinL: [0.2], legR: [-0.7, 0, -0.1], shinR: [0.3] },
+];
+
+function poseSurvivor(rig, clip, phase, f, dir = 0) {
+  if (clip === 'idle') apply(rig, SURV_IDLE[f]);
+  else if (clip === 'walk') {
+    apply(rig, gait(phase, { stride: 6, lift: 2.6, bob: 1.5, lean: 0.07, twist: 0.14, armL: 0.6, armR: 0.3, armR0: -0.25, elbow: 0.3, elbowR: 0.75 }));
+  } else if (clip === 'work') apply(rig, SURV_WORK[f]);
+  else if (clip === 'attack') apply(rig, SURV_ATTACK[f]);
+  else if (clip === 'die') apply(rig, SURV_DIE[f]);
+  else if (clip === 'swim') {
+    apply(rig, SURV_SWIM[f]);
+    return;
+  } else return;
+  if (clip === 'idle' || clip === 'walk') {
+    rig.armR.rotation.z -= CARRY_OUT[dir];
+    return;
+  }
+  const [out, yaw] = SWING_OUT[dir];
+  if (!out && !yaw) return;
+  // Facing the camera, a swing in the sagittal plane is seen end-on: the tool foreshortens against the body and
+  // reads as if it were stuck through it. Lift the right arm out to the side and turn its swing plane outward, so
+  // the tool travels beside the body and is seen in profile. (Order YXZ = abduct, swing, then turn the plane.)
+  rig.armR.rotation.order = 'YXZ';
+  rig.armR.rotation.z -= out;
+  rig.armR.rotation.y = -yaw;
+}
+
+// ───────────────────────────── zombie ─────────────────────────────
+
+const ZSKIN = 0x8fb08a, ZSKIN_D = 0x6d8f6c, ZSHIRT = 0x8fa3b8, ZSHIRT_D = 0x6f8296, ZPANTS = 0x4a5263, ZSHOE = 0x2b2d33;
+const ZHAIR = 0x39423a, ZBLOOD = 0x8a2a26, ZEYE = 0xfff2a0, ZMOUTH = 0x3a1c1c, ZTOOTH = 0xf2eedc;
+
+const ZOMBIE = {
+  hipY: 15.5, pelvisY: -1, pelvisR: 6.8, pelvisH: 4.6, hipW: 4,
+  thigh: 6.5, shin: 6.5, sole: 1.5, legR: 3.3, shinR: 3,
+  boot: { w: 6.8, h: 4.2, d: 10, z: 1.6, sole: 1.5 },
+  waist: 2, torsoH: 13, chestR: 8, waistR: 6.4, depth: 0.68,
+  shoulderY: 11.2, shoulderW: 8.2, upper: 7, fore: 7.5, armR: 2.9, foreR: 2.5, handR: 3.1,
+  headY: 19.5,
+  colors: { skin: ZSKIN, shirt: ZSHIRT, sleeveL: ZSHIRT, sleeveR: ZSKIN, hand: ZSKIN_D, pants: ZPANTS, boot: ZSHOE },
+};
+
+/** Bald green-grey head with a heavy brow, pale glowing eyes, a gaping mouth, a scalp wound and two tufts of hair. */
+function zombieHead() {
+  const g = group();
+  g.add(ball(9, ZSKIN, { sy: 0.95, seg: 18 }));
+  g.add(at(ball(1.8, ZSKIN_D), 8.7, -1.2, 0.5), at(ball(1.8, ZSKIN_D), -8.7, -1.2, 0.5));
+  g.add(at(box(13, 2.6, 3.4, ZSKIN_D), 0, 1.5, 7.2));
+  const eye = mat(ZEYE, { emissive: 0xffc93c, emissiveIntensity: 0.9 });
+  g.add(at(ball(1.55, eye), 3.4, -0.8, 8.1), at(ball(1.55, eye), -3.4, -0.8, 8.1));
+  g.add(at(box(5.6, 3, 1.8, ZMOUTH), 0, -5.0, 6.7));
+  g.add(at(box(1.5, 1.5, 0.9, ZTOOTH), 1.3, -4.1, 7.6), at(box(1.5, 1.5, 0.9, ZTOOTH), -1.5, -5.9, 7.5));
+  g.add(at(ball(3.2, ZBLOOD, { sy: 0.45 }), -3.2, 8.0, -1.5));
+  g.add(at(spike(2.2, 5, ZHAIR), 4.2, 1.5, -8.2, -2.25, 0, -0.35), at(spike(2, 4.5, ZHAIR), -4.6, 0.5, -8.0, -2.3, 0, 0.4));
+  return g;
+}
+
+function buildZombie() {
+  const { root, rig } = humanoid(ZOMBIE);
+  rig.footL.add(boot(ZOMBIE.boot, ZSHOE));
+  rig.footR.add(boot(ZOMBIE.boot, ZSHOE));
+  // Torn shirt: a ragged hem and a bloodstain; the right sleeve is gone and the left trouser leg is torn at the knee.
+  for (const [x, z, rz] of [[-4.6, 3.9, 0.25], [4.6, 3.9, -0.25], [0, 4.6, 0], [-3.6, -4.2, 0.25], [3.6, -4.2, -0.25], [-6.6, 0, 0.5], [6.6, 0, -0.5]]) {
+    rig.torso.add(at(rag(3.4, 4.6, 1.6, ZSHIRT_D), x, 1.2, z, 0, 0, rz));
+  }
+  rig.torso.add(at(ball(2.9, ZBLOOD, { sy: 0.75, sz: 0.3 }), -2.4, 7.0, 5.0, 0, 0, 0.5));
+  rig.torso.add(at(ball(1.9, ZBLOOD, { sy: 0.7, sz: 0.35 }), 3.0, 10.2, 5.5, 0, 0, -0.3));
+  rig.shinL.add(at(cyl(3.15, 3.05, 4.2, ZSKIN), 0, -3.6, 0));
+  rig.shinL.add(at(rag(2.6, 2.6, 1.4, ZPANTS), 1.6, -1.2, 2.4, 0, 0, 0.3), at(rag(2.6, 2.4, 1.4, ZPANTS), -1.8, -1.2, -2.2, 0, 0, -0.3));
+  rig.head.add(zombieHead());
+  return { root, rig, anchors: handAnchor };
+}
+
+// Hunched, knees bent, both arms reaching forward, head lolling to one side.
+const Z_BASE = {
+  hips: [0, -1.2, 0, 0, 0, 0], torso: [0.28, 0, 0.06], head: [-0.12, 0, 0.22],
+  armL: [-1.25, 0, 0.12], foreL: [-0.35], armR: [-1.1, 0, -0.12], foreR: [-0.5],
+  stepL: [1.5, 0], stepR: [-1.5, 0],
+};
+const Z_IDLE = [
+  Z_BASE,
+  { ...Z_BASE, hips: [0, -1.9, 0, 0, 0, 0], torso: [0.36, 0, -0.04], head: [-0.05, 0.1, 0.32], armL: [-1.12, 0, 0.16], foreL: [-0.5], armR: [-1.2, 0, -0.1], foreR: [-0.4] },
+];
+// Both arms swipe down: raised, swipe, follow through, recover.
+const Z_ATTACK = [
+  { ...Z_BASE, hips: [0, -0.5, -1.5, 0, 0, 0], torso: [-0.15, 0, 0], head: [-0.3, 0, 0.1], armL: [-2.5, 0, 0.5], foreL: [-0.7], armR: [-2.3, 0, -0.5], foreR: [-0.8], stepL: [2, 0], stepR: [-2, 0] },
+  { hips: [0, -2.5, 3, 0, 0, 0], torso: [0.55, 0, 0], head: [-0.35, 0, 0.1], armL: [-1.3, 0, 0.1], foreL: [-0.15], armR: [-1.2, 0, -0.1], foreR: [-0.2], stepL: [5, 0], stepR: [-3.5, 0] },
+  { hips: [0, -3, 4, 0, 0, 0], torso: [0.65, 0, 0], head: [-0.4, 0, 0.1], armL: [-0.6, 0, -0.25], foreL: [-0.3], armR: [-0.55, 0, 0.25], foreR: [-0.3], stepL: [5.5, 0], stepR: [-4, 0] },
+  { ...Z_BASE, hips: [0, -1.6, 1, 0, 0, 0] },
+];
+// Goes rigid, tips over forwards and ends face down with the arms sprawled past the head.
+const Z_DIE = [
+  { hips: [0, -2, 0, 0.15, 0, 0], torso: [0.2, 0, 0.1], head: [0.3, 0, 0.3], armL: [-0.5, 0, 0.5], foreL: [-0.4], armR: [-0.6, 0, -0.5], foreR: [-0.4], stepL: [1, 0], stepR: [-1, 0] },
+  { hips: [0, -5, 2.5, 0.75, 0, 0.05], torso: [0.25, 0, 0], head: [-0.3, 0, 0.2], armL: [-1.9, 0, 0.5], foreL: [-0.5], armR: [-1.7, 0, -0.5], foreR: [-0.6], legL: [0.3, 0, 0], shinL: [0.5], legR: [0.15, 0, 0], shinR: [0.3], footL: [0.3], footR: [0.3] },
+  { hips: [0, -11.5, 1.5, 1.45, 0, 0], torso: [-0.22, 0, 0], head: [-0.25, 0.5, 0], armL: [-2.8, 0, 0.6], foreL: [-0.5], armR: [-2.4, 0, -0.7], foreR: [-0.6], legL: [0.15, 0, 0.15], shinL: [0.3], legR: [0.05, 0, -0.15], shinR: [0.1], footL: [0.9], footR: [0.9] },
+  { hips: [0, -11.4, 1, 1.5708, 0, 0], torso: [-0.2, 0, 0], head: [-0.3, 0.6, 0], armL: [-2.7, 0, 0.7], foreL: [-0.8], armR: [-2.3, 0, -0.9], foreR: [-1.0], legL: [0.1, 0, 0.2], shinL: [0.25], legR: [0.05, 0, -0.2], shinR: [0.1], footL: [0.9], footR: [0.9] },
+];
+
+function poseZombie(rig, clip, phase, f) {
+  if (clip === 'idle') apply(rig, Z_IDLE[f]);
+  else if (clip === 'walk') {
+    // Shamble: the right leg drags, the body sways from side to side, the reaching arms bob.
+    const p = gait(phase, { stride: 5, strideR: 3.2, lift: 1.8, liftR: 0.7, bob: 1.3, lean: 0.3, roll: 0.13, sway: 1.4, twist: 0.1, armL: 0.12, armR: 0.1, armL0: -1.25, armR0: -1.05, elbow: 0.45, elbowR: 0.55, headRx: -0.1, headRz: 0.14 });
+    p.hips[1] -= 1.2;
+    p.head[2] += 0.2;
+    p.torso[2] += 0.05;
+    apply(rig, p);
+  } else if (clip === 'attack') apply(rig, Z_ATTACK[f]);
+  else if (clip === 'die') apply(rig, Z_DIE[f]);
+}
+
+// ───────────────────────────── zombie_runner ─────────────────────────────
+
+const RSKIN = 0xa9b9b3, RSKIN_D = 0x87968f, RTOP = 0xd6cfbb, RTOP_D = 0xb0a892, RSHORTS = 0x4c4a5c, RHAIR = 0x2f2f33;
+
+const RUNNER = {
+  hipY: 19, pelvisY: -1, pelvisR: 5.4, pelvisH: 4.2, hipW: 3.5,
+  thigh: 8, shin: 8.5, sole: 1.5, legR: 2.8, shinR: 2.5,
+  boot: { w: 5.6, h: 3.4, d: 9, z: 1.6, sole: 1.5 },
+  waist: 1.8, torsoH: 11.5, chestR: 6.3, waistR: 5, depth: 0.7,
+  shoulderY: 10, shoulderW: 6.7, upper: 7.5, fore: 8, armR: 2.3, foreR: 2.1, handR: 2.8,
+  headY: 17,
+  colors: { skin: RSKIN, shirt: RTOP, pants: RSHORTS, thigh: RSKIN, shin: RSKIN, hand: RSKIN_D, boot: RSKIN_D },
+};
+
+/** Bald, pale head thrust forward: wide glowing eyes, a long open mouth, a ragged mane trailing off the back. */
+function runnerHead() {
+  const g = group();
+  g.add(ball(7.6, RSKIN, { sy: 0.98, seg: 16 }));
+  g.add(at(ball(1.6, RSKIN_D), 7.3, -0.8, 0.6), at(ball(1.6, RSKIN_D), -7.3, -0.8, 0.6));
+  g.add(at(box(11, 2.2, 3, RSKIN_D), 0, 1.9, 6.0));
+  const eye = mat(0xffffff, { emissive: 0xfff6c8, emissiveIntensity: 1.0 });
+  g.add(at(ball(1.7, eye), 2.9, -0.2, 6.8), at(ball(1.7, eye), -2.9, -0.2, 6.8));
+  g.add(at(box(5, 4.4, 1.8, ZMOUTH), 0, -4.2, 5.5));
+  g.add(at(box(1.4, 1.3, 0.9, ZTOOTH), 1.2, -2.9, 6.4), at(box(1.4, 1.3, 0.9, ZTOOTH), -1.2, -2.9, 6.4), at(box(1.4, 1.3, 0.9, ZTOOTH), 0, -5.6, 6.2));
+  for (const [x, y, z, rx, rz, len] of [[0, 5.6, -5.2, -1.25, 0, 8], [3.2, 3.8, -5.8, -1.5, -0.3, 8.5], [-3.2, 3.8, -5.8, -1.5, 0.3, 8.5], [0, 1.2, -7.2, -1.9, 0, 8], [4.6, 0.6, -5.4, -1.9, -0.45, 7], [-4.6, 0.6, -5.4, -1.9, 0.45, 7]]) g.add(at(spike(1.6, len, RHAIR), x, y, z, rx, 0, rz));
+  return g;
+}
+
+function buildRunner() {
+  const { root, rig } = humanoid(RUNNER);
+  rig.footL.add(boot(RUNNER.boot, RSKIN_D));
+  rig.footR.add(boot(RUNNER.boot, RSKIN_D));
+  for (const leg of [rig.legL, rig.legR]) leg.add(at(cyl(3.15, 3.05, 4.4, RSHORTS), 0, -1.6, 0));
+  // Tattered tank top: strips off the hem and one shoulder, and rags that trail from the neck when it runs.
+  for (const [x, z, len, rz] of [[-3.6, 3.2, 5.5, 0.2], [3.4, 3.2, 4.5, -0.2], [0, -3.6, 6.5, 0], [-5, 0, 5, 0.4], [5, 0, 4, -0.4]]) rig.torso.add(at(rag(2.8, len, 1.5, RTOP_D), x, 1.4, z, 0, 0, rz));
+  rig.armL.add(at(rag(2.6, 6, 1.4, RTOP_D), 1.2, -1.5, -1.6, 0, 0, 0.3));
+  rig.torso.add(at(ball(2.2, ZBLOOD, { sy: 0.75, sz: 0.3 }), 1.6, 6.0, 3.9, 0, 0, -0.4));
+  const tail = group();
+  tail.position.set(0, 9.5, -3.2);
+  tail.add(at(rag(3, 10, 1.5, RTOP), -2.2, 0, 0, 0, 0, 0.15), at(rag(3, 8, 1.5, RTOP_D), 1.8, 0, 0, 0, 0, -0.2), at(rag(2.6, 6, 1.5, RTOP), 0, 0, -0.6));
+  rig.torso.add(tail);
+  rig.tail = tail;
+  rig.head.add(runnerHead());
+  return { root, rig, anchors: handAnchor };
+}
+
+// Hunched far forward with the head thrust out and the arms half raised, claws forward.
+const R_BASE = {
+  hips: [0, -2.5, 0, 0.1, 0, 0], torso: [0.6, 0, 0], head: [-0.55, 0, 0],
+  armL: [-0.9, 0, 0.25], foreL: [-0.9], armR: [-0.7, 0, -0.25], foreR: [-1.0],
+  stepL: [2, 0], stepR: [-3, 0], tail: [0.35, 0],
+};
+const R_IDLE = [
+  R_BASE,
+  { ...R_BASE, hips: [0, -3.6, 0, 0.12, 0, 0], torso: [0.7, 0, 0.04], head: [-0.62, 0.1, 0.12], armL: [-1.0, 0, 0.3], armR: [-0.6, 0, -0.3], tail: [0.25, 0.1] },
+];
+// Springs off the back foot with both arms flung wide, then rakes them down.
+const R_ATTACK = [
+  { hips: [0, -5.5, -2, 0.2, 0, 0], torso: [0.75, 0, 0], head: [-0.6, 0, 0], armL: [0.8, 0, 0.5], foreL: [-0.6], armR: [0.8, 0, -0.5], foreR: [-0.6], stepL: [1, 0], stepR: [-3.5, 0], tail: [0.2, 0] },
+  { hips: [0, -0.5, 4, 0.25, 0, 0], torso: [0.45, 0, 0], head: [-0.5, 0, 0], armL: [-2.2, 0, 0.5], foreL: [-0.3], armR: [-2.2, 0, -0.5], foreR: [-0.3], legL: [-0.9, 0, 0], shinL: [1.2], legR: [0.7, 0, 0], shinR: [0.4], footL: [0.2], footR: [0.5], tail: [1.0, 0] },
+  { hips: [0, -4.5, 6, 0.3, 0, 0], torso: [0.8, 0, 0], head: [-0.6, 0, 0], armL: [-1.2, 0, -0.2], foreL: [-0.4], armR: [-1.1, 0, 0.2], foreR: [-0.4], stepL: [4.5, 0], stepR: [-4, 0], tail: [0.6, 0] },
+  { ...R_BASE, hips: [0, -3, 2, 0.12, 0, 0], tail: [0.4, 0] },
+];
+// Trips and dives: the body goes horizontal in the air, hits the ground and slides to a stop face down.
+const R_DIE = [
+  { hips: [0, -3, 2, 0.5, 0, 0], torso: [0.7, 0, 0], head: [-0.4, 0, 0.2], armL: [-2.2, 0, 0.4], foreL: [-0.4], armR: [-2.0, 0, -0.4], foreR: [-0.5], stepL: [2, 0], stepR: [-4, 0], tail: [0.6, 0] },
+  { hips: [0, -8, 3, 1.15, 0, 0], torso: [0.2, 0, 0], head: [-0.6, 0, 0], armL: [-2.8, 0, 0.5], foreL: [-0.3], armR: [-2.7, 0, -0.5], foreR: [-0.3], legL: [0.2, 0, 0.1], shinL: [0.6], legR: [0.1, 0, -0.1], shinR: [0.9], footL: [0.6], footR: [0.6], tail: [1.2, 0] },
+  { hips: [0, -15, 2, 1.5, 0, 0], torso: [-0.1, 0, 0], head: [-0.5, 0.4, 0], armL: [-2.9, 0, 0.6], foreL: [-0.5], armR: [-2.6, 0, -0.7], foreR: [-0.6], legL: [0.1, 0, 0.2], shinL: [0.3], legR: [0.05, 0, -0.2], shinR: [0.6], footL: [0.9], footR: [0.9], tail: [0.5, 0] },
+  { hips: [0, -15.4, 0, 1.5708, 0, 0], torso: [-0.12, 0, 0], head: [-0.4, 0.6, 0], armL: [-2.8, 0, 0.7], foreL: [-0.9], armR: [-2.4, 0, -0.9], foreR: [-1.0], legL: [0.05, 0, 0.25], shinL: [0.2], legR: [0.05, 0, -0.25], shinR: [0.5], footL: [0.9], footR: [0.9], tail: [0.1, 0] },
+];
+
+function poseRunner(rig, clip, phase, f) {
+  if (clip === 'idle') apply(rig, R_IDLE[f]);
+  else if (clip === 'walk') {
+    // A fast, long-striding run: high knees, pumping arms, rags streaming out behind.
+    const p = gait(phase, { stride: 10, lift: 5, bob: 2, lean: 0.6, twist: 0.25, hipRx: 0.1, armL: 0.9, armR: 0.9, armL0: -0.2, armR0: -0.2, armLz: 0.25, armRz: -0.25, elbow: 1.1, headRx: -0.55 });
+    p.hips[1] -= 1.5;
+    p.tail = [0.95 + 0.15 * Math.cos(phase * TAU * 2), 0];
+    apply(rig, p);
+  } else if (clip === 'attack') apply(rig, R_ATTACK[f]);
+  else if (clip === 'die') apply(rig, R_DIE[f]);
+}
+
+// ───────────────────────────── zombie_brute ─────────────────────────────
+
+const BSKIN = 0x7a9463, BSKIN_D = 0x5f7a4e, BPANTS = 0x4f4339, BBOOT = 0x2c2622, BMETAL = 0x8c9199, BEYE = 0xff8a3a;
+
+const BRUTE = {
+  hipY: 23, pelvisY: -0.5, pelvisR: 11.5, pelvisH: 8, hipW: 7.5,
+  thigh: 10, shin: 10.5, sole: 2, legR: 6.2, shinR: 5.6,
+  boot: { w: 11.5, h: 6, d: 15, z: 2.5, sole: 2 },
+  waist: 3, torsoH: 27, chestR: 17, waistR: 13, depth: 0.8, belt: 0x2a221c, beltH: 3,
+  shoulderY: 22.5, shoulderW: 16.5, upper: 13, fore: 13, armR: 5.6, foreR: 6.4, handR: 7.4,
+  headY: 30,
+  colors: { skin: BSKIN, shirt: BSKIN, pants: BPANTS, boot: BBOOT },
+};
+
+/** Small head sunk between the shoulders: heavy brow, red eyes, an underbite with two tusks. */
+function bruteHead() {
+  const g = group();
+  g.add(ball(6.8, BSKIN, { sy: 0.95, seg: 16 }));
+  g.add(at(box(11.5, 2.8, 4, BSKIN_D), 0, 1.6, 4.6));
+  const eye = mat(BEYE, { emissive: 0xff5a1e, emissiveIntensity: 1.0 });
+  g.add(at(ball(1.35, eye), 2.7, -0.3, 6.0), at(ball(1.35, eye), -2.7, -0.3, 6.0));
+  g.add(at(box(9.5, 4.4, 7, BSKIN_D), 0, -4.6, 2.2));
+  g.add(at(box(7, 2, 1.4, ZMOUTH), 0, -3.6, 5.6));
+  g.add(at(spike(1.2, 3.2, ZTOOTH), 3, -4.2, 6.0), at(spike(1.2, 3.2, ZTOOTH), -3, -4.2, 6.0));
+  g.add(at(ball(1.8, BSKIN_D), 6.6, -0.6, 0.4), at(ball(1.8, BSKIN_D), -6.6, -0.6, 0.4));
+  return g;
+}
+
+function buildBrute() {
+  const { root, rig } = humanoid(BRUTE);
+  rig.footL.add(boot(BRUTE.boot, BBOOT));
+  rig.footR.add(boot(BRUTE.boot, BBOOT));
+  rig.head.position.z = 4.5;
+  // Bare barrel chest with a belly, a hump of muscle behind the head, a plate on one shoulder and torn trousers.
+  rig.torso.add(at(ball(12.5, BSKIN, { sy: 0.85, sz: 0.8 }), 0, 7, 3.6));
+  rig.torso.add(at(ball(10, BSKIN, { sx: 1.35, sy: 0.8, sz: 0.9 }), 0, 25, -4.5));
+  rig.torso.add(at(ball(4.4, ZBLOOD, { sy: 0.7, sz: 0.25 }), 4.6, 13.5, 12.0, 0, 0, -0.5), at(ball(2.6, ZBLOOD, { sy: 0.7, sz: 0.3 }), -5.6, 18.5, 13.0, 0, 0, 0.4));
+  rig.armL.add(at(ball(7.6, BMETAL, { sy: 0.62, flat: true }), 0.5, 2.2, 0));
+  rig.armL.add(at(spike(1.4, 4, BMETAL, { flat: true }), 3.5, 5, 0, 0, 0, -0.6));
+  rig.hips.add(at(rag(9, 9, 1.8, BPANTS), 0, -1, 10.6));
+  for (const shin of [rig.shinL, rig.shinR]) {
+    for (const [x, z, rz] of [[-3.6, 3.4, 0.2], [3.6, 3.4, -0.2], [0, -4.6, 0], [-5.4, 0, 0.4], [5.4, 0, -0.4]]) shin.add(at(rag(5, 4.6, 1.8, BPANTS), x, -5.6, z, 0, 0, rz));
+  }
+  rig.head.add(bruteHead());
+  return { root, rig, anchors: handAnchor };
+}
+
+// Hunched, arms hanging wide and forward, feet planted apart.
+const B_BASE = {
+  hips: [0, -1, 0, 0, 0, 0], torso: [0.3, 0, 0], head: [-0.25, 0, 0],
+  armL: [-0.3, 0, 0.32], foreL: [-0.4], armR: [-0.3, 0, -0.32], foreR: [-0.4],
+  stepL: [1.5, 0], stepR: [-1.5, 0], legL: [0, 0, 0.1], legR: [0, 0, -0.1],
+};
+const B_IDLE = [
+  B_BASE,
+  { ...B_BASE, hips: [0, -2, 0, 0, 0, 0], torso: [0.38, 0, 0.03], head: [-0.3, 0, 0.08], armL: [-0.36, 0, 0.38], armR: [-0.26, 0, -0.36] },
+];
+// Both fists go up and come down together: wind up, top, smash, recover.
+const B_ATTACK = [
+  { hips: [0, -0.5, -1, 0, 0, 0], torso: [0.05, 0, 0], head: [-0.1, 0, 0], armL: [-1.8, 0, 0.5], foreL: [-0.9], armR: [-1.8, 0, -0.5], foreR: [-0.9], stepL: [2, 0], stepR: [-2, 0], legL: [0, 0, 0.1], legR: [0, 0, -0.1] },
+  { hips: [0, 0, -2, 0, 0, 0], torso: [-0.2, 0, 0], head: [-0.3, 0, 0], armL: [-3.0, 0, 0.6], foreL: [-0.7], armR: [-3.0, 0, -0.6], foreR: [-0.7], stepL: [2.5, 0], stepR: [-2.5, 0], legL: [0, 0, 0.1], legR: [0, 0, -0.1] },
+  { hips: [0, -5, 3, 0, 0, 0], torso: [0.75, 0, 0], head: [-0.5, 0, 0], armL: [-1.0, 0, 0.15], foreL: [-0.15], armR: [-1.0, 0, -0.15], foreR: [-0.15], stepL: [6, 0], stepR: [-4, 0], legL: [0, 0, 0.1], legR: [0, 0, -0.1] },
+  { hips: [0, -2.5, 1.5, 0, 0, 0], torso: [0.5, 0, 0], head: [-0.35, 0, 0], armL: [-0.6, 0, 0.25], foreL: [-0.3], armR: [-0.6, 0, -0.25], foreR: [-0.3], stepL: [3.5, 0], stepR: [-2.5, 0], legL: [0, 0, 0.1], legR: [0, 0, -0.1] },
+];
+// Topples backwards and ends on its back, belly up, arms flung wide.
+const B_DIE = [
+  { hips: [0, -3, -2, -0.2, 0, 0.05], torso: [-0.25, 0, 0.08], head: [-0.4, 0, 0.1], armL: [-0.6, 0, 0.9], foreL: [-0.5], armR: [-0.8, 0, -0.9], foreR: [-0.5], stepL: [2, 0], stepR: [-2, 0], legL: [0, 0, 0.1], legR: [0, 0, -0.1] },
+  { hips: [0, -9, -2, -0.9, 0, 0], torso: [-0.15, 0, 0], head: [0.2, 0, 0], armL: [-1.3, 0, 0.9], foreL: [-0.4], armR: [-1.5, 0, -0.9], foreR: [-0.4], legL: [-0.3, 0, 0.15], shinL: [0.5], legR: [-0.1, 0, -0.15], shinR: [0.7], footL: [0.3], footR: [0.3] },
+  { hips: [0, -12, 4, -1.5, 0, 0], torso: [-0.15, 0, 0], head: [0.1, 0.2, 0], armL: [-0.4, 0, 1.35], foreL: [-0.3], armR: [-0.5, 0, -1.35], foreR: [-0.3], legL: [-0.4, 0, 0.2], shinL: [0.7], legR: [-0.15, 0, -0.2], shinR: [0.4], footL: [0.4], footR: [0.4] },
+  { hips: [0, -12.5, 7, -1.5708, 0, 0], torso: [-0.22, 0, 0], head: [-0.5, 0.4, 0], armL: [-0.2, 0, 1.25], foreL: [-0.25], armR: [-0.3, 0, -1.1], foreR: [-0.4], legL: [-0.2, 0, 0.25], shinL: [0.45], legR: [-0.05, 0, -0.25], shinR: [0.2], footL: [0.7], footR: [0.7] },
+];
+
+function poseBrute(rig, clip, phase, f) {
+  if (clip === 'idle') apply(rig, B_IDLE[f]);
+  else if (clip === 'walk') {
+    // A heavy stomp: wide stance, the body rolling from foot to foot, the fists swinging low.
+    const p = gait(phase, { stride: 7, lift: 3, bob: 2, lean: 0.3, roll: 0.1, sway: 2, twist: 0.12, armL: 0.35, armR: 0.35, armL0: -0.3, armR0: -0.3, armLz: 0.34, armRz: -0.34, elbow: 0.4, headRx: -0.25 });
+    p.hips[1] -= 1;
+    p.legL = [0, 0, 0.1];
+    p.legR = [0, 0, -0.1];
+    apply(rig, p);
+  } else if (clip === 'attack') apply(rig, B_ATTACK[f]);
+  else if (clip === 'die') apply(rig, B_DIE[f]);
+}
+
+// ───────────────────────────── tools in the survivor's hand ─────────────────────────────
+
+// The held tool is baked into every frame as a layer over the body, so its angle, foreshortening and overlap with
+// the hand and body come from the same 3D pose as the arm. `kind` is the tool kind from the game's item table.
+const HELD = [
+  { name: 'axe', kind: 'axe', build: axe },
+  { name: 'axe_iron', kind: 'axe', build: axeIron },
+  { name: 'pick', kind: 'pick', build: pick },
+  { name: 'pick_iron', kind: 'pick', build: pickIron },
+  { name: 'spear', kind: 'weapon', build: spear },
+  { name: 'torch', kind: 'light', build: torch },
+].map((h) => ({ ...h, scale: 0.85 }));
+
+/**
+ * Per facing `d`: `[abduction, outward yaw]` of the right arm (rad) while it works or strikes. The facings that look
+ * toward the camera get the arm swung out to the side; the others keep the plain sagittal swing.
+ */
+const SWING_OUT = [[0, 0], [0, 0], [0, 0], [0.2, 0.6], [0, 0], [0, 0], [0, 0], [0, 0]];
+/** Per facing: how far the right arm is held out to the side (rad) while carrying a tool, so it sits beside the body. */
+const CARRY_OUT = [0, 0, 0.35, 0.5, 0, 0, 0, 0];
+
+const GRIP_RIGID = Math.PI - 0.15; // shaft along the forearm, turned a little toward the palm side
+// Roll about the shaft that puts the blade in the plane of the swing, on the leading side: when the tool is raised
+// the edge faces up and forward, and at the bottom of the stroke it faces down.
+const GRIP_ROLL = -Math.PI / 2;
+const _rollQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), GRIP_ROLL);
+const CARRY_PITCH = 1.19; // rad above the horizon: carried upright, leaning a little forward
+// Facing right-down the right hand is in front of the chest, so the tool is carried lower and pointing ahead
+// instead of standing in front of the face.
+const CARRY_PITCH_BY_DIR = [CARRY_PITCH, CARRY_PITCH, 0.6, CARRY_PITCH, CARRY_PITCH, CARRY_PITCH, CARRY_PITCH, CARRY_PITCH];
+const SPEAR_CARRY_PITCH = 0.66; // the spear is carried tip-up at a slant and levelled for the thrust
+
+const _rootQ = new THREE.Quaternion();
+const _handQ = new THREE.Quaternion();
+const _aimQ = new THREE.Quaternion();
+const _basis = new THREE.Matrix4();
+const _dir = new THREE.Vector3();
+const _blade = new THREE.Vector3();
+const _side = new THREE.Vector3();
+
+/**
+ * Pose the tool pivot (a child of the right hand) for one frame.
+ *   work, and attack with anything but a spear: gripped in the fist, so the tool swings with the arm.
+ *   everything else: the shaft points at a fixed pitch straight ahead of the character, however the arm and torso
+ *   move, with the blade (the tool's +X) leading toward the front.
+ */
+function gripSurvivorTool(rig, pivot, clip, frame, kind, dir = 0) {
+  if (clip === 'work' || (clip === 'attack' && kind !== 'weapon')) {
+    pivot.quaternion.setFromAxisAngle(_side.set(1, 0, 0), GRIP_RIGID).multiply(_rollQ);
+    return;
+  }
+  const pitch = kind === 'weapon' ? (clip === 'attack' ? 0 : SPEAR_CARRY_PITCH) : CARRY_PITCH_BY_DIR[dir];
+  _dir.set(0, Math.sin(pitch), Math.cos(pitch));
+  _blade.set(0, -Math.cos(pitch), Math.sin(pitch));
+  _side.crossVectors(_blade, _dir);
+  _aimQ.setFromRotationMatrix(_basis.makeBasis(_blade, _dir, _side));
+  rig.root.updateMatrixWorld(true);
+  rig.root.getWorldQuaternion(_rootQ);
+  rig.handR.getWorldQuaternion(_handQ);
+  pivot.quaternion.copy(_handQ.invert().multiply(_rootQ).multiply(_aimQ));
+}
+
+// ───────────────────────────── definitions ─────────────────────────────
+
+const UNDEAD_CLIPS = { idle: { frames: 2, skip: true }, walk: { frames: 6 }, attack: { frames: 4 }, die: { frames: 4, loop: false } };
+
+export const chars = [
+  {
+    name: 'chars/survivor', build: buildSurvivor, dirs: 8, motion: 11,
+    clips: { idle: { frames: 2 }, walk: { frames: 6 }, work: { frames: 6 }, attack: { frames: 4 }, die: { frames: 4, loop: false }, swim: { frames: 4, clipY: 0, noHeld: true } },
+    pose: poseSurvivor,
+    held: HELD, grip: gripSurvivorTool,
+  },
+  { name: 'chars/zombie', build: buildZombie, dirs: 8, motion: 13, clips: UNDEAD_CLIPS, pose: poseZombie },
+  { name: 'chars/zombie_runner', build: buildRunner, dirs: 8, motion: 13, clips: UNDEAD_CLIPS, pose: poseRunner },
+  { name: 'chars/zombie_brute', build: buildBrute, dirs: 8, motion: 16, clips: UNDEAD_CLIPS, pose: poseBrute },
+];

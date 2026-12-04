@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>孤岛守夜 · @holtjs/stage</title>
+<!-- Built with @holtjs/stage (Apache-2.0, https://holt.js.org). Single file, no network access needed. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1114; overflow: hidden; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #stage canvas { display: block; transform-origin: center center; touch-action: none; }
+  #digest {
+    position: fixed; top: 14px; right: 14px; width: 380px; max-height: 62vh; margin: 0; padding: 12px 14px;
+    overflow: auto; border-radius: 10px; background: rgba(8, 12, 18, 0.9); border: 1px solid #2b3a4d;
+    color: #b9d4ee; font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<pre id="digest" hidden></pre>
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>
