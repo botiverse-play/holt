@@ -3,7 +3,7 @@ title: "@holtjs/stage — Getting Started"
 description: Zero-dependency, tracing-native WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, UI & 60 FPS video engine in strict TypeScript (21 tree-shakeable subpaths).
 ---
 
-`@holtjs/stage` (`v0.8.0`) is a **zero-dependency, tracing-native WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, UI & 60 FPS headless video engine** written in strict TypeScript. Extracted from production interactive multiplayer worlds and canvas-native UI suites, it pairs high-FPS GPU rendering (`RendererWebGpu`, `SpriteObject` + `scene.anims`, `syncAttachment` `O(2)` weapon sockets, `ShapeBatch`, `InstancedBatch`, self-contained `RenderTarget`, analytical SDF) with `StageKernel` plugins, `Scene.preRender()` simulation/presentation separation, `InputTimeline` semantic automation, 2.5D survival sandbox primitives, and zero-PII structural observability.
+`@holtjs/stage` (`v0.9.0`) is a **zero-dependency, tracing-native WebGPU / WebGL2 / Canvas2D 2D & 2.5D game, UI & 60 FPS headless video engine** written in strict TypeScript. Extracted from production interactive multiplayer worlds and canvas-native UI suites, it pairs high-FPS GPU rendering (`RendererWebGpu`, `SpriteObject` + `scene.anims`, `syncAttachment` `O(2)` weapon sockets, 6-DOF `skewX`/`skewY`, `mountStage25D` oblique sun silhouette shadows, `bindEmissive` + batched normal-lit sprites, `ShapeBatch`, `InstancedBatch`, self-contained `RenderTarget`, analytical SDF) with `StageKernel` plugins, `Scene.preRender()` simulation/presentation separation, `InputTimeline` semantic automation, 2.5D survival sandbox primitives, and zero-PII structural observability.
 
 :::tip[Explore New Guides]
 - **[WebGPU, StageKernel & 60 FPS Video →](./webgpu-and-kernel/)** — `requestWebGpuDevice()`, `StagePlugin`, `ActionMap`, `createInputTimeline()` (`trackId` semantic clicks), and zero-browser Node video pipelines.
@@ -25,15 +25,15 @@ Every subpath declares `"sideEffects": false` with zero runtime dependencies. Pu
 
 | Import Path | Minified | Gzip | Zero DOM? | What it provides |
 |---|---:|---:|:---:|---|
-| `@holtjs/stage` | `252.2 kB` | `68.9 kB` | Browser | WebGPU / WebGL2 / Canvas2D renderers, `Game`, `Scene`, `SpriteObject` (`syncAttachment`), `AnimationManager`, `ShapeBatch`, `InstancedBatch`, `RenderTarget`, `Panel`, `Graphics`, `Container`, `Text`, `StageKernel`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
+| `@holtjs/stage` | `253.9 kB` | `69.3 kB` | Browser | WebGPU / WebGL2 / Canvas2D renderers, `Game`, `Scene`, `SpriteObject` (`syncAttachment`), `DisplayObject` (`skewX`/`skewY`), `AnimationManager`, `ShapeBatch`, `InstancedBatch`, `RenderTarget`, `Panel`, `Graphics`, `Container`, `Text`, `StageKernel`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
 | `@holtjs/stage/anims` | `7.4 kB` | `2.6 kB` | Yes | `AnimationManager`, `createFromAtlas()` (bare actor aliases & 4/8-directional clips), `generateFrameNames()`, `generateFrameNumbers()` |
-| `@holtjs/stage/webgpu` | `53.0 kB` | `15.4 kB` | Browser | Zero-dependency `RendererWebGpu` + `requestWebGpuDevice()` (WGSL batch + WGSL analytical SDF) |
-| `@holtjs/stage/kernel` | `14.1 kB` | `4.8 kB` | Yes | `StageKernel`, `StagePlugin`, `ActionMap`, `createInputTimeline()`, `createInputRecorder()`, `createInputReplay()` |
-| `@holtjs/stage/headless` | `141.0 kB` | `38.6 kB` | Yes | Zero-browser Node `createHeadlessStage()`, `fastForward()`, `renderStoryboard()`, 60 FPS video/audio timeline |
+| `@holtjs/stage/webgpu` | `54.4 kB` | `15.9 kB` | Browser | Zero-dependency `RendererWebGpu` + `requestWebGpuDevice()` (WGSL batch + WGSL analytical SDF) |
+| `@holtjs/stage/kernel` | `14.4 kB` | `4.9 kB` | Yes | `StageKernel`, `StagePlugin`, `ActionMap`, `createInputTimeline()`, `createInputRecorder()`, `createInputReplay()` |
+| `@holtjs/stage/headless` | `181.4 kB` | `49.9 kB` | Yes | Zero-browser Node `createHeadlessStage()`, `fastForward()`, `renderStoryboard()`, 60 FPS video/audio timeline |
 | `@holtjs/stage/rig2d` | `16.8 kB` | `5.7 kB` | Yes | 2D cutout skeletal rig (`defineRig2DSkeleton`, `Rig2DInstance`, `mountRig2D`, `bakeCutoutAtlas`), O(1) slot swap & 2-layer mixer |
-| `@holtjs/stage/tilemap` | `8.8 kB` | `3.5 kB` | Yes | Sparse `ChunkedTilemap`, 16-tile Dual-Grid & 47-tile Blob autotilers, island biome generator, `mountChunkedTilemap` |
-| `@holtjs/stage/projection` | `4.1 kB` | `1.6 kB` | Yes | Rotatable oblique `Camera25D` (`worldToScreen` ↔ `screenToGround`) + `mountStage25D` upright cylindrical billboards |
-| `@holtjs/stage/lighting` | `10.0 kB` | `4.1 kB` | Yes | `DayNightCycle`, 3×3 Sobel normal-map baker, `Lighting2DSystem` (`MULTIPLY` lightmap), WebGL2 normal-lit sprite pass |
+| `@holtjs/stage/tilemap` | `10.0 kB` | `4.0 kB` | Yes | Sparse `ChunkedTilemap`, 16-tile Dual-Grid & 47-tile Blob autotilers, island biome generator, `mountChunkedTilemap` |
+| `@holtjs/stage/projection` | `7.4 kB` | `2.8 kB` | Yes | Rotatable oblique `Camera25D` (`worldToScreen` ↔ `screenToGround`) + `mountStage25D` upright billboards & oblique sun silhouette shadows |
+| `@holtjs/stage/lighting` | `26.0 kB` | `9.2 kB` | Yes | `DayNightCycle`, Sobel normal-map baker, `Lighting2DSystem` (zero-band glow + `bindEmissive`), batched `createSceneNormalLitPass` |
 | `@holtjs/stage/world` | `7.8 kB` | `2.8 kB` | Yes | `ItemRegistry`, `InventoryContainer` (spoilage), `RecipeRegistry`, `WorkstationScheduler`, `HWLD` binary `WorldDeltaSave` |
 | `@holtjs/stage/flex` | `5.8 kB` | `2.3 kB` | Yes | `computeFlexLayout`, `computeWrapLayout`, `resolvePadding` |
 | `@holtjs/stage/tween` | `3.9 kB` | `1.4 kB` | Yes | `TweenManager` (`to` / `add` / `spring`), `Easings`, sub-stepped damped springs |

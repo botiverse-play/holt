@@ -3,7 +3,7 @@ title: "@holtjs/craft — Three.js, CPU HD 3D, Pixel & Autotiles"
 description: Zero-dependency smooth 2:1 isometric 3D sprite baker (Three.js /three + CPU /hd3d with tight silhouette crop, normal maps & night emissive masks), procedural pixel-art, 9-socket rig baker, Dual-Grid/Blob autotiler, atlas packer, and AI visual contact-sheet inspector.
 ---
 
-`@holtjs/craft` (`v0.4.0`, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is the **zero-forced-dependency procedural 3D & 2D asset, character, prop, and tileset factory** for `@holtjs/stage` — keeping the `@holtjs/stage` runtime 100% lightweight (`68.9 kB` gz, `0` deps) while automating build-time / offline sprite baking.
+`@holtjs/craft` (`v0.4.0`, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is the **zero-forced-dependency procedural 3D & 2D asset, character, prop, and tileset factory** for `@holtjs/stage` — keeping the `@holtjs/stage` runtime 100% lightweight (`69.3 kB` gz, `0` deps) while automating build-time / offline sprite baking.
 
 ## Why `@holtjs/craft`?
 
