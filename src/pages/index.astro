@@ -6,14 +6,15 @@ const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
 
 const subpaths = [
-  ['.', '57.3kB'],
-  ['/webgpu', '7.4kB'],
-  ['/kernel', '4.8kB'],
-  ['/headless', '38.6kB'],
+  ['.', '68.0kB'],
+  ['/anims', '2.6kB'],
+  ['/webgpu', '15.4kB'],
+  ['/kernel', '4.9kB'],
+  ['/headless', '49.3kB'],
   ['/rig2d', '5.7kB'],
-  ['/tilemap', '3.5kB'],
+  ['/tilemap', '4.0kB'],
   ['/projection', '1.6kB'],
-  ['/lighting', '4.1kB'],
+  ['/lighting', '4.0kB'],
   ['/world', '2.8kB'],
   ['/ecs', '3.5kB'],
   ['/nav', '2.3kB'],
@@ -116,7 +117,7 @@ const subpaths = [
               </text>
             </svg>
           </a>
-          <span class="kp-ver-pill">v0.6.0</span>
+          <span class="kp-ver-pill">v0.7.0</span>
         </div>
 
         <a href={url('stage/')} class="kp-search-jump">
@@ -128,7 +129,7 @@ const subpaths = [
           <div class="kp-pkg-group">
             <div class="kp-pkg-title">
               <span>@holtjs/stage</span>
-              <span class="kp-pkg-tag lime">20 subpaths</span>
+              <span class="kp-pkg-tag lime">21 subpaths</span>
             </div>
             <a href={url('')} class="kp-tree-link is-active">
               <span class="kp-tree-dot"></span>
@@ -251,7 +252,7 @@ const subpaths = [
             </h1>
 
             <p class="kp-desc-on-green">
-              <strong>HOLT</strong> (<strong>@holtjs/stage</strong>) is a <strong>20-subpath</strong>,
+              <strong>HOLT</strong> (<strong>@holtjs/stage</strong>) is a <strong>21-subpath</strong>,
               zero-dependency TypeScript engine for WebGPU/WebGL2 2D &amp; 2.5D worlds, GPU SDF UIs,
               and 60 FPS Node video.
             </p>
