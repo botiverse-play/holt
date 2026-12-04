@@ -3,14 +3,14 @@ title: 2.5D Survival Sandbox Pillars
 description: Cutout skeletal rigs (@holtjs/stage/rig2d), Dual-Grid chunked tilemaps (@holtjs/stage/tilemap), rotatable 2.5D projection (@holtjs/stage/projection), 2D normal-map lighting (@holtjs/stage/lighting), and binary delta saves (@holtjs/stage/world).
 ---
 
-`@holtjs/stage` (`v0.5.0+`) includes **five zero-dependency, tree-shakeable subpaths** purpose-built for *Don't Starve* and *Graveyard Keeper*-style 2.5D survival, crafting, and colony simulation games:
+`@holtjs/stage` (`v0.9.0`) includes **five zero-dependency, tree-shakeable subpaths** purpose-built for *Don't Starve* and *Graveyard Keeper*-style 2.5D survival, crafting, and colony simulation games:
 
 | Subpath | Gzip | Core Capability |
 |---|---:|---|
 | `@holtjs/stage/rig2d` | `5.7 kB` | 2D cutout/slot skeletal hierarchy, O(1) weapon/hat/skin swapping, 2-layer bone-masked animation mixer, procedural `bakeCutoutAtlas()` |
-| `@holtjs/stage/tilemap` | `3.5 kB` | Sparse `ChunkedTilemap` (`±1,000,000` coords), 16-tile Oskar Stålberg Dual-Grid & 47-tile Blob autotilers, island biome generator |
-| `@holtjs/stage/projection` | `1.6 kB` | Rotatable oblique `Camera25D` (`worldToScreen` ↔ `screenToGround`) + `mountStage25D()` upright cylindrical depth-sorted billboards |
-| `@holtjs/stage/lighting` | `4.1 kB` | `DayNightCycle`, 3×3 Sobel normal-map baker, `Lighting2DSystem` (`MULTIPLY` lightmap FBO + flickering torches), WebGL2 normal-lit sprite pass |
+| `@holtjs/stage/tilemap` | `4.0 kB` | Sparse `ChunkedTilemap` (`±1,000,000` coords), 16-tile Oskar Stålberg Dual-Grid & 47-tile Blob autotilers, island biome generator |
+| `@holtjs/stage/projection` | `2.8 kB` | Rotatable oblique `Camera25D` (`worldToScreen` ↔ `screenToGround`) + `mountStage25D()` upright billboards & oblique sun silhouette shadows |
+| `@holtjs/stage/lighting` | `9.2 kB` | `DayNightCycle`, Sobel normal-map baker, `Lighting2DSystem` (zero-band glow + `bindEmissive` self-lit layer), batched `createSceneNormalLitPass` |
 | `@holtjs/stage/world` | `2.8 kB` | `ItemRegistry`, `InventoryContainer` (freshness spoilage), `RecipeRegistry`, `WorkstationScheduler` (offline catch-up), `HWLD` binary delta save |
 
 ---
@@ -99,7 +99,11 @@ const cam25 = new Camera25D({
   zoom: 1.45,
 });
 
-const stage25 = mountStage25D(scene, cam25, { depth: 10, trackId: 'world.stage25d' });
+const stage25 = mountStage25D(scene, cam25, {
+  depth: 10,
+  trackId: 'world.stage25d',
+  shadows: true, // true oblique sun-cast silhouette shadows on ground!
+});
 mountedMap.container.removeFromDisplayList();
 stage25.groundWorld.add(mountedMap.container);
 
@@ -112,35 +116,39 @@ stage25.registerBillboard(view.container, heroWx, heroWy);
 
 ---
 
-## 4. Day/Night Cycle & 2D Normal-Mapped Point Lighting (`@holtjs/stage/lighting`)
+## 4. Day/Night Cycle, Self-Lit Emissive Glow & 2D Normal-Mapped Lighting (`@holtjs/stage/lighting`)
 
-Combine atmospheric Charlie-style darkness (`Lighting2DSystem` offscreen `MULTIPLY` lightmap FBO) with *Graveyard Keeper*-style per-pixel normal-mapped stone/foliage relief:
+Combine atmospheric Charlie-style darkness (`Lighting2DSystem` zero-banding radial `MULTIPLY` lightmap + `emissiveLayer` self-lit flames above night darkness) with *Graveyard Keeper*-style batched per-pixel normal-mapped stone/foliage relief (`createSceneNormalLitPass`, automatically handling `flipX` and `rotation`):
 
 ```ts
 import {
   DayNightCycle,
   Lighting2DSystem,
-  bakeNormalMapCanvas,
-  createNormalLitSpritePass,
+  createSceneNormalLitPass,
 } from '@holtjs/stage/lighting';
 
 const dayNight = new DayNightCycle({ dayLengthMs: 480_000, initialTime01: 0.72 });
-const lighting = new Lighting2DSystem(scene, { width: 1280, height: 720, depth: 500 });
+const lighting = new Lighting2DSystem(scene, { width: 1280, height: 720, depth: 500, cycle: dayNight });
 
-lighting.addLight({
-  id: 'campfire',
-  x: 8,
-  y: 8,
-  z: 18,
+// Automatically tracks `Frame.emissiveCenter`, drives a flickering point light, AND draws `${key}_emissive` above darkness:
+lighting.bindEmissive(campfireSprite, {
   radius: 260,
   color: 0xffa94d,
-  intensity: 1.0,
-  flicker: 0.2,
+  intensity: 1.2,
+  flicker: 0.16,
 });
 
+// Batched WebGL2 normal-map directional rim & specular sheen across all billboards (graceful no-op on Canvas2D):
+createSceneNormalLitPass(scene, { source: stage25.billboardLayer, lighting, mode: 'rim' });
+
 // Inside Scene.update(_t, deltaMs):
-const env = dayNight.step(deltaMs);
-lighting.update(env, scene.clock.simTimeMs, (wx, wy, wz, out) => cam25.worldToScreen(wx, wy, wz, out));
+const dnState = lighting.update(deltaMs, (wx, wy, wz, out) => {
+  const p = cam25.worldToScreen(wx, wy, wz);
+  out.x = p.x;
+  out.y = p.y;
+  out.scale = p.scale;
+});
+stage25.syncDayNight(dnState); // rotates oblique sun shadows & auto-fades shadows out at night!
 ```
 
 ---
