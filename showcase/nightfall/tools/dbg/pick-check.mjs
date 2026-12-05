@@ -88,20 +88,21 @@ const r = await page.evaluate(() => {
   const mobs = g.debug.mobs();
   for (let i = 0; i < g.zworld.count; i++) {
     const m = mobs[i];
-    const f = g.spriteSize(`chars/${m.sprite}/walk/d0/f0`);
+    const f = g.spriteSize(`chars/${g.actorOf(g.debug.kinds().find((k) => k.sprite === m.sprite), g.zstat.mode[i])}/walk/d0/f0`); // a companion's look, or the stand-in
     const sc = g.debug.charScale * (m.scale ?? 1);
     const foot = g.cam25.worldToScreen(g.zpos.x[i], g.zpos.y[i], 0);
     const cx = foot.x;
     const cy = foot.y - (f.h * sc) / 2;
     const hit = g.pickAt(cx, cy);
     let hidden = null;
-    if (hit && hit.kind !== 'mob') {
+    if (hit && hit.kind === 'mob' && hit.entity !== g.zworld.entityAt(i)) hidden = `a ${g.debug.mobs()[g.zworld.slotOf(hit.entity)].name}`; // another creature in front
+    else if (hit && hit.kind !== 'mob') {
       const hx = hit.kind === 'node' ? hit.node.x : hit.kind === 'struct' ? hit.s.x : null;
       const hy = hit.kind === 'node' ? hit.node.y : hit.kind === 'struct' ? hit.s.y : null;
       const hp = hx === null ? null : g.cam25.worldToScreen(hx, hy, 0);
       if (hp && hp.depth > foot.depth) hidden = hit.kind === 'node' ? hit.node.type : hit.s.id;
     }
-    out.mobs.push({ name: m.name, picked: !!hit && hit.kind === 'mob' && hit.entity === g.zworld.entityAt(i), hidden });
+    out.mobs.push({ name: m.name, x: g.zpos.x[i], y: g.zpos.y[i], picked: !!hit && hit.kind === 'mob' && hit.entity === g.zworld.entityAt(i), hidden, hit: hit ? (hit.kind === 'mob' ? `mob ${g.debug.mobs()[g.zworld.slotOf(hit.entity)].name}` : hit.kind) : 'nothing' });
   }
   return out;
 });
@@ -119,7 +120,7 @@ const lines = [
   [badFires.length === 0 && r.fires.length === 2, 'a burnt-out fire answers a click too', `${r.fires.length - badFires.length}/${r.fires.length}${badFires.length ? ` — not clickable: ${badFires.map((s) => `${s.id} (${s.frame})`).join(', ')}` : ''}`],
   [badNodes.length === 0, 'every kind of harvestable node answers a click on its middle', `${r.nodes.filter((n) => !n.decor).reduce((a, n) => a + (n.ok ?? 0), 0)}/${r.nodes.filter((n) => !n.decor).reduce((a, n) => a + (n.tried ?? 0), 0)} nodes over ${r.nodes.filter((n) => !n.decor && !n.error).length} kinds${badNodes.length ? ` — not clickable: ${badNodes.map((n) => `${n.type} (${n.frame}) ${n.ok}/${n.tried}`).join(', ')}` : ''}`],
   [clickableDecor.length === 0, 'scenery (flowers, reeds) is drawn but is not a target', clickableDecor.length ? `clickable by mistake: ${clickableDecor.map((n) => n.type).join(', ')}` : `${r.nodes.filter((n) => n.decor && n.tried > 0).map((n) => `${n.type} 0/${n.tried}`).join(', ')}`],
-  [r.mobs.length > 0 && r.mobs.every((m) => m.picked || m.hidden), 'every creature answers a click on its middle, unless something stands in front of it', `${r.mobs.filter((m) => m.picked).length} picked, ${r.mobs.filter((m) => m.hidden).length} behind something (${r.mobs.filter((m) => m.hidden).map((m) => `${m.name} behind ${m.hidden}`).join('; ') || 'none'}), ${r.mobs.filter((m) => !m.picked && !m.hidden).length} missed`],
+  [r.mobs.length > 0 && r.mobs.every((m) => m.picked || m.hidden), 'every creature answers a click on its middle, unless something stands in front of it', `${r.mobs.filter((m) => m.picked).length} picked, ${r.mobs.filter((m) => m.hidden).length} behind something (${r.mobs.filter((m) => m.hidden).map((m) => `${m.name} behind ${m.hidden}`).join('; ') || 'none'}), ${r.mobs.filter((m) => !m.picked && !m.hidden).length} missed (${r.mobs.filter((m) => !m.picked && !m.hidden).map((m) => `${m.name} @${Math.round(m.x)},${Math.round(m.y)}: ${m.hit}`).join('; ') || 'none'})`],
   [badItems.length === 0 && items.length > 0, 'every item has its icon', `${items.length - badItems.length}/${items.length}${badItems.length ? ` — missing: ${badItems.map((i) => `${i.id} (${i.icon})`).join(', ')}` : ''}`],
 ];
 let ok = true;

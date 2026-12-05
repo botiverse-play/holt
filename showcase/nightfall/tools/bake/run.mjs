@@ -77,9 +77,9 @@ if (clashes.length) {
 }
 
 const save = async (file, dataUrl) => writeFile(file, Buffer.from(dataUrl.split(',')[1], 'base64'));
-await save(path.join(outDir, 'atlas.webp'), result.atlas);
+for (let i = 0; i < result.atlas.length; i++) await save(path.join(outDir, i ? `atlas-${i}.webp` : 'atlas.webp'), result.atlas[i]);
 await writeFile(path.join(outDir, 'atlas.json'), JSON.stringify(result.json));
 for (const [group, dataUrl] of Object.entries(result.previews)) await save(path.join(previewDir, `preview-${group}.png`), dataUrl);
-console.log(`baked ${result.count} sprites into ${result.json.size.join('×')} in ${((Date.now() - t0) / 1000).toFixed(1)}s → ${path.relative(root, outDir)}/atlas.{webp,json}`);
+console.log(`baked ${result.count} sprites into ${result.json.sizes.map((s) => s.join('×')).join(' + ')} in ${((Date.now() - t0) / 1000).toFixed(1)}s → ${path.relative(root, outDir)}/atlas.{webp,json}`);
 console.log(`review sheets: ${Object.keys(result.previews).map((g) => `${path.relative(root, previewDir)}/preview-${g}.png`).join(', ')}`);
 if (problems.length) { console.log(`problems:\n${[...new Set(problems)].slice(0, 10).join('\n')}`); process.exitCode = 1; }

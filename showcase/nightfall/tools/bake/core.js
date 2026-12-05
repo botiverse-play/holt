@@ -315,7 +315,7 @@ export function bakeDef(stage, def, { heldOnly = null } = {}) {
   if (!def.clips) {
     const object = def.build();
     const sprite = renderSprite(stage, object, { yaw: def.yaw ?? VIEW.yaw });
-    out.push({ name: def.name, sprite, meta: def.meta ?? {} });
+    out.push({ name: def.name, sprite, meta: { ...(def.meta ?? {}), ...(def.page ? { page: def.page } : {}) } });
     return out;
   }
   const { root, rig, anchors } = def.build();
@@ -344,7 +344,7 @@ export function bakeDef(stage, def, { heldOnly = null } = {}) {
         root.rotation.y = yaws[d];
         root.updateMatrixWorld(true);
         const sprite = renderSprite(stage, root, { yaw: VIEW.yaw, bounds, anchors: anchors ? anchors(rig) : null, clipY });
-        out.push({ name: `${def.name}/${clip}/d${d}/f${f}`, sprite, meta: { char: def.name, clip, dir: d, frame: f, frames, loop: def.clips[clip].loop ?? true } });
+        out.push({ name: `${def.name}/${clip}/d${d}/f${f}`, sprite, meta: { char: def.name, clip, dir: d, frame: f, frames, loop: def.clips[clip].loop ?? true, ...(def.page ? { page: def.page } : {}) } });
         if (clip === 'die' || noHeld) continue; // the dead drop what they held; a swimmer has no tool in hand
         for (const h of held) {
           h.pivot.add(h.model);

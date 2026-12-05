@@ -125,6 +125,27 @@ const open = async () => {
         const bg = row.parts[0];
         return { tab: [tab.x + tab.w / 2, tab.y + tab.h / 2], row: [bg.x + bg.width / 2, bg.y + bg.height / 2] };
       },
+      /** A creature of this kind put down `d` px from the survivor (the chain is about the step, not the search), and a screen point on it. */
+      putMob(name, d) {
+        const p = g.player;
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2 + 0.3;
+          const x = p.x + Math.cos(a) * d;
+          const y = p.y + Math.sin(a) * d;
+          if (!g.world.isLand(x, y) || g.world.blocked[Math.floor(y / 40) * 96 + Math.floor(x / 40)]) continue; // not in the water, not inside anything solid
+          const e = g.debug.spawnMob(name, x, y);
+          const i = g.zworld.slotOf(e);
+          g.zstat.stun[i] = 1e9; // it stays where it is put until the click
+          const s = { x: 0, y: 0 };
+          const at = g.debug.screenOf(x, y, 0);
+          s.x = at.x;
+          s.y = at.y - 30;
+          const hit = g.pickAt(s.x, s.y);
+          if (hit && hit.kind === 'mob' && hit.entity === e && !clear(s)) return s; // `clear` is true where the HUD covers the world
+          g.killMob(i, true);
+        }
+        return null;
+      },
       /** Pack slot that holds an item. */
       slotPoint(itemId) {
         const i = g.player.inv.findIndex((s) => s && s.itemId === itemId);
@@ -274,6 +295,23 @@ const doStep = async (v) => {
     await ff(4);
     return 'clicked the arrow tower with its upgrade kit';
   }
+  if (o.kind === 'tame') {
+    // Raw meat in the pack and a wild dog at hand: a real click on the dog feeds it.
+    await page.evaluate(() => { window.__probe.makeRoom(4); window.__game.debug.give('raw_meat', 1); });
+    const pt = await page.evaluate(() => window.__probe.putMob('dog', 110));
+    if (!pt) return 'nowhere to put a wild dog';
+    await page.mouse.click(pt.x, pt.y);
+    await ff(4);
+    return 'clicked a wild dog with raw meat in the pack';
+  }
+  if (o.kind === 'recruit') {
+    await page.evaluate(() => { window.__probe.makeRoom(4); window.__game.debug.give('meat_cooked', 1); });
+    const pt = await page.evaluate(() => window.__probe.putMob('villager', 90));
+    if (!pt) return 'nowhere to put a castaway';
+    await page.mouse.click(pt.x, pt.y);
+    await ff(4);
+    return 'clicked a castaway with cooked food in the pack';
+  }
   if (o.kind === 'wave') {
     await page.evaluate(() => window.__game.debug.skipTo('night'));
     for (let i = 0; i < 40 && !(await changed()); i++) { await page.evaluate(() => window.__game.debug.set('hp', 1e6)); await ff(4); } // eating capped the health earlier
@@ -327,7 +365,7 @@ for (let guard = 0; guard < 60; guard++) {
     const o = g.debug.objectives[g.obj.i];
     const r = g.debug.recipes.find((x) => x.id === o.item);
     const cost = r?.cost ?? {};
-    const wants = o.kind === 'have' || o.kind === 'kill' || o.kind === 'cook' || o.kind === 'plant'
+    const wants = o.kind === 'have' || o.kind === 'kill' || o.kind === 'cook' || o.kind === 'plant' || o.kind === 'tame' || o.kind === 'recruit'
       || ((o.kind === 'craft' || o.kind === 'build') && (Object.entries(cost).some(([k, n]) => g.countItem(k) < n) || r.tech > g.techLevel()));
     return { wants, target: g.debug.objectiveTarget() };
   });

@@ -4,7 +4,7 @@
 import { ChunkedTilemap, TileCellFlags } from '@holtjs/stage/tilemap';
 import { TILE, GRID, WORLD } from './config.js';
 import { mulberry32, fbm, smoothstep } from './util.js';
-import { SCATTER, NODE_TYPES } from './data.js';
+import { SCATTER, NODE_TYPES, CASTAWAYS } from './data.js';
 
 export const BIOME = { SEA: 0, BEACH: 1, MEADOW: 2, FOREST: 3, ROCK: 4, MARSH: 5 };
 export const BIOME_NAME = ['sea', 'beach', 'meadow', 'forest', 'rock', 'marsh'];
@@ -235,6 +235,22 @@ export function generateWorld(seed, mapId = 'island') {
     animalSpawns[kind] = picked.map((i) => [((i % GRID) + 0.5) * TILE, (Math.floor(i / GRID) + 0.5) * TILE]);
   }
 
+  // Where the castaways wait to be found: on open beach or meadow, well away from the spawn and from each other.
+  const castaways = [];
+  const open = [];
+  for (let i = 0; i < tiles; i++) {
+    if ((biome[i] !== BIOME.BEACH && biome[i] !== BIOME.MEADOW) || occupied[i]) continue;
+    if (Math.hypot((i % GRID) - stx, Math.floor(i / GRID) - sty) < 14) continue;
+    open.push(i);
+  }
+  for (let tries = 0; tries < 600 && castaways.length < CASTAWAYS && open.length > 0; tries++) {
+    const i = open[Math.floor(rand() * open.length)];
+    const tx = i % GRID;
+    const ty = Math.floor(i / GRID);
+    if (castaways.some(([x, y]) => Math.hypot(x / TILE - tx, y / TILE - ty) < 12)) continue;
+    castaways.push([(tx + 0.5) * TILE, (ty + 0.5) * TILE]);
+  }
+
   // The engine's sparse tile map, filled from the biome grid on demand (chunks outside the island are open sea).
   const tilemap = new ChunkedTilemap({
     chunkSize: CHUNK, tileSize: TILE, defaultGround: BIOME.SEA,
@@ -254,7 +270,7 @@ export function generateWorld(seed, mapId = 'island') {
   const blocked = new Uint8Array(tiles); // solid nodes and structures
   const explored = new Uint8Array(tiles);
   const world = {
-    seed, map, rand, biome, elev, nodes, spawn, shore, animalSpawns, tilemap, blocked, explored, occupied,
+    seed, map, rand, biome, elev, nodes, spawn, shore, animalSpawns, castaways, tilemap, blocked, explored, occupied,
     biomeAt(x, y) {
       const tx = Math.floor(x / TILE);
       const ty = Math.floor(y / TILE);

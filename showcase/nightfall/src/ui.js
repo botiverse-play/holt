@@ -187,6 +187,16 @@ export function initUi(scene) {
   ui.startWave = { bg: startBg, tx: startTx };
   region({ x: VIEW_W - 176, y: 146, w: 90, h: 36, onClick: (s) => s.callNight() });
 
+  // --- companions: how many follow and how many stay; the panel is a button that switches them all (F does too)
+  ui.palsBg = mkPanel(scene, VIEW_W - 250, 268, 242, 44, { fill: 0xcfc8b6, radius: 9, borderWidth: 2.5 });
+  ui.palsText = mkText(scene, VIEW_W - 129, 280, '', 12, { origin: [0.5, 0.5], color: '#3a2a1e', strokeWidth: 0, depth: 1021 });
+  ui.palsHint = mkText(scene, VIEW_W - 129, 298, '', 10, { origin: [0.5, 0.5], color: '#5a4a3a', strokeWidth: 0, depth: 1021 });
+  ui.statics.push(() => setText(ui.palsHint, t('ui.palsHint')));
+  ui.palsBg.setVisible(false);
+  ui.palsText.setVisible(false);
+  ui.palsHint.setVisible(false);
+  region({ x: VIEW_W - 250, y: 268, w: 242, h: 44, active: () => scene.palTally().n > 0, onClick: (s) => s.toggleAllStances() });
+
   // --- the leader's health, while one is abroad
   ui.bossBg = mkPanel(scene, VIEW_W / 2 - 190, 30, 380, 30, { fill: 0x2a1c3a, radius: 8 });
   ui.bossText = mkText(scene, VIEW_W / 2, 41, '', 13, { origin: [0.5, 0.5], depth: 1021 });
@@ -330,6 +340,12 @@ export function updateUi(scene, now) {
     g.fillStyle(0x4a3a5a, 1).fillRoundedRect(ui.bossBar.x, ui.bossBar.y, ui.bossBar.w, ui.bossBar.h, 2);
     g.fillStyle(0xb06cff, 1).fillRoundedRect(ui.bossBar.x, ui.bossBar.y, Math.max(4, ui.bossBar.w * Math.min(1, boss.hp / boss.max)), ui.bossBar.h, 2);
   }
+  // companions
+  const pals = scene.palTally();
+  ui.palsBg.setVisible(pals.n > 0);
+  ui.palsText.setVisible(pals.n > 0);
+  ui.palsHint.setVisible(pals.n > 0);
+  if (pals.n > 0) setText(ui.palsText, t('ui.pals', pals));
   // arrows left, while a bow is in hand
   const bow = scene.handTool();
   if (bow?.ammo) setText(ui.ammoText, t('ui.ammo', { n: scene.countItem(bow.ammo) }));
@@ -603,7 +619,7 @@ function modalContent(scene, kind) {
     };
   }
   if (kind === 'help') {
-    const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].flatMap((i) => wrapLine(t(`help.${i}`), 720));
+    const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].flatMap((i) => wrapLine(t(`help.${i}`), 720));
     return { heading: t('help.heading'), w: 780, h: 182 + lines.length * 26, lines, button: t('ui.back') };
   }
   if (kind === 'down') {

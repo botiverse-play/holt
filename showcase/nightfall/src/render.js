@@ -6,7 +6,7 @@ import { Camera25D, mountStage25D } from '@holtjs/stage/projection';
 import { bakeDualGridTileset, mountChunkedTilemap } from '@holtjs/stage/tilemap';
 import { DayNightCycle, Lighting2DSystem, lerpRgb } from '@holtjs/stage/lighting';
 import { ISO, TILE, GRID, VIEW_W, VIEW_H, CHAR_SCALE, MELEE_ARC } from './config.js';
-import { ITEMS, STRUCTURES, MOBS, CROP, DAY_LEN } from './data.js';
+import { ITEMS, STRUCTURES, MOBS, CROP, DAY_LEN, mobHp } from './data.js';
 import { BIOME } from './world.js';
 import { registerAtlas } from './atlas.js';
 
@@ -390,7 +390,7 @@ export function drawWorld(scene, now, dt) {
     let spr = zs[s];
     if (!spr) spr = zs[s] = makeActor(scene, stage.billboardLayer, 'chars/zombie/walk/d0/f0');
     const def = MOBS[zstat.kind[s]];
-    const who = def.sprite;
+    const who = scene.actorOf(def, zstat.mode[s]); // a companion's own frames, or the stand-in while the atlas has none
     const size = K * CHAR_SCALE * (def.scale ?? 1);
     // The store keeps its live entities in dense slots and reuses them, so a sprite follows whatever stands in its slot.
     const st = scene.zslots[s] ?? (scene.zslots[s] = { entity: -1, atk: 0, tint: 0, ghost: false });
@@ -409,7 +409,10 @@ export function drawWorld(scene, now, dt) {
     const squash = zstat.flash[s] > 0.5 ? 1 + (zstat.flash[s] - 0.5) * 0.36 : 1;
     spr.setPosition(pt.x, pt.y).setScale(size * squash, size / squash).setZIndex(Math.round(pt.depth * 100));
     const pace = Math.hypot(zvel.vx[s], zvel.vy[s]);
-    if (atk > 0) {
+    if (zstat.mode[s] === 5) {
+      // Knocked out: they lie where they fell until dawn.
+      spr.playDirectional(`${who}/die`, heading(zstat.dir[s]), { cameraYaw: ISO.yaw, repeat: 0 });
+    } else if (atk > 0) {
       // A new blow starts from the first frame, whatever was playing before.
       const blow = { cameraYaw: ISO.yaw, repeat: 0 };
       if (strike) blow.startFrame = 0;
@@ -435,6 +438,8 @@ export function drawWorld(scene, now, dt) {
       else spr.clearTint();
     }
     if (scene.world.isLand(zpos.x[s], zpos.y[s])) shadow(zpos.x[s], zpos.y[s], zstat.r[s] * 1.3);
+    // A villager carries a spear: the tool layer baked for the survivor's hands fits the same pose.
+    if (def.ally) put(spr.frame.name.replace(/^chars\/[^/]+\//, 'held/spear/'), zpos.x[s], zpos.y[s], 0, 0.02, 1, null, CHAR_SCALE * (def.scale ?? 1));
   }
   for (let s = zworld.count; s < zs.length; s++) if (zs[s].visible) zs[s].setVisible(false);
 
@@ -447,7 +452,7 @@ export function drawWorld(scene, now, dt) {
       if (!cs.includes(spr)) cs.push(spr);
       spr.setVisible(true);
       spr.setAlpha(MOBS[c.kind].ghost ? 0.72 : 1);
-      spr.playDirectional(`${MOBS[c.kind].sprite}/die`, heading(c.dir), { cameraYaw: ISO.yaw, repeat: 0 });
+      spr.playDirectional(`${scene.actorOf(MOBS[c.kind], c.mode)}/die`, heading(c.dir), { cameraYaw: ISO.yaw, repeat: 0 });
     }
     spr.busy = true;
     if (scene.mode === 'play') spr.resume(); else spr.pause();
@@ -561,6 +566,28 @@ export function drawWorld(scene, now, dt) {
         gfx.lineStyle(2, 0x9dffb0, 0.75 * (1 - k)).strokeEllipse(pt.x, pt.y, r * 2, r);
       }
     } else gfx.lineStyle(1.5, 0xc8a2ff, 0.75).strokeEllipse(pt.x, pt.y, 30, 15);
+  }
+  // Companions wear a ring in the colour of their orders (green: following, blue: staying) and a health bar once
+  // hurt; a castaway waves a marker for help.
+  for (let s = 0; s < zworld.count; s++) {
+    const mode = zstat.mode[s];
+    if (mode < 4) continue;
+    cam.worldToScreen(zpos.x[s], zpos.y[s], 0, pt);
+    if (mode === 6) {
+      const cy = pt.y - 84 + Math.sin(now * 0.006) * 3;
+      gfx.fillStyle(0x2a1c12, 0.9).fillTriangle(pt.x - 10, cy - 13, pt.x + 10, cy - 13, pt.x, cy + 2);
+      gfx.fillStyle(0xffe066, 1).fillTriangle(pt.x - 7, cy - 11, pt.x + 7, cy - 11, pt.x, cy);
+      continue;
+    }
+    const def = MOBS[zstat.kind[s]];
+    const ring = mode === 5 ? 0x9aa0a8 : zstat.stance[s] ? 0x6ab0ff : 0x8ff06a;
+    gfx.lineStyle(2, ring, 0.85).strokeEllipse(pt.x, pt.y, 36 * (def.scale ?? 1), 18 * (def.scale ?? 1));
+    const frac = zstat.hp[s] / (def.hp * mobHp(zstat.lvl[s]));
+    if (frac < 0.999) {
+      const top = ((atlas.frames[zs[s].frame.name]?.h ?? 100) / atlas.scale) * K * CHAR_SCALE * (def.scale ?? 1);
+      gfx.fillStyle(0x2a1c12, 0.85).fillRect(pt.x - 17, pt.y - top - 9, 34, 6);
+      gfx.fillStyle(frac > 0.5 ? 0x8ff06a : frac > 0.25 ? 0xffd24a : 0xff5a3c, 1).fillRect(pt.x - 16, pt.y - top - 8, 32 * Math.max(0, frac), 4);
+    }
   }
   // With a bow in hand, a faint ring shows how far it reaches.
   const bow = scene.handTool();

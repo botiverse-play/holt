@@ -31,7 +31,7 @@ const bundleFile = path.join(root, 'out/headless-bundle.mjs');
 fs.writeFileSync(bundleFile, bundle.outputFiles[0].text);
 const mod = await import(pathToFileURL(bundleFile).href);
 
-const { stage, scene } = await mod.bootHeadless({ atlasPath: path.join(root, 'assets/atlas.webp'), fps });
+const { stage, scene } = await mod.bootHeadless({ atlasPaths: ['atlas.webp', 'atlas-1.webp'].map((f) => path.join(root, 'assets', f)), fps });
 const bot = mod.installBot(scene, fps, () => stage.step(1));
 const info = () => ({
   ...scene.constructor.name && { scene: scene.constructor.name },

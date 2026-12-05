@@ -9,6 +9,7 @@ import { MOBS } from './data.js';
  *   cook   `n` of `item` came off the fire      plant  `n` seeds were sown
  *   kill   `n` creatures of `mob` died          wave   `n` nights were survived
  *   shoot  `n` arrows were loosed               upgrade `n` towers were taken to their second level
+ *   tame   `n` wild dogs were fed                 recruit `n` castaways were brought along
  *   end    nothing: the chain is over
  * `node` lists the world nodes to point at while the step is current, `drop` a ground item, `station` a building.
  */
@@ -52,6 +53,8 @@ export const OBJECTIVES = [
   { id: 'bow', kind: 'craft', item: 'bow', n: 1, icon: 'items/bow' },
   { id: 'shoot', kind: 'shoot', n: 3, icon: 'items/arrow' },
   { id: 'upgrade', kind: 'upgrade', n: 1, icon: 'struct/tower_arrow' },
+  { id: 'tame', kind: 'tame', n: 1, icon: 'items/raw_meat' },
+  { id: 'recruit', kind: 'recruit', n: 1, icon: 'items/meat_cooked' },
   { id: 'hold', kind: 'end', icon: 'struct/wall' },
 ];
 
@@ -75,6 +78,6 @@ export const need = (o) => o.n ?? 1;
 export function counts(o, kind, id) {
   if (o.kind !== kind) return false;
   if (kind === 'kill') return o.mob === 'animal' ? !MOBS.find((m) => m.sprite === id)?.undead : o.mob === id;
-  if (kind === 'wave' || kind === 'plant' || kind === 'shoot' || kind === 'upgrade') return true;
+  if (kind === 'wave' || kind === 'plant' || kind === 'shoot' || kind === 'upgrade' || kind === 'tame' || kind === 'recruit') return true;
   return o.item === id;
 }

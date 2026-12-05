@@ -198,6 +198,8 @@ export const SCATTER = {
  *   archer   { range, near, speed, windup }: it stops at `range` from the survivor and looses arrows (flying at
  *            `speed`, aimed at where the survivor stood, after a `windup`); closer than `near` it backs away
  *   leader   { aura, speed, dmg }: the dead within `aura` of it move and hit harder; it comes every fifth wave
+ *   tame     a wild dog that takes food from your hand and becomes a companion (`allySprite`: what it looks like then)
+ *   ally     a castaway: found standing on the shore, a companion once fed
  */
 export const MOBS = [
   { name: 'zombie', sprite: 'zombie', hp: 34, speed: 46, r: 10, dmg: 6, cd: 1.8, undead: true, drops: [['meat', 1, 1, 0.35]] },
@@ -212,11 +214,38 @@ export const MOBS = [
   { name: 'zombie_healer', sprite: 'zombie_healer', hp: 40, speed: 44, r: 10, dmg: 5, cd: 2.4, undead: true, healer: { range: 170, near: 110, every: 3.2, heal: 14 }, drops: [['arrows', 2, 4, 0.8], ['meat', 1, 1, 0.4]] },
   // A wraith drifts straight at the survivor through walls, trees and rocks, and the cold of an ice tower does not slow it.
   { name: 'zombie_ghost', sprite: 'zombie_ghost', hp: 26, speed: 60, r: 10, dmg: 8, cd: 1.6, undead: true, ghost: true, drops: [['arrows', 1, 2, 0.5]] },
-  { name: 'dog', sprite: 'dog', hp: 26, speed: 118, r: 9, dmg: 7, cd: 1.1, scale: 0.9, aggro: 250, leash: 520, pack: 300, drops: [['raw_meat', 1, 1, 0.7]] },
+  { name: 'dog', sprite: 'dog', hp: 26, speed: 118, r: 9, dmg: 7, cd: 1.1, scale: 0.9, aggro: 250, leash: 520, pack: 300, tame: true, allySprite: 'dog_ally', drops: [['raw_meat', 1, 1, 0.7]] },
   { name: 'boar', sprite: 'boar', hp: 70, speed: 150, r: 12, dmg: 13, cd: 1.5, scale: 1.05, aggro: 0, leash: 640, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 1, 0.8]] },
   { name: 'crocodile', sprite: 'crocodile', hp: 110, speed: 62, r: 13, dmg: 16, cd: 1.9, scale: 1.15, aggro: 150, leash: 460, swimmer: 1.9, drops: [['raw_meat', 2, 2, 1], ['hide', 1, 2, 0.8]] },
+  // A castaway waits on the shore to be found; fed, they become a companion who fights with a spear. `fallback` is the
+  // character drawn while the atlas has no villager of its own.
+  { name: 'villager', sprite: 'villager', fallback: 'survivor', hp: 70, speed: 150, r: 9, dmg: 12, cd: 1.0, ally: true, drops: [] },
 ];
 export const UNDEAD = MOBS.findIndex((m) => !m.undead); // kinds below this index are the undead
+// ───────────────────────── companions ─────────────────────────
+
+/** What a wild dog takes from your hand (it keeps its distance while you hold one of these). */
+export const TAME_FOOD = ['raw_meat', 'meat'];
+/** What a castaway takes before joining you. */
+export const RECRUIT_FOOD = ['meat_cooked', 'corn_cooked', 'berries_cooked'];
+/** How many castaways each map has. */
+export const CASTAWAYS = 3;
+/**
+ * Companions: a tamed dog or a castaway who has joined you. They fight what hunts you, and either follow at your
+ * heel or stay where they are told to. One that is knocked out (a villager) comes round at dawn; a dog is lost.
+ */
+export const PALS = {
+  max: 5, // companions in all
+  maxDogs: 3, // …of which dogs
+  guard: 170, // how far from itself a companion that follows goes to meet something hunting you
+  hold: 56, // how near it must come to a companion that stays before it strikes (it does not leave its post)
+  follow: 44, // how close behind the survivor it walks
+  lure: 200, // how near a companion must be for the dead to turn on it instead of the survivor
+  catchUp: 480, // left this far behind (water, a thicket) and out of sight, it turns up beside the survivor
+  regen: 1.5, // health a second, out of a fight, by day…
+  regenNight: 0.4, // …and by night
+  regenAfter: 5, // seconds without a blow before it starts to mend
+};
 // ───────────────────────── waves, levels ─────────────────────────
 
 /** How many of the dead a wave sends: 5 on the first night, 2 more each night, 36 at most. */
@@ -237,6 +266,6 @@ export const LEVEL_CAP = 30;
 /** Experience needed to go from `level` to the next one. */
 export const xpForLevel = (level) => 40 + 25 * (level - 1);
 /** What each thing is worth in experience: a kill (scaled by the creature's level), and the other deeds. */
-export const XP = { zombie: 12, zombie_runner: 10, zombie_brute: 40, zombie_archer: 16, zombie_leader: 150, zombie_guard: 30, zombie_healer: 24, zombie_ghost: 18, dog: 10, boar: 18, crocodile: 28, craft: 3, build: 5, step: 10 };
+export const XP = { zombie: 12, zombie_runner: 10, zombie_brute: 40, zombie_archer: 16, zombie_leader: 150, zombie_guard: 30, zombie_healer: 24, zombie_ghost: 18, dog: 10, boar: 18, crocodile: 28, craft: 3, build: 5, step: 10, tame: 20, recruit: 30 };
 export const xpForKill = (sprite, level) => Math.round((XP[sprite] ?? 0) * (1 + 0.2 * (Math.max(1, level) - 1)));
 export const xpForWave = (wave) => 30 + 10 * wave;

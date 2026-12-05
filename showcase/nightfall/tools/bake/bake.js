@@ -18,14 +18,18 @@ export async function bakeGroups(GROUPS, { only = null, heldOnly = null, clip = 
     }
     if (sprites.length) groups[group] = sprites;
   }
-  const { canvas, frames } = packAtlas(all, 'auto');
+  // Sprites marked `page: 1` go on a second atlas page (each page stays within one 4096 px texture); everything else
+  // keeps the layout it has always had on the first.
+  const lists = [all.filter((s) => !s.meta.page), all.filter((s) => s.meta.page)];
+  const packed = lists.filter((list) => list.length > 0).map((list) => packAtlas(list, 'auto'));
+  const frames = Object.assign({}, ...packed.map((p) => p.frames));
   const previews = {};
   for (const [group, sprites] of Object.entries(groups)) previews[group] = previewSheet(sprites, { title: group, columns: group === 'chars' ? 8 : 6 }).toDataURL('image/png');
   return {
     // Lossless WebP (quality 1 is the lossless mode of the canvas encoder). The page embeds the atlas as a data URL,
     // and this comes out about a third smaller than the canvas PNG, which keeps the single-file page small.
-    atlas: canvas.toDataURL('image/webp', 1),
-    json: { scale: VIEW.scale, yaw: VIEW.yaw, pitch: VIEW.pitch, size: [canvas.width, canvas.height], frames },
+    atlas: packed.map((p) => p.canvas.toDataURL('image/webp', 1)),
+    json: { scale: VIEW.scale, yaw: VIEW.yaw, pitch: VIEW.pitch, size: [packed[0].canvas.width, packed[0].canvas.height], sizes: packed.map((p) => [p.canvas.width, p.canvas.height]), frames },
     previews,
     count: all.length,
   };
