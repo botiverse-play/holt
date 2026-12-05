@@ -10,7 +10,7 @@ import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC } from '
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
 import { generateWorld, mapById, BIOME } from './world.js';
-import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW, PALS, TAME_FOOD, RECRUIT_FOOD, FISHING } from './data.js';
+import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW, PALS, TAME_FOOD, RECRUIT_FOOD, FISHING, WEATHER } from './data.js';
 import { t, saveLang } from './i18n.js';
 import { OBJECTIVES, YIELD, need, counts } from './objectives.js';
 import { dist, clamp } from './util.js';
@@ -147,6 +147,15 @@ export class Nightfall extends Scene {
     this.objTargetAt = -1e9;
     this.mode = 'title';
     this.phase = 'day';
+    this.weather = 'clear'; // what the sky is doing today
+    this.weatherNext = 'clear'; // what it does tomorrow, rolled at each dawn
+    this.wet = 0; // how hard it is raining right now, easing toward the weather's `drops`
+    this.boltT = 0; // seconds until the next bolt of a storm
+    this.bolt = null; // the bolt being drawn: { x, y, t }
+    this.flashT = 0; // how much of the lightning's flash is left
+    this.thunderT = 0; // seconds until the thunder that follows a bolt
+    this.rainBed = 0; // the level the rain's sound is at
+    this.vseed = 0x2f6e2b1; // the seed of `vrand`
     this.mouse = { x: VIEW_W / 2, y: VIEW_H / 2 };
     this.showMap = true;
     this.maskDirty = true;
@@ -679,6 +688,7 @@ export class Nightfall extends Scene {
       }
     }
     this.stepClock(dt);
+    this.stepWeather(dt);
     this.stepPlayer(dt, now);
     this.stepFishing(dt);
     this.stepStructures(dt, now);
@@ -697,6 +707,69 @@ export class Nightfall extends Scene {
     }
     this.phase = phaseAt(this.dayT).id;
     if (this.phase !== before) this.onPhase(this.phase);
+  }
+
+  // =================================================================== weather
+
+  /** The weather of the day `day`: clear for the first days, after that by the odds. */
+  rollWeather(day) {
+    if (day <= WEATHER.clearDays) return 'clear';
+    let r = this.rand();
+    for (const [kind, p] of WEATHER.odds) {
+      if (r < p) return kind;
+      r -= p;
+    }
+    return 'clear';
+  }
+
+  /** A repeatable number in [0, 1) that is not the game's own dice: what only the eye sees must not shift the world. */
+  vrand() {
+    this.vseed = (Math.imul(this.vseed, 1664525) + 1013904223) | 0;
+    return (this.vseed >>> 0) / 4294967296;
+  }
+
+  /** One step of the sky: the rain eases in and out, and a storm lets its bolts fall. */
+  stepWeather(dt) {
+    const w = WEATHER.kinds[this.weather];
+    this.wet += (w.drops - this.wet) * Math.min(1, dt * 0.7);
+    if (this.flashT > 0) this.flashT -= dt;
+    if (this.bolt && (this.bolt.t -= dt) <= 0) this.bolt = null;
+    if (this.thunderT > 0 && (this.thunderT -= dt) <= 0) this.sfx.play('thunder', { vol: 0.9 });
+    const bed = Math.min(1, this.wet) * (this.mode === 'play' ? 0.5 : 0.12);
+    if (bed !== this.rainBed) { this.rainBed = bed; this.sfx.bed('rain', bed); }
+    // splashes where the drops land: a few a step, on the ground in view
+    for (let n = this.wet * 2 + this.vrand(); n >= 1; n--) {
+      const g = this.cam25.screenToGround(40 + this.vrand() * (VIEW_W - 80), 70 + this.vrand() * (VIEW_H - 150));
+      this.particles.spawn({ x: g.x, y: g.y, z: 1, vx: 0, vy: 0, vz: 16, life: 0.22, color: 0xd4e4ff, size: 2.2, alpha: 0.5, grow: 5, shape: PARTICLE_BUBBLE, fade: FADE_PUNCH });
+    }
+    if (!w.bolt || this.mode !== 'play') return;
+    if ((this.boltT -= dt) > 0) return;
+    const [lo, hi] = w.bolt.every;
+    this.boltT = lo + this.rand() * (hi - lo);
+    // Open ground in view: a point of the screen, clear of the panels, that is land.
+    for (let tries = 0; tries < 8; tries++) {
+      const g = this.cam25.screenToGround(70 + this.rand() * (VIEW_W - 140), 100 + this.rand() * (VIEW_H - 230));
+      if (this.world.isLand(g.x, g.y)) { this.strikeBolt(g.x, g.y); break; }
+    }
+  }
+
+  /** Lightning at (x, y): whoever stands within the radius is hurt — the survivor, companions, animals and the dead alike. Buildings are not. */
+  strikeBolt(x, y) {
+    const b = WEATHER.kinds.storm.bolt;
+    this.bolt = { x, y, t: 0.18 };
+    this.flashT = 0.32;
+    this.thunderT = 0.2 + this.rand() * 0.6;
+    this.burst(x, y, 6, { count: 18, speed: 200, up: 130, color: 0xfff6c8, color2: 0xffffff, size: 2.6, life: 0.4, shape: PARTICLE_SPARKLE });
+    this.impact(x, y, 4, 0xfff6c8);
+    this.sfx.play('crack', { gapMs: 150 });
+    const p = this.player;
+    if (dist(x, y, p.x, p.y) <= b.radius) this.hurtPlayer(b.dmg, x, y);
+    for (let s = 0; s < this.zworld.count; s++) {
+      const mode = this.zstat.mode[s];
+      if (mode >= 5 || dist(x, y, this.zpos.x[s], this.zpos.y[s]) > b.radius) continue;
+      if (mode === 4) this.hurtCompanion(s, b.dmg, x, y);
+      else this.damageMob(s, b.dmg, x, y, 160);
+    }
   }
 
   onPhase(phase) {
@@ -718,6 +791,11 @@ export class Nightfall extends Scene {
 
   onDawn() {
     showBanner(this, t('banner.dawn', { day: this.day }), t('banner.dawnSub'));
+    // The weather turns with the day: today's is what was forecast, tomorrow's is rolled.
+    this.weather = this.weatherNext;
+    this.weatherNext = this.rollWeather(this.day + 1);
+    this.boltT = 4 + this.rand() * 4; // the first bolt of a storm comes a few seconds after it breaks
+    if (this.weather !== 'clear') this.toast(t(`toast.weather.${this.weather}`), 4200);
     this.onEvent('wave');
     this.rifts = [];
     if (this.wave > 0) {
@@ -1128,7 +1206,7 @@ export class Nightfall extends Scene {
     const held = p.hand >= 0 ? p.inv[p.hand] : null;
     const torch = held ? ITEMS[held.itemId].tool : null;
     if (torch?.kind === 'light') {
-      held.durability01 -= dt / torch.dur;
+      held.durability01 -= (dt * WEATHER.kinds[this.weather].fuel) / torch.dur;
       if (held.durability01 <= 1e-6) {
         p.inv[p.hand] = null;
         p.hand = -1;
@@ -1950,17 +2028,18 @@ export class Nightfall extends Scene {
   // =================================================================== structures
 
   stepStructures(dt, now) {
+    const sky = WEATHER.kinds[this.weather];
     for (const s of this.structures) {
       if (s.dead) continue;
       if (s.hitT > 0) s.hitT -= dt;
       const def = s.def;
       s.anim += dt;
       if (s.crop && s.crop.t < CROP.time) {
-        s.crop.t = Math.min(CROP.time, s.crop.t + dt);
+        s.crop.t = Math.min(CROP.time, s.crop.t + dt * sky.growth);
         if (s.crop.t >= CROP.time) this.toast(t('toast.farmRipe'));
       }
       if (def.fire && s.fuel > 0) {
-        s.fuel = Math.max(0, s.fuel - dt);
+        s.fuel = Math.max(0, s.fuel - dt * sky.fuel);
         if (this.rand() < dt * 7 && dist(s.x, s.y, this.player.x, this.player.y) < 900) {
           this.particles.spawn({ x: s.x + (this.rand() - 0.5) * 16, y: s.y + (this.rand() - 0.5) * 10, z: 20, vx: (this.rand() - 0.5) * 14, vy: (this.rand() - 0.5) * 14, vz: 40 + this.rand() * 40, life: 0.6, color: 0xffb347, size: 2, shape: PARTICLE_SPARKLE, fade: FADE_PUNCH });
         }
@@ -3225,6 +3304,17 @@ export class Nightfall extends Scene {
       { w: 'tri', f: hz('g5'), t: 0.36, d: 0.4, vol: 0.3 },
     ]);
     s.voices('dusk', [{ w: 'sin', f: hz('e4'), d: 0.3, vol: 0.25 }, { w: 'sin', f: hz('c4'), t: 0.25, d: 0.45, vol: 0.25 }]);
+    s.foley('rain', () => [
+      { kind: 'noise', color: 'pink', a: 0.05, h: 5.9, d: 0.05, vol: 0.5, lp: 6000, hp: 400, seed: 71 },
+    ], 1);
+    s.foley('thunder', (v) => [
+      { kind: 'noise', color: 'brown', a: 0.01, h: 0.3, d: 1.7, vol: 0.9, lp: 420, lp1: 60, seed: 81 + v },
+      { kind: 'modal', f: 52 + v * 4, f1: 30, slide: 0.5, a: 0.01, d: 1.0, vol: 0.5 },
+    ], 3);
+    s.foley('crack', (v) => [
+      { kind: 'noise', color: 'white', a: 0.001, h: 0.012, d: 0.14, vol: 0.6, hp: 1400, seed: 91 + v },
+    ], 2);
+    this.rainBed = -1; // the rain's sound starts with the next step
   }
 
   // =================================================================== scene digest (T)
@@ -3276,7 +3366,7 @@ export class Nightfall extends Scene {
       if (s.dead) continue;
       entities.push({ id: `s${s.uid}`, kind: 'struct', x: s.x, y: s.y, state: { id: s.id, hp: s.hp, fuel: s.fuel, ammo: s.ammo, cd: s.cd, level: s.level, crop: s.crop ? s.crop.t : -1, chest: s.bag ? JSON.stringify(s.bag.toJSON()) : '' } });
     }
-    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n], deaths: this.deaths, wave: this.wave, xp: this.xp, level: this.level, leaderDue: this.leaderDue ? 1 : 0, rifts: this.rifts.map((r) => [Math.round(r.x), Math.round(r.y), r.open ? 1 : 0]), pals: this.pals().map((c) => [c.kind, Math.round(c.x), Math.round(c.y), Math.round(c.hp), c.stance, c.lvl]), cast: this.castaways().map((c) => c.home).filter((i) => i >= 0) } });
+    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n], weather: this.weather, weatherNext: this.weatherNext, deaths: this.deaths, wave: this.wave, xp: this.xp, level: this.level, leaderDue: this.leaderDue ? 1 : 0, rifts: this.rifts.map((r) => [Math.round(r.x), Math.round(r.y), r.open ? 1 : 0]), pals: this.pals().map((c) => [c.kind, Math.round(c.x), Math.round(c.y), Math.round(c.hp), c.stance, c.lvl]), cast: this.castaways().map((c) => c.home).filter((i) => i >= 0) } });
     return captureWorldDelta({ seed: this.seed, dayCount: this.day, time01: this.dayT / DAY_LEN, tilemap: this.world.tilemap, spawnedOrModifiedEntities: entities, removedSeedEntityIds: removed, playerInventory: p.bag });
   }
 
@@ -3312,6 +3402,10 @@ export class Nightfall extends Scene {
     this.day = snap.dayCount;
     this.dayT = snap.time01 * DAY_LEN;
     this.phase = phaseAt(this.dayT).id;
+    this.weather = pl?.state.weather ?? 'clear';
+    this.weatherNext = pl?.state.weatherNext ?? 'clear';
+    this.wet = WEATHER.kinds[this.weather].drops;
+    this.boltT = 5;
     if (pl) {
       const p = this.player;
       p.x = pl.x;
@@ -3609,6 +3703,13 @@ export class Nightfall extends Scene {
       leader: () => this.leaderInfo(),
       shots: () => this.shots.map((sh) => ({ kind: sh.kind, mine: !!sh.mine, foe: !!sh.foe, x: sh.x, y: sh.y, tx: sh.tx, ty: sh.ty })),
       set: (key, value) => { this.player[key] = value; },
+      weather: (kind) => {
+        if (WEATHER.kinds[kind] && kind !== this.weather) { this.weather = kind; this.boltT = 3; }
+        return this.weather;
+      },
+      weatherInfo: () => ({ now: this.weather, next: this.weatherNext, in: DAY_LEN - this.dayT, wet: this.wet, boltT: this.boltT }),
+      rollWeather: (day) => this.rollWeather(day),
+      strikeBolt: (x, y) => this.strikeBolt(x, y),
       craft: (id) => this.craft(RECIPES.find((r) => r.id === id)),
       build: (id, x, y) => {
         this.placing = id;
