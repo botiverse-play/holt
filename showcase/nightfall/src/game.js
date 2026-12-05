@@ -1375,6 +1375,7 @@ export class Nightfall extends Scene {
 
   /** Show where an order was given: a ring on the ground at the thing it is about, which spreads and fades. */
   markOrder(order) {
+    if (!order) return; // clearing the order
     const at = order.kind === 'move' || order.kind === 'fish' ? order
       : order.kind === 'node' ? order.node
         : order.kind === 'item' ? order.item
