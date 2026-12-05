@@ -24,6 +24,12 @@
   #boot.failed { color: #ffb4a0; }
   #boot.failed i { display: none; }
   @keyframes boot-spin { to { transform: rotate(360deg); } }
+  /* On a touch screen held upright the stage is turned a quarter; this asks for the phone to be turned. */
+  #turn {
+    display: none; position: fixed; left: 0; right: 0; bottom: 28px; z-index: 5; text-align: center; pointer-events: none;
+    color: #c9d2d6; font: 600 15px/1.3 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+  #stage.turned ~ #turn { display: block; }
   #digest {
     position: fixed; top: 14px; right: 14px; width: 380px; max-height: 62vh; margin: 0; padding: 12px 14px;
     overflow: auto; border-radius: 10px; background: rgba(8, 12, 18, 0.9); border: 1px solid #2b3a4d;
@@ -34,6 +40,7 @@
 <body>
 <div id="boot"><i></i><span>Loading Nightfall… · 加载中…</span></div>
 <div id="stage"></div>
+<div id="turn">把手机横过来玩 · Turn your phone sideways</div>
 <pre id="digest" hidden></pre>
 <script>/*__BUNDLE__*/</script>
 </body>

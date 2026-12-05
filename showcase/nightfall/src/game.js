@@ -80,9 +80,36 @@ function fitCanvas(canvas) {
   if (!canvas.style) return; // a headless canvas has no page to fit into
   canvas.style.width = `${VIEW_W}px`;
   canvas.style.height = `${VIEW_H}px`;
-  const fit = () => { canvas.style.transform = `scale(${Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H)})`; };
+  const stageEl = canvas.parentElement;
+  const coarse = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  // The game is landscape. A touch screen held upright gets the stage turned a quarter, so that it fills the screen
+  // sideways instead of sitting as a strip in the middle; anything else is letterboxed as before.
+  const fit = () => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const turned = h > w && coarse();
+    const k = Math.min((turned ? h : w) / VIEW_W, (turned ? w : h) / VIEW_H);
+    stageEl?.classList.toggle('turned', turned);
+    canvas.style.transform = turned ? `rotate(90deg) scale(${k})` : `scale(${k})`;
+  };
   fit();
   window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+  // While the stage is turned, a pointer position on screen is not where the game draws: the event is stopped on its
+  // way in and a copy with the position mapped into the turned stage is sent to the canvas instead.
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+    window.addEventListener(type, (e) => {
+      if (!stageEl?.classList.contains('turned') || !e.isTrusted) return; // the copy made here is not remapped again
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      e.stopImmediatePropagation();
+      canvas.dispatchEvent(new PointerEvent(e.type, {
+        bubbles: true, cancelable: true, composed: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary,
+        clientX: cx + (VIEW_H / VIEW_W) * (e.clientY - cy), clientY: cy - (VIEW_W / VIEW_H) * (e.clientX - cx),
+        button: e.button, buttons: e.buttons, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey,
+      }));
+    }, true);
+  }
 }
 
 function makePlayer(x, y, bag) {
