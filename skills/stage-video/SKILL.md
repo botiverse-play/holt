@@ -33,7 +33,8 @@ Never force a single tool to do everything. Keep each layer in the tool purpose-
    - **Science, Math & Technical Explainers**:
      - **Calm Speech Rate**: Synthesize TTS at **`speed: 0.88 – 0.92`** (`~3.6–4.0` Chinese chars/sec or `130–145` WPM) — never rush (`>= 1.0` feels breathless on dense concepts).
      - **Deliberate Digestion Pauses (`0.7s – 1.2s` silent beats)**: Leave explicit silent visual holds after posing a counter-intuitive question, after an experimental reveal, and right after an equation morph lands so the viewer's eye can read the formula before the next sentence starts.
-     - **Unpack Every Reasoning Step (Zero Skipped Bridges)**: Never jump straight from premise to final formula. Unpack derivations into atomic steps — introduce **at most one geometric element or variable per spoken clause** (e.g. *1. rest vertical path $L$ → 2. moving frame turns vertical bounce into longer diagonal hypotenuse → 3. speed $c$ is identical on both paths → 4. longer distance divided by the same speed $c$ forces moving time $\Delta t$ to run slower → 5. Pythagorean theorem yields $\gamma$*). Let total duration expand naturally (`100–150s`) rather than cramming into `60s`.
+     - **Unpack Every Reasoning Step (Zero Skipped Bridges)**: Never jump straight from premise to final formula. Unpack derivations into atomic steps — introduce **at most one geometric element or variable per spoken clause** (e.g. *1. rest vertical path $L$ → 2. moving frame turns vertical bounce into longer diagonal hypotenuse → 3. speed $c$ is identical on both paths → 4. longer distance divided by the same speed $c$ forces moving time $\Delta t$ to run slower → 5. Pythagorean theorem yields $\gamma$*). Let total duration expand naturally (`120–210s`) rather than cramming into `60s`.
+     - **Bridge-First Chapter Transitions & Counterfactual Proof**: Never cold-drop scientist names or technical jargon (`Maxwell`, `ether wind`, `axiom`) at chapter boundaries. Every transition must first build an everyday intuitive bridge from the previous puzzle (e.g. *everyday sound wave speed depends on air, not the horn → electromagnetic wave → does empty space have an invisible "air" medium?*), include a concrete **counterfactual scene** (*"What physical paradox would happen if this law were false?"*), and state honestly what is an **empirical/axiomatic postulate** vs. a derived theorem.
 2. **Single Focal Point Rule**: Choose exactly **one** visual mode per beat — never squeeze a complex geometric derivation into a tiny corner box over busy third-party footage:
    - **`full-stage` / `full-manim`**: Dedicate 100% of the frame to clean dark-canvas geometry and large TeX equations during core mathematical/structural derivations.
    - **`b-roll + callout`**: Let real-world or AI footage fill the frame during physical hooks and experiments, layering only minimal Stage labels or `CameraDirector.spotlight()`.
@@ -194,13 +195,23 @@ await composeVideoLayers({
    ffmpeg -i final.mp4 -af volumedetect -f null -
    ```
    Visually inspect `qa-final.jpg` (confirming `1280×720 @ 60 fps`, zero foreign burned-in captions, legible single-row subtitles over bright & dark shots, and `max_volume` between `-6 dB` and `-1 dB` with zero `0.0 dB` clipping).
-3. **Keep Raw Project Assets Organized**: Always preserve raw clips and scripts in a persistent project directory so individual shots or lines can be re-rendered in seconds without re-generating AI video or re-searching footage:
+3. **Immutable Per-Version Run Directories (Never Overwrite History!)**:
+   - Store shared raw source footage in `raw/`, and create a **brand-new versioned subfolder (`v1/`, `v2/`, `v3/`, ...)** for every iteration.
+   - **Never delete or overwrite** a previous version's `storyboard.md`, `vo/`, `math/`, `overlay.webm`, QA sheets, or rendered `.mp4` so every revision remains auditable, comparable, and reproducible:
    ```text
    projects/<video-slug>/
-   ├── storyboard.md       # Approved shot-by-shot script, modes & LaTeX formulas
-   ├── sources.json        # Source URLs, AI model task/file IDs & TTS settings
-   ├── clips/              # Raw B-roll & AI video clips
-   ├── math/               # Manim scripts / pre-baked transparent WebM & SVG/PNG equations
-   ├── vo/                 # Per-beat TTS audio clips + manifest.json
-   └── build.ts            # Reproducible Stage + composeVideoLayers build script (`--qa-only`, `--composite-only`)
+   ├── raw/                # Shared immutable raw B-roll & AI source clips
+   ├── v1/                 # Preserved v1 snapshot (never overwritten!)
+   │   ├── storyboard.md
+   │   ├── sources.json
+   │   ├── vo/             # v1 TTS audio clips + manifest.json
+   │   ├── math/           # v1 Manim / MathJax outputs
+   │   ├── build.ts
+   │   └── output-v1.mp4
+   └── v2/                 # New folder created for each iteration
+       ├── storyboard.md
+       ├── vo/
+       ├── math/
+       ├── build.ts
+       └── output-v2.mp4
    ```
