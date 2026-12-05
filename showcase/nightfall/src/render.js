@@ -134,8 +134,11 @@ export function initRender(scene) {
   const layers = GROUND_BIOMES.map((l) => ({ ...l, fillColor: pal[l.key][0], edgeColor: pal[l.key][1], speckleColor: pal[l.key][2] }));
   scene.mapColors = GROUND_BIOMES.map((l) => pal[l.key][0]);
   const tileset = bakeDualGridTileset('ground', TILE, layers);
+  // The atlas itself becomes the padded copy: the frames are cut from it on every renderer, and the Canvas2D chunk
+  // cache draws straight from `tileset.canvas` with those same cuts.
+  tileset.canvas = padTileset(tileset.canvas, TILE, 16, tileset.layers.length);
   const cell = TILE + TILESET_PAD * 2;
-  const tex = scene.textures.addImage('ground', padTileset(tileset.canvas, TILE, 16, tileset.layers.length), { filterMode: FilterMode.LINEAR });
+  const tex = scene.textures.addImage('ground', tileset.canvas, { filterMode: FilterMode.LINEAR });
   tileset.layers.forEach((layer, li) => {
     for (let mask = 0; mask < 16; mask++) tex.add(`${layer.id}:${mask}`, 0, TILESET_PAD + mask * cell, TILESET_PAD + li * cell, TILE, TILE);
   });
