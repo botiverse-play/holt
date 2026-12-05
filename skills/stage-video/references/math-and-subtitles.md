@@ -55,22 +55,29 @@ export function renderTexPlatePng(tex, color = '#f8fafc', zoom = 3.2) {
 
 > **Visual Inspection Gate**: Always composite all baked `eq_*.png` plates onto a dark contact sheet (`qa_math_sheet.png`) and inspect every radical, fraction bar, subscript, and `\cancel` stroke before scene assembly.
 
+### Editorial Rule — Formula Restraint Across Acts
+- **Never place equations in every act.** Keep the opening hook act, documentary/source-verification acts, and closing synthesis acts **100% formula-free**.
+- Restrict equations to the **2–4 highest-leverage conceptual beats** in the core technical acts where compact symbolic contrast (e.g., topological equivalence vs. smooth non-equivalence) clarifies rather than intimidates. Convey intermediate steps via moving geometry and everyday physical analogies.
+
 ---
 
-## 2. Broadcast Single-Row Subtitles (`@holtjs/stage/subtitles`)
+## 2. Broadcast Single-Row Subtitles & Semantic Word Anchors (`@holtjs/stage/subtitles`)
 
-Subtitles must feel effortless and invisible, following international broadcast timed-text standards:
+Subtitles must feel effortless, strictly synchronized, and visually clean:
 
-1. **Strictly Single Row (`!cue.text.includes('\n')`)**:
-   - One concise clause per cue (`<= 14.5 – 15.0` CJK character units, `<= 42` Latin characters).
-   - Strip trailing commas, periods, colons, and semicolons (`，。：；！？`).
-2. **Zero Opaque Background Box**:
-   - Mount `mountSubtitleOverlay(scene, subtitleCues, { fontSize: 25, bottomMargin: 32, stroke: '#060a12', strokeThickness: 6 })`.
-   - Legibility over both bright laboratory footage and dark space backgrounds comes from **rounded dark outer stroke (`lineJoin: 'round'`) + soft drop shadow**, never a rectangular banner box.
-3. **Safe-Zone Separation**:
-   - Reserve `y = 620 .. 720` (on `1280×720`) exclusively for the single-row subtitle. Never place diagram labels, axis ticks, or cards below `y = 610`.
-4. **Waveform Breath-Valley Alignment & Post-Alignment Cue Audit**:
-   - Run `computeSubtitleCuesFromAudioFiles()` (`@holtjs/stage/headless`) so inter-clause cuts snap to real RMS energy valleys (speaker breath pauses) with `>= 0.83 s` (`50` frames @ `60 FPS`) minimum hold when segment length permits.
-   - **Mandatory Post-Alignment Audit**: Read the entire generated `subtitleCues` list in `timeline.json` from index `0` to `N - 1` before rendering. Verify:
-     - Zero 1-character orphan cues (e.g., `"这"` alone on a cue — guide with `|` pipe break `"这就是...|..."`).
-     - Zero torn 4-character idioms (`成千上万`), measure+noun pairs (`一束光`), verb+complements (`立为`), or numbers (`299,792,458`).
+1. **Single-Source `<Display | spoken>` Script (`parseAnnotatedScript`)**:
+   - **Never** maintain two separate text copies (an abbreviated subtitle string vs. a longer spoken TTS paragraph). Diverging text guarantees multi-second subtitle drift.
+   - Author a single canonical script using `<Display | spoken>` dual tokens (`<repo/math | repo math>`, `<Lean 4 | Lean four>`, `< | um>`) and inline timing anchors (`@{spot!}`, `@{focus}key term@{/focus}`). `parseAnnotatedScript()` produces `speechText` for synthesis and `subtitleInputText` for caption segmentation from the exact same token list.
+2. **Two-Tier Millisecond Timestamp Synchronization (`evidenceWords`)**:
+   - Synthesize full paragraphs in one continuous pass at `speed: 1.00` so prosody and breathing remain natural (never split a paragraph into isolated micro-requests per subtitle line).
+   - **Tier 1 (Native Synthesizer Timestamps)**: When the speech synthesizer returns native per-word or per-sentence millisecond boundaries alongside the audio stream, pass them directly as `evidenceWords` to `computeSubtitleCues()` / `resolveScriptAnchors()` — no secondary transcription pass is needed.
+   - **Tier 2 (Forced-Alignment Word Timestamps)**: When the speech synthesizer returns raw audio bytes only (or when aligning recorded human speech), extract word-level `{ text, startSec, endSec }` boundaries via a forced-alignment / transcription pass and pass them as `evidenceWords` (falling back to zero-dependency RMS voiced-energy alignment when offline).
+3. **Strictly Single Row & Balanced Paired-Quote Preservation**:
+   - One concise clause per cue (`<= 14.5 – 15.0` CJK character units, `<= 42` Latin characters, `!cue.text.includes('\n')`).
+   - Trailing prosodic commas, periods, colons, and semicolons (`，。：；！？`) are stripped automatically, while **balanced paired quotes and brackets (`“...”`, `‘...’`, `「...」`, `《...》`, `（...）`) are preserved intact** so closing quotes never disappear at the end of a cue.
+4. **Zero Opaque Background Box & Safe-Zone Separation**:
+   - Mount `mountSubtitleOverlay(scene, subtitleCues, { fontSize: 26, bottomMargin: 32, stroke: '#060a12', strokeThickness: 5.5 })` (rounded outer stroke + soft drop shadow, never an opaque banner box).
+   - Reserve `y = 620 .. 720` (on `1280×720`) exclusively for subtitles, enforced pre-encode via `validateStageLayout()`.
+5. **Post-Alignment Cue & Anchor Audit**:
+   - Drive Stage callout envelopes via `anchors.envelope('focus', timeSec)` and `anchors.sec('spot')` instead of hardcoded seconds.
+   - Inspect `subtitleCues` in `timeline.json` to confirm zero 1-character orphans, zero torn idioms/numbers, balanced quotation marks, and exact alignment against spoken audio.

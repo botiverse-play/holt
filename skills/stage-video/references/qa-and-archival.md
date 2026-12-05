@@ -4,32 +4,37 @@ Never ship or upload a rendered video without passing all three visual/acoustic 
 
 ---
 
-## 1. Gate A — `2 FPS` Source B-Roll Window Strip Audit (Pre-Composite)
+## 1. Gate A — Automated Cut/Flash Boundary Scan & External-Gutter Contact Sheets
 
 Third-party reference videos frequently contain rapid-fire outro recaps, 1-second flash transitions, unexpected talking-head cuts, or burned-in foreign captions that slip between coarse `1/10s` thumbnails.
 
-For **every** external clip window `[startSec, startSec + durationSec + transitionSec]` used in `cuts`:
+1. **Automated Pixel-Delta Boundary Audit (`auditVideoCuts` / `detectVideoCutBoundaries`)**:
+   ```ts
+   import { auditVideoCuts, renderVideoContactSheet } from '@holtjs/stage/headless';
 
-```bash
-# Sample 2 frames per second across the exact trim + transition-handle window:
-ffmpeg -y -v error -ss <startSec> -t <durationPlusHandleSec> -i raw/source.mp4 \
-  -vf "fps=2,scale=320:180,tile=5x4" -frames:v 1 qa/broll_check_shot03.jpg
-```
+   // Scans every video cut window (including xfade tail handles) at 32x32 rgb24 and throws on internal cuts/flashes:
+   await auditVideoCuts(cuts, { throwOnError: true });
 
-Visually inspect every tile in `broll_check_*.jpg`:
-- **Zero internal strobe cuts or flash frames**: If the source clip itself cuts rapidly between unrelated graphics (e.g., `1.0 s` flashes during a recap montage), **discard that timestamp window** and pick a continuous single-shot window or replace with a `full-stage` scene.
-- **Zero unexpected talking heads**: Ensure speaker/interviewee cutaways do not intrude at the start or tail handle (`+0.6 s`) of the trim window.
-- **Zero burned-in foreign text**: If source footage has bottom captions, verify `zoom: 1.32..1.36, cropY: 0.0` slices off `100%` of the foreign text across every frame in the window.
+   // Renders a contact sheet with an external metadata gutter *below* each cell (preserving 100% of bottom captions):
+   const sheet = await renderVideoContactSheet('raw/source.mp4', {
+     startSec: 18,
+     endSec: 28,
+     everySec: 0.5,
+     transcriptWords,
+   });
+   ```
+2. **Visual Strip Verification**:
+   - **Zero internal strobe cuts or flash frames**: Discard any window flagged with `RAPID_FLASH_MONTAGE` or `INTERNAL_CUT_DETECTED`.
+   - **Zero unexpected talking heads** across the full trim + transition-handle window.
+   - **Zero burned-in foreign text** colliding with subtitles (`zoom: 1.32..1.36, cropY: 0.0`).
 
 ---
 
-## 2. Gate B — Stage Storyboard & Timing Budget Audit (Pre-Encode)
+## 2. Gate B — Programmatic Layout Lint (`validateStageLayout`) & Storyboard Audit (Pre-Encode)
 
 1. Run `validateShotTimings(shots)` (`@holtjs/stage/subtitles`) and confirm `0` warnings (`BELOW_MIN_DURATION`, `INSUFFICIENT_POST_HOLD`, `STATIC_SHOT_TOO_LONG`).
-2. Render `renderStoryboard(stage, { frames, columns: 3, tileScale: 0.5, labels: false })` sampling every shot's peak state (all labels + equations revealed) and inspect the PNG:
-   - Zero overlapping text or equations touching card/spotlight borders (`>= 18 px` padding).
-   - Zero Stage graphics intruding into the bottom subtitle safe band (`y > 615` on `720p`).
-   - High contrast (`#f8fafc` / `#fde047` / `#38bdf8` / `#b6ef48` on dark `#080f1e` cards).
+2. Run **`validateStageLayout(stage, { frames, throwOnError: true })`** (`@holtjs/stage/headless`): steps candidate peak frames via zero-raster `fastForward` in milliseconds and mechanically rejects `VIEWPORT_OVERFLOW`, `SUBTITLE_SAFE_ZONE` intrusion (`bottom > height - 92`), `HUD_OVERLAP` against pinned top badges, and `TEXT_OVERLAP` between sibling labels.
+3. Render `renderStoryboard(stage, { frames, columns: 3, tileScale: 0.5, labels: false })` sampling every shot's peak state and visually inspect contrast, negative space, and crisp TeX plates.
 
 ---
 
