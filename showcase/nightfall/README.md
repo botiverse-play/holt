@@ -31,7 +31,7 @@ node build.mjs        # → dist/nightfall.html (what the tools open) and ../../
 | `assets/atlas.webp`, `assets/atlas-1.webp`, `assets/atlas.json` | The sprite atlas the game embeds: two pages (the second holds the companions, so no texture grows past 4096 px) and the frame table. It is produced by the baker, not edited by hand |
 | `tools/bake/` | Offline 3D → 2D sprite baker (three.js models rendered in headless Chromium at the game's camera angle). `node tools/bake/run.mjs` bakes every group but the style samples into `assets/`; `--only`, `--held`, `--clip` and `--out` narrow a run. See `tools/bake/README.md` |
 | `tools/shot.mjs`, `tools/scenarios.mjs` | Headless play-through harness and its scripted scenarios (`node tools/shot.mjs --scenario nightfall|save|features`) |
-| `tools/record.mjs`, `tools/headless.mjs` | Clip recorders: frame-stepped in the browser, and pure Node through `createHeadlessStage` |
+| `tools/record.mjs`, `tools/headless.mjs` | Clip recorders: frame-stepped in the browser, and pure Node through `createHeadlessStage`. `headless.mjs` also runs under Bun (`bun tools/headless.mjs …`); `--scenario fishing` plays the fishing showcase, `--digest` prints a hash over every frame so two runs can be compared |
 | `tools/dbg/` | Probes and one-off checks: animation, tool angles, sprite rotation, play feel (`feel-check.mjs`), the objective chain (`objective-check.mjs`), what can be clicked (`pick-check.mjs`), the shelter respawn (`respawn-check.mjs`), the bow, the archer and the leader (`bow-check.mjs`), waves, rifts and levels (`wave-check.mjs`), fishing (`fish-check.mjs`), … |
 
 ## Controls
