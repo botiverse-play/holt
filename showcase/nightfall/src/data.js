@@ -284,7 +284,7 @@ export const CASTAWAYS = 3;
 export const PALS = {
   max: 5, // companions in all
   maxDogs: 3, // …of which dogs
-  guard: 170, // how far from itself a companion that follows goes to meet something hunting you
+  guard: 240, // how far from itself a companion that follows goes to meet something hunting you or breaking the camp (six tiles: the camp, and what stands next to it)
   hold: 56, // how near it must come to a companion that stays before it strikes (it does not leave its post)
   follow: 44, // how close behind the survivor it walks
   lure: 200, // how near a companion must be for the dead to turn on it instead of the survivor

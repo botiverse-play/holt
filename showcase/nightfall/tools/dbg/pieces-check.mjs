@@ -244,13 +244,15 @@ await step('the dead break a fence and a door, and leave a floor and a path alon
     await open();
     const at = await call('line', id);
     if (!at) throw new Error(`no room for a ${id}`);
-    const z = await call('spawn', 'zombie', at.x, at.y, 0);
+    // One out for the survivor walks round a single fence or door (it is one tile wide) and may never touch it, so
+    // what breaks a solid piece is tested with one sent to besiege it; what is walked over is tested on the way past.
+    const z = await call('spawn', 'zombie', at.x, at.y, breaks ? 3 : 0);
     await ff(7);
     const h = await call('hits');
     const s = await call('info', at.uid);
     const m = await call('mob', z);
     const n = h.filter((x) => x.id === id).length;
-    check(breaks ? n >= 1 && (!s || s.hp < top) : n === 0 && !!s && s.hp === top && m.d < 40,
+    check(breaks ? n >= 1 && (!s || s.hp < top) && m.d > 60 : n === 0 && !!s && s.hp === top && m.d < 40,
       `the dead ${breaks ? 'break' : 'leave alone'} a ${id}`,
       `${n} blow(s) on the ${id}; it ${s ? `stands at ${s.hp.toFixed(1)} of ${top}` : 'is gone'}; the zombie is ${m.d.toFixed(0)} px from the survivor`);
   }
