@@ -164,11 +164,15 @@ stage.destroy(); // releases both Game and native GPUDevice resources
 
 | `stage.backend` | Runtime | Setup | Readback |
 |---|---|---|---|
-| `'wgpu-bun-ffi'` | **Bun** (`>= 1.2`) | Set `STAGE_WGPU_LIB=/path/to/libwgpu_native.{so,dylib,dll}` (uses built-in `bun:ffi`) | Synchronous (`toRgba()`) & Async |
-| `'wgpu-node-koffi'` | **Node.js** (`>= 22`) | `pnpm add -D koffi` + `STAGE_WGPU_LIB=/path/to/libwgpu_native.{so,dylib,dll}` | Synchronous (`toRgba()`) & Async |
+| `'wgpu-bun-ffi'` | **Bun** (`>= 1.2`) | `wgpu-native` (`>= v29.0.1.1`) in `~/.cache/holt-stage/wgpu/lib` or `STAGE_WGPU_LIB` (auto-discovers Linux SwiftShader Vulkan ICD when `/usr/share/vulkan/icd.d` is absent) | Synchronous (`toRgba()`) & Async |
+| `'wgpu-node-koffi'` | **Node.js** (`>= 22`) | `pnpm add -D koffi` + `wgpu-native` (`>= v29.0.1.1`) in `~/.cache/holt-stage/wgpu/lib` or `STAGE_WGPU_LIB` | Synchronous (`toRgba()`) & Async |
 | `'dawn'` | **Bun** & **Node.js** | `pnpm add -D webgpu` (prebuilt Google Dawn package, no external `.so`/`.dylib`) | Async (`toRgbaAsync()`, `encodeVideo()`) |
 | `'navigator'` | **Deno** | Run with `deno run --unstable-webgpu` | Async (`toRgbaAsync()`, `encodeVideo()`) |
 | `'canvas2d'` | **Bun** & **Node.js** | `pnpm add -D @napi-rs/canvas` (used automatically when `renderer: 'canvas'` or when `'auto'` finds no GPU driver) | Synchronous (`toRgba()`) & Async |
+
+:::note[FFmpeg Auto-Discovery & Trimmed Binary Fallback]
+`stage.encodeVideo()` streams zero-copy `-f rawvideo -pix_fmt rgba` (`libx264` MP4) when full `ffmpeg` is available. On runners where only Playwright's trimmed `ffmpeg` binary is installed (`~/.cache/ms-playwright/ffmpeg-*`), `encodeVideo()` discovers the binary automatically and switches to `-f image2pipe -vcodec mjpeg` + `libvpx-vp9` WebM (`inputFormat: 'auto' | 'rawvideo' | 'mjpeg' | 'png'`), using `@napi-rs/canvas` JPEG encoding when present or a built-in zero-dependency pure-TypeScript baseline JPEG encoder.
+:::
 
 :::note[Text & Image Decoding in Headless Scripts]
 Pure GPU primitives (`PanelObject`, `ShapeBatch`, `Graphics`, `Rectangle`, and `RawRgbaTextureSource` `{ width, height, data }`) require zero npm packages beyond the WebGPU backend. When your scene uses `TextObject` or decodes `.png`/`.webp` files on the CPU, install `@napi-rs/canvas` — `createHeadlessStageAsync` discovers `createCanvas` and `Path2D` automatically.

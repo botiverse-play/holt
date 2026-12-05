@@ -50,11 +50,13 @@ When pairing `SpriteObject` with isometric atlases baked via [`@holtjs/craft/thr
 
 `ChunkedTilemap` stores streaming `chunkSize × chunkSize` chunks across `±1,000,000` tile coordinates and marks neighboring chunk borders dirty automatically when terrain changes:
 
-- **16-Tile Dual-Grid Autotiler (`computeDualGridMask`, `bakeDualGridTileset`)**: Uses Oskar Stålberg's half-tile offset grid so smooth coastlines, forest borders, and paths need **16 tiles per terrain layer** instead of 47 or 256.
+- **16-Tile Dual-Grid Autotiler (`computeDualGridMask`, `bakeDualGridTileset`)**: Evaluates a half-tile offset corner bitmask (`0..15`) so smooth coastlines, forest borders, and paths require **16 tiles per terrain layer** instead of 47 or 256, with built-in `2px` edge-and-corner texel extrusion (`extrude: 2`) so rotated `FilterMode.LINEAR` ground never bleeds adjacent cells.
+- **Seamless Neighbor-Apron Chunk Caching (`mountChunkedTilemap`)**: Pre-composites all terrain layers of each `16×16` chunk onto a cached chunk texture across WebGPU, WebGL2, and Canvas2D (`chunkCache: true`) with a `2px` cross-chunk world-neighbor apron (`chunkApron: 2`), collapsing thousands of rotated tile quads down to ~12 chunk quads per frame with zero tile or chunk-boundary seams.
 - **47-Tile Blob Autotiler (`computeBlob47Index`)**: 8-neighbor bitmask for connected walls, fences, and trenches.
 - **Pathfinding Export**: `tilemap.extractWalkGrid(...)` feeds directly into `@holtjs/stage/nav` (`FlowFieldGrid` and `findGridPath`).
 
 ```ts
+import { FilterMode } from '@holtjs/stage';
 import {
   ChunkedTilemap,
   SurvivalBiomes,
@@ -69,11 +71,16 @@ const tilemap = new ChunkedTilemap({
   generator: createIslandBiomeGenerator({ seed: 42, islandRadiusTiles: 24 }),
 });
 
-const dgAtlas = bakeDualGridTileset('island_dg', 36, [
-  { id: 'beach', fillColor: 0xe6c88c, edgeColor: 0xfef3c7, matches: (t) => t >= SurvivalBiomes.BEACH },
-  { id: 'meadow', fillColor: 0x5c8d3e, edgeColor: 0x3f6212, matches: (t) => t >= SurvivalBiomes.MEADOW },
-  { id: 'forest', fillColor: 0x2d5a36, edgeColor: 0x14532d, matches: (t) => t === SurvivalBiomes.FOREST },
-]);
+const dgAtlas = bakeDualGridTileset(
+  'island_dg',
+  36,
+  [
+    { id: 'beach', fillColor: 0xe6c88c, edgeColor: 0xfef3c7, matches: (t) => t >= SurvivalBiomes.BEACH },
+    { id: 'meadow', fillColor: 0x5c8d3e, edgeColor: 0x3f6212, matches: (t) => t >= SurvivalBiomes.MEADOW },
+    { id: 'forest', fillColor: 0x2d5a36, edgeColor: 0x14532d, matches: (t) => t === SurvivalBiomes.FOREST },
+  ],
+  { extrude: 2, filterMode: FilterMode.LINEAR },
+);
 
 const mountedMap = mountChunkedTilemap(scene, tilemap, dgAtlas);
 ```
