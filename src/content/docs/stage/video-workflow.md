@@ -24,7 +24,7 @@ Rather than embedding a video editor or a full LaTeX engine inside the 2D/2.5D r
 
 1. **Gate 1 — Storyboard & Pacing First (`storyboard.md`)**:
    - Define every shot's visual mode (`full-stage` / `full-manim` for derivations vs `b-roll + callout` for real-world hooks), spoken clauses (`<= 14–15` CJK units or `<= 42` Latin chars per row), and exact LaTeX formulas **before** rendering.
-   - For technical and science explainers, synthesize voiceover at a calm rate (`0.88x – 0.92x`), unpack derivations one geometric quantity per sentence, and insert **`0.8s – 1.2s` silent digestion beats** after counter-intuitive questions and equation reveals.
+   - For technical and science explainers, synthesize voiceover at a calm rate (`0.88x – 0.92x`), unpack derivations one geometric quantity per sentence, bridge every chapter transition from everyday intuition before introducing names/terms, include counterfactual visual proofs (*what breaks if the law were false*), and insert **`0.8s – 1.2s` silent digestion beats** after counter-intuitive questions and equation reveals.
 2. **Gate 2 — Audio as Master Clock**:
    - Synthesize per-sentence audio clips first, measure real waveform durations, and derive cut lengths and frame counts from the audio timeline rather than fixed guesses.
 3. **Gate 3 — Pre-Bake Mathematical Layers**:
@@ -32,8 +32,8 @@ Rather than embedding a video editor or a full LaTeX engine inside the 2D/2.5D r
    - Crop external B-roll (`zoom: 1.30..1.35, cropY: 0`) whenever source footage contains burned-in foreign captions.
 4. **Gate 4 — Broadcast Single-Row Subtitles (`@holtjs/stage/subtitles`)**:
    - Keep subtitles strictly **1 row per cue**, strip trailing commas/periods, protect compound words and numerals from mid-word splits, hold cues for `>= 0.83s` (`5/6s`) when segment length permits, and render with rounded outer stroke + soft drop shadow (**no opaque dialogue box**).
-5. **Gate 5 — Visual & Acoustic QA**:
-   - Inspect `renderStoryboard()` keyframe sheets and final composite `tile=2x3` contact sheets plus `ffmpeg -af volumedetect` (`60 fps`, peak `-6 dB` to `-1 dB`, zero clipping), and keep raw `clips/`, `math/`, `vo/`, `storyboard.md`, and `build.ts` archived in the project directory.
+5. **Gate 5 — Visual & Acoustic QA + Immutable Versioned History**:
+   - Inspect `renderStoryboard()` keyframe sheets and final composite `tile=2x3` contact sheets plus `ffmpeg -af volumedetect` (`60 fps`, peak `-6 dB` to `-1 dB`, zero clipping), and store every iteration in its own immutable versioned folder (`projects/<slug>/raw/` + `v1/`, `v2/`, `v3/`, never overwriting or deleting prior artifacts).
 
 ---
 

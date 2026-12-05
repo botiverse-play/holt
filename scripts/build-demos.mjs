@@ -32,7 +32,7 @@ if (fs.existsSync(skillSrc)) {
   fs.copyFileSync(skillSrc, path.join(root, 'public/SKILL.md'));
   fs.copyFileSync(skillSrc, path.join(root, 'public/stage/SKILL.md'));
 }
-const videoSkillSrc = fs.existsSync(videoSkillPkg) ? videoSkillPkg : videoSkillLocal;
+const videoSkillSrc = fs.existsSync(videoSkillLocal) ? videoSkillLocal : videoSkillPkg;
 if (fs.existsSync(videoSkillSrc)) {
   fs.mkdirSync(path.join(root, 'public/stage-video'), { recursive: true });
   fs.copyFileSync(videoSkillSrc, path.join(root, 'public/stage-video/SKILL.md'));
