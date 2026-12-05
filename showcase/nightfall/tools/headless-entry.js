@@ -8,6 +8,7 @@ import { VIEW_W, VIEW_H } from '../src/config.js';
 
 export { installBot } from './bot.js';
 export { installFishing } from './bot-fishing.js';
+export { installLook } from './bot-look.js';
 
 export async function bootHeadless({ atlasPaths, fps = 60, query = '?autostart=1', fonts = [] }) {
   for (const font of fonts) GlobalFonts.registerFromPath(font);

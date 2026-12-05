@@ -23,7 +23,8 @@ function quadruped(s) {
     const leg = new THREE.Group();
     leg.position.set(sx * s.legX, -drop, z);
     leg.add(limb(s.legR, s.legLen + s.legR * 0.5, s.legColor ?? s.color));
-    leg.add(at(ball(s.legR * 1.25, s.pawColor ?? s.legColor ?? s.color, { sy: 0.7 }), 0, -s.legLen + s.legR * 0.6, s.legR * 0.6));
+    // A round paw that stands out from the leg: bigger and taller than the old flattened ball, which baked as a square.
+    leg.add(at(ball(s.legR * 1.5, s.pawColor ?? s.legColor ?? s.color, { sy: 0.8, seg: 10 }), 0, -s.legLen + s.legR * 0.7, s.legR * 0.9));
     body.add(leg);
     rig[name] = leg;
   }
@@ -74,12 +75,12 @@ function trot(phase, { swing = 0.6, bob = 0.6, pitch = 0.04, wag = 0.5, headBob 
 const FUR = 0xb9824a, FUR_D = 0x8a5a30, FUR_L = 0xe8cfa0, NOSE = 0x1c1410;
 const DOG = {
   bodyR: 7.2, bodySx: 0.95, bodySy: 0.95, bodySz: 1.55, legLen: 10.5, legR: 2.2, legX: 4.3, legZf: 7.5, legZb: -7.5,
-  headY: 5.5, headZ: 12, tailY: 3.5, tailZ: -10.5, color: FUR, legColor: FUR_D, pawColor: FUR_D,
+  headY: 5.5, headZ: 12, tailY: 3.5, tailZ: -10.5, color: FUR, legColor: FUR_D, pawColor: FUR,
 };
 
 // The same dog, tamed: a pale coat and a red collar, so it is told apart from the wild ones at a glance.
 const AFUR = 0xd6d0c4, AFUR_D = 0x8f887b, AFUR_L = 0xfbf7ef, COLLAR = 0xc23a2e;
-const DOG_ALLY = { ...DOG, color: AFUR, legColor: AFUR_D, pawColor: AFUR_D };
+const DOG_ALLY = { ...DOG, color: AFUR, legColor: AFUR_D, pawColor: AFUR };
 
 function buildDogOf(dim, FUR, FUR_D, FUR_L, collar) {
   const { root, rig } = quadruped(dim);

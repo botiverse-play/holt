@@ -214,9 +214,14 @@ export function handAnchor(rig) {
 }
 
 /** Standard boot: a chunky rounded box under the ankle joint, toe toward +Z. */
-export function boot(d, color, sole) {
+export function boot(d, color, soleColor = new THREE.Color(color).multiplyScalar(0.6).getHex()) {
   const g = new THREE.Group();
-  g.add(at(box(d.w, d.h, d.d, color), 0, -d.sole + d.h / 2, d.z));
+  // A rounded shoe, not a block: an oval upper on an oval sole. A box foot reads as a square once it is baked.
+  const up = d.h - d.sole;
+  g.add(at(ball(0.5, color, { sx: d.w * 0.96, sy: up * 1.1, sz: d.d * 0.98, seg: 12 }), 0, up * 0.5, d.z));
+  const sole = cyl(0.5, 0.5, d.sole, soleColor, { seg: 12 });
+  sole.scale.set(d.w * 0.9, 1, d.d * 0.94);
+  g.add(at(sole, 0, -d.sole / 2, d.z));
   return g;
 }
 
