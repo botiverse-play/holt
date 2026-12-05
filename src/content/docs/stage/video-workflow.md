@@ -22,10 +22,11 @@ Each layer stays in a specialized tool and merges deterministically in a single 
 
 ## 2. Seven-Stage End-to-End Production SOP
 
-1. **Stage 1 — Full Continuous Prose Script First (`script.md` — Hard Gate 1)**:
+1. **Stage 1 — Full Continuous Prose Script (`script.md`) + Independent Fact-Check Subagent Gate (Hard Gate 1)**:
    - **Never draft directly inside a chopped storyboard table.** Slicing text into table cells first hides broken sentence-to-sentence logic and context inversions.
    - Write the complete narration from opening hook to closing sentence as unbroken paragraphs (`script.md`) at **natural `1.0x` conversational cadence** (`~4.0` CJK chars/sec or `~145` English WPM — never artificially slow TTS below `1.0x`).
-   - Establish the **familiar everyday baseline first**, then pivot into the **counter-intuitive twist**; open every chapter with an everyday causal bridge before naming technical terms; include a concrete **counterfactual proof** (*what observable paradox occurs if the law fails*); and present `script.md` for read-aloud review before breaking into shots.
+   - Establish the **familiar everyday baseline first**, then pivot into the **counter-intuitive twist**; open every chapter with an everyday causal bridge before naming technical terms; and include a concrete **counterfactual proof** (*what observable paradox occurs if the law fails*).
+   - **Spawn an Isolated Primary-Source Fact-Check Subagent**: Immediately after drafting `script.md` (and before voiceover synthesis), run a dedicated zero-context subagent to audit every date, attribution, theorem scope, commit/PR note, and numeric metric directly against primary sources (original papers, source trees, official manifests), resolving all discrepancies before human sign-off.
 2. **Stage 2 — Beat Breakdown & Quantitative Shot-Duration Budgets (`storyboard.md`)**:
    - Enforce the **One-Idea-Per-Shot** rule and validate every shot's duration via `computeShotTimingBudget()` / `validateShotTimings()` (`@holtjs/stage/subtitles`).
 3. **Stage 3 — Intentional Scene Transition Grammar (`xfade`)**:
