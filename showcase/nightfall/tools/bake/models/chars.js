@@ -1,7 +1,7 @@
 // Characters: the survivor (the player) and the three kinds of undead.
 // All of them are built on the jointed rig in char-kit.js; a pose is a plain table of joint angles (see REST there).
 import { THREE, TAU, at, ball, box, cap, cyl, gait, group, handAnchor, humanoid, boot, mat, rag, ring, spike, apply } from './char-kit.js';
-import { axe, axeIron, bow, pick, pickIron, spear, torch } from './tools.js';
+import { axe, axeIron, bow, pick, pickIron, rod, spear, torch } from './tools.js';
 
 // ───────────────────────────── survivor ─────────────────────────────
 
@@ -827,7 +827,12 @@ const HELD = [
   { name: 'spear', kind: 'weapon', build: spear },
   { name: 'torch', kind: 'light', build: torch },
   { name: 'bow', kind: 'bow', build: bow },
-].map((h) => ({ ...h, scale: 0.85 }));
+].map((h) => ({ ...h, scale: 0.85 })).concat([
+  // The fishing rod is longer than the survivor's frame: its layer is framed on its own (`loose`), it is only held
+  // while standing, walking and casting (`clips`), it carries the tip's position (`tip`), and it lives on the second
+  // atlas page so that the first keeps its layout.
+  { name: 'rod', kind: 'rod', build: rod, scale: 0.85, page: 1, loose: true, tip: true, clips: ['idle', 'walk', 'attack'] },
+]);
 
 /**
  * Per facing `d`: `[abduction, outward yaw]` of the right arm (rad) while it works or strikes. The facings that look
@@ -849,6 +854,7 @@ const CARRY_PITCH = 1.19; // rad above the horizon: carried upright, leaning a l
 // instead of standing in front of the face.
 const CARRY_PITCH_BY_DIR = [CARRY_PITCH, CARRY_PITCH, 0.6, CARRY_PITCH, CARRY_PITCH, CARRY_PITCH, CARRY_PITCH, CARRY_PITCH];
 const SPEAR_CARRY_PITCH = 0.66; // the spear is carried tip-up at a slant and levelled for the thrust
+const ROD_CAST = [1.0, 0.45, 0.3, 0.62]; // the rod over the four frames of a cast: wound up, cast forward, line out, settling
 const BOW_AIM = Math.PI / 2; // the bow held upright to shoot
 
 const _rootQ = new THREE.Quaternion();
@@ -875,7 +881,7 @@ function gripSurvivorTool(rig, pivot, clip, frame, kind, dir = 0, held = null) {
   }
   // A drawn bow stands upright, its arrow pointing straight ahead of the character. `held` is a fixed pitch for a
   // thing that is carried the same way whichever way the character faces (a staff).
-  const pitch = held ?? (kind === 'bow' ? (aiming ? BOW_AIM : CARRY_PITCH_BY_DIR[dir]) : kind === 'weapon' ? (clip === 'attack' ? 0 : SPEAR_CARRY_PITCH) : CARRY_PITCH_BY_DIR[dir]);
+  const pitch = held ?? (kind === 'bow' ? (aiming ? BOW_AIM : CARRY_PITCH_BY_DIR[dir]) : kind === 'rod' ? (clip === 'attack' ? ROD_CAST[frame] : CARRY_PITCH_BY_DIR[dir]) : kind === 'weapon' ? (clip === 'attack' ? 0 : SPEAR_CARRY_PITCH) : CARRY_PITCH_BY_DIR[dir]);
   _dir.set(0, Math.sin(pitch), Math.cos(pitch));
   _blade.set(0, -Math.cos(pitch), Math.sin(pitch));
   _side.crossVectors(_blade, _dir);

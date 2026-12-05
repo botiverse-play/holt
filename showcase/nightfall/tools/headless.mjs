@@ -1,8 +1,11 @@
 // Renders the showcase clip in pure Node with @holtjs/stage/headless: the Canvas2D renderer, deterministic 60 fps,
 // no browser. Every frame is one headless tick of the real game scene, encoded to JPEG and piped into ffmpeg.
-// Usage: node tools/headless.mjs [out.webm] [--seconds 30] [--fps 60] [--dry]
+// Usage: node tools/headless.mjs [out.webm] [--seconds 30] [--fps 60] [--dry] [--scenario fishing] [--digest]
+// It also runs under Bun (`bun tools/headless.mjs …`). --digest prints a hash over every frame, so two runs (two
+// runtimes, say) can be compared frame by frame.
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -19,6 +22,8 @@ const opt = (name, fallback) => {
 const seconds = opt('seconds', 30);
 const fps = opt('fps', 60);
 const dry = args.includes('--dry'); // --dry: no video, only the keyframe stills in out/frames-headless
+const scenario = args.includes('--scenario') ? args[args.indexOf('--scenario') + 1] : null; // which showcase to play
+const hash = args.includes('--digest') ? createHash('sha256') : null; // over the bytes of every frame
 const cache = path.join(homedir(), '.cache/ms-playwright');
 fs.mkdirSync(path.join(root, 'out'), { recursive: true });
 
@@ -32,7 +37,7 @@ fs.writeFileSync(bundleFile, bundle.outputFiles[0].text);
 const mod = await import(pathToFileURL(bundleFile).href);
 
 const { stage, scene } = await mod.bootHeadless({ atlasPaths: ['atlas.webp', 'atlas-1.webp'].map((f) => path.join(root, 'assets', f)), fps });
-const bot = mod.installBot(scene, fps, () => stage.step(1));
+const bot = scenario === 'fishing' ? mod.installFishing(scene, fps, () => stage.step(1)) : mod.installBot(scene, fps, () => stage.step(1));
 const info = () => ({
   ...scene.constructor.name && { scene: scene.constructor.name },
   renderer: scene.game.renderer?.type === 1 ? 'Canvas2D' : scene.game.renderer?.type === 2 ? 'WebGL2' : 'WebGPU',
@@ -55,7 +60,7 @@ const done = new Promise((resolve, reject) => {
 
 const total = Math.round(seconds * fps);
 const t0 = Date.now();
-const frameDir = path.join(root, 'out/frames-headless');
+const frameDir = path.join(root, `out/frames-headless${scenario ? `-${scenario}` : ''}`);
 const every = Math.round(fps * 2);
 const keyframes = new Set(Array.from({ length: Math.ceil(total / every) }, (_, k) => Math.min(total - 1, k * every + every - 1)));
 fs.mkdirSync(frameDir, { recursive: true });
@@ -64,11 +69,13 @@ for (let i = 0; i < total; i++) {
   bot();
   if (dry && !keyframes.has(i)) continue;
   const jpeg = encode(stage.canvas);
-  if (keyframes.has(i)) fs.writeFileSync(path.join(frameDir, `headless-${String(i + 1).padStart(4, '0')}.jpg`), jpeg);
+  if (hash) hash.update(jpeg);
+  if (keyframes.has(i)) fs.writeFileSync(path.join(frameDir, `${scenario ?? 'headless'}-${String(i + 1).padStart(4, '0')}.jpg`), jpeg);
   if (ffmpeg && !ffmpeg.stdin.write(jpeg)) await new Promise((r) => ffmpeg.stdin.once('drain', r));
   if (i % 300 === 299) console.log(`frame ${i + 1}/${total}  ${((Date.now() - t0) / 1000).toFixed(1)}s  ${JSON.stringify(info())}`);
 }
 if (ffmpeg) ffmpeg.stdin.end();
 await done;
 stage.destroy();
+if (hash) console.log(`digest of ${hash === null ? 0 : total} frames: ${hash.digest('hex')}`);
 console.log(`${dry ? 'dry run of' : 'wrote'} ${outFile} (${total} frames @ ${fps} fps, ${((Date.now() - t0) / 1000).toFixed(1)}s)  ${JSON.stringify(info())}`);

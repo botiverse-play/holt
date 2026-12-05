@@ -6,7 +6,7 @@ import { Camera25D, mountStage25D } from '@holtjs/stage/projection';
 import { bakeDualGridTileset, mountChunkedTilemap } from '@holtjs/stage/tilemap';
 import { DayNightCycle, Lighting2DSystem, lerpRgb } from '@holtjs/stage/lighting';
 import { ISO, TILE, GRID, VIEW_W, VIEW_H, CHAR_SCALE, MELEE_ARC } from './config.js';
-import { ITEMS, STRUCTURES, MOBS, CROP, DAY_LEN, mobHp } from './data.js';
+import { ITEMS, STRUCTURES, MOBS, CROP, DAY_LEN, mobHp, FISHING } from './data.js';
 import { BIOME } from './world.js';
 import { registerAtlas } from './atlas.js';
 
@@ -520,6 +520,25 @@ export function drawWorld(scene, now, dt) {
     if (ghostTool) ghostTool.y += bob;
   }
 
+  // The line that is out: where the float is right now. It flies out on the cast, rides the swell while it waits,
+  // and is pulled under when a fish takes it.
+  const line = scene.fishing;
+  let floatX = 0;
+  let floatY = 0;
+  let floatZ = 0;
+  if (line) {
+    floatX = line.x;
+    floatY = line.y;
+    if (line.state === 'cast') {
+      const u = Math.min(1, line.t / FISHING.cast);
+      floatX = p.x + (line.x - p.x) * u;
+      floatY = p.y + (line.y - p.y) * u;
+      floatZ = (1 - u) * 44 + Math.sin(Math.PI * u) * 40;
+    } else if (line.state === 'bite') floatZ = -3 + Math.sin(now * 0.04) * 1.5;
+    else floatZ = Math.sin(now * 0.004) * 1.2;
+    put('items/bobber', floatX, floatY, floatZ, 4);
+  }
+
   // projectiles
   for (const sh of scene.shots) {
     if (sh.kind === 'stone') {
@@ -595,6 +614,58 @@ export function drawWorld(scene, now, dt) {
     cam.worldToScreen(p.x, p.y, 0, pt);
     const r = bow.range * ISO.zoom;
     gfx.lineStyle(1.5, 0xfff2c0, 0.22).strokeEllipse(pt.x, pt.y, r * 2, r);
+  }
+  // With a rod in hand, a faint ring shows how far it casts, and a small ring on the water where the float would land.
+  if (held?.kind === 'rod' && !line && !p.dead && !p.swim && scene.mode === 'play') {
+    cam.worldToScreen(p.x, p.y, 0, pt);
+    const r = FISHING.range * ISO.zoom;
+    gfx.lineStyle(1.5, 0x9fd8ff, 0.25).strokeEllipse(pt.x, pt.y, r * 2, r);
+    const g = cam.screenToGround(scene.mouse.x, scene.mouse.y, 0, scene.tmp2);
+    const spot = scene.world.isLand(g.x, g.y) ? null : scene.castSpot(g.x, g.y);
+    if (spot) {
+      cam.worldToScreen(spot[0], spot[1], 0, scene.pt2);
+      gfx.lineStyle(1.5, 0xffffff, 0.75).strokeEllipse(scene.pt2.x, scene.pt2.y, 16, 8);
+    }
+  }
+  if (line) {
+    // From the tip of the rod (an anchor baked into every held frame) to the top of the float, with a little slack.
+    const fr = atlas.frames[tool.frame.name];
+    const tip = fr?.anchors?.tip;
+    cam.worldToScreen(p.x, p.y, 0, pt);
+    const sx = tip ? pt.x + (tip[0] - fr.ax) * K * CHAR_SCALE : pt.x;
+    const sy = tip ? pt.y + bob + (tip[1] - fr.ay) * K * CHAR_SCALE : pt.y - 60;
+    cam.worldToScreen(floatX, floatY, floatZ, scene.pt2);
+    const ex = scene.pt2.x;
+    const ey = scene.pt2.y - (line.state === 'bite' ? 10 : 19) * K;
+    const sag = line.state === 'cast' ? 2 : Math.min(22, 4 + Math.hypot(ex - sx, ey - sy) * 0.06);
+    gfx.lineStyle(1, 0xf4f8ff, 0.85);
+    let lx = sx;
+    let ly = sy;
+    for (let i = 1; i <= 8; i++) {
+      const u = i / 8;
+      const nx = sx + (ex - sx) * u;
+      const ny = sy + (ey - sy) * u + sag * 4 * u * (1 - u);
+      gfx.lineBetween(lx, ly, nx, ny);
+      lx = nx;
+      ly = ny;
+    }
+    // Rings on the water: slow ones while the float waits, fast ones while a fish has it.
+    const bite = line.state === 'bite';
+    if (line.state !== 'cast') {
+      cam.worldToScreen(line.x, line.y, 0, scene.pt2);
+      const rate = bite ? 0.004 : 0.0008;
+      for (let i = 0; i < 2; i++) {
+        const u = (now * rate + i * 0.5) % 1;
+        const r = (7 + u * (bite ? 18 : 12)) * ISO.zoom;
+        gfx.lineStyle(bite ? 2 : 1.25, bite ? 0xffe066 : 0xffffff, (1 - u) * (bite ? 0.9 : 0.45)).strokeEllipse(scene.pt2.x, scene.pt2.y, r * 2, r);
+      }
+    }
+    if (bite) {
+      // An exclamation mark over the float.
+      const cy = scene.pt2.y - 36 + Math.sin(now * 0.02) * 2;
+      gfx.fillStyle(0x2a1c12, 0.9).fillRect(scene.pt2.x - 5, cy - 22, 10, 18).fillRect(scene.pt2.x - 5, cy - 1, 10, 9);
+      gfx.fillStyle(0xffe066, 1).fillRect(scene.pt2.x - 3, cy - 20, 6, 14).fillRect(scene.pt2.x - 3, cy + 1, 6, 5);
+    }
   }
   const pool = scene.particles;
   for (let i = 0; i < pool.capacity; i++) {

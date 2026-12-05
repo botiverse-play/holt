@@ -235,7 +235,7 @@ export function renderSprite(stage, object, { yaw = VIEW.yaw, pitch = VIEW.pitch
  * is farther: the occluder is drawn depth-only. The result is pinned by the same origin as the occluder's own sprite,
  * so the game draws the two at one position and gets the right overlap in every direction without any angle maths.
  */
-export function renderLayer(stage, object, occluder, { yaw = VIEW.yaw, pitch = VIEW.pitch, bounds = null } = {}) {
+export function renderLayer(stage, object, occluder, { yaw = VIEW.yaw, pitch = VIEW.pitch, bounds = null, anchors = null } = {}) {
   const { renderer, scene, camera } = stage;
   // The layer usually hangs off the occluder (a tool in a character's hand). Add whatever it is attached to, not the
   // layer itself, or it would be drawn at the origin instead of in the hand.
@@ -286,9 +286,9 @@ export function renderLayer(stage, object, occluder, { yaw = VIEW.yaw, pitch = V
     // Nothing to show: a blank frame that keeps the pivot, so it lines up with the body like every other frame.
     const blank = document.createElement('canvas');
     blank.width = blank.height = 2;
-    return { canvas: blank, w: 2, h: 2, empty, ...projectPoints(camera, shot, null) };
+    return { canvas: blank, w: 2, h: 2, empty, ...projectPoints(camera, shot, anchors) };
   }
-  return { canvas: cv, w: shot.w, h: shot.h, empty, ...projectPoints(camera, shot, null) };
+  return { canvas: cv, w: shot.w, h: shot.h, empty, ...projectPoints(camera, shot, anchors) };
 }
 
 /** Camera-space bounds of every frame of a character, so all frames share one rectangle. */
@@ -347,15 +347,18 @@ export function bakeDef(stage, def, { heldOnly = null } = {}) {
         out.push({ name: `${def.name}/${clip}/d${d}/f${f}`, sprite, meta: { char: def.name, clip, dir: d, frame: f, frames, loop: def.clips[clip].loop ?? true, ...(def.page ? { page: def.page } : {}) } });
         if (clip === 'die' || noHeld) continue; // the dead drop what they held; a swimmer has no tool in hand
         for (const h of held) {
+          if (h.clips && !h.clips.includes(clip)) continue; // a tool that is only held in some clips
           h.pivot.add(h.model);
           def.grip(rig, h.pivot, clip, f, h.kind, d);
           root.updateMatrixWorld(true);
-          const layer = renderLayer(stage, h.model, root, { bounds });
+          // A tool can carry a named point on it (the rod's tip, where the line leaves it).
+          const anchors = h.tip && h.model.userData.tip ? { tip: h.model.localToWorld(h.model.userData.tip.clone()) } : null;
+          const layer = renderLayer(stage, h.model, root, { bounds: h.loose ? null : bounds, anchors });
           h.pivot.remove(h.model); // one tool in the hand at a time: the others must not show up in this layer
           // A tool that is entirely behind the body still gets a (blank) frame: every direction of a clip must have
           // the same number of frames for the game's atlas-driven animation to step the body and the tool together.
           // `char` makes the engine index the layer as its own character (`held/<tool>`), so the game plays it by name.
-          out.push({ name: `held/${h.name}/${clip}/d${d}/f${f}`, sprite: layer, meta: { char: `held/${h.name}`, clip, dir: d, frame: f, frames } });
+          out.push({ name: `held/${h.name}/${clip}/d${d}/f${f}`, sprite: layer, meta: { char: `held/${h.name}`, clip, dir: d, frame: f, frames, ...(h.page ? { page: h.page } : {}) } });
         }
       }
     }

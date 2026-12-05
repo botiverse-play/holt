@@ -129,7 +129,23 @@ export function bow() {
   return g;
 }
 
-const def = (name, build) => ({ name, build });
+/**
+ * Fishing rod: a long tapering pole with a reel above the grip and line guides up the shaft. `userData.tip` is
+ * where the line leaves it (the game draws the line from there to the float).
+ */
+export function rod() {
+  const g = new THREE.Group();
+  g.add(handle(-12, 58, 1.5, C.woodLight));
+  g.add(at(cyl(2.7, 2.7, 4.4, C.woodDark, { seg: 8 }), 0, -10.5, 0)); // grip
+  g.add(at(cyl(3.4, 3.4, 3, C.ironDark, { seg: 10 }), 3.2, 5, 0, 0, 0, Math.PI / 2)); // reel
+  g.add(at(cyl(1.1, 1.1, 3, C.ironLight, { seg: 6 }), 5.6, 5, 0, 0, 0, Math.PI / 2));
+  g.add(at(box(1, 5, 1, C.ironLight), 6.6, 7.2, 0)); // crank
+  for (const y of [24, 40, 54]) g.add(at(torus(1.5, 0.45, C.ironLight, { seg: 8, tube: 5 }), 1.6, y, 0));
+  g.userData.tip = new THREE.Vector3(0, 58, 0);
+  return g;
+}
+
+const def = (name, build, page) => ({ name, build, ...(page ? { page } : {}) });
 
 export const tools = [
   def('tools/axe', () => face(axe())),
@@ -139,4 +155,5 @@ export const tools = [
   def('tools/axe_iron', () => face(axeIron())),
   def('tools/pick_iron', () => face(pickIron())),
   def('tools/bow', () => face(bow())),
+  def('tools/rod', () => face(rod()), 1),
 ];
