@@ -71,3 +71,21 @@ Before converting `script.md` into `storyboard.md`:
    - Every Act transition opens with a causal bridge rather than a cold date/name drop.
    - Spoken word count leaves **at least `18%–25%` of total target video duration** for silent visual holds (`0.8s–2.0s`) and chapter transitions.
 3. **Share `script.md` (either standalone or as Section 1 at the top of the review artifact) so the human reviewer reads the unbroken prose before inspecting the shot table.**
+
+---
+
+## 5. Step 1D — Independent Adversarial Fact-Check Subagent Gate (Mandatory)
+
+Script authors inevitably inherit framing bias from secondary articles, blog headlines, or surface-level release notes (for example, mistaking an automated packaging-script disclaimer on a pull request for an uncompiled proof, or overstating a partial theorem formalization as a full conjecture proof). Self-review by the drafting agent rarely catches these blind spots.
+
+Immediately after writing `script.md` (and before voiceover synthesis):
+
+1. **Spawn a Dedicated, Isolated Fact-Check Subagent**:
+   - Launch a separate read-only subagent with **zero drafting history** and instruct it to act as an adversarial scientific/technical fact-checker.
+2. **Audit Every Claim Against Primary Sources Only**:
+   - **Numbers & Scale**: Exact page counts, file/line counts, dates, percentages, and benchmark metrics verified from raw files or official manifests.
+   - **Attribution & History**: Exact inventors vs. subsequent contributors, institutions, and chronological order.
+   - **Scope & Qualification**: Exact theorem statement proved vs. unformalized companion claims, build/CI metadata vs. packaging automation notes, and peer-review / independent-verification status.
+3. **Block Production Until `0` Factual Discrepancies Remain**:
+   - Require a structured `[PASS]` / `[FIX NEEDED]` table citing primary-source URLs or file lines.
+   - Patch every `[FIX NEEDED]` item in `script.md` and `storyboard.md` before synthesizing audio or rendering frames.

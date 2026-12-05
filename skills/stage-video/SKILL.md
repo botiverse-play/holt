@@ -1,7 +1,7 @@
 ---
 name: stage-video
-description: Complete 7-stage programmatic & AI agent video production SOP using @holtjs/stage, single-source <Display | spoken> & @{word} semantic anchors, two-tier timestamp alignment, pre-baked math layers, quantitative shot-duration budgets, timeline-preserving xfade transitions, automated cut/layout lint gates, and immutable archival.
-version: 2.1.0
+description: Complete 7-stage programmatic & AI agent video production SOP using @holtjs/stage, mandatory independent primary-source fact-checking subagent gate, single-source <Display | spoken> & @{word} semantic anchors, two-tier timestamp alignment, pre-baked math layers, quantitative shot-duration budgets, timeline-preserving xfade transitions, automated cut/layout lint gates, and immutable archival.
+version: 2.2.0
 ---
 
 # Programmatic & Agent Video Production SOP (`stage-video`)
@@ -40,7 +40,9 @@ Never force a 2D/2.5D runtime to reinvent an NLE timeline or a full TeX engine. 
 ## Mandatory 7-Stage End-to-End Production SOP
 
 ```text
-[Stage 1: Creative Brief + Full Continuous Prose Script (script.md)] ──► HARD GATE 1 (Read-Aloud & Human Sign-Off)
+[Stage 1: Creative Brief + Full Continuous Prose Script (script.md)]
+       ↓
+[Stage 1.5: Independent Primary-Source Fact-Check Subagent Gate] ──► HARD GATE 1 (0 Factual Issues + Human Sign-Off)
        ↓
 [Stage 2: Beat Breakdown + Quantitative Shot Timing Budget (storyboard.md)]
        ↓
@@ -69,6 +71,10 @@ Never force a 2D/2.5D runtime to reinvent an NLE timeline or a full TeX engine. 
 4. **Bridge-First Chapter Transitions, Counterfactual Proof & Axiom Clarity**:
    - Open every new act with an everyday bridge from the previous puzzle before introducing technical terms or historical names.
    - Include a concrete **counterfactual scene** demonstrating what observable paradox would occur if the law failed, and state explicitly what is a foundational **postulate/axiom** vs. a derived theorem.
+5. **Mandatory Independent Fact-Check Subagent Gate (`Stage 1.5` — Zero Self-Check Bias)**:
+   - Immediately after drafting or revising `script.md` — and **strictly BEFORE** synthesizing voiceover or encoding video — you **MUST** spawn a **separate, isolated Fact-Checking Subagent** (fresh context, read-only, zero authorship bias).
+   - The fact-checking subagent **MUST** verify every claim in `script.md` (dates, researcher/author attributions, theorem scope vs. proof scope, repository commits/PR automation notes, line/page counts, and historical milestones) directly against **primary sources** (original papers, source code trees, commit diffs, official manifests) rather than secondary news or blog summaries.
+   - Any claim marked `[FIX NEEDED]` **MUST** be corrected in `script.md` before proceeding to Stage 2.
 
 Details & templates: [`references/script-and-narrative-sop.md`](./references/script-and-narrative-sop.md).
 
