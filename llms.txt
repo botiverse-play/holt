@@ -1,0 +1,26 @@
+# Holt (`@holtjs/*`)
+
+> Open-source TypeScript packages for 2D & 2.5D web games, procedural sprite baking, headless 60 FPS video, and real-time spatial voice. Documentation at https://holt.js.org.
+
+## Packages
+
+- **`@holtjs/stage`** (`v0.20.0`, Apache-2.0, 0 runtime deps): 2D & 2.5D game and motion-compositing engine for WebGPU, WebGL2, Canvas2D, Bun, Node.js, and Deno (23 subpaths) — `SpriteObject` (`bindEquipment`, `playDirectional`), `ImageObject` (`syncAttachment`), multi-page `TextureManager.addAtlas(key, [page0, page1], json)`, `DrawStreamObject` (`scene.drawStream`), `ScriptScheduler` (`scene.script(function*)`), `mountFlexUi` nested declarative UI flattener, `AnimationManager`, `ChunkedTilemap` (edge-extruded Dual-Grid & Blob47 autotilers + seamless neighbor-apron `mountChunkedTilemap`), rotatable `Camera25D` & `mountStage25D` sun shadows, responsive `Scale.RESIZE` & `Scale.FIT` viewports, `Lighting2DSystem` (`bindEmissive`, `createSceneNormalLitPass`), `Rig2DInstance`, `defineWorldCatalog` / `reloadCatalog` zero-reset hot-reload & `HWLD` delta saves, `StageKernel` plugins, `createInputTimeline`, `createCameraDirector` (`cutTo`, `panTo`, `follow`, `spotlight`) & `RollbackSession` (`fromSoaWorld`, `applyAuthoritativeInput`, `rewindTo`), `createHeadlessStageAsync` (`renderer: 'auto' | 'webgpu' | 'canvas'`, `transparent: true` straight-alpha readback), `encodeVideoWithFfmpeg` (`alpha: true` `yuva420p` WebM / `qtrle` MOV), `composeVideoLayers` multi-cut + timeline-preserving `xfade` transitions + Lanczos-scaled Manim/MathJax alpha overlays + ducked BGM 60 FPS compositor, `auditVideoCuts` / `detectVideoCutBoundaries` / `renderVideoContactSheet` / `validateStageLayout`, `parseAnnotatedScript` (`<Display | spoken>`, `@{word}` anchors), `resolveScriptAnchors`, `computeSubtitleCuesFromAudioFiles`, `mountSubtitleOverlay`, `computeShotTimingBudget`, `validateShotTimings`, & `computeSceneEnvelope` (`@holtjs/stage/subtitles`), `runHeadlessRollouts` zero-rasterization balance sweeps, `SoaWorld` relational ECS (`query`, `defineTag`, `defineEvent`, `'HSOA'` binary `snapshot`/`restore`/`checksum`), `SpatialHashGrid`, `FlowFieldGrid`, `sweptCircleHit`, `ParticlePool`, `LocomotionFeel` procedural squash/stretch/lean, synthesized audio, and `buildSceneDigest`.
+  - npm: https://www.npmjs.com/package/@holtjs/stage
+  - Getting Started: https://holt.js.org/stage/
+  - 2.5D Survival Worlds: https://holt.js.org/stage/survival-sandbox/
+  - 2D Game Systems: https://holt.js.org/stage/game-primitives/
+  - Canvas UI & Layout: https://holt.js.org/stage/ui-and-surfaces/
+  - WebGPU, Input & Video: https://holt.js.org/stage/webgpu-and-kernel/
+  - Video Production Workflow: https://holt.js.org/stage/video-workflow/
+  - Architecture: https://holt.js.org/stage/architecture/
+  - Debugging & Snapshots: https://holt.js.org/stage/tracing/
+  - Showcase & Examples: https://holt.js.org/stage/examples/
+  - Agent Skill (Game & Engine): https://holt.js.org/stage/SKILL.md
+  - Agent Skill (Video Production): https://holt.js.org/stage-video/SKILL.md
+  - API Symbol Reference: https://holt.js.org/stage/subpaths.md
+- **`@holtjs/craft`** (`v0.6.1`, Apache-2.0, 0 required runtime deps): Build-time asset baker for `@holtjs/stage` — Three.js 2:1 isometric mesh, rig, GLB & equipment baker with multi-page `<= 4096x4096` pagination (`/three`), CPU smooth isometric 3D & Dual-Grid terrain baker (`/hd3d`), pixel art, color ramps & zero-dependency Median-Cut indexed `PNG8` encoder (`/pixel`), pixel 3D->2D character & prop rasterizer (`/rig3d`), Dual-Grid & Blob47 autotiler with `extrude` (`/tilemap`), single & multi-page edge-extruded atlas packer (`/atlas`), and QA contact sheets (`/inspect`).
+  - npm: https://www.npmjs.com/package/@holtjs/craft
+  - Docs: https://holt.js.org/craft/
+- **`@holtjs/live`** (`v0.1.3`, Apache-2.0, 0 runtime deps): Browser voice rooms (`/client`), spatial voice range (`/range`), speech dictation (`/dictation`, `/dictation-worklet`), anti-howling co-location (`/howl`), WebGL2 camera effects (`/camera-fx`), server voice permits (`/server`), and realtime speech provider bridges.
+  - npm: https://www.npmjs.com/package/@holtjs/live
+  - Docs: https://holt.js.org/live/

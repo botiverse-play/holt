@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HOLT · Crowd Pathfinding &amp; Shockwaves</title>
+  <link rel="icon" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #181a22;
+      color: #f8fafc;
+      font: 14px/1.45 'Outfit', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    #stage { width: 100%; height: 100%; cursor: pointer; }
+    .topbar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .back, .reset-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(19, 21, 28, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #b6ef48;
+      text-decoration: none;
+      font: 700 13px/1 'Outfit', sans-serif;
+      cursor: pointer;
+    }
+    .back:hover, .reset-btn:hover {
+      border-color: rgba(166, 226, 54, 0.55);
+      color: #ffffff;
+    }
+    .hint {
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(19, 21, 28, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fde047;
+      font: 700 12px/1.3 'JetBrains Mono', ui-monospace, monospace;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <div class="topbar">
+    <a class="back" href="/stage/examples/">← Back to Showcase</a>
+    <div class="hint">Click empty water to move Goal Flag + shockwave · Drag to place or clear stone reefs</div>
+    <button type="button" class="reset-btn" id="reset-maze">Reset Reefs</button>
+  </div>
+  <script type="module">
+    import { AUTO, Game, Scene, Scale, WEBGL } from '../assets/index.js';
+    import { SoaWorld, defineComponent, sortSlotsByDepth } from '../assets/ecs.js';
+    import { knockbackDecay, stepKnockback } from '../assets/hit.js';
+    import { FlowFieldGrid } from '../assets/nav.js';
+    import { ParticlePool, JuiceController, drawParticlePool, PARTICLE_SPARKLE, FADE_PUNCH } from '../assets/particles.js';
+
+    const Pos = defineComponent('Pos', { x: 'f32', y: 'f32', depth: 'f32' });
+    const Vel = defineComponent('Vel', { vx: 'f32', vy: 'f32', kx: 'f32', ky: 'f32' });
+    const COLORS = [0xb6ef48, 0xfde047, 0xfb923c, 0x60a5fa];
+    const CELL = 40;
+
+    class MinimalGame extends Scene {
+      constructor() {
+        super({ key: 'minimal-game' });
+        this.world = new SoaWorld(128);
+        this.pos = this.world.store(Pos);
+        this.vel = this.world.store(Vel);
+        this.sortBuf = new Int32Array(128);
+        this.particles = new ParticlePool({ capacity: 200 });
+        this.juice = new JuiceController({ level: 2, shakePx: [0, 3, 6] });
+        this.flowOut = [0, 0];
+        this.sepOut = { x: 0, y: 0 };
+        this.tmp = { x: 0, y: 0 };
+        this.blocked = new Set();
+        this.pathCells = [];
+      }
+
+      cellKey(cx, cy) { return `${cx},${cy}`; }
+
+      seedMaze() {
+        this.blocked.clear();
+        const midX = Math.floor(this.cols * 0.36);
+        const midX2 = Math.floor(this.cols * 0.64);
+        for (let r = 2; r < Math.floor(this.rows * 0.66); r++) this.blocked.add(this.cellKey(midX, r));
+        for (let r = Math.floor(this.rows * 0.34); r < this.rows - 2; r++) this.blocked.add(this.cellKey(midX2, r));
+        this.rebuildFlow();
+      }
+
+      rebuildFlow() {
+        const free = this.flow.free;
+        free.fill(1);
+        for (let cx = 0; cx < this.cols; cx++) {
+          free[cx] = 0;
+          free[(this.rows - 1) * this.cols + cx] = 0;
+        }
+        for (let cy = 0; cy < this.rows; cy++) {
+          free[cy * this.cols] = 0;
+          free[cy * this.cols + (this.cols - 1)] = 0;
+        }
+        for (const key of this.blocked) {
+          const [cx, cy] = key.split(',').map(Number);
+          if (cx > 0 && cy > 0 && cx < this.cols - 1 && cy < this.rows - 1) {
+            free[cy * this.cols + cx] = 0;
+          }
+        }
+        const gx = Math.floor(this.target.x / CELL);
+        const gy = Math.floor(this.target.y / CELL);
+        const sx = Math.floor(this.spawnPt.x / CELL);
+        const sy = Math.floor(this.spawnPt.y / CELL);
+        free[gy * this.cols + gx] = 1;
+        free[sy * this.cols + sx] = 1;
+        this.flow.compute(0, this.target.x, this.target.y);
+
+        this.pathCells = [];
+        const dist = this.flow.fields[0];
+        let cx = sx, cy = sy;
+        if (dist[cy * this.cols + cx] >= 0) {
+          for (let step = 0; step < this.cols * this.rows; step++) {
+            this.pathCells.push([cx * CELL + CELL * 0.5, cy * CELL + CELL * 0.5]);
+            const cur = dist[cy * this.cols + cx];
+            if (cur <= 0) break;
+            let bestX = cx, bestY = cy, bestD = cur;
+            for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
+              const nx = cx + dx, ny = cy + dy;
+              if (nx < 0 || ny < 0 || nx >= this.cols || ny >= this.rows) continue;
+              if (dx && dy && (!free[cy * this.cols + nx] || !free[ny * this.cols + cx])) continue;
+              const nd = dist[ny * this.cols + nx];
+              if (nd >= 0 && nd < bestD) { bestD = nd; bestX = nx; bestY = ny; }
+            }
+            if (bestX === cx && bestY === cy) break;
+            cx = bestX; cy = bestY;
+          }
+        }
+        return dist[sy * this.cols + sx] >= 0;
+      }
+
+      create() {
+        const el = document.getElementById('stage');
+        const cap = this.game.renderer?.type === WEBGL ? 2 : 1;
+        this.dpr = Math.min(cap, Math.max(1, window.devicePixelRatio || 1));
+        this.vw = Math.max(320, Math.round(el.clientWidth || 640));
+        this.vh = Math.max(240, Math.round(el.clientHeight || 480));
+        this.game.scale.zoom = 1 / this.dpr;
+        this.game.scale.resize(Math.round(this.vw * this.dpr), Math.round(this.vh * this.dpr));
+        this.game.canvas.style.width = `${this.vw}px`;
+        this.game.canvas.style.height = `${this.vh}px`;
+        const cam = this.cameras.main;
+        cam.setZoom(this.dpr);
+        cam.setScroll(cam.width / 2 / this.dpr - cam.width / 2, cam.height / 2 / this.dpr - cam.height / 2);
+
+        this.cols = Math.max(8, Math.floor(this.vw / CELL));
+        this.rows = Math.max(6, Math.floor(this.vh / CELL));
+        this.flow = new FlowFieldGrid({ cols: this.cols, rows: this.rows, cellSize: CELL, free: new Uint8Array(this.cols * this.rows).fill(1) });
+        this.spawnPt = { x: 2.5 * CELL, y: Math.floor(this.rows * 0.5) * CELL + CELL * 0.5 };
+        this.target = { x: (this.cols - 2.5) * CELL, y: Math.floor(this.rows * 0.5) * CELL + CELL * 0.5 };
+        this.seedMaze();
+
+        this.gfx = this.add.graphics();
+        this.pGfx = this.add.graphics();
+
+        for (let i = 0; i < 80; i++) {
+          const e = this.world.spawn();
+          const t = i / 80;
+          const idx = Math.min(this.pathCells.length - 1, Math.floor(t * Math.max(1, this.pathCells.length)));
+          const base = this.pathCells[idx] || [this.spawnPt.x, this.spawnPt.y];
+          const x = base[0] + (Math.random() - 0.5) * 18;
+          const y = base[1] + (Math.random() - 0.5) * 18;
+          this.world.add(e, Pos, { x, y, depth: y });
+          this.world.add(e, Vel, { vx: 0, vy: 0, kx: 0, ky: 0 });
+        }
+
+        let downX = 0, downY = 0, dragging = false, paintAdd = true, pointerDown = false;
+        const toggleWallAt = (x, y, add) => {
+          const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+          if (cx <= 1 || cy <= 1 || cx >= this.cols - 2 || cy >= this.rows - 2) return;
+          const gx = Math.floor(this.target.x / CELL), gy = Math.floor(this.target.y / CELL);
+          const sx = Math.floor(this.spawnPt.x / CELL), sy = Math.floor(this.spawnPt.y / CELL);
+          if ((cx === gx && cy === gy) || (cx === sx && cy === sy)) return;
+          const key = this.cellKey(cx, cy);
+          const had = this.blocked.has(key);
+          if (add && !had) {
+            this.blocked.add(key);
+            if (!this.rebuildFlow()) { this.blocked.delete(key); this.rebuildFlow(); }
+          } else if (!add && had) {
+            this.blocked.delete(key);
+            this.rebuildFlow();
+          }
+        };
+
+        el.addEventListener('pointerdown', (ev) => {
+          const rect = el.getBoundingClientRect();
+          downX = ev.clientX - rect.left;
+          downY = ev.clientY - rect.top;
+          pointerDown = true;
+          dragging = false;
+          const cx = Math.floor(downX / CELL), cy = Math.floor(downY / CELL);
+          paintAdd = !this.blocked.has(this.cellKey(cx, cy));
+        });
+
+        window.addEventListener('pointermove', (ev) => {
+          if (!pointerDown) return;
+          const rect = el.getBoundingClientRect();
+          const x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+          if (!dragging && Math.hypot(x - downX, y - downY) >= 14) {
+            dragging = true;
+            toggleWallAt(downX, downY, paintAdd);
+          }
+          if (dragging) toggleWallAt(x, y, paintAdd);
+        });
+
+        window.addEventListener('pointerup', (ev) => {
+          if (!pointerDown) return;
+          pointerDown = false;
+          if (dragging) { dragging = false; return; }
+          const rect = el.getBoundingClientRect();
+          const x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+          const cx = Math.max(1, Math.min(this.cols - 2, Math.floor(x / CELL)));
+          const cy = Math.max(1, Math.min(this.rows - 2, Math.floor(y / CELL)));
+          const key = this.cellKey(cx, cy);
+          if (this.blocked.has(key)) {
+            this.blocked.delete(key);
+            this.rebuildFlow();
+            this.particles.burst(cx * CELL + CELL * 0.5, cy * CELL + CELL * 0.5, { count: 16, speed: 140, color: 0xb6ef48, size: 3.5, life: 0.35, shape: PARTICLE_SPARKLE });
+            return;
+          }
+          this.target.x = cx * CELL + CELL * 0.5;
+          this.target.y = cy * CELL + CELL * 0.5;
+          this.rebuildFlow();
+          for (let s = 0; s < this.world.count; s++) {
+            const dx = this.pos.x[s] - x, dy = this.pos.y[s] - y, d = Math.hypot(dx, dy);
+            if (d > 130 || d < 1e-3) continue;
+            const k = (1 - d / 130) * 360 + 80;
+            this.vel.kx[s] += (dx / d) * k;
+            this.vel.ky[s] += (dy / d) * k;
+          }
+          this.particles.burst(this.target.x, this.target.y, { count: 24, speed: 170, color: 0xfde047, color2: 0xffffff, size: 3.5, life: 0.42, shape: PARTICLE_SPARKLE, fade: FADE_PUNCH });
+          this.juice.hitstop(20, this.clock.simTimeMs, 120);
+          this.juice.shake(0.45);
+        });
+
+        document.getElementById('reset-maze')?.addEventListener('click', () => this.seedMaze());
+        window.__minimalGame = this;
+      }
+
+      update(timeMs, deltaMs) {
+        const dt = Math.min(0.05, this.juice.tick(deltaMs, this.clock.simTimeMs));
+        if (dt > 0) {
+          const grid = this.world.syncSpatial(this.pos.x, this.pos.y, { originX: 0, originY: 0, width: this.vw, height: this.vh, cellSize: 28 });
+          const decay = knockbackDecay(dt, 0.14);
+          for (let s = 0; s < this.world.count; s++) {
+            let x = this.pos.x[s], y = this.pos.y[s], vx = this.vel.vx[s], vy = this.vel.vy[s];
+            if (Math.hypot(this.target.x - x, this.target.y - y) < 20) {
+              this.particles.burst(this.target.x, this.target.y, { count: 3, speed: 60, color: 0xfde047, size: 2.5, life: 0.25, shape: PARTICLE_SPARKLE });
+              x = this.spawnPt.x + (Math.random() - 0.5) * 14;
+              y = this.spawnPt.y + (Math.random() - 0.5) * 14;
+              vx = 0; vy = 0;
+            }
+            const wp = this.flow.sample(0, x, y, this.target.x, this.target.y, undefined, { out: this.flowOut });
+            const dx = (wp ? wp[0] : this.target.x) - x, dy = (wp ? wp[1] : this.target.y) - y, d = Math.hypot(dx, dy);
+            if (d > 4) { vx += (dx / d) * 290 * dt; vy += (dy / d) * 290 * dt; }
+            this.sepOut.x = 0; this.sepOut.y = 0;
+            grid.accumulateSeparation(s, x, y, 15, this.pos.x, this.pos.y, this.sepOut);
+            vx = (vx + this.sepOut.x * 240 * dt) * Math.exp(-3.2 * dt);
+            vy = (vy + this.sepOut.y * 240 * dt) * Math.exp(-3.2 * dt);
+            this.tmp.x = this.vel.kx[s]; this.tmp.y = this.vel.ky[s];
+            if (stepKnockback(this.tmp, decay, 4)) { this.vel.kx[s] = this.tmp.x; this.vel.ky[s] = this.tmp.y; }
+            else { this.vel.kx[s] = 0; this.vel.ky[s] = 0; }
+            let nx = x + (vx + this.vel.kx[s]) * dt;
+            let ny = y + (vy + this.vel.ky[s]) * dt;
+            const ncx = Math.floor(nx / CELL), ncy = Math.floor(ny / CELL);
+            if (ncx <= 0 || ncy <= 0 || ncx >= this.cols - 1 || ncy >= this.rows - 1 || !this.flow.free[ncy * this.cols + ncx]) {
+              const ocx = Math.floor(x / CELL), ocy = Math.floor(y / CELL);
+              if (ncx !== ocx && this.flow.free[ocy * this.cols + ncx]) { ny = y; vy *= -0.3; }
+              else if (ncy !== ocy && this.flow.free[ncy * this.cols + ocx]) { nx = x; vx *= -0.3; }
+              else { nx = x; ny = y; vx *= -0.3; vy *= -0.3; }
+            }
+            this.pos.x[s] = Math.max(CELL + 6, Math.min((this.cols - 1) * CELL - 6, nx));
+            this.pos.y[s] = Math.max(CELL + 6, Math.min((this.rows - 1) * CELL - 6, ny));
+            this.pos.depth[s] = this.pos.y[s];
+            this.vel.vx[s] = vx; this.vel.vy[s] = vy;
+          }
+        }
+        this.particles.step(dt > 0 ? dt : deltaMs / 1000, this.clock.simTimeMs);
+        const ox = this.juice.ox, oy = this.juice.oy;
+        const g = this.gfx;
+        g.clear();
+        g.lineStyle(1, 0xffffff, 0.045);
+        for (let cx = 1; cx < this.cols; cx++) g.lineBetween(cx * CELL + ox, 0, cx * CELL + ox, this.rows * CELL);
+        for (let cy = 1; cy < this.rows; cy++) g.lineBetween(0, cy * CELL + oy, this.cols * CELL, cy * CELL + oy);
+
+        for (let i = 0; i < this.pathCells.length; i++) {
+          const [px, py] = this.pathCells[i];
+          const pulse = 0.3 + 0.35 * Math.sin(timeMs * 0.008 - i * 0.45);
+          g.fillStyle(0xfde047, pulse).fillCircle(px + ox, py + oy, 3.2);
+        }
+
+        for (const key of this.blocked) {
+          const [cx, cy] = key.split(',').map(Number);
+          const rx = cx * CELL + 3 + ox, ry = cy * CELL + 3 + oy, rw = CELL - 6;
+          g.fillStyle(0x0f1219, 0.65).fillRoundedRect(rx, ry + 3, rw, rw, 8);
+          g.fillStyle(0x2a3040, 1).fillRoundedRect(rx, ry, rw, rw, 8);
+          g.lineStyle(2, 0xa6e236, 0.45).strokeRoundedRect(rx, ry, rw, rw, 8);
+        }
+
+        g.fillStyle(0x60a5fa, 0.24).fillCircle(this.spawnPt.x + ox, this.spawnPt.y + oy, 18);
+        g.lineStyle(2.5, 0x60a5fa, 0.9).strokeCircle(this.spawnPt.x + ox, this.spawnPt.y + oy, 14);
+
+        const gx = this.target.x + ox, gy = this.target.y + oy;
+        g.fillStyle(0xfde047, 0.22).fillCircle(gx, gy, 20 + Math.sin(timeMs * 0.006) * 3);
+        g.lineStyle(2.5, 0xfde047, 0.95).strokeCircle(gx, gy, 15);
+        g.lineStyle(3, 0xffffff, 1).lineBetween(gx - 3, gy + 8, gx - 3, gy - 16);
+        g.fillStyle(0xfde047, 1).fillTriangle(gx - 2, gy - 16, gx + 14, gy - 10, gx - 2, gy - 4);
+
+        for (let s = 0; s < this.world.count; s++) this.sortBuf[s] = s;
+        sortSlotsByDepth(this.sortBuf, this.world.count, this.pos.depth);
+        for (let i = 0; i < this.world.count; i++) {
+          const s = this.sortBuf[i], ax = this.pos.x[s] + ox, ay = this.pos.y[s] + oy;
+          g.fillStyle(0x0b0d13, 0.45).fillEllipse(ax, ay + 4.5, 13, 6);
+          g.fillStyle(COLORS[s % COLORS.length], 1).fillCircle(ax, ay, 5.8);
+          g.lineStyle(1.4, 0x14171f, 0.9).strokeCircle(ax, ay, 5.8);
+        }
+        this.pGfx.clear().setPosition(ox, oy);
+        drawParticlePool(this.pGfx, this.particles);
+      }
+    }
+
+    const parent = document.getElementById('stage');
+    new Game({ type: AUTO, parent, width: parent.clientWidth || 640, height: parent.clientHeight || 480, backgroundColor: '#181a22', scale: { mode: Scale.NONE }, scene: [MinimalGame] });
+  </script>
+</body>
+</html>

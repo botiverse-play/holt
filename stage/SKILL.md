@@ -1,0 +1,305 @@
+---
+name: stage
+description: Build zero-dependency WebGPU/WebGL2/Canvas2D 2D & 2.5D games, GPU SDF UIs, StageKernel plugins, survival sandboxes, and zero-browser 60 FPS programmable videos/images with @holtjs/stage (RendererWebGpu, StageKernel, InputTimeline, Rig2D cutout skeletons, Dual-Grid ChunkedTilemap, Camera25D projection, DayNightCycle & 2D normal-map lighting, WorldDeltaSave, PanelObject, Flex/Wrap layout, damped springs, SurfaceTree barriers, SoaWorld ECS, SpatialHashGrid, FlowFieldGrid/A* nav, deterministic hit/knockback, ParticlePool/JuiceController, procedural audio DSP, headless 60 FPS recorder, and zero-PII buildSceneDigest tracing).
+---
+
+# Building 2D/2.5D Games, WebGPU UI & 60 FPS Motion Compositing with `@holtjs/stage`
+
+Use this skill whenever creating or modifying a browser 2D/2.5D game, WebGPU/WebGL2 canvas UI, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.18.0`, 23 subpaths). For end-to-end programmatic/explainer video production (storyboarding, Manim/MathJax equation layers, waveform-aligned single-row subtitles, and QA gates), also load `stage-video`.
+
+For the exhaustive exported symbol list across all 23 subpaths, see [references/subpaths.md](references/subpaths.md).
+
+## 1. Install & Choose from the 23 Subpaths
+
+```bash
+pnpm add @holtjs/stage
+```
+
+`@holtjs/stage` is pure ESM, `sideEffects: false`, zero runtime dependencies:
+
+| Need | Import path | Works in Node/Worker (no DOM)? |
+|---|---|---|
+| Core engine (`Game`, `Scene`, `SpriteObject`, `AnimationManager`, `ShapeBatch`, `InstancedBatch`, `Panel`, `Graphics`, `Container`, `Text`) | `@holtjs/stage` | Browser (Headless via `./headless`) |
+| Sprite-sheet & 4/8-directional atlas animation (`AnimationManager`, `createFromAtlas`) | `@holtjs/stage/anims` | Yes |
+| Native WebGPU WGSL batch & analytical SDF renderer (`RendererWebGpu`, `requestWebGpuDevice`) | `@holtjs/stage/webgpu` | Browser WebGPU |
+| `StageKernel` plugins, `ActionMap`, `createInputTimeline`, `createCameraDirector`, `RollbackSession` | `@holtjs/stage/kernel` | Yes |
+| Headless WebGPU/Canvas2D 60 FPS PNG, Alpha Overlays, `composeVideoLayers` & `runHeadlessRollouts` | `@holtjs/stage/headless` | Yes (Bun / Node / Deno) |
+| 2D cutout skeletal rig, O(1) equipment/skin swap, 2-layer bone-masked mixer | `@holtjs/stage/rig2d` | Yes |
+| Sparse `ChunkedTilemap`, 16-tile Dual-Grid & 47-tile Blob autotilers, island generator | `@holtjs/stage/tilemap` | Yes |
+| Rotatable oblique `Camera25D` + `mountStage25D` upright cylindrical billboards | `@holtjs/stage/projection` | Yes |
+| `DayNightCycle`, Sobel normal-map baker, `Lighting2DSystem`, WebGL2 normal-lit sprite pass | `@holtjs/stage/lighting` | Yes |
+| `ItemRegistry`, `InventoryContainer` (spoilage), `RecipeRegistry`, `WorkstationScheduler`, `HWLD` delta save | `@holtjs/stage/world` | Yes |
+| Pure Flexbox & Wrap layout | `@holtjs/stage/flex` | Yes |
+| Deterministic tweens & damped springs | `@holtjs/stage/tween` | Yes |
+| Multi-touch joystick & 4/8-way D-pad math | `@holtjs/stage/joystick` | Math helpers: Yes |
+| Godot-style input barrier & DOM `z-index` tree | `@holtjs/stage/surfaces` | Yes |
+| Zero-PII scene diagnostics (`buildSceneDigest`) | `@holtjs/stage/trace` | Yes |
+| O(N) CSR spatial hash grid & crowd separation | `@holtjs/stage/spatial` | Yes |
+| Swept circles, melee arcs, obstacle push-out, knockback | `@holtjs/stage/hit` | Yes |
+| Multi-target FlowField & bounded A* + LOS string-pull | `@holtjs/stage/nav` | Yes |
+| Zero-GC particles, ambient emitters, hitstop + trauma shake | `@holtjs/stage/particles` | Yes |
+| Procedural WebAudio foley DSP, stereo pan, sfxr voices, WAV | `@holtjs/stage/audio` | Yes |
+| Dense TypedArray `SoaWorld` ECS, depth sort, 2.5D `DepthBand`s | `@holtjs/stage/ecs` | Yes |
+| Single-row prosodic subtitle splitter, RMS waveform breath-valley aligner & boxless `mountSubtitleOverlay` | `@holtjs/stage/subtitles` | Yes |
+
+## 2. WebGPU-First + HiDPI Camera Bootstrap
+
+```ts
+import { AUTO, Game, Scene, Scale, WEBGL, WEBGPU } from '@holtjs/stage';
+import { requestWebGpuDevice } from '@holtjs/stage/webgpu';
+
+class MyScene extends Scene {
+  dpr = 1;
+  vw = 960;
+  vh = 540;
+
+  create() {
+    const parentEl = document.getElementById('stage')!;
+    const maxDpr = this.game.renderer?.type === WEBGL || this.game.renderer?.type === WEBGPU ? 2 : 1;
+    this.vw = Math.max(320, Math.round(parentEl.clientWidth || 960));
+    this.vh = Math.max(240, Math.round(parentEl.clientHeight || 540));
+    this.dpr = this.cameras.main.configureHiDpi(this.scale, this.vw, this.vh, window.devicePixelRatio || 1, maxDpr, { fit: true });
+    // Optional smooth camera follow clamped to world bounds:
+    // this.cameras.main.startFollow(player, { lerpX: 0.12, lerpY: 0.12, deadzoneWidth: 64, deadzoneHeight: 48, bounds: { x: 0, y: 0, width: 3200, height: 2400 } });
+  }
+  update(_t: number, dtMs: number) {
+    // Pure simulation logic (runs on both live frames AND HeadlessStage.fastForward!)
+  }
+  preRender() {
+    // Presentation-only buffer updates (automatically skipped during stepSimOnly / fastForward!)
+  }
+}
+
+const canvas = document.createElement('canvas');
+document.getElementById('stage')!.appendChild(canvas);
+const gpu = await requestWebGpuDevice(canvas, { powerPreference: 'high-performance' });
+
+new Game({
+  type: gpu ? WEBGPU : AUTO,
+  canvas,
+  webgpu: gpu ?? undefined,
+  width: 960,
+  height: 540,
+  backgroundColor: '#131722',
+  scale: { mode: Scale.NONE },
+  scene: [MyScene],
+});
+```
+
+## 3. `StageKernel` Plugins, `ActionMap` & Semantic `InputTimeline` (`@holtjs/stage/kernel`)
+
+Never hardcode separate input paths for gameplay vs. tests/trailers. Bind actions on `game.kernel.actions` and drive automated clicks by `trackId`:
+
+```ts
+import { createInputTimeline, type StagePlugin } from '@holtjs/stage/kernel';
+
+// 1. Semantic key bindings
+game.kernel.actions
+  .bind('rotateCCW', ['KeyQ'])
+  .bind('rotateCW', ['KeyE'])
+  .bind('chop', ['Space']);
+
+// 2. Composable kernel plugin with LIFO cleanup & SceneDigest telemetry
+const autosavePlugin: StagePlugin = {
+  id: 'world.autosave',
+  update(_dtMs, kernel) {
+    // runs deterministically every frame before Scene.update
+  },
+  digest() {
+    return { ok: true };
+  },
+};
+game.kernel.use(autosavePlugin);
+
+// 3. Scripted InputTimeline (clicks HUD buttons by trackId, renders virtual cursor + ripples)
+const timeline = createInputTimeline({ showCursor: true });
+timeline
+  .click('craft.axe', 400, { moveDurationMs: 250 })
+  .pressKey('KeyE', 900, 600);
+game.kernel.use(timeline);
+```
+
+## 4. 2.5D Survival Sandbox Recipe (`rig2d` + `tilemap` + `projection` + `lighting` + `world`)
+
+```ts
+import { bakeCutoutAtlas, defineRig2DSkeleton, Rig2DInstance, mountRig2D } from '@holtjs/stage/rig2d';
+import {
+  ChunkedTilemap, SurvivalBiomes, bakeDualGridTileset, createIslandBiomeGenerator, mountChunkedTilemap,
+} from '@holtjs/stage/tilemap';
+import { Camera25D, mountStage25D } from '@holtjs/stage/projection';
+import { DayNightCycle, Lighting2DSystem } from '@holtjs/stage/lighting';
+import {
+  ItemRegistry, InventoryContainer, RecipeRegistry, WorkstationInstance, WorkstationScheduler,
+  captureWorldDelta, encodeWorldDeltaBytes,
+} from '@holtjs/stage/world';
+
+// 1. Infinite/Island Chunked Tilemap + 16-tile Dual-Grid Autotiler
+const tilemap = new ChunkedTilemap({
+  chunkSize: 16,
+  tileSize: 36,
+  generator: createIslandBiomeGenerator({ seed: 1337, islandRadiusTiles: 24 }),
+});
+const dgAtlas = bakeDualGridTileset('island_dg', 36, [
+  { id: 'beach', fillColor: 0xe6c88c, edgeColor: 0xfef3c7, matches: (t) => t >= SurvivalBiomes.BEACH },
+  { id: 'meadow', fillColor: 0x5c8d3e, edgeColor: 0x3f6212, matches: (t) => t >= SurvivalBiomes.MEADOW },
+]);
+
+// 2. Rotatable 2.5D Oblique Camera + Upright Cylindrical Billboards + True Oblique Sun Silhouette Shadows (`shadows: true`)
+const cam25 = new Camera25D({ viewportWidth: 1280, viewportHeight: 720, pitch: 0.84, zoom: 1.4 });
+const stage25 = mountStage25D(scene, cam25, { depth: 10, shadows: true });
+const mountedTerrain = mountChunkedTilemap(scene, tilemap, dgAtlas);
+mountedTerrain.container.removeFromDisplayList();
+stage25.groundWorld.add(mountedTerrain.container);
+
+// 3A. Baked 3D->2D Atlas Sprite (`@holtjs/craft/three` / `textures.addAtlas` + `scene.anims.createFromAtlas`):
+// Automatically aligns trimmed per-frame `ax/ay` pivots, transforms `hand` sockets, preserves walk phase across turns, & fires `footstep` events!
+scene.textures.addAtlas('actors', bakedCanvas, bakedAtlasJson);
+scene.anims.createFromAtlas('actors', {
+  inheritFrom: { 'held/*': 'survivor' }, // optional cross-actor rule inheritance (`bakeEquipment` also inherits via `baseChar`!)
+  clips: {
+    'survivor/walk': { frameRate: 10, events: { 1: 'footstep', 4: 'footstep' } },
+    'survivor/attack': { frameRate: 14, repeat: 0, events: { 2: 'hit' } },
+  },
+});
+const survivor = scene.make.sprite(0, 0, 'actors', 'chars/survivor/idle/d0/f0');
+survivor.trackId = 'actor.survivor';
+survivor.onAnimEvent((ev) => { if (ev === 'footstep') playStepSfx(); });
+stage25.registerBillboard(survivor, 0, 0);
+// Inside update(): survivor.playDirectional('survivor/walk', Math.atan2(vy, vx), { cameraYaw: cam25.yaw, startFrame });
+// Option 1 (exact per-pixel hand/body occlusion via `@holtjs/craft/three` `bakeEquipment`):
+// const equipSlot = survivor.bindEquipment(equipImage, 'equip/axe'); // O(1) swap via equipSlot.setPrefix('equip/spear'), auto-hides 1x1/2x2 empty frames!
+// Option 2 (single-PNG procedural weapon via 8-tuple `handBasisSocket`):
+// survivor.syncAttachment(axeSprite, 'hand', { restAngle: -Math.PI / 2, clipAngles: { walk: 0.66, thrust: 0 } });
+
+// 3B. Or 2D Cutout Skeletal Rig: O(1) equipment swap + 2-layer bone-masked overlay animation
+const rig = new Rig2DInstance(heroSkeleton);
+rig.play('walk');
+rig.setAttachment('tool', 'axe_iron'); // swaps weapon slot in O(1) without resetting walk phase!
+rig.playOverlay('chop', { maskBones: ['arm_r', 'hand_r', 'torso'] }); // chops while legs keep walking!
+const heroView = mountRig2D(scene, rig, { depth: 20, trackId: 'actor.survivor' });
+stage25.registerBillboard(heroView.container, 0, 0);
+
+// 4. Day/Night Cycle + Zero-Band Radial Lightmap + Self-Lit Emissive Glow + Scene Normal-Map Rim Pass
+const dayNight = new DayNightCycle({ dayLengthMs: 60_000, initialTime01: 0.72 }); // dusk -> night
+const lighting = new Lighting2DSystem(scene, { width: 1280, height: 720, depth: 500 });
+// Auto-drive flickering point light from `Frame.emissiveCenter` AND render `actors_emissive` above night darkness:
+lighting.bindEmissive(campfireSprite, { radius: 220, color: 0xffa94d, intensity: 1.2, flicker: 0.14 });
+createSceneNormalLitPass(scene, { source: stage25.billboardLayer, lighting, mode: 'rim' });
+
+// Inside Scene.update(_t, deltaMs):
+if (scene.game.kernel.actions.justPressed('rotateCW')) cam25.rotateSteps(1);
+stage25.update(deltaMs);
+mountedTerrain.update(cam25.getGroundViewportBounds());
+heroView.update(deltaMs);
+const dnState = lighting.update(deltaMs, (wx, wy, wz, out) => { const p = cam25.worldToScreen(wx, wy, wz); out.x = p.x; out.y = p.y; out.scale = p.scale; });
+stage25.syncDayNight(dnState); // updates oblique sun shadow angle & auto-fades sun shadows out at night!
+
+// 5. Compact Binary World Delta Save (only modified tiles + inventories + workstations)
+const deltaBytes = encodeWorldDeltaBytes(captureWorldDelta({ seed: 1337, simTimeMs: 42_000, tilemap }));
+```
+
+## 5. Zero-GC 2D Crowd Loop (`ecs` + `spatial` + `nav` + `hit` + `particles`)
+
+```ts
+import { SoaWorld, defineComponent, sortSlotsByDepth } from '@holtjs/stage/ecs';
+import { resolveCircleObstacles, knockbackDecay, stepKnockback } from '@holtjs/stage/hit';
+import { FlowFieldGrid, buildCircleObstacleGrid } from '@holtjs/stage/nav';
+import { ParticlePool, JuiceController, drawParticlePool } from '@holtjs/stage/particles';
+
+// IMPORTANT: flowField.sample(slot, x, y, tx, ty, dist, { out }) returns WORLD WAYPOINT [wx, wy] when an
+// obstacle blocks LOS, or null when direct LOS is clear (steer straight toward tx, ty).
+
+// Zero-texture GPU analytical SDF crowd/particle rendering (1 quad = 2 tris per circle/pill, no atlas needed):
+const dots = scene.add.shapeBatch(5000, { width: 10, height: 10, radius: 5 });
+dots.setColumns({ count: world.count, x: pos.x, y: pos.y, fillColor: col.rgb });
+```
+
+## 6. Canvas UI, Layout, Springs & `SurfaceTree` Barrier Recipe
+
+```ts
+import { computeFlexLayout, createSurfaceTree } from '@holtjs/stage';
+
+const surfaces = createSurfaceTree();
+const row = computeFlexLayout(
+  { dir: 'row', w: 480, h: 96, gap: 12, padding: 12, align: 'stretch' },
+  [{ w: 0, h: 72, grow: 1 }, { w: 0, h: 72, grow: 1 }],
+);
+
+const card = scene.add.panel(row.rects[0].x, row.rects[0].y, row.rects[0].w, row.rects[0].h, {
+  fillColor: 0xfff8e7,
+  borderColor: 0x2c241d,
+  borderWidth: 2,
+  radius: 14,
+});
+card.trackId = 'hud.card.primary';
+card.role = 'button';
+
+scene.tweens.spring({
+  from: card.y + 16,
+  to: card.y,
+  stiffness: 260,
+  damping: 16,
+  owner: card,
+  onUpdate: (y) => { card.y = y; },
+});
+// Or duration-based tween (`scene.tweens.to(...)` / `scene.tweens.add(...)`):
+scene.tweens.to({ targets: card, alpha: { from: 0, to: 1 }, duration: 180, ease: 'outCubic' });
+```
+
+## 7. Headless 60 FPS Alpha Overlays, `CameraDirector` & `composeVideoLayers` (`@holtjs/stage/headless`)
+
+```ts
+import { createCameraDirector } from '@holtjs/stage/kernel';
+import {
+  composeVideoLayers,
+  createHeadlessStageAsync,
+  renderStoryboard,
+} from '@holtjs/stage/headless';
+
+const director = createCameraDirector();
+const stage = await createHeadlessStageAsync({
+  renderer: 'auto',
+  width: 1280,
+  height: 720,
+  fps: 60,
+  transparent: true, // straight-alpha RGBA readback (`unpremultiplyRgbaInPlace`)
+  plugins: [director],
+  scene: OverlayScene,
+});
+
+// 1. Visual QA keyframe contact sheet + paired SceneDigest array:
+const qa = renderStoryboard(stage, { frames: [0, 120, 240, 360], columns: 2, tileScale: 0.5 });
+
+// 2. Encode 60 FPS transparent Alpha Overlay (`libvpx-vp9` `yuva420p` on .webm, `qtrle` on .mov):
+await stage.encodeVideo({ outputPath: 'overlay.webm', frames: 600, alpha: true });
+stage.destroy();
+
+// 3. Composite external video cuts + Stage Alpha Overlay + voiceover segments + ducked BGM:
+await composeVideoLayers({
+  outputPath: 'final.mp4',
+  fps: 60,
+  cuts: [
+    { path: 'shot1.mp4', startSec: 2, durationSec: 5, zoom: 1.25, cropY: 0 },
+    { path: 'shot2.mp4', startSec: 0, durationSec: 5 },
+  ],
+  overlays: [{ path: 'overlay.webm', startSec: 0 }],
+  voiceoverSegments: [{ path: 'seg0.mp3', startSec: 0.4 }],
+  bgmPath: 'bgm.wav',
+  ducking: true,
+});
+```
+
+## 8. High-Value Gotchas (Avoid These Mistakes!)
+
+1. **Use `scene.textures.exists(key)` (NOT `!scene.textures.get(key)`) to check whether a texture is registered**:
+   - `scene.textures.get(key)` returns the 1×1 fallback `__DEFAULT` texture when `key` is missing so sprite creation never crashes. Always guard procedural atlas registration with `if (!scene.textures.exists(key))`.
+2. **`FlowFieldGrid.sample()` returns world coordinates `[wx, wy] | null`, NOT a unit direction vector**:
+   - When an obstacle blocks line-of-sight, it returns `[wx, wy]`; compute `dx = wx - x; dy = wy - y;` and normalize. When LOS is clear, it returns `null` — steer straight toward `(targetX, targetY)`.
+3. **Re-fetch `world.store(Comp)` after spawning past initial `SoaWorld` capacity**:
+   - Growing `SoaWorld` reallocates TypedArray columns; re-bind `pos = world.store(Pos)` after bulk spawns.
+4. **Always pass `onUpdate` to `tweens.spring({ from, to, onUpdate, owner })` and register cleanup via `node.onDispose(fn)`**:
+   - Destroying a parent `Container` unwinds children and disposers in strict LIFO order.
+5. **Respect `SurfaceTree` barriers everywhere & keep `trackId` PII-free**:
+   - Gate world input on `!surfaces.isWorldBlocked()` and keep `trackId` static semantic tokens (`'craft.torch'`, `'hud.inventory'`). `buildSceneDigest()` never scrapes `TextObject.text`.
+6. **`StageRenderTarget` owns a default 1:1 transparent `rt.camera` and top-down `rt.readPixels()`**:
+   - Call `renderer.renderToTarget(rt, content)` with `camera` omitted for 1:1 offscreen passes (pass `scene.cameras.main` only when you intentionally want world scroll/zoom), and call `rt.readPixels()` for cross-backend `RGBA8` inspection.
