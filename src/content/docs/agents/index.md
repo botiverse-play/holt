@@ -11,13 +11,14 @@ npx skills add botiverse-play/holt
 
 ## Included Agent Skills
 
-- **`stage`** (`skills/stage/SKILL.md`): Building zero-dependency WebGPU / WebGL2 / Canvas2D 2D & 2.5D games, GPU SDF UI, survival sandboxes, `StageKernel` plugins, and headless 60 FPS scenes with `@holtjs/stage` (`v0.18.0`, 23 subpaths).
-- **`stage-video`** (`skills/stage-video/SKILL.md`): Five-gate programmatic & AI agent video production workflow — storyboard-first pacing (`0.88x–0.92x` explainer speech rate & digestion pauses), **Manim** (`-t` transparent `.webm`) & **`mathjax-full`** pre-baked math layers, waveform breath-valley single-row cinema subtitles (`@holtjs/stage/subtitles`), `composeVideoLayers` 60 FPS FFmpeg assembly, and visual/acoustic QA contact sheets.
+- **`stage`** (`skills/stage/SKILL.md`): Building zero-dependency WebGPU / WebGL2 / Canvas2D 2D & 2.5D games, GPU SDF UI, survival sandboxes, `StageKernel` plugins, and headless 60 FPS scenes with `@holtjs/stage` (`v0.19.0`, 23 subpaths).
+- **`stage-video`** (`skills/stage-video/SKILL.md` + `skills/stage-video/references/*.md`): Seven-stage programmatic & AI agent video production SOP — continuous prose scripting (`script.md` before `storyboard.md` at `1.0x` natural speech cadence), quantitative shot & equation hold-duration budgets (`computeShotTimingBudget`, `validateShotTimings`), timeline-preserving `xfade` transitions (`composeVideoLayers`), **Manim** (`-t` transparent `.webm`) & **`mathjax-full`** pre-baked math layers, waveform breath-valley single-row cinema subtitles (`@holtjs/stage/subtitles`), and `2 fps` source B-roll sanitization + immutable `vN/` archival.
 
 The same files are also bundled inside the installed npm package under `node_modules/@holtjs/stage/`:
 
 - `node_modules/@holtjs/stage/skills/stage/SKILL.md`
 - `node_modules/@holtjs/stage/skills/stage-video/SKILL.md`
+- `node_modules/@holtjs/stage/skills/stage-video/references/`
 - `node_modules/@holtjs/stage/skills/stage/references/subpaths.md`
 - `node_modules/@holtjs/stage/llms.txt`
 
@@ -26,4 +27,9 @@ The same files are also bundled inside the installed npm package under `node_mod
 - **Site Index**: <a href="../llms.txt"><code>llms.txt</code></a>
 - **Stage Engine Skill**: <a href="../stage/SKILL.md"><code>stage/SKILL.md</code></a>
 - **Stage Video Production Skill**: <a href="../stage-video/SKILL.md"><code>stage-video/SKILL.md</code></a>
+- **Video SOP — Prose Script & Narrative**: <a href="../stage-video/references/script-and-narrative-sop.md"><code>stage-video/references/script-and-narrative-sop.md</code></a>
+- **Video SOP — Shot Timing & Pacing Math**: <a href="../stage-video/references/timing-and-pacing.md"><code>stage-video/references/timing-and-pacing.md</code></a>
+- **Video SOP — Transitions & Audio**: <a href="../stage-video/references/transitions-and-audio.md"><code>stage-video/references/transitions-and-audio.md</code></a>
+- **Video SOP — Math Layers & Subtitles**: <a href="../stage-video/references/math-and-subtitles.md"><code>stage-video/references/math-and-subtitles.md</code></a>
+- **Video SOP — 2 FPS QA & Archival**: <a href="../stage-video/references/qa-and-archival.md"><code>stage-video/references/qa-and-archival.md</code></a>
 - **Stage API Reference**: <a href="../stage/subpaths.md"><code>stage/subpaths.md</code></a>

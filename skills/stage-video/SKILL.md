@@ -1,146 +1,155 @@
 ---
 name: stage-video
-description: End-to-end programmatic & AI agent video production workflow using @holtjs/stage, Manim / MathJax pre-baked math layers, TTS waveform alignment, and FFmpeg compositing. Enforces storyboard-first planning, audio-as-master-clock synchronization, single-row broadcast subtitles, and visual/acoustic QA gates.
+description: Complete 7-stage programmatic & AI agent video production SOP using @holtjs/stage, pre-baked math layers (Manim / MathJax), 1.0x audio-master-clock synchronization, quantitative shot-duration budgets, timeline-preserving xfade transitions, boxless single-row subtitles, and multi-gate visual/acoustic QA.
+version: 2.0.0
 ---
 
-# Programmatic & Agent Video Production (`stage-video`)
+# Programmatic & Agent Video Production SOP (`stage-video`)
 
-Use this skill whenever planning, scripting, editing, or rendering an explainer video, technical showcase, game trailer, or multi-track motion-composited video with `@holtjs/stage` (`>= v0.18.0`).
+Use this skill whenever planning, scripting, storyboarding, editing, or rendering an explainer video, technical demo, product showcase, or multi-track motion-composited video with `@holtjs/stage` (`>= v0.19.0`).
+
+`MUST` marks non-negotiable production gates; `SHOULD` marks default engineering practices.
+
+---
+
+## Companion Reference Modules
+
+Load the relevant reference module before executing that phase:
+
+- **[`references/script-and-narrative-sop.md`](./references/script-and-narrative-sop.md)** — **Stage 1**: Creative brief, **full continuous prose script (`script.md`) before storyboard**, `1.0x` conversational prose rules, baseline-before-twist ordering, bridge-first chapter transitions, and counterfactual proofs.
+- **[`references/timing-and-pacing.md`](./references/timing-and-pacing.md)** — **Stage 2**: Quantitative shot, B-roll, callout, and equation hold-duration formulas (`computeShotTimingBudget`, `validateShotTimings`), `1.0x` word-count budgets, staggered reveals, and `computeSceneEnvelope` enter/hold/exit curves.
+- **[`references/transitions-and-audio.md`](./references/transitions-and-audio.md)** — **Stage 3 & 4**: Scene transition grammar (`hard cut`, `fade`, `smoothleft`, `fadeblack`), timeline-preserving FFmpeg `xfade` math (`preserveCutTimings: true`), J-cut/L-cut audio lead-in, instrumental music selection, and scene-adaptive sidechain ducking.
+- **[`references/math-and-subtitles.md`](./references/math-and-subtitles.md)** — **Stage 5**: Pre-baked symbolic equation proofs (`manim -t --format=webm`) & zero-TeXLive static equations (`mathjax-full` → `3×` RGBA PNG), plus broadcast single-row boxless subtitles (`@holtjs/stage/subtitles`).
+- **[`references/qa-and-archival.md`](./references/qa-and-archival.md)** — **Stage 6 & 7**: Mandatory `2 fps` source B-roll window strip sanitization, pre-encode `renderStoryboard()` checks, post-mux transition & `volumedetect` checks, 6-dimension review scorecard, and immutable versioned directories (`raw/` + `v1/`, `v2/`, `v3/`).
 
 ---
 
 ## Core Architecture: The 4-Layer Composable Stack
 
-Never force a single tool to do everything. Keep each layer in the tool purpose-built for it, and assemble all layers deterministically at `60 FPS` via `composeVideoLayers()`:
+Never force a 2D/2.5D runtime to reinvent an NLE timeline or a full TeX engine. Keep each responsibility in a purpose-built layer and merge deterministically at `60 FPS` via `composeVideoLayers()`:
 
 | Layer | Responsibility | Tooling | Output Artifact |
 |---|---|---|---|
-| **0. Base Visuals (`cuts`)** | Physical hooks, lab experiments, cinematic AI shots, or full-frame procedural worlds | `yt-dlp` B-roll, AI video models, or `@holtjs/stage` full-frame scenes | `.mp4` / `.webm` clips |
-| **1. Mathematical Proofs & Equations** | Symbolic algebra morphing (`TransformMatchingTex`), calligraphy (`Write`), coordinate proofs, or static TeX cards | **Manim** (`manim -t --format=webm`) for animated proofs; **`mathjax-full`** / **Typst** for instant Computer Modern SVG/PNG cards | Transparent `.webm` (`yuva420p`), `.mov` (`qtrle`), or 2x/3x `.png` |
-| **2. Live Motion, Spotlight & Subtitles** | 60 FPS simulations, callouts, `CameraDirector.spotlight()`, and waveform-aligned single-row cinema subtitles | `@holtjs/stage` (`./headless`, `./kernel`, `./subtitles`) with `transparent: true` + `encodeVideo({ alpha: true })` | Straight-alpha `overlay.webm` (`yuva420p`) |
-| **3. NLE Assembly & Audio Mix** | Trim/crop/concat cuts, scale & position alpha overlays, sample-accurate `adelay` voiceover, and `sidechaincompress` BGM ducking | `composeVideoLayers()` (`@holtjs/stage/headless` → single-pass `ffmpeg`) | Final `1280×720` or `1920×1080` `60 FPS` H.264 `.mp4` |
+| **0. Base Visuals (`cuts`)** | Physical hooks, lab footage, cinematic AI clips, or full-frame procedural worlds | External `.mp4` B-roll (sanitized & cropped) or full-frame Stage blueprint scenes, joined via timeline-preserving `xfade` | `.mp4` / `.png` cuts |
+| **1. Mathematical Proofs & Equations** | Symbolic algebra morphing (`TransformMatchingTex`), calligraphy (`Write`), coordinate geometry, or static TeX plates | **Manim** (`manim -qh --fps 60 -t --format=webm`) for animated proofs; **`mathjax-full`** + **`@resvg/resvg-js`** for Computer Modern `3×` RGBA PNG plates | Transparent `.webm` (`yuva420p`) or `.png` |
+| **2. Live Motion, Spotlight & Subtitles** | 60 FPS simulations, staggered callouts, `CameraDirector.spotlight()`, `computeSceneEnvelope()`, and waveform-aligned single-row subtitles | `@holtjs/stage` (`./headless`, `./kernel`, `./subtitles`) with `transparent: true` + `encodeVideo({ alpha: true })` | Straight-alpha `overlay.webm` (`yuva420p`) |
+| **3. NLE Assembly, Transitions & Audio Mix** | Scale/crop cuts, apply `xfade` transitions without timeline drift, composite alpha overlays, sample-accurate `adelay` voiceover, and `sidechaincompress` BGM ducking | `composeVideoLayers()` (`@holtjs/stage/headless` → single-pass `ffmpeg`) | `1280×720` or `1920×1080` `60 FPS` H.264 `.mp4` |
 
 ---
 
-## Mandatory 5-Gate Production Workflow
+## Mandatory 7-Stage End-to-End Production SOP
 
-### Gate 1 — Script & Beat-by-Beat Storyboard First (STOP Before Rendering!)
-
-**Never fetch heavy footage or encode video before writing and aligning on a structured Storyboard (`storyboard.md` or `edl.json`).**
-
-1. **Genre Pacing & Cognitive Unpacking (`拆透` for Science / Technical Explainers)**:
-   - **Trailers / Showcases**: TTS `speed: 1.00`, `0.18–0.25s` inter-sentence gap, `2.5–4.5s` cuts.
-   - **Science, Math & Technical Explainers**:
-     - **Calm Speech Rate**: Synthesize TTS at **`speed: 0.88 – 0.92`** (`~3.6–4.0` Chinese chars/sec or `130–145` WPM) — never rush (`>= 1.0` feels breathless on dense concepts).
-     - **Deliberate Digestion Pauses (`0.7s – 1.2s` silent beats)**: Leave explicit silent visual holds after posing a counter-intuitive question, after an experimental reveal, and right after an equation morph lands so the viewer's eye can read the formula before the next sentence starts.
-     - **Unpack Every Reasoning Step (Zero Skipped Bridges)**: Never jump straight from premise to final formula. Unpack derivations into atomic steps — introduce **at most one geometric element or variable per spoken clause** (e.g. *1. rest vertical path $L$ → 2. moving frame turns vertical bounce into longer diagonal hypotenuse → 3. speed $c$ is identical on both paths → 4. longer distance divided by the same speed $c$ forces moving time $\Delta t$ to run slower → 5. Pythagorean theorem yields $\gamma$*). Let total duration expand naturally (`120–210s`) rather than cramming into `60s`.
-     - **Bridge-First Chapter Transitions & Counterfactual Proof**: Never cold-drop scientist names or technical jargon (`Maxwell`, `ether wind`, `axiom`) at chapter boundaries. Every transition must first build an everyday intuitive bridge from the previous puzzle (e.g. *everyday sound wave speed depends on air, not the horn → electromagnetic wave → does empty space have an invisible "air" medium?*), include a concrete **counterfactual scene** (*"What physical paradox would happen if this law were false?"*), and state honestly what is an **empirical/axiomatic postulate** vs. a derived theorem.
-2. **Single Focal Point Rule**: Choose exactly **one** visual mode per beat — never squeeze a complex geometric derivation into a tiny corner box over busy third-party footage:
-   - **`full-stage` / `full-manim`**: Dedicate 100% of the frame to clean dark-canvas geometry and large TeX equations during core mathematical/structural derivations.
-   - **`b-roll + callout`**: Let real-world or AI footage fill the frame during physical hooks and experiments, layering only minimal Stage labels or `CameraDirector.spotlight()`.
-3. **Author Narration as Short Spoken Clauses**: Write the script pre-broken with `|` or punctuation into natural breath phrases of **`<= 14` Chinese characters** (`<= 42` English characters) per clause.
-4. **Declare Exact LaTeX Strings**: Write genuine TeX (`\Delta t = \frac{\Delta t_0}{\sqrt{1 - v^2/c^2}}`) in the storyboard — never ASCII approximations (`dt = dt0 / sqrt(1 - v^2/c^2)`).
-
-#### Storyboard Table Template (`storyboard.md`)
-
-```markdown
-| Shot | Est. Time | Mode | Base Visual / B-Roll | Math / Stage Overlay | Spoken Clauses (`<= 14` chars/row) |
-|---|---|---|---|---|---|
-| 01 | 0.0–7.5s | `b-roll + callout` | High-speed train beam (`mm_train.mp4`) | Minimal top pill | 如果你坐在飞驰的高铁上 \| 向前打开一束手电筒 \| 光速会加上车速吗 |
-| 02 | 7.5–15.0s | `full-stage` | Deep-space grid (`#090d16`) | Manim `\cancel{v = c + v_{\text{train}}}` → `c = 299{,}792{,}458\text{ m/s}` + twin photon race | 真实宇宙给出的答案是 \| 一分一毫都不会增加 \| 永远锁定在每秒三十万公里 |
+```text
+[Stage 1: Creative Brief + Full Continuous Prose Script (script.md)] ──► HARD GATE 1 (Read-Aloud & Human Sign-Off)
+       ↓
+[Stage 2: Beat Breakdown + Quantitative Shot Timing Budget (storyboard.md)]
+       ↓
+[Stage 3: Intentional Transition Plan (fade / smoothleft / fadeblack / J-cut)]
+       ↓
+[Stage 4: 1.0x Voiceover Master Clock + RMS Breath-Valley Single-Row Subtitles]
+       ↓
+[Stage 5: Pre-Bake Math Layers + 2 FPS Source B-Roll Strip Sanitization]
+       ↓
+[Stage 6: 60 FPS Stage Choreography (Enter → Hold → Exit) + composeVideoLayers()]
+       ↓
+[Stage 7: Contact-Sheet + Loudness QA + Multi-Lens Scorecard + Immutable vN/ Archive]
 ```
 
+### Stage 1 — Full Continuous Prose Script First (`script.md` — HARD GATE 1)
+
+1. **Write `script.md` as Continuous Spoken Paragraphs BEFORE Any Storyboard Table**:
+   - You **MUST NOT** start by writing chopped `<br>` table cells. Slicing copy into a table first hides broken sentence-to-sentence logic and object-switching inversions.
+   - Author the entire narration from opening hook to closing line as natural, continuous paragraphs grouped only by Act headings (`script.md`), and present the complete prose script for human review/read-through first.
+2. **Everyday Baseline Before Counter-Intuitive Twist**:
+   - Never introduce the anomalous target object, jump back to an everyday comparison object, and jump forward again (e.g., *opening a flashlight, suddenly talking about throwing a tennis ball, then returning to the flashlight*).
+   - Establish the familiar physical baseline **first** (*throwing a ball forward on a moving train adds train speed*), and **then** pivot cleanly into the counter-intuitive twist (*replace the ball with a flashlight beam — does light speed add too?*).
+3. **Natural `1.0x` Conversational Cadence**:
+   - Write for **`speed: 1.00`** natural human delivery (`~4.0` CJK characters/sec or `140–155` English WPM).
+   - **Never artificially slow TTS below `1.0x`** (`0.85x–0.90x` drags vocal prosody). Create comprehension room through clear sentence scaffolding, explicit visual post-holds (`0.8s–2.0s`), and scene transitions.
+4. **Bridge-First Chapter Transitions, Counterfactual Proof & Axiom Clarity**:
+   - Open every new act with an everyday bridge from the previous puzzle before introducing technical terms or historical names.
+   - Include a concrete **counterfactual scene** demonstrating what observable paradox would occur if the law failed, and state explicitly what is a foundational **postulate/axiom** vs. a derived theorem.
+
+Details & templates: [`references/script-and-narrative-sop.md`](./references/script-and-narrative-sop.md).
+
 ---
 
-### Gate 2 — Audio-First Master Clock & Waveform Breath Alignment
+### Stage 2 — Beat Breakdown & Quantitative Shot-Duration Budgets (`storyboard.md`)
 
-Narration audio is the **authoritative master clock** — never hardcode animation frame counts before measuring the real synthesized/recorded voiceover:
+Once `script.md` reads smoothly end-to-end, map each single idea to one shot (`One-Idea-Per-Shot Rule`) and size every shot using `computeShotTimingBudget()` / `validateShotTimings()` (`@holtjs/stage/subtitles`):
 
-1. Synthesize or record one clean audio file per beat/sentence (`vo/seg_00.mp3`, `vo/seg_01.mp3`, ...).
-2. Add `180–320 ms` of natural breathing room between consecutive segments to compute exact `startSec` anchors.
-3. Run `computeSubtitleCuesFromAudioFiles()` (`@holtjs/stage/headless`) to decode each audio clip's waveform, trim leading/trailing TTS silence, split clauses to `<= 14.5` CJK units, and **snap every subtitle transition to real local RMS energy valleys (speaker breath pauses)**:
+| Shot / Visual Kind (`ShotVisualKind`) | Hard Minimum Floor | Target Sweet Spot | Static Ceiling | Sizing Formula |
+|---|---|---|---|---|
+| **`b-roll`** (clean cutaway) | **`>= 3.0 s`** | **`4.0 – 6.5 s`** | **`<= 8.0 s`** | `< 3.0 s` feels like a strobe glitch; `> 8.0 s` static footage requires a second angle or slow camera pan/zoom. |
+| **`b-roll-callout`** (footage + label/formula) | **`>= 3.5 s`** | **`4.5 – 7.5 s`** | **`<= 10.0 s`** | `max(3.5s, 1.0s + 1.8s × steps + 1.0s)` with `>= 0.85 s` post-speech hold. |
+| **`diagram`** (full-frame Stage simulation) | **`>= 4.5 s`** | **`6.0 – 12.0 s`** | **`<= 16.0 s`** | `1.0 s` eye-locate + `2.2 s × steps` + `1.2 s` hold. |
+| **`equation-derivation`** (multi-step proof) | **`>= 6.0 s`** | **`9.0 – 16.0 s`** | Stagger every `2.8–3.5 s` | **`1.0 s` locate + `2.8 s × steps` + `2.0 s` mandatory static final hold** after the final equation lands. |
+| **Single-row subtitle cue** | **`>= 0.83 s` (`50f`)** | **`1.2 – 2.8 s`** | **`<= 4.5 s`** | Strictly `1` row, `<= 15` CJK units (`<= 42` Latin chars), zero opaque box. |
+
+Details & programmatic budget checks: [`references/timing-and-pacing.md`](./references/timing-and-pacing.md).
+
+---
+
+### Stage 3 — Intentional Scene Transition Grammar (`xfade` + Overlay Envelopes)
+
+Every boundary between `cuts[i]` and `cuts[i + 1]` **MUST** specify an intentional transition matching its visual/narrative relationship:
+
+| Boundary Relationship | Transition Specification | Duration | Overlay Rule |
+|---|---|---|---|
+| Same environment / matched action & brightness | `transition: null` (clean cut) or `{ type: 'fade', durationSec: 0.25 }` | `0s` or `0.25s` | Keep shared HUD mounted across cut; animate local callout only. |
+| B-roll ↔ `full-stage` dark blueprint, or palette shift | `transition: { type: 'fade', durationSec: 0.45 }` | **`0.40 – 0.55 s`** | Fade outgoing Stage cards out via `computeSceneEnvelope(..., { exitSec: 0.30 })` before cut. |
+| Sequential step progression / side-by-side timeline | `transition: { type: 'smoothleft', durationSec: 0.45 }` | **`0.40 – 0.50 s`** | Stagger incoming labels `6–8` frames after slide settles. |
+| Major Act / Chapter boundary | `transition: { type: 'fadeblack', durationSec: 0.65 }` | **`0.60 – 0.80 s`** | Pair with `>= 0.60 s` silent narration breath so the chapter resets cleanly. |
+
+`composeVideoLayers()` defaults to `preserveCutTimings: true`: each outgoing cut's read/pad tail is automatically extended by `transition.durationSec` (`tpad=stop_mode=clone` fallback at EOF), so adding `xfade` transitions **never shortens total video duration or shifts downstream voiceover/subtitle timestamps**.
+
+Details: [`references/transitions-and-audio.md`](./references/transitions-and-audio.md).
+
+---
+
+### Stage 4 — `1.0x` Voiceover Master Clock & Breath-Valley Subtitles
+
+1. Synthesize or record per-shot narration at **`speed: 1.00`** (`vo/shot_01.mp3`, ...), measure exact durations via `ffprobe`, and set `shotDurSec = leadInSec + voDurSec + postHoldSec` (clamped `>= minVisualSec` from `computeShotTimingBudget()`).
+2. Run `computeSubtitleCuesFromAudioFiles()` (`@holtjs/stage/headless`) to snap single-row clauses (`<= 14.5` CJK units) to real acoustic RMS breath valleys.
+3. Audit every generated cue in `timeline.json` to confirm zero 1-character orphans, zero broken 4-character idioms or measure phrases, and zero overlapping timestamps.
+
+---
+
+### Stage 5 — Pre-Bake Math Layers & Sanitize B-Roll at `2 FPS`
+
+1. **Math Layers**: Pre-bake animated symbolic derivations with Manim (`manim render -qh --fps 60 -t --format=webm`) or static Computer Modern TeX plates with `mathjax-full` + `@resvg/resvg-js` (`3×` straight-alpha PNGs). Never write raw ASCII math (`sqrt(1 - v^2/c^2)`) on screen.
+2. **Mandatory `2 FPS` Source B-Roll Window Strip Audit**:
+   - Coarse `1/10s` thumbnails miss fast internal cuts inside third-party videos!
+   - For **every** external B-roll cut `[startSec, startSec + durationSec + transitionSec]`, extract a **`2 fps` contact strip** (`ffmpeg -ss <start> -t <dur+tr> -i raw.mp4 -vf "fps=2,scale=320:180,tile=5x4"`) and visually inspect every frame.
+   - **Reject immediately** any window containing internal rapid-fire montage cuts, sudden white/black flashes, talking-head cutaways, or uncropped burned-in captions (`zoom: 1.30..1.35, cropY: 0.0`).
+
+Details: [`references/math-and-subtitles.md`](./references/math-and-subtitles.md) and [`references/qa-and-archival.md`](./references/qa-and-archival.md).
+
+---
+
+### Stage 6 — 60 FPS Stage Choreography & Single-Pass `composeVideoLayers()`
 
 ```ts
-import { computeSubtitleCuesFromAudioFiles } from '@holtjs/stage/headless';
-
-const subtitleCues = await computeSubtitleCuesFromAudioFiles(
-  [
-    { path: 'vo/seg_00.mp3', text: '如果你坐在飞驰的高铁上，向前打开一束手电筒，光速会加上车速吗？', startSec: 0.35 },
-    { path: 'vo/seg_01.mp3', text: '真实宇宙给出的答案是：一分一毫都不会增加。', startSec: 7.80 },
-  ],
-  {
-    maxUnits: 14.5,   // Strictly single-row (<= 14-15 CJK chars)
-    minCueSec: 0.83,  // Broadcast 5/6s minimum readability hold
-    breathGapSec: 0.05,
-  },
-);
-```
-
----
-
-### Gate 3 — Pre-Bake Mathematical Layers & Sanitize B-Roll
-
-#### Recipe A: Dynamic Equation Morphs & Proofs via Manim (`-t` Transparent WebM)
-
-When a shot requires `Write()`, `Create()`, or algebraic `TransformMatchingTex`, render a transparent alpha clip with Manim (`-t` outputs `yuva420p` `.webm` or `.mov`) and feed it into `composeVideoLayers`:
-
-```bash
-# Render 1280x720 @ 60 FPS with transparent alpha channel (-t):
-manim render -qh --fps 60 -t --format=webm math/lorentz_proof.py LorentzDerivation
-```
-
-#### Recipe B: Zero-TeXLive Static Equations via `mathjax-full` (Pure JS → 3× RGBA PNG)
-
-When a Stage card or diagram needs crisp Knuth Computer Modern TeX equations without a multi-GB LaTeX installation, rasterize `mathjax-full` SVG output into a high-DPI transparent PNG in `< 5 ms`:
-
-```ts
-import { mathjax } from 'mathjax-full/js/mathjax.js';
-import { TeX } from 'mathjax-full/js/input/tex.js';
-import { SVG } from 'mathjax-full/js/output/svg.js';
-import { liteAdaptor } from 'mathjax-full/js/adaptors/liteAdaptor.js';
-import { RegisterHTMLHandler } from 'mathjax-full/js/handlers/html.js';
-import { AllPackages } from 'mathjax-full/js/input/tex/AllPackages.js';
-
-const adaptor = liteAdaptor();
-RegisterHTMLHandler(adaptor);
-const html = mathjax.document('', {
-  InputJax: new TeX({ packages: AllPackages }),
-  OutputJax: new SVG({ fontCache: 'none' }),
-});
-
-export function texToSvgString(tex: string, color = '#f8fafc'): string {
-  const node = html.convert(tex, { display: true });
-  const svg = adaptor.innerHTML(node);
-  return svg.replace('<svg ', `<svg style="color:${color}" `);
-}
-```
-
-#### B-Roll Hygiene Rule
-Always inspect external footage keyframes before compositing. If source footage contains burned-in foreign subtitles or watermarks near the bottom edge, set `zoom: 1.28..1.35, cropY: 0.0` on that `CompositeVideoCut` (or choose cleaner footage) so foreign text never collides with your overlay.
-
----
-
-### Gate 4 — Broadcast Timed-Text & Stage Overlay Rules
-
-1. **Zero Opaque Subtitle Boxes**: Never place an RPG dialogue box behind standard narration subtitles. Mount `mountSubtitleOverlay(scene, subtitleCues)` (`@holtjs/stage/subtitles`), which renders `2×` HiDPI white text with rounded outer stroke (`stroke: '#090d16'`, `strokeThickness: 5.5`, `lineJoin: 'round'`) and soft drop shadow (`offsetY: 2, blur: 6`) in the lower title-safe band.
-2. **Broadcast Subtitle Limits**:
-   - **1 row maximum** per cue (`!cue.text.includes('\n')`).
-   - **`<= 15` CJK units** (`<= 42` Latin chars) per cue; strip trailing commas/periods (`，。：；`).
-   - **Never split inside a 2-char compound word** (`事实`, `光速`, `干涉`), number (`299,792`), or unit (`km/s`).
-   - **`>= 0.83s` (`50` frames @ 60fps)** minimum hold when segment length permits; zero cue overlap.
-3. **Straight-Alpha GPU Export & Single-Pass Compositing**:
-   - Set `transparent: true` on `createHeadlessStageAsync` (`cameras.main.setBackgroundColor('rgba(0,0,0,0)')`) and `alpha: true` on `stage.encodeVideo({ outputPath: 'overlay.webm', frames, alpha: true })`.
-   - Stack Manim transparent clips (`x`, `y`, `width`, `startSec`, `endSec`) + Stage `overlay.webm` + voiceover segments + `@holtjs/stage/audio` BGM (`ducking: true`) via `composeVideoLayers()`:
-
-```ts
+import { Scene } from '@holtjs/stage';
 import { createCameraDirector } from '@holtjs/stage/kernel';
 import {
   composeVideoLayers,
+  computeSceneEnvelope,
+  computeShotTimingBudget,
+  computeSubtitleCuesFromAudioFiles,
   createHeadlessStageAsync,
   mountSubtitleOverlay,
-  renderStoryboard,
+  validateShotTimings,
 } from '@holtjs/stage/headless';
 
+// 1. Validate shot durations against cognitive floors before encoding
+const warnings = validateShotTimings([
+  { id: 1, kind: 'b-roll', durationSec: 6.2, audioDurationSec: 5.3 },
+  { id: 2, kind: 'equation-derivation', steps: 3, durationSec: 12.0, audioDurationSec: 9.2 },
+]);
+if (warnings.length > 0) throw new Error(warnings.map((w) => w.message).join('\n'));
+
+// 2. Render 60 FPS straight-alpha Stage overlay (every card uses computeSceneEnvelope enter -> hold -> exit)
 const director = createCameraDirector();
 const stage = await createHeadlessStageAsync({
   renderer: 'auto',
@@ -149,69 +158,35 @@ const stage = await createHeadlessStageAsync({
   fps: 60,
   transparent: true,
   plugins: [director],
-  scene: class OverlayScene extends Scene {
-    subs!: ReturnType<typeof mountSubtitleOverlay>;
-    create() {
-      this.cameras.main.setBackgroundColor('rgba(0, 0, 0, 0)');
-      this.subs = mountSubtitleOverlay(this, subtitleCues);
-    }
-    update(timeMs: number) {
-      this.subs.update(timeMs);
-    }
-  },
+  scene: OverlayScene,
 });
-
-await stage.encodeVideo({ outputPath: 'vo/overlay.webm', frames: totalFrames, alpha: true });
+await stage.encodeVideo({ outputPath: 'v1/vo/overlay.webm', frames: totalFrames, alpha: true });
 stage.destroy();
 
+// 3. Single-pass 60 FPS H.264 composite with timeline-preserving xfade transitions & ducked BGM
 await composeVideoLayers({
-  outputPath: 'final.mp4',
+  outputPath: 'v1/final-v1.mp4',
   width: 1280,
   height: 720,
   fps: 60,
   totalDurationSec,
-  cuts,
-  overlays: [
-    // Layer 1: Pre-baked Manim transparent equation derivation clip
-    { path: 'math/lorentz_proof.webm', startSec: 45.0, endSec: 63.0, x: 680, y: 40, width: 560 },
-    // Layer 2: Full-frame 60 FPS Stage callouts, spotlight & single-row cinema subtitles
-    { path: 'vo/overlay.webm', startSec: 0 },
+  cuts: [
+    { path: 'raw/train.mp4', startSec: 0, durationSec: 6.2, transition: { type: 'fade', durationSec: 0.45 } },
+    { path: 'v1/math/bg_blueprint.png', durationSec: 12.0, transition: { type: 'fadeblack', durationSec: 0.65 } },
+    { path: 'raw/lab.mp4', startSec: 14, durationSec: 5.8, zoom: 1.34, cropY: 0 },
   ],
+  overlays: [{ path: 'v1/vo/overlay.webm', startSec: 0 }],
   voiceoverSegments,
-  bgmPath: 'vo/bgm.wav',
-  bgmVolume: 0.2,
+  bgmPath: 'raw/ambient-music.mp3',
+  bgmVolume: 0.22,
   ducking: true,
 });
 ```
 
 ---
 
-### Gate 5 — Visual & Acoustic QA + Raw Project Archival
+### Stage 7 — Visual/Acoustic QA, Scorecard & Immutable Per-Version Archival
 
-1. **Stage Overlay Contact Sheet**: Render `renderStoryboard(stage, { frames, columns: 2, tileScale: 0.5 })` and visually inspect the PNG before full 60 FPS encoding — verify zero text clipping, clean TeX rendering, and exact `CameraDirector.spotlight()` framing.
-2. **Final Composite Contact Sheet & Stream Check**:
-   ```bash
-   ffmpeg -y -i final.mp4 -vf "fps=1/10,scale=640:360,tile=2x3" -frames:v 1 -update 1 qa-final.jpg
-   ffmpeg -i final.mp4 -af volumedetect -f null -
-   ```
-   Visually inspect `qa-final.jpg` (confirming `1280×720 @ 60 fps`, zero foreign burned-in captions, legible single-row subtitles over bright & dark shots, and `max_volume` between `-6 dB` and `-1 dB` with zero `0.0 dB` clipping).
-3. **Immutable Per-Version Run Directories (Never Overwrite History!)**:
-   - Store shared raw source footage in `raw/`, and create a **brand-new versioned subfolder (`v1/`, `v2/`, `v3/`, ...)** for every iteration.
-   - **Never delete or overwrite** a previous version's `storyboard.md`, `vo/`, `math/`, `overlay.webm`, QA sheets, or rendered `.mp4` so every revision remains auditable, comparable, and reproducible:
-   ```text
-   projects/<video-slug>/
-   ├── raw/                # Shared immutable raw B-roll & AI source clips
-   ├── v1/                 # Preserved v1 snapshot (never overwritten!)
-   │   ├── storyboard.md
-   │   ├── sources.json
-   │   ├── vo/             # v1 TTS audio clips + manifest.json
-   │   ├── math/           # v1 Manim / MathJax outputs
-   │   ├── build.ts
-   │   └── output-v1.mp4
-   └── v2/                 # New folder created for each iteration
-       ├── storyboard.md
-       ├── vo/
-       ├── math/
-       ├── build.ts
-       └── output-v2.mp4
-   ```
+1. **Pre-Encode Storyboard QA**: Render `renderStoryboard(stage, { frames, columns: 3, tileScale: 0.5, labels: false })` across every shot and visually verify zero text overlap, safe-zone margins (`y <= 615` above single-row subtitles), and crisp TeX plates.
+2. **Post-Mux Composite & Transition QA**: Inspect `tile=3x3` frames sampled from the final `.mp4` (including transition windows) + run `ffprobe` (`r_frame_rate=60/1`) + `ffmpeg -af volumedetect` (`mean_volume` `-26` to `-20 dB`, `max_volume` `-6` to `-1 dB`, zero `0.0 dB` clipping).
+3. **Immutable Versioned Directories**: Keep shared source files in `raw/`, and create a **brand-new folder (`v1/`, `v2/`, `v3/`, ...)** for every iteration (`script.md`, `storyboard.md`, `vo/`, `math/`, `qa/`, `build.ts`, `output-vN.mp4`). **Never overwrite or delete** any prior version's artifacts.
