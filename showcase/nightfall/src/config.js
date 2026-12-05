@@ -17,5 +17,8 @@ export const CHAR_SCALE = 1.5;
 /** A finger held on a pack slot this long drops the stack (ms). */
 export const HOLD_MS = 550;
 
+/** How long the ring that marks where an order was given stays on the ground (seconds). */
+export const CLICK_MARK = 0.55;
+
 /** A swing covers this wide an arc in front of the survivor (radians). */
 export const MELEE_ARC = 2.0;

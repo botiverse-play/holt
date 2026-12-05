@@ -5,7 +5,7 @@ import { BlendModes, FilterMode, TintModes } from '@holtjs/stage';
 import { Camera25D, mountStage25D } from '@holtjs/stage/projection';
 import { bakeDualGridTileset, mountChunkedTilemap } from '@holtjs/stage/tilemap';
 import { DayNightCycle, Lighting2DSystem, lerpRgb } from '@holtjs/stage/lighting';
-import { ISO, TILE, GRID, VIEW_W, VIEW_H, CHAR_SCALE, MELEE_ARC } from './config.js';
+import { ISO, TILE, GRID, VIEW_W, VIEW_H, CHAR_SCALE, MELEE_ARC, CLICK_MARK } from './config.js';
 import { ITEMS, STRUCTURES, MOBS, CROP, DAY_LEN, mobHp, FISHING, WEATHER } from './data.js';
 import { BIOME } from './world.js';
 import { registerAtlas } from './atlas.js';
@@ -616,6 +616,13 @@ export function drawWorld(scene, now, dt) {
   // particles, projected one by one
   const gfx = scene.fx;
   gfx.clear();
+  // where the last order was given: a ring on the ground that spreads and fades
+  const mark = scene.clickMark;
+  if (mark) {
+    const k = Math.min(1, mark.t / CLICK_MARK);
+    cam.worldToScreen(mark.x, mark.y, 0, scene.pt2);
+    gfx.lineStyle(3 - 1.5 * k, 0xfff2c0, 0.9 * (1 - k)).strokeEllipse(scene.pt2.x, scene.pt2.y, 16 + 34 * k, 8 + 17 * k);
+  }
   // The leader's rally: a ring round the leader, a small one under each of the dead it rouses.
   for (let s = 0; s < zworld.count; s++) {
     const def = MOBS[zstat.kind[s]];

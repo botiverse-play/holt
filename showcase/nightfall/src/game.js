@@ -6,7 +6,7 @@ import { resolveCircleObstacles, arcSweepTouches, circleOverlapsCircle, knockbac
 import { FlowFieldGrid, findGridPath } from '@holtjs/stage/nav';
 import { ParticlePool, JuiceController, PARTICLE_SPARKLE, PARTICLE_RECT, PARTICLE_BUBBLE, FADE_PUNCH } from '@holtjs/stage/particles';
 import { buildStepGrassFoley, buildStepSandFoley, buildStepStoneFoley } from '@holtjs/stage/audio';
-import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC } from './config.js';
+import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC, CLICK_MARK } from './config.js';
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
 import { generateWorld, mapById, BIOME } from './world.js';
@@ -110,6 +110,7 @@ export class Nightfall extends Scene {
     this.settings = { ...DEFAULT_SETTINGS };
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* storage unavailable */ }
     this.hold = null; // a finger resting on a pack slot (see uiPointerDown)
+    this.clickMark = null; // where the last order was given: { x, y, t } (see markOrder)
     this.world = generateWorld(this.seed, this.mapId);
     this.rand = this.world.rand;
     this.nodes = this.world.nodes;
@@ -668,6 +669,7 @@ export class Nightfall extends Scene {
   /** One simulation step. Deterministic: the same inputs and clock give the same world. */
   step(dt, now) {
     this.elapsed += dt;
+    if (this.clickMark && (this.clickMark.t += dt) >= CLICK_MARK) this.clickMark = null;
     if (this.safeT > 0) this.safeT -= dt;
     if ((this.objTick = ((this.objTick ?? 0) + 1) % 12) === 0) this.checkObjective();
     if (this.storyFor && now >= this.storyAt) { // the next step's story line, once the "done" notice has had a moment
@@ -1337,7 +1339,22 @@ export class Nightfall extends Scene {
     return null;
   }
 
+  /** Show where an order was given: a ring on the ground at the thing it is about, which spreads and fades. */
+  markOrder(order) {
+    const at = order.kind === 'move' || order.kind === 'fish' ? order
+      : order.kind === 'node' ? order.node
+        : order.kind === 'item' ? order.item
+          : order.kind === 'struct' ? order.s
+            : null;
+    if (at) this.clickMark = { x: at.x, y: at.y, t: 0 };
+    else if (order.entity !== undefined && this.zworld.alive(order.entity)) {
+      const s = this.zworld.slotOf(order.entity);
+      this.clickMark = { x: this.zpos.x[s], y: this.zpos.y[s], t: 0 };
+    }
+  }
+
   setOrder(order) {
+    this.markOrder(order);
     const p = this.player;
     const cur = p.order;
     // Repeating the order that is already being carried out does not restart it: the walk goes on and the swing
