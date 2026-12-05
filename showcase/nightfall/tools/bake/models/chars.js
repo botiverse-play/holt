@@ -6,7 +6,9 @@ import { axe, axeIron, bow, pick, pickIron, rod, spear, torch } from './tools.js
 // ───────────────────────────── survivor ─────────────────────────────
 
 const SKIN = 0xf0b88a, SKIN_D = 0xd99f74, HAIR = 0xa5672e, HAIR_D = 0x7c4a22, EYE = 0x1c1410, MOUTH = 0x7a3b2a;
-const RED = 0xd23a2e, RED_D = 0xa92b22, SHIRT = 0x45a84f, PANTS = 0x73502f, BOOT = 0x3b2717, BELT = 0x2e1f14, BUCKLE = 0xe0b84c;
+// The survivor washed up with what they had on: a faded shirt, trousers, cloth wrapped round the feet.
+const RED = 0xd23a2e, RED_D = 0xa92b22, SHIRT = 0x45a84f, SHIRT_D = 0x357a3c, PANTS = 0x73502f, BOOT = 0x8f7d63, BELT = 0x2e1f14;
+const PATCH = 0xc9b48a, PATCH_GREEN = 0x2f6b36;
 
 const SURVIVOR = {
   hipY: 15, pelvisY: -1, pelvisR: 7.1, pelvisH: 4.6, hipW: 4.2,
@@ -40,11 +42,41 @@ function survivorHead() {
   return g;
 }
 
+/**
+ * What a castaway's clothes look like: patches on the shirt, a frayed hem under the belt, one trouser leg torn off
+ * at the knee, a frayed cuff on the other, and a strip of cloth at the hip. Everything hangs on the rig's own
+ * joints, so it follows the poses.
+ */
+function worn(rig, s, { patch, patch2, hem, skin }) {
+  const d = s.depth;
+  // A patch on the chest at angle `a` round the body and height `y`, turned to face outward.
+  const onChest = (a, y, w, h, color, tilt) => {
+    const r = s.waistR + (s.chestR - s.waistR) * (y / s.torsoH);
+    rig.torso.add(at(box(w, h, 0.9, color), Math.sin(a) * r * 0.97, y, Math.cos(a) * r * d * 0.97, 0, a, tilt));
+  };
+  onChest(0.55, 8.0, 4.2, 3.6, patch, 0.25);
+  onChest(-2.5, 6.2, 4.8, 3.4, patch2, -0.2);
+  onChest(1.95, 8.8, 3.2, 3.0, patch, -0.3);
+  // The frayed hem: strips of shirt hanging from under the belt, all round the waist.
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU + 0.3;
+    const len = 2.6 + ((i * 7) % 4) * 0.7;
+    rig.torso.add(at(rag(3.6, len, 1.2, i % 3 ? hem : patch2), Math.sin(a) * (s.pelvisR + 0.3), 0.5, Math.cos(a) * (s.pelvisR + 0.3) * d * 1.04, 0, a, ((i % 3) - 1) * 0.2));
+  }
+  // One trouser leg is torn off at the knee: the right shin is bare under a ragged cuff.
+  rig.shinR.children.find((c) => c.isMesh).material = mat(skin);
+  for (const [x, z, ry, rz] of [[1.7, 2.5, 0.5, 0.3], [-1.6, 2.6, -0.5, -0.25], [0.2, -3.2, Math.PI, 0.1]]) rig.shinR.add(at(rag(3.2, 3.4, 1.2, s.colors.pants), x, 1.4, z, 0, ry, rz));
+  // The other leg ends in a frayed cuff.
+  for (const [x, z, ry] of [[1.5, 2.6, 0.5], [-1.5, 2.6, -0.5], [0, -3.1, Math.PI]]) rig.shinL.add(at(rag(3, 2.6, 1.1, s.colors.pants), x, -2.2, z, 0, ry, 0));
+  // A strip of cloth hangs from the belt at the hip.
+  rig.torso.add(at(rag(3.2, 7.5, 1.2, hem), -(s.pelvisR + 0.4), 0.8, 1.6, 0, -Math.PI / 2, 0.12));
+}
+
 function buildSurvivor() {
   const { root, rig } = humanoid(SURVIVOR);
   rig.footL.add(boot(SURVIVOR.boot, BOOT));
   rig.footR.add(boot(SURVIVOR.boot, BOOT));
-  rig.torso.add(at(box(2.8, 2.2, 1.2, BUCKLE), 0, 1.1, 5.0));
+  worn(rig, SURVIVOR, { patch: PATCH, patch2: PATCH_GREEN, hem: SHIRT_D, skin: SKIN });
   rig.head.add(survivorHead());
   return { root, rig, anchors: handAnchor };
 }
@@ -132,7 +164,7 @@ function poseSurvivor(rig, clip, phase, f, dir = 0) {
 // ───────────────────────────── villager ─────────────────────────────
 
 const VSKIN = 0xe6b48c, VSKIN_D = 0xcc9870, VHAIR = 0x9a958e, VHAIR_D = 0x7b766f;
-const VSHIRT = 0x3f73b8, VPANTS = 0x5a5560, VBOOT = 0x4a3524, VSTRAW = 0xdcc47c, VBAND = 0x8a3b2e, VROPE = 0xcdb98a;
+const VSHIRT = 0x3f73b8, VSHIRT_D = 0x2f5a94, VPANTS = 0x5a5560, VBOOT = 0x4a3524, VSTRAW = 0xdcc47c, VBAND = 0x8a3b2e, VROPE = 0xcdb98a;
 const VILLAGER = { ...SURVIVOR, colors: { skin: VSKIN, shirt: VSHIRT, sleeve: VSHIRT, pants: VPANTS, boot: VBOOT } };
 
 /** A shipwrecked islander: grey hair and a beard under a wide straw hat. */
@@ -149,6 +181,7 @@ function villagerHead() {
   g.add(at(cyl(14.2, 14.6, 1.1, VSTRAW, { seg: 22 }), 0, 5.0, 0));
   g.add(at(cyl(7.2, 8.6, 5.6, VSTRAW, { seg: 18 }), 0, 8.2, 0));
   g.add(at(cyl(8.75, 8.75, 1.5, VBAND, { seg: 18 }), 0, 6.2, 0));
+  g.add(at(box(3.6, 2.8, 0.9, 0xb89a5a), 2.9, 8.6, 7.1, 0, 0.38, 0.2)); // a patch on the crown
   return g;
 }
 
@@ -161,6 +194,7 @@ function buildVillager() {
   rope.position.set(0, 2.4, 0);
   rope.scale.y = 0.72;
   rig.torso.add(rope);
+  worn(rig, VILLAGER, { patch: 0xb9a98c, patch2: VSHIRT_D, hem: 0x35649c, skin: VSKIN });
   rig.head.add(villagerHead());
   return { root, rig, anchors: handAnchor };
 }
