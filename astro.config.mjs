@@ -13,7 +13,7 @@ export default defineConfig({
     starlight({
       title: 'HOLT',
       description:
-        'Open-source TypeScript 2D & 2.5D game and video engine for browsers, Bun, and Node.js — with storyboard editing, direct FFmpeg video export, sprite baking, and spatial voice.',
+        'Open-source TypeScript 2D & 2.5D game and motion-compositing engine for browsers, Bun, and Node.js — with transparent alpha overlays, FFmpeg 60 FPS compositing, sprite baking, and spatial voice.',
       favicon: '/favicon.svg',
       head: [
         {
@@ -57,6 +57,7 @@ export default defineConfig({
             { label: '2D Game Systems', slug: 'stage/game-primitives' },
             { label: 'Canvas UI & Layout', slug: 'stage/ui-and-surfaces' },
             { label: 'WebGPU, Input & Video', slug: 'stage/webgpu-and-kernel' },
+            { label: 'Video Production Workflow', slug: 'stage/video-workflow' },
             { label: 'Architecture', slug: 'stage/architecture' },
             { label: 'Debugging & Snapshots', slug: 'stage/tracing' },
           ],

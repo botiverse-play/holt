@@ -25,10 +25,17 @@ for (const file of fs.readdirSync(distDir)) {
 if (jsCount === 0) throw new Error('build-demos: no .js files found in @holtjs/stage/dist');
 
 const skillSrc = path.join(stage2dPkgDir, 'skills/stage/SKILL.md');
+const videoSkillLocal = path.join(root, 'skills/stage-video/SKILL.md');
+const videoSkillPkg = path.join(stage2dPkgDir, 'skills/stage-video/SKILL.md');
 const subpathsSrc = path.join(stage2dPkgDir, 'skills/stage/references/subpaths.md');
 if (fs.existsSync(skillSrc)) {
   fs.copyFileSync(skillSrc, path.join(root, 'public/SKILL.md'));
   fs.copyFileSync(skillSrc, path.join(root, 'public/stage/SKILL.md'));
+}
+const videoSkillSrc = fs.existsSync(videoSkillPkg) ? videoSkillPkg : videoSkillLocal;
+if (fs.existsSync(videoSkillSrc)) {
+  fs.mkdirSync(path.join(root, 'public/stage-video'), { recursive: true });
+  fs.copyFileSync(videoSkillSrc, path.join(root, 'public/stage-video/SKILL.md'));
 }
 if (fs.existsSync(subpathsSrc)) {
   fs.copyFileSync(subpathsSrc, path.join(root, 'public/stage/subpaths.md'));
