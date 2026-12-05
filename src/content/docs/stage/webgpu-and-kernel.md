@@ -1,9 +1,9 @@
 ---
 title: WebGPU, Input & Video
-description: WebGPU rendering (@holtjs/stage/webgpu), StageKernel plugins & scripted InputTimeline (@holtjs/stage/kernel), and Bun / Node.js storyboard editing & direct FFmpeg 60 FPS video export (@holtjs/stage/headless).
+description: WebGPU rendering (@holtjs/stage/webgpu), StageKernel plugins, InputTimeline & RollbackSession (@holtjs/stage/kernel), and Bun / Node.js storyboard editing, 60 FPS FFmpeg video export & batch balance rollouts (@holtjs/stage/headless).
 ---
 
-`@holtjs/stage` provides dedicated modules for native WebGPU rendering, action-based input plugins and replay, and headless storyboard editing and direct `ffmpeg` 60 FPS video export in **Bun** and **Node.js**.
+`@holtjs/stage` provides dedicated modules for native WebGPU rendering, action-based input plugins, deterministic rollback netcode and time-travel debugging, and headless storyboard editing, 60 FPS `ffmpeg` video export, and zero-rasterization balance sweeps in **Bun** and **Node.js**.
 
 ---
 
@@ -55,7 +55,7 @@ new Game({
 
 ---
 
-## 2. Plugins, `ActionMap` & `InputTimeline` (`@holtjs/stage/kernel`)
+## 2. Plugins, `ActionMap`, `InputTimeline` & `RollbackSession` (`@holtjs/stage/kernel`)
 
 Keyboard/mouse input, virtual joysticks, scripted timelines, and deterministic replays all feed `game.kernel`.
 
@@ -96,22 +96,61 @@ import { createInputTimeline, createInputRecorder } from '@holtjs/stage/kernel';
 
 const timeline = createInputTimeline({
   showCursor: true,
-  cursorColor: 0xffe066,
 });
 
 timeline
-  .moveTo(640, 360, 0, 200)
-  .click('craft.axe', 500, { moveDurationMs: 260 }) // clicks node with trackId === 'craft.axe'
-  .pressKey('KeyE', 1100, 650)                      // holds KeyE for 650ms ('rotateCW')
-  .drag('inventory.slot.0', { x: 640, y: 360 }, 2000, 350);
+  .moveTo({ x: 640, y: 360 }, { atMs: 0, durationMs: 200 })
+  .click('craft.axe', { atMs: 500, moveDurationMs: 260 }) // clicks node with trackId === 'craft.axe'
+  .pressKey('KeyE', { atMs: 1100, durationMs: 650 })      // holds KeyE for 650 ms ('rotateCW')
+  .drag({ from: 'inventory.slot.0', to: { x: 640, y: 360 }, atMs: 2000, durationMs: 350 });
 
 game.kernel.use(timeline);
 
 // Record live player inputs for deterministic replay:
 const recorder = createInputRecorder();
 game.kernel.use(recorder);
-// Later: const entries = recorder.exportEntries();
+// Later: const entries = recorder.toJSON();
 // game.kernel.use(createInputReplay(entries));
+```
+
+### Rollback Netcode & Time-Travel Debugging (`RollbackSession`)
+
+`RollbackSession<TInput>` (`RollbackSession.fromSoaWorld` or `createRollbackSession`) maintains a preallocated ring buffer of `windowFrames` binary state snapshots (`default = 120` frames = 2.0 s at 60 Hz) and frame inputs with zero steady-state heap allocations:
+
+- **Prediction & Authoritative Correction (`applyAuthoritativeInput`)** — simulate forward immediately with predicted remote inputs (`session.advance(predicted)`). When an authoritative packet arrives for past frame `f`, `applyAuthoritativeInput(f, actualInput)` returns `{ rolledBack: false, framesResimulated: 0 }` at zero cost if prediction matched (`inputEquals`), or restores snapshot `f` and re-simulates `[f .. currentFrame - 1]` deterministically within the same tick.
+- **Interactive Time-Travel Scrubber (`rewindTo`) & State Checksums (`checksumAt`)** — jump backward to any frame in `[session.oldestFrame .. session.currentFrame]` in `< 0.1 ms` to inspect or branch simulation timelines, and compare 32-bit FNV-1a checksums across peers to pinpoint desync frames.
+
+```ts
+import { RollbackSession } from '@holtjs/stage/kernel';
+
+interface FrameInput {
+  readonly p1MoveX: number;
+  readonly p2MoveX: number;
+}
+
+const session = RollbackSession.fromSoaWorld<FrameInput>(
+  world,
+  (_frame, input) => {
+    stepCombatSimulation(world, input, 1 / 60);
+  },
+  {
+    windowFrames: 180, // 3.0s rollback & time-travel history @ 60 Hz
+    inputEquals: (a, b) => a.p1MoveX === b.p1MoveX && a.p2MoveX === b.p2MoveX,
+  },
+);
+
+// Local tick loop: advance immediately using predicted remote input
+session.advance({ p1MoveX: 1, p2MoveX: 0 });
+session.advance({ p1MoveX: 1, p2MoveX: 0 });
+
+// Late authoritative packet arrives for frame 0: restores frame 0 & re-simulates [0..1]
+const res = session.applyAuthoritativeInput(0, { p1MoveX: 1, p2MoveX: -1 });
+// res -> { rolledBack: true, targetFrame: 0, framesResimulated: 2, checksum: 0x... }
+
+// Time-travel scrubber: rewind live SoaWorld back to frame 0 and branch
+const hashAt0 = session.checksumAt(0);
+session.rewindTo(0);
+console.assert(session.currentChecksum() === hashAt0);
 ```
 
 ---
@@ -177,3 +216,35 @@ stage.destroy(); // releases both Game and native GPUDevice resources
 :::note[Text & Image Decoding in Headless Scripts]
 Pure GPU primitives (`PanelObject`, `ShapeBatch`, `Graphics`, `Rectangle`, and `RawRgbaTextureSource` `{ width, height, data }`) require zero npm packages beyond the WebGPU backend. When your scene uses `TextObject` or decodes `.png`/`.webp` files on the CPU, install `@napi-rs/canvas` — `createHeadlessStageAsync` discovers `createCanvas` and `Path2D` automatically.
 :::
+
+---
+
+## 4. Zero-Rasterization Batch Balance Sweeps (`runHeadlessRollouts`)
+
+For automated combat tuning, wave survival curve checks, and AI policy evaluation, `runHeadlessRollouts()` runs `N` seeded `Scene` simulations inside a single **Bun**, **Node.js**, or **Deno** process using `stepSimOnly` (`fastForward`) on a zero-allocation stub canvas — skipping GPU drivers and pixel rasterization completely while computing `min`, `max`, `mean`, `p50`, `p95`, and `sum` distributions across every metric:
+
+```ts
+import { runHeadlessRollouts } from '@holtjs/stage/headless';
+
+const report = runHeadlessRollouts({
+  runs: 100,
+  baseSeed: 1000,
+  ticksPerRun: 3600, // up to 60s @ 60 Hz per encounter
+  fps: 60,
+  createScene: (_runIndex, seed) => new ArenaBalanceScene(seed),
+  onTick: (stage) => {
+    const sc = stage.scene as ArenaBalanceScene;
+    sc.stepBotPolicy();
+    return !sc.isFinished; // return false to stop early once won or defeated
+  },
+  extractMetrics: (scene, clock) => ({
+    survived: scene.heroHp > 0 ? 1 : 0,
+    hpRemaining: Math.max(0, scene.heroHp),
+    clearTimeSec: clock.simTimeMs / 1000,
+  }),
+});
+
+console.log(`Throughput: ${report.ticksPerSecond} sim ticks/s across ${report.runsCompleted} runs`);
+console.log('Win rate:', report.summary.survived.mean);
+console.log('Median HP:', report.summary.hpRemaining.p50, 'P95 clear (s):', report.summary.clearTimeSec.p95);
+```
