@@ -1,9 +1,9 @@
 ---
-title: WebGPU, Input & Video
-description: WebGPU rendering (@holtjs/stage/webgpu), StageKernel plugins, InputTimeline & RollbackSession (@holtjs/stage/kernel), and Bun / Node.js storyboard editing, 60 FPS FFmpeg video export & batch balance rollouts (@holtjs/stage/headless).
+title: WebGPU, Input & Video Compositing
+description: WebGPU rendering (@holtjs/stage/webgpu), StageKernel plugins, CameraDirector, InputTimeline & RollbackSession (@holtjs/stage/kernel), and Bun / Node.js transparent alpha overlays, FFmpeg layer compositing & batch balance rollouts (@holtjs/stage/headless).
 ---
 
-`@holtjs/stage` provides dedicated modules for native WebGPU rendering, action-based input plugins, deterministic rollback netcode and time-travel debugging, and headless storyboard editing, 60 FPS `ffmpeg` video export, and zero-rasterization balance sweeps in **Bun** and **Node.js**.
+`@holtjs/stage` provides dedicated modules for native WebGPU rendering, action-based input and virtual camera choreography, deterministic rollback netcode and time-travel debugging, headless 60 FPS transparent Alpha Overlays, declarative multi-layer `ffmpeg` video compositing, and zero-rasterization balance sweeps in **Bun** and **Node.js**.
 
 ---
 
@@ -113,6 +113,37 @@ game.kernel.use(recorder);
 // game.kernel.use(createInputReplay(entries));
 ```
 
+### Virtual Camera & Spotlight Choreography (`createCameraDirector`)
+
+`createCameraDirector()` registers a `StagePlugin` (`id: 'stage.cameraDirector'`) that resolves live display-object targets by semantic `trackId` or `{ x, y }` world coordinates, driving deterministic camera cuts, eased pans/zooms, smooth target tracking, and screen-space focus spotlights:
+
+```ts
+import { createCameraDirector } from '@holtjs/stage/kernel';
+
+const director = createCameraDirector();
+game.kernel.use(director);
+
+// 1. Instant cut or eased world-space pan + zoom to a semantic trackId or coordinate:
+director.cutTo('actor.scientist', { zoom: 1.25 });
+director.panTo('diagram.interferometer', {
+  durationMs: 650,
+  zoom: 1.5,
+  ease: 'inOutCubic',
+});
+
+// 2. Smooth exponential target follow (`stopFollow()` releases):
+director.follow('actor.photonPulse', { lerp: 0.14 });
+
+// 3. Dim surrounding pixels & frame a live target bounds with a high-contrast border:
+director.spotlight('diagram.movingClock', {
+  padding: 6,
+  dimAlpha: 0.28,
+  borderColor: 0xb6ef48,
+  borderWidth: 2.5,
+});
+// Later: director.clearSpotlight();
+```
+
 ### Rollback Netcode & Time-Travel Debugging (`RollbackSession`)
 
 `RollbackSession<TInput>` (`RollbackSession.fromSoaWorld` or `createRollbackSession`) maintains a preallocated ring buffer of `windowFrames` binary state snapshots (`default = 120` frames = 2.0 s at 60 Hz) and frame inputs with zero steady-state heap allocations:
@@ -155,47 +186,75 @@ console.assert(session.currentChecksum() === hashAt0);
 
 ---
 
-## 3. Headless WebGPU, Storyboard Editing & Direct FFmpeg Video Export (`@holtjs/stage/headless`)
+## 3. Motion Overlays, Visual QA Sheets & Layer Compositing (`@holtjs/stage/headless`)
 
-`createHeadlessStageAsync()` (`openHeadlessStage`) boots any `Scene` in **Bun**, **Node.js**, or **Deno** with no browser:
+In automated video pipelines, `@holtjs/stage` focuses on **real-time simulation, animated diagrams, GPU SDF panels, and transparent Alpha Overlays**, while delegating external footage demuxing, timeline cuts, voiceover synchronization, and audio sidechain compression to `ffmpeg`:
+
+1. **In-Engine Motion & Transparent Alpha Overlays (`transparent: true` + `alpha: true`)** — boot any `Scene` in **Bun**, **Node.js**, or **Deno** via `createHeadlessStageAsync()`. When `transparent: true` is active (`cameras.main.setBackgroundColor('rgba(0,0,0,0)')`), `RendererWebGpu` automatically un-premultiplies GPU readback (`unpremultiplyRgbaInPlace`) into straight `RGBA8888` so semi-transparent panels and anti-aliased edges composite over external video without dark halos. Passing `alpha: true` to `stage.encodeVideo()` encodes `libvpx-vp9` `yuva420p` (`-auto-alt-ref 0`) for `.webm` or lossless `qtrle` (`argb`) for `.mov`.
+2. **Visual QA Contact Sheets (`renderStoryboard`)** — sample arbitrary keyframe indices into a single multi-column PNG grid alongside paired `SceneDigest` telemetry to inspect layout alignment, typography, and spotlight framing before encoding full 60 FPS sequences.
+3. **Declarative Multi-Layer & Audio Compositing (`composeVideoLayers`)** — compile external footage cuts (`startSec`, `durationSec`, `zoom`, `cropY`), transparent Stage Alpha Overlays (preserving VP9 `yuva420p` alpha planes via explicit `-c:v libvpx-vp9` input decoding), sample-accurate `adelay` voiceover segments, and `sidechaincompress` BGM ducking into a single-pass `60 FPS` H.264 MP4 or VP9 WebM output.
 
 ```ts
 import fs from 'node:fs';
+import { createCameraDirector } from '@holtjs/stage/kernel';
 import {
-  createAudioTimeline,
+  composeVideoLayers,
   createHeadlessStageAsync,
   renderStoryboard,
 } from '@holtjs/stage/headless';
-import { buildStepWoodFoley, renderFoley } from '@holtjs/stage/audio';
+
+const director = createCameraDirector();
 
 const stage = await createHeadlessStageAsync({
   renderer: 'auto', // 'auto' (WebGPU -> Canvas2D) | 'webgpu' | 'canvas'
   width: 1280,
   height: 720,
   fps: 60,
-  backgroundColor: '#131722',
-  scene: MyTrailerScene,
+  transparent: true, // straight-alpha RGBA8888 readback
+  plugins: [director],
+  scene: PhysicsOverlayScene,
 });
-console.log('Active headless backend:', stage.backend);
 
-// 1. Advance simulation ticks without rasterizing intermediate frames
-stage.fastForward(120);
+// 1. Render a 2-column visual QA contact sheet across key moments before full encoding
+const qaSheet = renderStoryboard(stage, {
+  frames: [120, 600, 1200, 2040],
+  columns: 2,
+  tileScale: 0.5,
+});
+fs.writeFileSync('overlay-qa.png', qaSheet.png!);
 
-// 2. Capture a single PNG frame (works even without @napi-rs/canvas on pure GPU scenes)
-fs.writeFileSync('frame.png', await stage.toPngAsync());
-
-// 3. Mix frame-accurate stereo WAV audio & stream raw RGBA8888 frames directly into ffmpeg
-const audio = createAudioTimeline({ sampleRate: 44100 });
-audio.addAtFrame(45, 60, renderFoley(buildStepWoodFoley(1), 44100), { pan: -0.35, gain: 0.8 });
-
+// 2. Encode a 60 FPS transparent Alpha Overlay (`yuva420p` VP9 WebM)
 await stage.encodeVideo({
-  outputPath: 'trailer.mp4',
-  frames: 720, // 12.0s @ 60 FPS
-  audio,
+  outputPath: 'overlay.webm',
+  frames: 1800, // 30.0s @ 60 FPS
+  alpha: true,
 });
-
 stage.destroy(); // releases both Game and native GPUDevice resources
+
+// 3. Composite external footage cuts + Stage Alpha Overlay + timed voiceover + ducked BGM
+await composeVideoLayers({
+  outputPath: 'explainer.mp4',
+  width: 1280,
+  height: 720,
+  fps: 60,
+  cuts: [
+    { path: 'train-beam.mp4', startSec: 0, durationSec: 10 },
+    { path: 'lab-bench.mp4', startSec: 18, durationSec: 12, zoom: 1.28, cropY: 0 },
+    { path: 'spacetime-cone.mp4', startSec: 4, durationSec: 8 },
+  ],
+  overlays: [{ path: 'overlay.webm', startSec: 0 }],
+  voiceoverSegments: [
+    { path: 'vo-01.mp3', startSec: 0.4, gain: 1.1 },
+    { path: 'vo-02.mp3', startSec: 10.4, gain: 1.1 },
+    { path: 'vo-03.mp3', startSec: 22.6, gain: 1.1 },
+  ],
+  bgmPath: 'ambient-pad.wav',
+  bgmVolume: 0.2,
+  ducking: true, // sidechaincompress ducks BGM automatically under speech
+});
 ```
+
+For standalone in-engine captures without external video cuts, `createAudioTimeline()` mixes procedural `@holtjs/stage/audio` foley/music into frame-accurate stereo WAV and streams directly into `stage.encodeVideo({ outputPath: 'trailer.mp4', frames: 720, audio })`.
 
 ### Runtime & Backend Matrix
 
