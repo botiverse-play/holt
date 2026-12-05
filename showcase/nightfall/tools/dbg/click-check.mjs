@@ -190,26 +190,25 @@ await step('the ring is drawn where the click landed', async () => {
     ctx.drawImage(img, 0, 0);
     return ctx.getImageData(0, 0, img.width, img.height);
   };
-  const apart = (a, b) => {
+  // The ring is cream (0xfff2c0 at 0.9 over the ground): counted by colour, so that nothing else that moves in the
+  // box (a bouncing marker, a swaying plant) can be taken for it.
+  const cream = (img) => {
     let n = 0;
-    for (let i = 0; i < a.data.length; i += 4) {
-      if (Math.max(Math.abs(a.data[i] - b.data[i]), Math.abs(a.data[i + 1] - b.data[i + 1]), Math.abs(a.data[i + 2] - b.data[i + 2])) > 24) n++;
+    for (let i = 0; i < img.data.length; i += 4) {
+      const [r, g, b] = [img.data[i], img.data[i + 1], img.data[i + 2]];
+      if (r > 225 && g > 215 && b > 150 && b < 215) n++;
     }
     return n;
   };
-  // The grass sways, so two frames a moment apart differ a little on their own: that is what the ring has to beat.
-  await page.waitForTimeout(300);
-  const first = await read();
   await page.waitForTimeout(300);
   const before = await read();
-  const noise = apart(first, before);
   const m = await call('press', at.x, at.y);
   await page.waitForTimeout(300); // two frames at least; the game clock stands still, so the ring is at its first size
   const after = await read();
-  const changed = apart(before, after);
-  check(near(m, at) && changed > noise + 40,
+  const gain = cream(after) - cream(before);
+  check(near(m, at) && gain > 40,
     'the ring is drawn where the click landed',
-    `${changed} pixels changed in the 120×80 box round the click, against ${noise} from the swaying grass alone (at least 40 more expected of a ring)`);
+    `${gain} more pixels in the ring's colour in the 120×80 box round the click (at least 40 expected of a ring)`);
 });
 
 await browser.close();
