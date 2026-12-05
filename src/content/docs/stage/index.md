@@ -3,7 +3,7 @@ title: "@holtjs/stage — Getting Started"
 description: Open-source 2D & 2.5D TypeScript game and video engine for browsers (WebGPU, WebGL2, Canvas2D), Bun, and Node.js with storyboard editing and direct FFmpeg export.
 ---
 
-`@holtjs/stage` (`v0.12.0`) is an open-source 2D and 2.5D game and video engine written in TypeScript with zero runtime dependencies. It runs the same scene graph interactively in browsers (WebGPU, WebGL2, Canvas2D) and headlessly in **Bun** and **Node.js** (with native Headless WebGPU via `bun:ffi` / `koffi` `wgpu-native` or Google Dawn `webgpu`, plus atlas-sliced Canvas2D), covering sprite and skeletal animation, deterministic generator coroutines (`scene.script(function*)`), chunked tilemaps, rotatable 2.5D projection, dynamic lighting, nested Flexbox UI flattening (`mountFlexUi`), multi-cut storyboard editing, and direct 60 FPS `ffmpeg` video output.
+`@holtjs/stage` (`v0.14.0`) is an open-source 2D and 2.5D game and video engine written in TypeScript with zero runtime dependencies. It runs the same scene graph interactively in browsers (WebGPU, WebGL2, Canvas2D) and headlessly in **Bun**, **Node.js**, and **Deno** (`createHeadlessStageAsync` across native WebGPU and atlas-sliced Canvas2D), covering multi-page sprite atlases, immediate-mode `DrawStream` batching, skeletal animation, deterministic generator coroutines (`scene.script(function*)`), chunked tilemaps, rotatable 2.5D projection, dynamic lighting, nested Flexbox UI flattening (`mountFlexUi`), multi-cut storyboard editing, and direct 60 FPS `ffmpeg` video output.
 
 :::tip[Guides & Demos]
 - **[2.5D Survival Worlds →](./survival-sandbox/)** — Cutout skeletal rigs, Dual-Grid autotiled maps, rotatable 2.5D camera, night lighting, and delta saves.
@@ -81,6 +81,29 @@ new Game({
 });
 ```
 
+## Multi-Page Texture Atlases & Immediate-Mode `DrawStream`
+
+When sprite frames grow past a single `4096 × 4096` GPU texture, pass an array of page images to `textures.addAtlas(key, [page0, page1, ...], atlasJson)` (frames on page 0 omit `page` or set `"page": 0`; subsequent pages carry `"page": 1`, `"page": 2`, or use TexturePacker `textures: [...]`). `SpriteObject`, `AnimationManager.createFromAtlas`, `bindEquipment`, `InstancedBatchObject`, and `DrawStreamObject` switch GPU texture pages per frame automatically:
+
+```ts
+// Register a two-page lossless WebP or PNG8 atlas under one logical key:
+this.textures.addAtlas('world', [atlasPage0, atlasPage1], atlasJson);
+this.anims.createFromAtlas('world');
+
+// Draw thousands of transient projectiles, drops, or foliage per frame with zero retained nodes:
+const atlas = this.textures.get('world');
+const arrowFrameId = atlas.frameIdOf('items/arrow'); // O(1) integer handle
+
+// Inside Scene.update(): cursor resets to 0 automatically at the start of every frame
+const stream = this.drawStream('world', { depthSort: true });
+for (let i = 0; i < arrows.count; i++) {
+  stream.sprite(arrowFrameId, arrows.x[i], arrows.y[i], {
+    rotation: arrows.angle[i],
+    depth: arrows.y[i],
+  });
+}
+```
+
 ## HiDPI Viewport Setup
 
 ```ts
@@ -96,12 +119,12 @@ Import the main `@holtjs/stage` entry point, or import individual modules direct
 
 | Import Path | Minified | Gzip | Environment | Purpose |
 |---|---:|---:|:---:|---|
-| `@holtjs/stage` | `313.7 kB` | `86.2 kB` | Browser / Bun / Node | `Game`, `Scene`, `SpriteObject`, `ImageObject`, `DrawStreamObject`, `ScriptScheduler`, `AnimationManager`, `ShapeBatch`, `InstancedBatch`, `RenderTarget`, `Panel`, `Graphics`, `Container`, `Text`, `StageKernel`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
+| `@holtjs/stage` | `321.7 kB` | `88.5 kB` | Browser / Bun / Node | `Game`, `Scene`, `SpriteObject`, `ImageObject`, `DrawStreamObject`, `ScriptScheduler`, `AnimationManager`, `ShapeBatch`, `InstancedBatch`, `RenderTarget`, `Panel`, `Graphics`, `Container`, `Text`, `StageKernel`, `TweenManager`, `VirtualJoystick`, `SurfaceTree`, `buildSceneDigest` |
 | `@holtjs/stage/anims` | `9.2 kB` | `3.2 kB` | Browser / Bun / Node | `AnimationManager`, `createFromAtlas()`, `generateFrameNames()`, `generateFrameNumbers()` |
 | `@holtjs/stage/coroutine` | `4.4 kB` | `1.6 kB` | Browser / Bun / Node | `ScriptScheduler` & `scene.script(function* (co) { ... })` deterministic `EngineClock` coroutines |
-| `@holtjs/stage/webgpu` | `92.9 kB` | `26.2 kB` | Browser / Bun / Node | `RendererWebGpu`, `requestWebGpuDevice()`, and headless `requestHeadlessWebGpu()` (`bun:ffi` / `koffi` `wgpu-native` + Dawn `webgpu`) |
+| `@holtjs/stage/webgpu` | `98.8 kB` | `27.9 kB` | Browser / Bun / Node | `RendererWebGpu`, `requestWebGpuDevice()`, and headless `requestHeadlessWebGpu()` (`bun:ffi` / `koffi` `wgpu-native` + Dawn `webgpu` + `navigator.gpu`) |
 | `@holtjs/stage/kernel` | `18.8 kB` | `6.2 kB` | Browser / Bun / Node | `StageKernel`, `StagePlugin`, `ActionMap`, `bindCatalog()` / `reloadCatalog()`, `createInputTimeline()`, `createInputRecorder()`, `createInputReplay()` |
-| `@holtjs/stage/headless` | `228.2 kB` | `62.8 kB` | Bun / Node | `createHeadlessStage()` (Canvas2D / WebGPU / WebGL), `requestHeadlessWebGpu()`, `encodeVideoWithFfmpeg()`, `fastForward()`, `toRgbaInto()`, `renderStoryboard()`, `createAudioTimeline()` |
+| `@holtjs/stage/headless` | `238.8 kB` | `66.2 kB` | Bun / Node / Deno | `createHeadlessStageAsync()`, `createHeadlessStage()`, `encodeVideoWithFfmpeg()`, `fastForward()`, `toRgbaInto()`, `renderStoryboard()`, `createAudioTimeline()` |
 | `@holtjs/stage/rig2d` | `16.8 kB` | `5.7 kB` | Browser / Node | 2D cutout skeletal rigs (`defineRig2DSkeleton`, `Rig2DInstance`, `mountRig2D`, `bakeCutoutAtlas`) |
 | `@holtjs/stage/tilemap` | `10.5 kB` | `4.2 kB` | Browser / Node | Sparse `ChunkedTilemap`, 16-tile Dual-Grid & 47-tile Blob autotilers, island biome generator, `mountChunkedTilemap` |
 | `@holtjs/stage/projection` | `7.5 kB` | `2.8 kB` | Browser / Node | Rotatable `Camera25D` (`worldToScreen` ↔ `screenToGround`) and `mountStage25D` upright billboards & sun shadows |

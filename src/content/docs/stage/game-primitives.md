@@ -1,11 +1,45 @@
 ---
 title: 2D Game Systems
-description: Standalone simulation modules for ECS, spatial hashing, pathfinding, hit detection, particles, and synthesized audio.
+description: Standalone simulation modules for deterministic frame coroutines, relational SoA ECS, spatial hashing, pathfinding, hit detection, particles, and synthesized audio.
 ---
 
-`@holtjs/stage` includes six standalone simulation modules that run in browsers, Web Workers, and Node.js servers. Because they are imported separately from the core renderer, unused modules add nothing to your bundle.
+`@holtjs/stage` includes seven standalone simulation modules that run in browsers, Web Workers, Bun, and Node.js. Because they are imported separately from the core renderer, unused modules add nothing to your bundle.
 
-## TypedArray SoA ECS (`@holtjs/stage/ecs`)
+## Deterministic Frame Coroutines (`@holtjs/stage/coroutine`)
+
+Standard `async`/`await` with `setTimeout` tracks wall-clock time: it ignores game pauses, hitstop time-scaling, and headless `stage.fastForward()` ticks. `scene.script(function* (co) { ... })` (backed by `ScriptScheduler`) advances generator timelines strictly on deterministic `EngineClock` simulation ticks with sub-frame remainder carryover and automatic `finally` cleanup when `owner` disposes:
+
+```ts
+import { Easings } from '@holtjs/stage/tween';
+
+// Multi-step boss attack sequence with zero ad-hoc timer fields:
+scene.script(
+  function* (co) {
+    try {
+      boss.playDirectional('boss/telegraph', dir);
+      yield* co.wait(0.4); // 400 ms of simulation time (pauses during hitstop!)
+
+      boss.playDirectional('boss/charge', dir);
+      yield* co.tween(boss, { x: targetX, y: targetY }, 0.25, Easings.quadOut);
+
+      // Wait for whichever happens first: 1.5 s recovery OR shield broken
+      const outcome = yield* co.race([
+        co.wait(1.5),
+        co.until(() => boss.shieldHp <= 0),
+      ]);
+      if (outcome.index === 1) {
+        yield* co.frames(30); // stunned for 30 simulation ticks
+      }
+    } finally {
+      // Runs automatically if `task.cancel()` is called or `boss.destroy()` fires
+      telegraphRing.setVisible(false);
+    }
+  },
+  { owner: boss },
+);
+```
+
+## TypedArray Relational SoA ECS (`@holtjs/stage/ecs`)
 
 `SoaWorld` stores component fields in contiguous `TypedArray` columns (`f32`, `f64`, `i32`, `u32`, `u16`, `u8`) with dense swap-remove packing and generational 32-bit `EntityId` handles:
 
@@ -40,9 +74,51 @@ const blockers = new Float32Array([100, 220]);
 const bandCount = partitionDepthBands(slots, world.count, pos.depth, blockers, blockers.length, bands);
 ```
 
-:::caution[Re-bind column views after growth]
-If `world.spawn()` grows `SoaWorld` past its initial capacity, its internal `TypedArray`s reallocate. Re-fetch `pos = world.store(Pos)` after spawning past capacity.
+:::caution[Re-bind raw column views after growth]
+If you hold direct `world.store(Pos)` views and `world.spawn()` grows `SoaWorld` past its initial capacity, re-fetch `pos = world.store(Pos)` — or use `world.query(...)` below, which refreshes column references automatically on every `.each()` pass.
 :::
+
+### Relational Queries, Zero-Byte Tags & Per-Frame Event Tables
+
+Declare read/write columns, zero-memory boolean tags (`defineTag`), and stateless per-frame event tables (`defineEvent`) so gameplay systems communicate without coupling or GC churn:
+
+```ts
+import { defineComponent, defineEvent, defineTag } from '@holtjs/stage/ecs';
+
+const Vel = defineComponent('Vel', { vx: 'f32', vy: 'f32' });
+const Alive = defineTag('Alive');
+const Frozen = defineTag('Frozen');
+const DamageEvent = defineEvent('Damage', { target: 'u32', amount: 'f32' });
+
+world.addTag(hero, Alive);
+
+// Compiled bitmask query: iterates matching dense slots with live TypedArray columns
+const movers = world.query({
+  read: [Vel],
+  write: [Pos],
+  with: [Alive],
+  without: [Frozen],
+});
+
+movers.each((count, { Vel: v, Pos: p }, slots) => {
+  for (let i = 0; i < count; i++) {
+    const s = slots[i];
+    p.x[s] += v.vx[s] * dt;
+    p.y[s] += v.vy[s] * dt;
+  }
+});
+
+// Emit and drain per-frame events across decoupled systems:
+const dmgEvents = world.events(DamageEvent);
+dmgEvents.emit({ target: hero, amount: 12 });
+
+dmgEvents.each((n, cols) => {
+  for (let i = 0; i < n; i++) {
+    applyDamage(cols.target[i], cols.amount[i]);
+  }
+});
+world.clearEvents(); // resets all event table counts in O(1) at end of tick
+```
 
 ## Spatial Hash Grid (`@holtjs/stage/spatial`)
 

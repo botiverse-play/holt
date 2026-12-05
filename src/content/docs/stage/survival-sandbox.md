@@ -206,3 +206,36 @@ const bytes = encodeWorldDeltaBytes(captureWorldDelta({
 }));
 const restored = decodeWorldDeltaBytes(bytes);
 ```
+
+### Pure-Data `WorldCatalog` & Zero-Reset Hot-Reload
+
+Separate static balance tables (items, recipes, wave rules) from live simulation state with `defineWorldCatalog()` and `game.kernel.bindCatalog()`. During Vite / Bun HMR or automated A/B balance sweeps, `game.kernel.reloadCatalog(nextCatalog)` swaps item definitions, crafting durations, and rules in place without resetting player position, inventories, or active furnace progress:
+
+```ts
+import { defineWorldCatalog } from '@holtjs/stage/world';
+
+const catalogV1 = defineWorldCatalog({
+  version: 1,
+  items: [
+    { id: 'spear', maxStack: 1 },
+    { id: 'twigs', maxStack: 40 },
+  ],
+  recipes: [
+    { id: 'craft_spear', stationKind: 'hand', durationMs: 1500, ingredients: [{ itemId: 'twigs', count: 3 }], outputs: [{ itemId: 'spear', count: 1 }] },
+  ],
+  rules: { nightWaveIntervalSec: 180, spearDamage: 20 },
+});
+
+const catalogRuntime = game.kernel.bindCatalog(catalogV1, (diff, next) => {
+  console.log('Hot-reloaded rules:', diff.changedRuleKeys, next.rules.spearDamage);
+});
+
+// Later (e.g. inside `import.meta.hot?.accept` or headless balance tests):
+game.kernel.reloadCatalog(
+  defineWorldCatalog({
+    ...catalogV1,
+    version: 2,
+    rules: { nightWaveIntervalSec: 180, spearDamage: 26 },
+  }),
+);
+```

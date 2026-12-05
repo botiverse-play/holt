@@ -116,48 +116,36 @@ game.kernel.use(recorder);
 
 ---
 
-## 3. Bun & Node.js Headless WebGPU, Storyboard Editing & Direct FFmpeg Export (`@holtjs/stage/headless`)
+## 3. Headless WebGPU, Storyboard Editing & Direct FFmpeg Video Export (`@holtjs/stage/headless`)
 
-Acquire an isomorphic Headless WebGPU device via `requestHeadlessWebGpu()` (automatically discovering Bun `bun:ffi` + `libwgpu_native`, Node.js `koffi` + `libwgpu_native`, Google Dawn `'webgpu'`, or `navigator.gpu`, and cleanly returning `null` to fall back to atlas-sliced Canvas2D when no GPU driver is present), compose multi-cut timelines (`fastForward` + `createInputTimeline`), render keyframe storyboards, mix frame-accurate stereo WAV audio, and stream 60 FPS RGBA frames straight into `ffmpeg` via `stage.encodeVideo()`:
+`createHeadlessStageAsync()` (`openHeadlessStage`) boots any `Scene` in **Bun**, **Node.js**, or **Deno** with no browser:
 
 ```ts
 import fs from 'node:fs';
-import { createCanvas, Path2D } from '@napi-rs/canvas';
 import {
   createAudioTimeline,
-  createHeadlessStage,
+  createHeadlessStageAsync,
   renderStoryboard,
-  requestHeadlessWebGpu,
 } from '@holtjs/stage/headless';
 import { buildStepWoodFoley, renderFoley } from '@holtjs/stage/audio';
 
-const gpu = await requestHeadlessWebGpu(); // Bun FFI / Node Koffi wgpu-native / Dawn / null -> Canvas2D
-
-const stage = createHeadlessStage({
-  createCanvas,
-  Path2D,
+const stage = await createHeadlessStageAsync({
+  renderer: 'auto', // 'auto' (WebGPU -> Canvas2D) | 'webgpu' | 'canvas'
   width: 1280,
   height: 720,
   fps: 60,
   backgroundColor: '#131722',
-  gpuDevice: gpu?.device,
-  gpuFormat: gpu?.format,
   scene: MyTrailerScene,
 });
+console.log('Active headless backend:', stage.backend);
 
-// 1. Advance simulation ticks without rasterizing frames
+// 1. Advance simulation ticks without rasterizing intermediate frames
 stage.fastForward(120);
 
-// 2. Render a 3x2 keyframe contact sheet PNG
-const board = renderStoryboard(stage, {
-  frames: [0, 60, 120, 180, 240, 300],
-  columns: 3,
-  tileScale: 0.5,
-  createCanvas,
-});
-fs.writeFileSync('storyboard.png', board.png!);
+// 2. Capture a single PNG frame (works even without @napi-rs/canvas on pure GPU scenes)
+fs.writeFileSync('frame.png', await stage.toPngAsync());
 
-// 3. Mix frame-accurate stereo WAV audio & encode 60 FPS H.264 MP4 directly via raw RGBA pipe
+// 3. Mix frame-accurate stereo WAV audio & stream raw RGBA8888 frames directly into ffmpeg
 const audio = createAudioTimeline({ sampleRate: 44100 });
 audio.addAtFrame(45, 60, renderFoley(buildStepWoodFoley(1), 44100), { pan: -0.35, gain: 0.8 });
 
@@ -167,6 +155,21 @@ await stage.encodeVideo({
   audio,
 });
 
-stage.destroy();
-gpu?.destroy();
+stage.destroy(); // releases both Game and native GPUDevice resources
 ```
+
+### Runtime & Backend Matrix
+
+`@holtjs/stage` contains zero static runtime-specific imports (`bun:ffi`, `koffi`, `webgpu`, and `@napi-rs/canvas` are probed dynamically at runtime), so the same package bundles cleanly in Vite, browsers, Bun, Node.js, and Deno:
+
+| `stage.backend` | Runtime | Setup | Readback |
+|---|---|---|---|
+| `'wgpu-bun-ffi'` | **Bun** (`>= 1.2`) | Set `STAGE_WGPU_LIB=/path/to/libwgpu_native.{so,dylib,dll}` (uses built-in `bun:ffi`) | Synchronous (`toRgba()`) & Async |
+| `'wgpu-node-koffi'` | **Node.js** (`>= 22`) | `pnpm add -D koffi` + `STAGE_WGPU_LIB=/path/to/libwgpu_native.{so,dylib,dll}` | Synchronous (`toRgba()`) & Async |
+| `'dawn'` | **Bun** & **Node.js** | `pnpm add -D webgpu` (prebuilt Google Dawn package, no external `.so`/`.dylib`) | Async (`toRgbaAsync()`, `encodeVideo()`) |
+| `'navigator'` | **Deno** | Run with `deno run --unstable-webgpu` | Async (`toRgbaAsync()`, `encodeVideo()`) |
+| `'canvas2d'` | **Bun** & **Node.js** | `pnpm add -D @napi-rs/canvas` (used automatically when `renderer: 'canvas'` or when `'auto'` finds no GPU driver) | Synchronous (`toRgba()`) & Async |
+
+:::note[Text & Image Decoding in Headless Scripts]
+Pure GPU primitives (`PanelObject`, `ShapeBatch`, `Graphics`, `Rectangle`, and `RawRgbaTextureSource` `{ width, height, data }`) require zero npm packages beyond the WebGPU backend. When your scene uses `TextObject` or decodes `.png`/`.webp` files on the CPU, install `@napi-rs/canvas` — `createHeadlessStageAsync` discovers `createCanvas` and `Path2D` automatically.
+:::
