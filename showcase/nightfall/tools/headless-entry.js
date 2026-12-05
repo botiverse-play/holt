@@ -1,7 +1,8 @@
-// Node entry for @holtjs/stage/headless: boots the real game scene on the Canvas2D renderer, with no browser.
+// Node entry for @holtjs/stage/headless: boots the real game scene with no browser, on the Canvas2D renderer or on
+// native Headless WebGPU (`renderer: 'auto' | 'webgpu'`, stage 0.14.0).
 import fs from 'node:fs';
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas';
-import { createHeadlessStage } from '@holtjs/stage/headless';
+import { createHeadlessStage, createHeadlessStageAsync } from '@holtjs/stage/headless';
 import { Nightfall } from '../src/game.js';
 import { setAtlasCanvas } from '../src/atlas.js';
 import { VIEW_W, VIEW_H } from '../src/config.js';
@@ -11,7 +12,7 @@ export { installFishing } from './bot-fishing.js';
 export { installLook } from './bot-look.js';
 export { installSiege } from './bot-siege.js';
 
-export async function bootHeadless({ atlasPaths, fps = 60, query = '?autostart=1', fonts = [] }) {
+export async function bootHeadless({ atlasPaths, fps = 60, query = '?autostart=1', fonts = [], renderer = 'canvas' }) {
   for (const font of fonts) GlobalFonts.registerFromPath(font);
   GlobalFonts.loadSystemFonts();
   const pages = [];
@@ -32,6 +33,11 @@ export async function bootHeadless({ atlasPaths, fps = 60, query = '?autostart=1
     addEventListener() {},
   };
   globalThis.document = { createElement: () => createCanvas(8, 8), getElementById: () => null };
-  const stage = createHeadlessStage({ createCanvas, width: VIEW_W, height: VIEW_H, fps, scene: new Nightfall() });
+  const game = new Nightfall();
+  // 'auto' and 'webgpu' go through the async initializer, which finds native WebGPU when the machine has it; 'auto'
+  // falls back to Canvas2D when it does not.
+  const stage = renderer === 'canvas'
+    ? createHeadlessStage({ createCanvas, width: VIEW_W, height: VIEW_H, fps, scene: game })
+    : await createHeadlessStageAsync({ renderer, createCanvas, width: VIEW_W, height: VIEW_H, fps, scene: game });
   return { stage, scene: globalThis.window.__game };
 }
