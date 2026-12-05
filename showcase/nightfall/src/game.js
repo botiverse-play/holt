@@ -2986,7 +2986,10 @@ export class Nightfall extends Scene {
       }
       if (!def.undead || def.ghost) continue; // a wraith does not break things: it passes through them
       for (const b of this.structures) {
-        if ((!b.def.solid && zstat.mode[s] !== 3) || !circleOverlapsCircle(t.x, t.y, r + 3, b.x, b.y, b.r)) continue;
+        // Whatever the dead touch, they break: the walls and chests in their way, and the fires and fields they walk
+        // over, whether they came to besiege the camp or to hunt the survivor. A trap is stepped on, not smashed: it
+        // is spent by what it catches.
+        if (b.def.trap || !circleOverlapsCircle(t.x, t.y, r + 3, b.x, b.y, b.r)) continue;
         zstat.cd[s] = 1.1;
         zstat.atk[s] = 0.45;
         this.damageStructure(b, zstat.dmg[s] * dmgMul);
