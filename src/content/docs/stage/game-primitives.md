@@ -1,6 +1,6 @@
 ---
 title: 2D Game Systems
-description: Standalone simulation modules for deterministic frame coroutines, relational SoA ECS, spatial hashing, pathfinding, hit detection, particles, and synthesized audio.
+description: Standalone simulation modules for deterministic frame coroutines, relational SoA ECS with sub-millisecond binary snapshots, spatial hashing, pathfinding, hit detection, particles, procedural locomotion feel, and synthesized audio.
 ---
 
 `@holtjs/stage` includes seven standalone simulation modules that run in browsers, Web Workers, Bun, and Node.js. Because they are imported separately from the core renderer, unused modules add nothing to your bundle.
@@ -120,6 +120,33 @@ dmgEvents.each((n, cols) => {
 world.clearEvents(); // resets all event table counts in O(1) at end of tick
 ```
 
+### Sub-Millisecond Binary Snapshots & State Checksums
+
+Because `SoaWorld` stores all entity handles, component membership bitmasks, and field values in flat `TypedArray` columns (`0 .. world.count - 1`), the entire simulation state serializes into a single 8-byte aligned `'HSOA'` binary frame in `< 0.1 ms` with zero object-graph traversal:
+
+- **`world.snapshotByteLength()`** — exact byte size required to serialize the current `SoaWorld` state.
+- **`world.snapshot(into?: Uint8Array)`** — writes the header (including a 32-bit component/tag schema hash), generational handle tables, slot bitmasks, and active dense columns into `into` (zero heap allocation when `into.byteLength >= world.snapshotByteLength()`) or allocates a tight `Uint8Array`.
+- **`world.restore(bytes: Uint8Array)`** — verifies the `'HSOA'` header and schema hash, grows world capacity automatically if needed, restores exact generational `EntityId` handles and dense columns in place (keeping existing `world.query()` / `world.select()` views valid), and clears transient per-frame event tables.
+- **`world.checksum()`** — computes a deterministic 32-bit unsigned FNV-1a hash (`0 .. 0xffffffff`) over active slots, bitmasks, and dense columns, canonicalizing `-0.0` and `NaN` bit patterns across JavaScript engines for lockstep and rollback desync checks.
+
+```ts
+// Preallocate a reusable binary buffer for zero-GC per-tick snapshots:
+const slotBuf = new Uint8Array(world.snapshotByteLength() * 2);
+
+const saved = world.snapshot(slotBuf); // subarray view into slotBuf
+const hashBefore = world.checksum();
+
+// Mutate, spawn, or despawn entities across subsequent frames...
+const temp = world.spawn();
+world.add(temp, Pos, { x: 999, y: 999, depth: 999 });
+world.despawn(hero);
+
+// Restore exact generational EntityIds, dense slots, and column values in < 0.1 ms:
+world.restore(saved);
+console.assert(world.alive(hero) && !world.alive(temp));
+console.assert(world.checksum() === hashBefore);
+```
+
 ## Spatial Hash Grid (`@holtjs/stage/spatial`)
 
 Uniform spatial grid for neighbor queries and crowd separation:
@@ -189,12 +216,13 @@ const vel = { x: 220, y: -80 };
 stepKnockback(vel, knockbackDecay(dt, 0.14), 4);
 ```
 
-## Particles & Camera Feel (`@holtjs/stage/particles`)
+## Particles, Camera Juice & Locomotion Feel (`@holtjs/stage/particles`)
 
 ```ts
 import {
   ParticlePool,
   JuiceController,
+  LocomotionFeel,
   drawParticlePool,
   PARTICLE_SPARKLE,
   FADE_PUNCH,
@@ -215,6 +243,33 @@ particles.burst(x, y, {
 });
 juice.hitstop(28, clock.simTimeMs, 140);
 juice.shake(0.65);
+```
+
+### Velocity-Driven Procedural Squash, Stretch & Lean (`LocomotionFeel`)
+
+`LocomotionFeel` adds continuous, area-preserving secondary motion (`scaleX * scaleY === 1`) to any `SpriteObject`, `ImageObject`, or `Container` without baking extra transition frames into sprite sheets. Deformation is integrated via a sub-stepped damped spring in log-scale space (`scaleY = exp(s)`, `scaleX = exp(-s)`), automatically injecting:
+
+- **Sharp-turn anticipation squash** (`turnSquash`, default `-0.18`) when movement direction reverses sharply;
+- **Velocity-proportional landing thud** (`landSquashScale`, default `0.0014`) when vertical height `wz` touches down from airborne (`wz > 0.5 -> 0`);
+- **Smooth horizontal velocity lean** (`maxLeanRad`, default `0.12` rad at `referenceSpeed`) and optional ground **stride hop** (`strideBobPx`, `strideFreqHz`).
+
+```ts
+const feel = new LocomotionFeel({
+  stiffness: 260,
+  dampingRatio: 0.62,
+  maxLeanRad: 0.12,
+  referenceSpeed: 180,
+  strideBobPx: 2.5,
+});
+
+// Trigger explicit impulses on gameplay events (< 0 wide squash, > 0 tall stretch):
+feel.impulse(0.26);  // dash or jump launch stretch
+feel.impulse(-0.28); // melee swing or heavy hit squash
+
+// Inside Scene.update(timeMs, deltaMs):
+const sample = feel.step(deltaMs / 1000, { vx: heroVx, vy: heroVy, wz: heroZ });
+feel.applyTo(heroSprite, baseScaleX, baseScaleY);
+heroSprite.y = groundScreenY + sample.offsetY;
 ```
 
 ## Synthesized Sound Effects (`@holtjs/stage/audio`)
