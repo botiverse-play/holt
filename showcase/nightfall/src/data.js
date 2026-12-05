@@ -60,6 +60,10 @@ export const ITEMS = {
   science: { name: 'science', icon: 'struct/science', stack: 1, place: 'science' },
   workshop: { name: 'workshop', icon: 'struct/workshop', stack: 1, place: 'workshop' },
   wall: { name: 'wall', icon: 'struct/wall', stack: 1, place: 'wall' },
+  fence: { name: 'fence', icon: 'struct/fence', stack: 1, place: 'fence' },
+  door: { name: 'door', icon: 'struct/door_x', stack: 1, place: 'door' },
+  floor: { name: 'floor', icon: 'struct/floor', stack: 1, place: 'floor' },
+  path: { name: 'path', icon: 'struct/path', stack: 1, place: 'path' },
   tower_arrow: { name: 'tower_arrow', icon: 'struct/tower_arrow', stack: 1, place: 'tower_arrow' },
   tower_poison: { name: 'tower_poison', icon: 'struct/tower_poison', stack: 1, place: 'tower_poison' },
   tower_fire: { name: 'tower_fire', icon: 'struct/tower_fire', stack: 1, place: 'tower_fire' },
@@ -102,6 +106,10 @@ export const RECIPES = [
   { id: 'science', out: 1, cost: { log: 4, rock: 4, flint: 2 }, tech: 0, cat: 'build' },
   { id: 'workshop', out: 1, cost: { planks: 6, rock: 6, clay: 4 }, tech: 1, cat: 'build' },
   { id: 'wall', out: 1, cost: { rock: 1, twigs: 1 }, tech: 1, cat: 'build' },
+  { id: 'fence', out: 1, cost: { twigs: 2 }, tech: 0, cat: 'build' },
+  { id: 'path', out: 1, cost: { rock: 1 }, tech: 0, cat: 'build' },
+  { id: 'door', out: 1, cost: { planks: 2, rope: 1 }, tech: 1, cat: 'build' },
+  { id: 'floor', out: 1, cost: { planks: 1 }, tech: 1, cat: 'build' },
   { id: 'arrows', out: 2, cost: { twigs: 1, flint: 1 }, tech: 1, cat: 'fight' },
   { id: 'tower_arrow', out: 1, cost: { planks: 4, rock: 4, flint: 2, arrows: 4 }, tech: 1, cat: 'fight' },
   { id: 'trap', out: 1, cost: { planks: 2, flint: 1, rope: 1 }, tech: 1, cat: 'fight' },
@@ -152,6 +160,12 @@ export const UPGRADE = { dmg: 1.6, range: 1.15, cd: 0.8, poison: 1.6, splash: 1.
  * a bite can be answered; `cast` = seconds the float takes to fly out.
  */
 export const FISHING = { range: 150, wait: [2.5, 6.5], window: 0.9, cast: 0.42 };
+/**
+ * Building pieces. An axe in the hand takes a piece back down when the pointer is held on it for `hold` seconds.
+ * A door stands open for the survivor and the companions within `doorRange` px of it; a stone path is walked
+ * `roadSpeed` times as fast as bare ground.
+ */
+export const PIECES = { hold: 0.45, doorRange: 34, roadSpeed: 1.2 };
 /** A creature alight from a fire tower loses this much health a second. */
 export const SCORCH_DPS = 6;
 /** A creature chilled by an ice tower moves at this share of its speed. */
@@ -163,6 +177,7 @@ export const CHILL_SLOW = 0.5;
  * alight / slows it.
  * `sprite` has four flame frames (`#0`–`#3`) when `fire` is set, and `spriteOut` is the unlit state.
  * A `farm` plot holds one crop (`s.crop = { t }`, seconds grown). A `shelter` is where the survivor wakes after a fall.
+ * A `piece` (wall, fence, door, floor, path) can be taken back down with an axe.
  */
 export const STRUCTURES = {
   campfire: { name: 'campfire', sprite: 'struct/campfire', spriteOut: 'struct/campfire_out', r: 13, hp: 30, solid: false, fuel: 100, light: 240, fire: true },
@@ -170,7 +185,13 @@ export const STRUCTURES = {
   science: { name: 'science', sprite: 'struct/science', r: 17, hp: 80, solid: true, tech: 1, station: 'workbench' },
   workshop: { name: 'workshop', sprite: 'struct/workshop', r: 24, hp: 140, solid: true, tech: 2, station: 'forge' },
   chest: { name: 'chest', sprite: 'struct/chest', spriteOpen: 'struct/chest_open', r: 12, hp: 60, solid: true, slots: 9 },
-  wall: { name: 'wall', sprite: 'struct/wall', r: 12, hp: 150, solid: true },
+  wall: { name: 'wall', sprite: 'struct/wall', r: 12, hp: 150, solid: true, piece: true },
+  // A fence is cheap and flimsy. A door is a wall the living walk through. A floor or a path is laid on the ground:
+  // nothing stands on it, the dead do not break it, and a path is quicker to walk.
+  fence: { name: 'fence', sprite: 'struct/fence', r: 12, hp: 70, solid: true, piece: true, fence: true },
+  door: { name: 'door', sprite: 'struct/door', r: 12, hp: 120, solid: true, piece: true, door: true },
+  floor: { name: 'floor', sprite: 'struct/floor', r: 16, hp: 40, solid: false, piece: true, floor: true },
+  path: { name: 'path', sprite: 'struct/path', r: 16, hp: 60, solid: false, piece: true, floor: true, road: true },
   tower_arrow: { name: 'tower_arrow', sprite: 'struct/tower_arrow', sprite2: 'struct/tower_arrow2', r: 14, hp: 120, solid: true, range: 270, cd: 0.7, dmg: 12, ammo: 'arrows', cap: 40, light: 120, muzzle: 92 },
   tower_poison: { name: 'tower_poison', sprite: 'struct/tower_poison', sprite2: 'struct/tower_poison2', r: 14, hp: 120, solid: true, range: 280, cd: 0.8, dmg: 6, poison: 5, ammo: 'arrows', cap: 40, light: 120, muzzle: 92 },
   ballista: { name: 'ballista', sprite: 'struct/ballista', sprite2: 'struct/ballista2', r: 18, hp: 150, solid: true, range: 330, cd: 1.6, dmg: 12, volley: 3, ammo: 'arrows', cap: 60, light: 110, muzzle: 40 },

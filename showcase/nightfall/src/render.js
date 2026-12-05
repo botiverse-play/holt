@@ -313,7 +313,7 @@ function drawMinimap(scene) {
     }
   }
   for (const s of scene.structures) {
-    if (s.dead) continue;
+    if (s.dead || s.def.floor) continue;
     ctx.fillStyle = s.def.fire ? '#ffb347' : '#f4ead2';
     ctx.fillRect(px(s.x / TILE, s.y / TILE) - 1.5, py(s.x / TILE, s.y / TILE) - 1.5, 3, 3);
   }
@@ -384,6 +384,9 @@ export function drawWorld(scene, now, dt) {
     return img;
   };
 
+  // what is laid on the ground goes under everything else
+  for (const s of scene.structures) if (!s.dead && s.def.floor) put(s.def.sprite, s.x, s.y, 0, -1e4);
+
   // world nodes
   const x0 = Math.max(0, Math.floor(vb.left / TILE) - 1);
   const x1 = Math.min(GRID - 1, Math.floor((vb.left + vb.width) / TILE) + 1);
@@ -412,8 +415,16 @@ export function drawWorld(scene, now, dt) {
     if (s.dead) continue;
     let name = scene.structFrame(s);
     if (s.def.fire && s.fuel > 0) name += `#${Math.floor(now / 110) % 4}`;
-    const img = put(name, s.x, s.y, 0);
-    if (img && s.hitT > 0) img.x += Math.sin(now * 0.06) * 3;
+    if (s.def.fence) {
+      // A fence joins the fences and walls beside it: a post in the middle, a pair of rails towards each neighbour.
+      for (const part of scene.fenceParts(s)) {
+        const img = put(`struct/fence${part ? `_${part}` : ''}`, s.x, s.y, 0);
+        if (img && s.hitT > 0) img.x += Math.sin(now * 0.06) * 3;
+      }
+    } else {
+      const img = put(name, s.x, s.y, 0);
+      if (img && s.hitT > 0) img.x += Math.sin(now * 0.06) * 3;
+    }
     if (s.crop) {
       // Corn: a sprout, then a stalk, then ripe ears that bob to show they are ready.
       const ripe = s.crop.t >= CROP.time;
@@ -610,7 +621,7 @@ export function drawWorld(scene, now, dt) {
     const ty = Math.floor(g.y / TILE);
     const ok = !scene.whyNot(scene.placing, tx, ty);
     scene.mark.fillStyle(ok ? 0x8ff06a : 0xf05a3c, 0.5).fillRect(tx * TILE + 2, ty * TILE + 2, TILE - 4, TILE - 4);
-    put(scene.structFrame({ def: STRUCTURES[scene.placing], fuel: 1, open: false }), (tx + 0.5) * TILE, (ty + 0.5) * TILE, 0, 60, 0.6);
+    put(scene.structFrame({ def: STRUCTURES[scene.placing], tx, ty, fuel: 1, open: false }), (tx + 0.5) * TILE, (ty + 0.5) * TILE, 0, 60, 0.6);
   }
 
   // particles, projected one by one
