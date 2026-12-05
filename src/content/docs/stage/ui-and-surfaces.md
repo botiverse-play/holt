@@ -26,10 +26,12 @@ const pixelArt = scene.add.panel(212, 20, 180, 76, {
 });
 ```
 
-## Flex & Wrap Layout (`@holtjs/stage/flex`)
+## Flex, Wrap & Nested Declarative UI Trees (`@holtjs/stage/flex`)
+
+Compute single-row/wrap boxes directly, or declare an entire nested `row`/`col` UI tree with `mountFlexUi()` — solving intrinsic child sizes and flex stretch in two passes and batching every rounded panel background and border into **one GPU `ShapeBatchObject` draw call**:
 
 ```ts
-import { computeFlexLayout, computeWrapLayout } from '@holtjs/stage/flex';
+import { computeFlexLayout, computeWrapLayout, mountFlexUi } from '@holtjs/stage/flex';
 
 const row = computeFlexLayout(
   { dir: 'row', w: 560, h: 96, gap: 12, padding: 12, align: 'stretch' },
@@ -43,6 +45,46 @@ const chips = computeWrapLayout(
   { w: 560, colGap: 8, rowGap: 8, padding: 0 },
   [{ w: 96, h: 26 }, { w: 110, h: 26 }, { w: 84, h: 26 }],
 );
+
+// Declarative nested HUD flattened into 1 GPU ShapeBatch + pooled labels & hit regions:
+const hud = mountFlexUi(scene, {
+  id: 'hud.root',
+  surface: 'hud',
+  dir: 'col',
+  w: 1280,
+  h: 720,
+  padding: 12,
+  justify: 'space-between',
+  children: [
+    {
+      id: 'hud.topbar',
+      dir: 'row',
+      justify: 'space-between',
+      children: [
+        {
+          id: 'hud.stats',
+          w: 220,
+          padding: 10,
+          gap: 6,
+          panel: { fillColor: 0x1e293b, borderColor: 0x475569, borderWidth: 2, radius: 10 },
+          children: [{ id: 'hud.hp', text: 'HP 100 / 100', fontSize: 13, color: '#f8fafc' }],
+        },
+        {
+          id: 'hud.pause',
+          w: 52,
+          h: 44,
+          role: 'button',
+          panel: { fillColor: 0x3b82f6, borderColor: 0x1e293b, borderWidth: 2, radius: 10 },
+          text: 'II',
+          onClick: () => pauseGame(),
+        },
+      ],
+    },
+  ],
+});
+
+// Re-solve layout in one call after viewport resize or language switch:
+hud.relayout({ w: nextWidth, h: nextHeight });
 ```
 
 ## Damped Springs & Tweens (`@holtjs/stage/tween`)

@@ -3,7 +3,7 @@ title: "@holtjs/craft — 3D & Pixel Asset Baker"
 description: Build-time asset baker turning Three.js scenes, smooth isometric 3D models, and pixel art into packed sprite atlases, normal maps, and tilesets for @holtjs/stage.
 ---
 
-`@holtjs/craft` (`v0.5.0`, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is a build-time asset baker for `@holtjs/stage` with zero required runtime dependencies. It generates sprite sheets, normal maps, emissive masks, and autotile sheets offline so your game runtime stays small and loads plain PNG atlases.
+`@holtjs/craft` (`v0.6.0`, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is a build-time asset baker for `@holtjs/stage` with zero required runtime dependencies. It generates single- or multi-page sprite sheets, normal maps, emissive masks, indexed `PNG8` atlases, and autotile sheets offline so your game runtime stays small and fast.
 
 ## Three Baking Workflows
 
@@ -18,10 +18,10 @@ description: Build-time asset baker turning Three.js scenes, smooth isometric 3D
 | `@holtjs/craft` | `48.2 kB` | Full barrel (`Craft` namespace and all modules below) |
 | `@holtjs/craft/three` | `11.5 kB` | Three.js 2:1 isometric mesh, rig, GLB & equipment baker (`three` optional peer) |
 | `@holtjs/craft/hd3d` | `19.3 kB` | CPU smooth isometric 3D character, prop & Dual-Grid terrain baker + normal maps |
-| `@holtjs/craft/pixel` | `3.7 kB` | `PixelCanvas`, 4-shade color ramps, palette variants, PNG encoder |
+| `@holtjs/craft/pixel` | `4.8 kB` | `PixelCanvas`, 4-shade color ramps, palette variants, RGBA `PNG` & Median-Cut indexed `PNG8` (`PLTE`+`tRNS`) encoders |
 | `@holtjs/craft/rig3d` | `24.6 kB` | Pixel 3D→2D character, creature & oblique prop rasterizer with projected sockets |
 | `@holtjs/craft/tilemap` | `4.9 kB` | Pixel 16-tile Dual-Grid (`bakePixelDualGridSheet`), 47-tile Blob (`bakePixelBlob47Sheet`), normal-map generator |
-| `@holtjs/craft/atlas` | `2.5 kB` | Sprite & normal-map atlas packer (`packSpriteAtlas`) + `registerAtlasOnStage` |
+| `@holtjs/craft/atlas` | `3.4 kB` | Single & multi-page sprite/normal-map atlas packer (`packSpriteAtlas`, `packMultiSpriteAtlas`) + `registerMultiAtlasOnStage` |
 | `@holtjs/craft/inspect` | `4.1 kB` | Checkerboard QA contact-sheet renderer (`renderContactSheet`) with frame labels and baselines |
 
 ---
@@ -89,7 +89,31 @@ const keeperPx = bakeDirectionalCharacterSheet(GRAVEYARD_PRESETS.keeperBody, { d
 
 ---
 
-## 3. Generate QA Contact Sheets (`@holtjs/craft/inspect`)
+## 3. Multi-Page `<= 4096×4096` Pagination & Indexed `PNG8` Compression
+
+When a project's animated characters, towers, and items exceed a single `4096 × 4096` GPU texture, `packMultiSpriteAtlas()` (or `baker.packAtlas(entries, { width: 4096, maxHeight: 4096 })`) splits frames across multiple pages automatically, emitting `"page"` indices ready for `scene.textures.addAtlas(key, pages, json)`. Pair with `encodePng8Rgba()` (or `page.toPng8()`) for zero-dependency 256-color Median-Cut quantization with full alpha transparency (`PLTE` + `tRNS`), shrinking toon-shaded atlases ~3–5×:
+
+```ts
+import fs from 'node:fs';
+import { packMultiSpriteAtlas } from '@holtjs/craft/atlas';
+import { encodePng8Rgba } from '@holtjs/craft/pixel';
+
+const multi = packMultiSpriteAtlas(sprites, {
+  maxWidth: 4096,
+  maxHeight: 4096,
+  padding: 2,
+});
+
+multi.pages.forEach((page, i) => {
+  const png8 = encodePng8Rgba(page.rgba, page.width, page.height, { maxColors: 256, dither: true });
+  fs.writeFileSync(`atlas-${i}.png`, png8);
+});
+fs.writeFileSync('atlas.json', JSON.stringify({ pages: multi.pages.map((p) => ({ width: p.width, height: p.height })), frames: multi.frames }));
+```
+
+---
+
+## 4. Generate QA Contact Sheets (`@holtjs/craft/inspect`)
 
 ```ts
 import fs from 'node:fs';

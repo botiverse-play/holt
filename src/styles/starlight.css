@@ -220,12 +220,20 @@ site-search button[data-open-modal]:hover {
 }
 
 .sl-markdown-content table {
-  display: table;
+  display: block;
   width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
   background: var(--sl-color-gray-6);
   border: 1px solid var(--sl-color-hairline-shade);
   border-radius: 12px;
-  overflow: hidden;
+}
+
+@media (min-width: 50rem) {
+  .sl-markdown-content table {
+    display: table;
+    overflow: hidden;
+  }
 }
 
 .sl-markdown-content code:not(pre code) {
@@ -233,6 +241,10 @@ site-search button[data-open-modal]:hover {
   padding: 0.15em 0.42em;
   border: 1px solid var(--sl-color-hairline-shade);
   font-size: 0.86em;
+}
+
+.sl-markdown-content :is(h2, h3) code:not(pre code) {
+  font-size: 0.72em;
 }
 
 .pagination-links a {
