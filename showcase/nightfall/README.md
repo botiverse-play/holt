@@ -7,7 +7,10 @@ It is the showcase game on [holt.js.org](https://holt.js.org) and ships as one s
 English by default, with a 中文 / EN switch on the title screen. Five maps, swimming, wild animals (dogs, boars,
 crocodiles), corn farming, and a hit that lands: hitstop, shake, flash, impact burst and damage numbers.
 A guided chain of objectives, a shelter to wake in, waves from rifts with experience and levels, and a bow against
-the archers and the leader that come with the later waves.
+the archers and the leader that come with the later waves. Towers have a second level, and fire and ice towers join
+the arrow and poison ones. The dead come in eight kinds (guards in plate, menders, wraiths that pass through walls).
+Companions: wild dogs tamed with raw meat and castaways who join for cooked food fight beside you, follow you or
+hold a spot, and are lost or knocked out when they fall.
 
 ## Build
 
@@ -23,7 +26,7 @@ node build.mjs        # → dist/nightfall.html (what the tools open) and ../../
 | Path | What it is |
 |---|---|
 | `src/` | The game: `game.js` (rules and simulation), `render.js` (drawing), `ui.js` (HUD), `world.js` (world generation), `data.js` (items, recipes, structures, creatures), `objectives.js` (the guided chain of objectives), `i18n.js` (all text, English and Chinese), `atlas.js`, `sfx.js`, `config.js`, `util.js`, `main.js`, `nightfall.html` (page template) |
-| `assets/atlas.{png,json}` | The sprite atlas the game embeds. It is produced by the baker, not edited by hand |
+| `assets/atlas.webp`, `assets/atlas-1.webp`, `assets/atlas.json` | The sprite atlas the game embeds: two pages (the second holds the companions, so no texture grows past 4096 px) and the frame table. It is produced by the baker, not edited by hand |
 | `tools/bake/` | Offline 3D → 2D sprite baker (three.js models rendered in headless Chromium at the game's camera angle). `node tools/bake/run.mjs` bakes every group but the style samples into `assets/`; `--only`, `--held`, `--clip` and `--out` narrow a run. See `tools/bake/README.md` |
 | `tools/shot.mjs`, `tools/scenarios.mjs` | Headless play-through harness and its scripted scenarios (`node tools/shot.mjs --scenario nightfall|save|features`) |
 | `tools/record.mjs`, `tools/headless.mjs` | Clip recorders: frame-stepped in the browser, and pure Node through `createHeadlessStage` |
@@ -34,7 +37,8 @@ node build.mjs        # → dist/nightfall.html (what the tools open) and ../../
 WASD / arrows move · left click interacts · Space acts on the nearest target · with a bow in hand, a click on a
 creature shoots it and Space looses at the nearest one hunting you · right click on an inventory slot drops
 the stack on the ground · `1`–`9`, `0`, `-`, `=` inventory slots ·
-`C` cycles crafting categories · `N` map · `M` mute · `Esc` pause · `Shift+R` clear the save.
+`C` cycles crafting categories · `F` all companions follow / stay · `N` map · `M` mute · `Esc` pause · `Shift+R` clear the save.
+Click a companion to make it stay where it stands or follow you again.
 Touch: a virtual joystick appears on the left.
 
 URL parameters: `?autostart=1` skips the title screen, `?seed=<number>` picks the world,

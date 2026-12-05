@@ -1,17 +1,23 @@
-// The sprite atlas, embedded in the bundle (the image as a data URL, JSON as an object).
+// The sprite atlas, embedded in the bundle (the images as data URLs, JSON as an object). It has two pages: the
+// second holds the companions, so that no single texture grows past 4096 px.
 import atlasUrl from '../assets/atlas.webp';
+import atlasUrl1 from '../assets/atlas-1.webp';
 import atlasJson from '../assets/atlas.json';
 
-/** Decode the embedded atlas into a canvas. Call once, before the game boots. */
+/** Decode the embedded atlas pages into canvases. Call once, before the game boots. */
 export async function loadAtlas() {
-  const img = new Image();
-  img.src = atlasUrl;
-  await img.decode();
-  const canvas = document.createElement('canvas');
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  canvas.getContext('2d').drawImage(img, 0, 0);
-  return canvas;
+  const pages = [];
+  for (const url of [atlasUrl, atlasUrl1]) {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    pages.push(canvas);
+  }
+  return pages;
 }
 
 let atlasCanvas = null;
@@ -46,8 +52,10 @@ CLIPS['zombie_healer/die'] = { frameRate: 4 / 0.7 };
 // The archer's "attack" is a shot: its clip plays over the whole wind-up, the arrow leaving as the draw is let go.
 CLIPS['zombie_archer/attack'] = { frameRate: 4 / 0.7 };
 CLIPS['zombie_archer/die'] = { frameRate: 4 / 0.7 };
-// The animals stand and graze, amble or charge, and bite.
-for (const who of ['dog', 'boar', 'crocodile']) {
+// The villager moves like the survivor (only these four clips are baked).
+for (const clip of ['idle', 'walk', 'attack', 'die']) CLIPS[`villager/${clip}`] = SURVIVOR[clip];
+// The animals stand and graze, amble or charge, and bite. The tamed dog is the wild dog in another coat.
+for (const who of ['dog', 'dog_ally', 'boar', 'crocodile']) {
   CLIPS[`${who}/idle`] = { frameRate: 2.5 };
   CLIPS[`${who}/walk`] = { frameRate: 8 };
   CLIPS[`${who}/attack`] = { frameRate: 4 / 0.45 };

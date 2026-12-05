@@ -10,7 +10,7 @@ import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC } from '
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
 import { generateWorld, mapById, BIOME } from './world.js';
-import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW } from './data.js';
+import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW, PALS, TAME_FOOD, RECRUIT_FOOD } from './data.js';
 import { t, saveLang } from './i18n.js';
 import { OBJECTIVES, YIELD, need, counts } from './objectives.js';
 import { dist, clamp } from './util.js';
@@ -49,6 +49,8 @@ const LEADER_KIND = MOBS.findIndex((m) => m.leader);
 const GUARD_KIND = MOBS.findIndex((m) => m.armor);
 const HEALER_KIND = MOBS.findIndex((m) => m.healer);
 const GHOST_KIND = MOBS.findIndex((m) => m.ghost);
+const DOG_KIND = MOBS.findIndex((m) => m.tame);
+const VILLAGER_KIND = MOBS.findIndex((m) => m.ally);
 const nodeId = (n) => `n${n.tx}_${n.ty}`;
 
 const ZPos = defineComponent('ZPos', { x: 'f32', y: 'f32' });
@@ -62,6 +64,8 @@ const ZStat = defineComponent('ZStat', {
   scorch: 'f32', // seconds it stays alight after a fire tower's arrow
   chill: 'f32', // seconds it stays slowed after an ice tower's arrow
   cast: 'f32', // a mender: seconds until its next heal
+  stance: 'u8', // a companion: 0 follows the survivor, 1 stays where it was told to
+  hurt: 'f32', // a companion: seconds since it last took a blow (it mends after a while)
 });
 
 /** Facing direction index 0..7 for a ground vector (matches the baker: d × 45° from +X toward +Y). */
@@ -189,6 +193,7 @@ export class Nightfall extends Scene {
     initRender(this);
     initUi(this);
     this.spawnAnimals();
+    this.spawnCastaways();
     this.initInput();
     this.applySettings();
     this.updateCamera(0, true);
@@ -473,8 +478,8 @@ export class Nightfall extends Scene {
 
   /** A toast from a table key. The lookup lives here, away from the long methods whose own `x` and `y` the bundler
    *  may give the same name as the `t` import. */
-  say(key, ms) {
-    this.toast(t(key), ms);
+  say(key, ms, params) {
+    this.toast(t(key, params), ms);
   }
 
   // =================================================================== input
@@ -532,6 +537,7 @@ export class Nightfall extends Scene {
     else if (e.code === 'KeyQ') this.placing = null;
     else if (e.code === 'KeyC') this.craftCat = (this.craftCat + 1) % RECIPE_CATS.length;
     else if (e.code === 'KeyN') this.showMap = !this.showMap;
+    else if (e.code === 'KeyF') this.toggleAllStances();
   }
 
   onPointerMove(p) {
@@ -582,7 +588,11 @@ export class Nightfall extends Scene {
       this.setOrder({ kind: 'move', x: wx, y: wy });
       return;
     }
-    if (hit.kind === 'mob') this.setOrder({ kind: 'mob', entity: hit.entity });
+    if (hit.kind === 'mob') {
+      // A companion takes orders, it is not attacked; a dog or a castaway is fed when it will take food.
+      if (this.zstat.mode[this.zworld.slotOf(hit.entity)] === 4) this.toggleStance(hit.entity);
+      else this.setOrder(this.mobOrder(hit.entity));
+    }
     else if (hit.kind === 'item') this.setOrder({ kind: 'item', item: hit.item });
     else if (hit.kind === 'struct') this.setOrder({ kind: 'struct', s: hit.s });
     else this.setOrder({ kind: 'node', node: hit.node });
@@ -707,6 +717,14 @@ export class Nightfall extends Scene {
     }
     this.sfx.play('dawn');
     for (let s = 0; s < this.zworld.count; s++) if (MOBS[this.zstat.kind[s]].undead) this.zstat.burn[s] = 2.5;
+    for (let s = 0; s < this.zworld.count; s++) {
+      if (this.zstat.mode[s] !== 5) continue;
+      const def = MOBS[this.zstat.kind[s]];
+      this.zstat.mode[s] = 4;
+      this.zstat.hp[s] = def.hp * mobHp(this.zstat.lvl[s]) * 0.5;
+      this.zstat.hurt[s] = 0;
+      this.say('toast.palUp', 3200, { name: this.palName(def.sprite) });
+    }
     this.respawnAnimals();
     for (const n of this.nodes) {
       if (n.empty && n.regrowDay <= this.day) {
@@ -1131,6 +1149,16 @@ export class Nightfall extends Scene {
     } else if (o.kind === 'item') {
       if (o.item.gone) { p.order = null; return false; }
       tx = o.item.x; ty = o.item.y; tr = 4;
+    } else if (o.kind === 'tame' || o.kind === 'recruit') {
+      if (!this.zworld.alive(o.entity)) { p.order = null; return false; }
+      const s = this.zworld.slotOf(o.entity);
+      const mode = this.zstat.mode[s];
+      // It is not the creature it was: it is yours already (or gone).
+      if (o.kind === 'tame' ? mode > 2 : mode !== 6) {
+        p.order = null;
+        return false;
+      }
+      tx = this.zpos.x[s]; ty = this.zpos.y[s]; tr = this.zstat.r[s];
     } else {
       if (!this.zworld.alive(o.entity)) { p.order = null; return false; }
       const s = this.zworld.slotOf(o.entity);
@@ -1153,6 +1181,8 @@ export class Nightfall extends Scene {
     if (o.kind === 'node') this.workNode(o.node, dt);
     else if (o.kind === 'struct') this.useStructure(o.s);
     else if (o.kind === 'item') { o.item.dropped = false; this.stepPickup(); if (o.item.gone) p.order = null; } // asked for by name
+    else if (o.kind === 'tame') { p.order = null; this.tameDog(o.entity); }
+    else if (o.kind === 'recruit') { p.order = null; this.recruit(o.entity); }
     else if (bow?.kind === 'bow') this.tryShoot(o.entity);
     else {
       if (!this.handTool() || this.handTool().kind !== 'weapon') this.equipFor('weapon');
@@ -1227,8 +1257,8 @@ export class Nightfall extends Scene {
       order.kind === 'node' ? cur.node === order.node
         : order.kind === 'struct' ? cur.s === order.s
           : order.kind === 'item' ? cur.item === order.item
-            : order.kind === 'mob' ? cur.entity === order.entity
-              : false);
+            : order.kind === 'move' ? false
+              : cur.entity === order.entity);
     p.order = order;
     if (same) return;
     p.path = null;
@@ -1323,6 +1353,7 @@ export class Nightfall extends Scene {
     const knock = tool?.kind === 'weapon' ? 320 : 220;
     let hit = false;
     for (let s = this.zworld.count - 1; s >= 0; s--) {
+      if (this.zstat.mode[s] >= 4) continue; // a companion is never hurt by the survivor's own hand
       if (!arcSweepTouches(p.x, p.y, reach, p.face - MELEE_ARC / 2, MELEE_ARC, 1, 49, this.zpos.x[s], this.zpos.y[s], this.zstat.r[s])) continue;
       this.damageMob(s, dmg * this.damageMul(), p.x, p.y, knock, true);
       hit = true;
@@ -1754,7 +1785,7 @@ export class Nightfall extends Scene {
         s.cd -= dt;
         if (s.cd <= 0) {
           for (let z = 0; z < this.zworld.count; z++) {
-            if (!circleOverlapsCircle(this.zpos.x[z], this.zpos.y[z], this.zstat.r[z], s.x, s.y, s.r + 2)) continue;
+            if (this.zstat.mode[z] >= 4 || !circleOverlapsCircle(this.zpos.x[z], this.zpos.y[z], this.zstat.r[z], s.x, s.y, s.r + 2)) continue;
             this.damageMob(z, def.dmg, s.x, s.y, 40);
             s.cd = 0.7;
             this.sfx.play('hit', { ...this.sight(s.x, s.y), gapMs: 80 });
@@ -1814,7 +1845,7 @@ export class Nightfall extends Scene {
         sh.z = sh.sz * (1 - k) + Math.sin(k * Math.PI) * 90;
         if (k < 1) continue;
         for (let s = z.count - 1; s >= 0; s--) {
-          if (dist(this.zpos.x[s], this.zpos.y[s], sh.tx, sh.ty) < sh.splash + this.zstat.r[s]) this.damageMob(s, sh.dmg, sh.tx, sh.ty, 160);
+          if (this.zstat.mode[s] < 4 && dist(this.zpos.x[s], this.zpos.y[s], sh.tx, sh.ty) < sh.splash + this.zstat.r[s]) this.damageMob(s, sh.dmg, sh.tx, sh.ty, 160);
         }
         this.burst(sh.tx, sh.ty, 4, { count: 22, speed: 190, up: 110, color: 0xcdbb95, color2: 0x77756f, size: 3.4, life: 0.5 });
         this.puff(sh.tx, sh.ty, 6, { life: 0.6, color: 0xe9dcb4, size: 12, alpha: 0.55, grow: 26 });
@@ -1866,7 +1897,7 @@ export class Nightfall extends Scene {
         } else if (sh.mine) {
           // A shot aimed at the ground, or at a creature that has since died, hits whatever stands where it lands.
           for (let s = z.count - 1; s >= 0; s--) {
-            if (dist(this.zpos.x[s], this.zpos.y[s], sh.tx, sh.ty) > this.zstat.r[s] + 12) continue;
+            if (this.zstat.mode[s] >= 4 || dist(this.zpos.x[s], this.zpos.y[s], sh.tx, sh.ty) > this.zstat.r[s] + 12) continue;
             this.damageMob(s, sh.dmg * this.damageMul(), sh.x - dx, sh.y - dy, 110, true);
             break;
           }
@@ -1918,7 +1949,8 @@ export class Nightfall extends Scene {
     z.add(e, ZStat, {
       hp: k.hp * mobHp(level), r: k.r, speed: k.speed * (0.9 + this.rand() * 0.2), dmg: k.dmg * mobDmg(level), cd: 0.6, flash: 0, poison: 0, burn: 0,
       anim: this.rand() * 10, atk: 0, kind, dir: 0,
-      mode: k.undead ? 0 : 1, hx: x, hy: y, wx: x, wy: y, wait: this.rand() * 4, stun: 0, rage: 0, lvl: level, fired: 0, buff: 0, scorch: 0, chill: 0,
+      mode: k.undead ? 0 : k.ally ? 6 : 1, hx: x, hy: y, wx: x, wy: y, wait: this.rand() * 4, stun: 0, rage: 0, lvl: level, fired: 0, buff: 0, scorch: 0, chill: 0,
+      stance: 0, hurt: 99,
       cast: k.healer ? k.healer.every * (0.5 + this.rand() * 0.5) : 0,
     });
     if (z.capacity !== this.zCap) {
@@ -1941,6 +1973,13 @@ export class Nightfall extends Scene {
       const kind = MOBS.findIndex((m) => m.sprite === name);
       for (const [x, y] of homes) this.spawnMob(kind, x, y);
     }
+  }
+
+  /** The castaways of this map, waiting where they were washed up; `only` limits it to some of them (by index). */
+  spawnCastaways(only = null) {
+    this.world.castaways.forEach(([x, y], i) => {
+      if (!only || only.includes(i)) this.spawnMob(VILLAGER_KIND, x, y);
+    });
   }
 
   /** Each dawn the animals a night of hunting took come back, away from the player. */
@@ -1985,7 +2024,7 @@ export class Nightfall extends Scene {
     let best = -1;
     let bestD = range;
     for (let s = 0; s < this.zworld.count; s++) {
-      if (hostileOnly && this.zstat.mode[s] !== 0) continue;
+      if (this.zstat.mode[s] >= 4 || (hostileOnly && this.zstat.mode[s] !== 0)) continue;
       const d = dist(x, y, this.zpos.x[s], this.zpos.y[s]);
       if (d < bestD) {
         bestD = d;
@@ -1996,6 +2035,7 @@ export class Nightfall extends Scene {
   }
   damageMob(s, dmg, fromX, fromY, knock, byPlayer = false) {
     const st = this.zstat;
+    if (st.mode[s] >= 4) return; // companions are not targets: `hurtCompanion` is how they take a blow
     const def = MOBS[st.kind[s]];
     if (def.armor) {
       // Plate turns a light blow: the blow loses `armor` of its damage, never all of it, and it barely moves the wearer.
@@ -2049,7 +2089,7 @@ export class Nightfall extends Scene {
     const def = MOBS[kind];
     const x = this.zpos.x[s];
     const y = this.zpos.y[s];
-    this.corpses.push({ x, y, kind, dir: this.zstat.dir[s], t: 0 });
+    this.corpses.push({ x, y, kind, dir: this.zstat.dir[s], mode: this.zstat.mode[s], t: 0 });
     z.despawn(z.entityAt(s));
     if (quiet) return;
     this.burst(x, y, 22, { count: 16, speed: 150, color: def.undead ? 0x7f9a6a : 0xc24a4a, color2: def.undead ? 0x3a4a34 : 0x7a1f1f, size: 3, life: 0.5, shape: PARTICLE_RECT });
@@ -2072,6 +2112,249 @@ export class Nightfall extends Scene {
       this.juice.shake(0.5);
     }
   }
+  // =================================================================== companions
+
+  /** The character drawn for a creature in a mode: a companion's own look, or the stand-in while the atlas has none. */
+  actorOf(def, mode = 0) {
+    const name = mode === 4 || mode === 5 ? def.allySprite ?? def.sprite : def.sprite;
+    return this.atlas.frames[`chars/${name}/walk/d0/f0`] ? name : def.fallback ?? def.sprite;
+  }
+
+  /** The companions: what they are, where they stand, how they are, and what they were told. */
+  pals() {
+    const out = [];
+    for (let s = 0; s < this.zworld.count; s++) {
+      if (this.zstat.mode[s] !== 4) continue;
+      const def = MOBS[this.zstat.kind[s]];
+      out.push({
+        slot: s, entity: this.zworld.entityAt(s), kind: this.zstat.kind[s], sprite: def.sprite, x: this.zpos.x[s], y: this.zpos.y[s],
+        hp: this.zstat.hp[s], max: def.hp * mobHp(this.zstat.lvl[s]), stance: this.zstat.stance[s], lvl: this.zstat.lvl[s],
+      });
+    }
+    return out;
+  }
+
+  /** How many companions there are, and how many of them follow. */
+  palTally() {
+    let n = 0;
+    let follow = 0;
+    for (let s = 0; s < this.zworld.count; s++) {
+      if (this.zstat.mode[s] !== 4) continue;
+      n++;
+      if (this.zstat.stance[s] === 0) follow++;
+    }
+    return { n, follow, stay: n - follow };
+  }
+
+  /** The castaways still waiting to be found: where they stand, and which of the map's spots it is. */
+  castaways() {
+    const out = [];
+    for (let s = 0; s < this.zworld.count; s++) {
+      if (this.zstat.mode[s] !== 6) continue;
+      const x = this.zpos.x[s];
+      const y = this.zpos.y[s];
+      // The spot is the one they were put on (crowds may shove them about, but they walk back to it).
+      const hx = this.zstat.hx[s];
+      const hy = this.zstat.hy[s];
+      out.push({ slot: s, entity: this.zworld.entityAt(s), x, y, home: this.world.castaways.findIndex(([cx, cy]) => Math.abs(cx - hx) < 2 && Math.abs(cy - hy) < 2) });
+    }
+    return out;
+  }
+
+  /** The pack slot holding something from `list`: the one in hand, else the first. -1 when there is none. */
+  foodSlot(list) {
+    const p = this.player;
+    if (p.hand >= 0 && p.inv[p.hand] && list.includes(p.inv[p.hand].itemId)) return p.hand;
+    return p.inv.findIndex((s) => s && list.includes(s.itemId));
+  }
+
+  /** Eat one item from `list` out of the pack; returns its id, or null when the pack holds none. */
+  takeFood(list) {
+    const p = this.player;
+    const i = this.foodSlot(list);
+    if (i < 0) return null;
+    const id = p.inv[i].itemId;
+    if (--p.inv[i].count <= 0) {
+      p.inv[i] = null;
+      if (p.hand === i) p.hand = -1;
+    }
+    return id;
+  }
+
+  /** What a click on a creature means: feed a dog or a castaway when they will take food, else fight. */
+  mobOrder(entity) {
+    const s = this.zworld.slotOf(entity);
+    const mode = this.zstat.mode[s];
+    if (mode === 6) return { kind: 'recruit', entity };
+    // A wild dog that smells raw meat in the pack takes it from you instead of fighting.
+    if (MOBS[this.zstat.kind[s]].tame && this.foodSlot(TAME_FOOD) >= 0) return { kind: 'tame', entity };
+    return { kind: 'mob', entity };
+  }
+
+  /** A creature becomes a companion: it follows, fights, and mends. */
+  join(s) {
+    const st = this.zstat;
+    const def = MOBS[st.kind[s]];
+    st.mode[s] = 4;
+    st.stance[s] = 0;
+    st.rage[s] = 0;
+    st.stun[s] = 0;
+    st.atk[s] = 0;
+    st.lvl[s] = this.level;
+    st.hp[s] = def.hp * mobHp(this.level);
+    st.dmg[s] = def.dmg * mobDmg(this.level);
+    st.hx[s] = this.zpos.x[s];
+    st.hy[s] = this.zpos.y[s];
+    st.hurt[s] = 0;
+    st.cd[s] = 0.5;
+    this.burst(st.hx[s], st.hy[s], 26, { count: 12, speed: 90, up: 110, color: 0xff8fb0, color2: 0xffffff, size: 2.6, life: 0.7, shape: PARTICLE_SPARKLE });
+    this.sfx.play('craft', { vol: 0.7 });
+  }
+
+  /** Feed a wild dog: it becomes a companion. */
+  tameDog(entity) {
+    if (!this.zworld.alive(entity)) return false;
+    const s = this.zworld.slotOf(entity);
+    const st = this.zstat;
+    if (!MOBS[st.kind[s]].tame) return false;
+    if (this.palTally().n >= PALS.max || this.pals().filter((c) => c.kind === DOG_KIND).length >= PALS.maxDogs) {
+      this.say('toast.palFull');
+      this.sfx.play('deny');
+      return false;
+    }
+    if (!this.takeFood(TAME_FOOD)) {
+      this.say('toast.needRaw');
+      this.sfx.play('deny');
+      return false;
+    }
+    this.join(s);
+    this.say('toast.tamed', 3200);
+    this.onEvent('tame');
+    this.gainXp(XP.tame);
+    return true;
+  }
+
+  /** Share cooked food with a castaway: they become a companion. */
+  recruit(entity) {
+    if (!this.zworld.alive(entity)) return false;
+    const s = this.zworld.slotOf(entity);
+    if (this.zstat.mode[s] !== 6) return false;
+    if (this.palTally().n >= PALS.max) {
+      this.say('toast.palFull');
+      this.sfx.play('deny');
+      return false;
+    }
+    if (!this.takeFood(RECRUIT_FOOD)) {
+      this.say('toast.needCooked');
+      this.sfx.play('deny');
+      return false;
+    }
+    this.join(s);
+    this.say('toast.recruited', 3200);
+    this.onEvent('recruit');
+    this.gainXp(XP.recruit);
+    return true;
+  }
+
+  /** A companion changes its orders: follow the survivor, or stay where it stands. */
+  toggleStance(entity) {
+    if (!this.zworld.alive(entity)) return;
+    const s = this.zworld.slotOf(entity);
+    const st = this.zstat;
+    if (st.mode[s] !== 4) return;
+    const stay = st.stance[s] === 0;
+    st.stance[s] = stay ? 1 : 0;
+    st.hx[s] = this.zpos.x[s];
+    st.hy[s] = this.zpos.y[s];
+    this.say(stay ? 'toast.palStay' : 'toast.palFollow', 2200, { name: this.palName(st.kind[s]) });
+    this.sfx.play('pickup', { vol: 0.6 });
+  }
+
+  /** F, or the panel: if any companion is following, they all stay where they are; otherwise they all follow. */
+  toggleAllStances() {
+    const st = this.zstat;
+    let any = false;
+    let stay = false;
+    for (let s = 0; s < this.zworld.count; s++) {
+      if (st.mode[s] !== 4) continue;
+      any = true;
+      if (st.stance[s] === 0) stay = true;
+    }
+    if (!any) return;
+    for (let s = 0; s < this.zworld.count; s++) {
+      if (st.mode[s] !== 4) continue;
+      st.stance[s] = stay ? 1 : 0;
+      st.hx[s] = this.zpos.x[s];
+      st.hy[s] = this.zpos.y[s];
+    }
+    this.say(stay ? 'toast.palsStay' : 'toast.palsFollow', 2200);
+    this.sfx.play('pickup', { vol: 0.6 });
+  }
+
+  /** The creature a companion in slot `s` goes for: the nearest thing hunting, within its reach. -1 when there is none. */
+  allyTarget(s, x, y) {
+    const st = this.zstat;
+    // One told to stay holds its ground: it strikes only what comes near its post (the dead that come to break the
+    // camp included) and goes back to it between blows, so a fight cannot drag it away. One that follows goes out
+    // to meet whatever is hunting.
+    const stay = st.stance[s] === 1;
+    const cx = stay ? st.hx[s] : x;
+    const cy = stay ? st.hy[s] : y;
+    const reach = stay ? PALS.hold : PALS.guard;
+    let best = -1;
+    let bestD = reach;
+    for (let j = 0; j < this.zworld.count; j++) {
+      const mode = st.mode[j];
+      if (mode !== 0 && !(stay && mode === 3)) continue;
+      const d = dist(cx, cy, this.zpos.x[j], this.zpos.y[j]);
+      if (d < bestD) { bestD = d; best = j; }
+    }
+    return best;
+  }
+
+  /** A companion took a blow. A dog that falls is lost; a villager is knocked out and comes round at dawn. */
+  hurtCompanion(s, dmg) {
+    const st = this.zstat;
+    if (st.mode[s] !== 4) return;
+    const def = MOBS[st.kind[s]];
+    st.hp[s] -= dmg;
+    st.flash[s] = 1;
+    st.hurt[s] = 0;
+    this.burst(this.zpos.x[s], this.zpos.y[s], 22, { count: 7, speed: 120, color: 0xb8324a, color2: 0xffd0c0, size: 2.4, life: 0.35, shape: PARTICLE_RECT });
+    this.pop(this.zpos.x[s], this.zpos.y[s], 34, String(Math.round(dmg)), 0xff9a8a);
+    this.sfx.play('hurt', { ...this.sight(this.zpos.x[s], this.zpos.y[s]), gapMs: 150, vol: 0.6 });
+    if (st.hp[s] > 0) return;
+    st.hp[s] = 0;
+    st.atk[s] = 0;
+    if (def.ally) {
+      st.mode[s] = 5;
+      this.say('toast.palDown', 3200, { name: this.palName(def.sprite) });
+    } else {
+      this.killMob(s, true); // quiet: no experience, no drops, no kill counted
+      this.say('toast.palLost', 3200);
+    }
+  }
+
+  /** A companion's name in the current language. The lookup lives here, away from the methods whose own short
+   *  variable names the bundler may give to the `t` import (see `say`). */
+  palName(sprite) {
+    return t(`pal.${sprite}`);
+  }
+
+  /** A short line about a companion, a castaway, or a wild dog that could be fed. */
+  describePal(slot) {
+    const st = this.zstat;
+    const def = MOBS[st.kind[slot]];
+    const mode = st.mode[slot];
+    if (mode === 4 || mode === 5) {
+      const name = this.palName(def.sprite);
+      if (mode === 5) return { text: t('hint.palDown', { name }) };
+      return { text: t(st.stance[slot] ? 'hint.palStay' : 'hint.palFollow', { name, hp: Math.ceil(st.hp[slot]), max: Math.round(def.hp * mobHp(st.lvl[slot])) }) };
+    }
+    if (mode === 6) return { text: t(this.foodSlot(RECRUIT_FOOD) >= 0 ? 'hint.castaway' : 'hint.castawayHungry') };
+    return { text: t(this.foodSlot(TAME_FOOD) >= 0 ? 'hint.dogTame' : 'hint.dogWild') };
+  }
+
   stepMobs(dt, now) {
     const z = this.zworld;
     const p = this.player;
@@ -2190,7 +2473,7 @@ export class Nightfall extends Scene {
       // The dead fear fire: stepping into a lit fire's embers burns them. A campfire is also a weapon.
       let scorched = false;
       for (const b of this.structures) {
-        if (b.def.fire && b.fuel > 0 && dist(x, y, b.x, b.y) < 40) {
+        if (zstat.mode[s] < 4 && b.def.fire && b.fuel > 0 && dist(x, y, b.x, b.y) < 40) {
           scorched = true;
           break;
         }
@@ -2218,6 +2501,10 @@ export class Nightfall extends Scene {
       let gy = 0;
       let speed = zstat.speed[s] * (buffed ? leader.speed : 1);
       let chase = true;
+      // A companion (mode 4), one knocked out (5) or a castaway waiting to be found (6) is not a hunter.
+      const ally = zstat.mode[s] >= 4;
+      let foe = -1; // the creature a companion goes for
+      let leap = null; // where a companion left far behind turns up
       if (def.undead && zstat.mode[s] === 3) {
         // Besieging the camp: the nearest building, reached along the flow field that leads to the camp.
         let best = null;
@@ -2244,9 +2531,10 @@ export class Nightfall extends Scene {
           }
         }
       }
-      if (!def.undead) {
+      if (!def.undead && !ally) {
         const dh = dist(x, y, zstat.hx[s], zstat.hy[s]);
-        const roused = def.aggro > 0 && d < def.aggro && !p.dead;
+        // A dog that smells raw meat in the pack keeps its distance.
+        const roused = def.aggro > 0 && d < def.aggro && !p.dead && !(def.tame && this.foodSlot(TAME_FOOD) >= 0);
         if (zstat.mode[s] === 0) {
           // Lost interest: too far from home, or the player has gone well out of sight.
           if (p.dead || dh > def.leash || (zstat.rage[s] <= 0 && d > def.aggro * 2.4)) {
@@ -2302,6 +2590,67 @@ export class Nightfall extends Scene {
             gy = ey / ed;
             speed = sp;
           }
+        }
+      }
+      if (ally) {
+        chase = false;
+        const mode = zstat.mode[s];
+        zstat.hurt[s] += dt;
+        if (mode === 4) {
+          // A companion mends out of a fight, goes for whatever is hunting nearby, and otherwise keeps at the
+          // survivor's heel (or at its post, when told to stay).
+          const top = def.hp * mobHp(zstat.lvl[s]);
+          if (zstat.hurt[s] > PALS.regenAfter && zstat.hp[s] < top) zstat.hp[s] = Math.min(top, zstat.hp[s] + (this.phase === 'night' ? PALS.regenNight : PALS.regen) * dt);
+          foe = this.allyTarget(s, x, y);
+          if (foe >= 0) {
+            const fx = zpos.x[foe] - x;
+            const fy = zpos.y[foe] - y;
+            const fd = Math.hypot(fx, fy) || 1;
+            gx = fx / fd;
+            gy = fy / fd;
+            if (fd <= r + zstat.r[foe] + 8) speed = 0; // it strikes from just outside the crowd's pushing distance
+          } else {
+            const stay = zstat.stance[s] === 1;
+            const tx = stay ? zstat.hx[s] : p.x;
+            const ty = stay ? zstat.hy[s] : p.y;
+            const hd = Math.hypot(tx - x, ty - y);
+            if (!stay && hd > PALS.catchUp && this.world.isLand(p.x, p.y)) {
+              const pt = this.cam25.worldToScreen(x, y, 0, this.tmp2);
+              if (pt.x < -80 || pt.x > VIEW_W + 80 || pt.y < -80 || pt.y > VIEW_H + 80) {
+                const free = this.freeTileNear(Math.floor(p.x / TILE), Math.floor(p.y / TILE));
+                if (free) leap = [(free[0] + 0.5) * TILE, (free[1] + 0.5) * TILE];
+              }
+            }
+            if (leap) speed = 0;
+            else if (hd > (stay ? 10 : PALS.follow + (s % 3) * 12)) {
+              gx = (tx - x) / hd;
+              gy = (ty - y) / hd;
+              if (!stay && hd > 120) speed = Math.max(speed, PLAYER_SPEED * 1.12); // run to catch up
+            } else if (!stay && hd > 1) zstat.dir[s] = dir8(p.x - x, p.y - y);
+          }
+        } else if (mode === 6) {
+          // A castaway stands where they were washed up.
+          const hd = Math.hypot(zstat.hx[s] - x, zstat.hy[s] - y);
+          if (hd > 4) {
+            gx = (zstat.hx[s] - x) / hd;
+            gy = (zstat.hy[s] - y) / hd;
+            speed = def.speed * 0.5;
+          } else speed = 0;
+        } else speed = 0; // knocked out
+      }
+      if (chase && def.undead && zstat.mode[s] === 0) {
+        // A companion within reach is nearer prey than the survivor: the dead turn on it.
+        let prey = -1;
+        let pd = PALS.lure;
+        for (let j = 0; j < z.count; j++) {
+          if (zstat.mode[j] !== 4) continue;
+          const dj = dist(x, y, zpos.x[j], zpos.y[j]);
+          if (dj < pd) { pd = dj; prey = j; }
+        }
+        if (prey >= 0) {
+          chase = false;
+          gx = (zpos.x[prey] - x) / pd;
+          gy = (zpos.y[prey] - y) / pd;
         }
       }
       if (def.archer && zstat.mode[s] === 0) {
@@ -2393,6 +2742,22 @@ export class Nightfall extends Scene {
       zvel.vx[s] = vx;
       zvel.vy[s] = vy;
       if (gx || gy) zstat.dir[s] = dir8(gx, gy);
+      if (ally) {
+        if (leap) {
+          zpos.x[s] = leap[0];
+          zpos.y[s] = leap[1];
+          zvel.vx[s] = 0;
+          zvel.vy[s] = 0;
+        }
+        if (foe >= 0 && zstat.mode[s] === 4 && zstat.cd[s] <= 0 && circleOverlapsCircle(t.x, t.y, r + 12, zpos.x[foe], zpos.y[foe], zstat.r[foe])) {
+          // A companion's blow lands like anyone else's: the creature is knocked back, and fights back.
+          zstat.cd[s] = def.cd;
+          zstat.atk[s] = 0.45;
+          this.damageMob(foe, zstat.dmg[s], t.x, t.y, 150);
+          this.sfx.play('impact', { ...this.sight(t.x, t.y), gapMs: 60, vol: 0.5 });
+        }
+        continue;
+      }
       if (def.archer && zstat.mode[s] === 0 && d <= def.archer.range && !p.dead) {
         // In range: draw, and let go half-way through the wind-up. An archer in range does not bite.
         if (zstat.atk[s] > 0) {
@@ -2411,11 +2776,26 @@ export class Nightfall extends Scene {
       if (circleOverlapsCircle(t.x, t.y, r, p.x, p.y, PLAYER_R + 2)) {
         // Only a few may strike at once; the rest shove and wait their turn, so a swarm is a siege, not a wall.
         let attackers = 0;
-        for (let j = 0; j < z.count; j++) if (zstat.cd[j] > 0.25) attackers++;
+        for (let j = 0; j < z.count; j++) if (zstat.mode[j] < 4 && zstat.cd[j] > 0.25) attackers++;
         if (attackers < 3) {
           zstat.cd[s] = def.cd;
           zstat.atk[s] = 0.45;
           this.hurtPlayer(zstat.dmg[s] * dmgMul, t.x, t.y);
+        }
+        continue;
+      }
+      // A companion in the way is bitten instead of the survivor.
+      let pal = -1;
+      for (let j = 0; j < z.count; j++) {
+        if (zstat.mode[j] === 4 && circleOverlapsCircle(t.x, t.y, r + 6, zpos.x[j], zpos.y[j], zstat.r[j])) { pal = j; break; }
+      }
+      if (pal >= 0) {
+        let attackers = 0;
+        for (let j = 0; j < z.count; j++) if (zstat.mode[j] < 4 && zstat.cd[j] > 0.25) attackers++;
+        if (attackers < 3) {
+          zstat.cd[s] = def.cd;
+          zstat.atk[s] = 0.45;
+          this.hurtCompanion(pal, zstat.dmg[s] * dmgMul, t.x, t.y);
         }
         continue;
       }
@@ -2480,7 +2860,10 @@ export class Nightfall extends Scene {
       }
     };
     const { zworld, zpos, zstat } = this;
-    for (let s = 0; s < zworld.count; s++) test(zpos.x[s], zpos.y[s], `chars/${MOBS[zstat.kind[s]].sprite}/walk/d0/f0`, { kind: 'mob', entity: zworld.entityAt(s) }, 4, CHAR_SCALE * (MOBS[zstat.kind[s]].scale ?? 1));
+    for (let s = 0; s < zworld.count; s++) {
+      const def = MOBS[zstat.kind[s]];
+      test(zpos.x[s], zpos.y[s], `chars/${this.actorOf(def, zstat.mode[s])}/walk/d0/f0`, { kind: 'mob', entity: zworld.entityAt(s) }, 4, CHAR_SCALE * (def.scale ?? 1));
+    }
     for (const it of this.ground) test(it.x, it.y, ITEMS[it.id].icon, { kind: 'item', item: it }, 8);
     for (const s of this.structures) if (!s.dead) test(s.x, s.y, this.pickFrame(s), { kind: 'struct', s });
     const g = this.cam25.screenToGround(sx, sy, 0, pt);
@@ -2531,6 +2914,8 @@ export class Nightfall extends Scene {
       const lvl = this.zstat.lvl[s] || 1;
       const bow = this.handTool()?.kind === 'bow';
       const def = MOBS[k];
+      // Companions, castaways and wild dogs have a line of their own.
+      if (this.zstat.mode[s] >= 4 || def.tame) return this.describePal(s);
       // What makes the kind different is spelled out on the hint, so the player can tell what to do about it.
       const trait = def.armor ? t('hint.armor', { n: def.armor }) : def.healer ? t('hint.healer') : def.ghost ? t('hint.ghost') : '';
       return { text: `${t(bow ? 'hint.shoot' : 'hint.attack', { name: def.name })}${trait}${lvl > 1 ? ` · ${t('ui.level')} ${lvl}` : ''}`, hostile: def.undead || this.zstat.mode[s] === 0 || this.zstat.mode[s] === 3 };
@@ -2698,7 +3083,7 @@ export class Nightfall extends Scene {
       if (s.dead) continue;
       entities.push({ id: `s${s.uid}`, kind: 'struct', x: s.x, y: s.y, state: { id: s.id, hp: s.hp, fuel: s.fuel, ammo: s.ammo, cd: s.cd, level: s.level, crop: s.crop ? s.crop.t : -1, chest: s.bag ? JSON.stringify(s.bag.toJSON()) : '' } });
     }
-    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n], deaths: this.deaths, wave: this.wave, xp: this.xp, level: this.level, leaderDue: this.leaderDue ? 1 : 0, rifts: this.rifts.map((r) => [Math.round(r.x), Math.round(r.y), r.open ? 1 : 0]) } });
+    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n], deaths: this.deaths, wave: this.wave, xp: this.xp, level: this.level, leaderDue: this.leaderDue ? 1 : 0, rifts: this.rifts.map((r) => [Math.round(r.x), Math.round(r.y), r.open ? 1 : 0]), pals: this.pals().map((c) => [c.kind, Math.round(c.x), Math.round(c.y), Math.round(c.hp), c.stance, c.lvl]), cast: this.castaways().map((c) => c.home).filter((i) => i >= 0) } });
     return captureWorldDelta({ seed: this.seed, dayCount: this.day, time01: this.dayT / DAY_LEN, tilemap: this.world.tilemap, spawnedOrModifiedEntities: entities, removedSeedEntityIds: removed, playerInventory: p.bag });
   }
 
@@ -2759,6 +3144,18 @@ export class Nightfall extends Scene {
       }
       this.syncHand();
     }
+    // Companions and castaways are not part of the seed: put back the ones the save had.
+    for (let s = this.zworld.count - 1; s >= 0; s--) if (this.zstat.mode[s] >= 4) this.zworld.despawn(this.zworld.entityAt(s));
+    for (const [kind, x, y, hp, stance, lvl] of pl?.state.pals ?? []) {
+      const s = this.zworld.slotOf(this.spawnMob(kind, x, y, lvl));
+      this.zstat.mode[s] = 4;
+      this.zstat.hp[s] = hp;
+      this.zstat.stance[s] = stance;
+      this.zstat.hx[s] = x;
+      this.zstat.hy[s] = y;
+      this.zstat.hurt[s] = 0;
+    }
+    this.spawnCastaways(pl?.state.cast ?? this.world.castaways.map((_, i) => i));
     this.world.rebuildBlocked(this.structures);
     this.syncNav();
     this.updateCamera(0, true);
@@ -2933,6 +3330,18 @@ export class Nightfall extends Scene {
       }
       return best;
     }
+    if (o.kind === 'tame' || o.kind === 'recruit') {
+      // A wild dog that is not hunting, or a castaway.
+      let best = null;
+      let bestD = Infinity;
+      for (let s = 0; s < this.zworld.count; s++) {
+        const mode = this.zstat.mode[s];
+        if (o.kind === 'tame' ? (mode !== 1 && mode !== 2) || !MOBS[this.zstat.kind[s]].tame : mode !== 6) continue;
+        const d = dist(this.zpos.x[s], this.zpos.y[s], p.x, p.y);
+        if (d < bestD) { bestD = d; best = { x: this.zpos.x[s], y: this.zpos.y[s], h: 56 }; }
+      }
+      return best;
+    }
     if (o.station === 'fire') return struct((s) => !!s.def.fire);
     if (o.station === 'farm') return struct((s) => !!s.def.farm && !s.crop);
     return null;
@@ -2994,7 +3403,12 @@ export class Nightfall extends Scene {
       spawnZombie: (kind, x, y, level) => this.spawnMob(kind, x, y, level),
       spawnMob: (name, x, y) => this.spawnMob(MOBS.findIndex((m) => m.sprite === name), x, y),
       mobs: () => Array.from({ length: this.zworld.count }, (_, s) => ({ name: MOBS[this.zstat.kind[s]].name, sprite: MOBS[this.zstat.kind[s]].sprite, scale: MOBS[this.zstat.kind[s]].scale, x: this.zpos.x[s], y: this.zpos.y[s], hp: this.zstat.hp[s], mode: this.zstat.mode[s] })),
-      kinds: () => MOBS.map((m) => ({ sprite: m.sprite, undead: !!m.undead, heavy: !!m.heavy, armor: m.armor ?? 0, healer: m.healer ?? null, ghost: !!m.ghost, xp: XP[m.sprite] ?? 0 })),
+      kinds: () => MOBS.map((m) => ({ sprite: m.sprite, fallback: m.fallback ?? null, allySprite: m.allySprite ?? null, undead: !!m.undead, heavy: !!m.heavy, armor: m.armor ?? 0, healer: m.healer ?? null, ghost: !!m.ghost, tame: !!m.tame, ally: !!m.ally, xp: XP[m.sprite] ?? 0 })),
+      pals: () => this.pals(),
+      castaways: () => this.castaways(),
+      tame: (entity) => this.tameDog(entity),
+      recruit: (entity) => this.recruit(entity),
+      stance: (entity) => this.toggleStance(entity),
       title: () => openModal(this, 'title'),
       settings: () => ({ ...this.settings }),
       modal: (kind, back) => openModal(this, kind, back),

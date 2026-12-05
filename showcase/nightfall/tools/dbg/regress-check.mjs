@@ -32,7 +32,7 @@ const r = await page.evaluate(() => {
 });
 await browser.close();
 const keep = r.after >= 250;
-const names = r.zh.every((n) => /^(野狗|野猪|鳄鱼|僵尸|疾行僵尸|巨尸)$/.test(n)) && r.en.every((n) => /^(Wild dog|Boar|Crocodile|Zombie|Runner|Brute)$/.test(n));
+const names = r.zh.every((n) => /^(野狗|野猪|鳄鱼|落难者|僵尸|疾行僵尸|巨尸)$/.test(n)) && r.en.every((n) => /^(Wild dog|Boar|Crocodile|Castaway|Zombie|Runner|Brute)$/.test(n));
 console.log(`${keep ? 'PASS' : 'FAIL'}  unprovoked animals keep their distance  — nearest ${r.start} px → ${r.after} px after 3 s`);
 console.log(`${names ? 'PASS' : 'FAIL'}  creature names follow the language  — zh ${JSON.stringify(r.zh)} en ${JSON.stringify(r.en)}`);
 if (problems.length) console.log('page errors:', problems.join(' | '));

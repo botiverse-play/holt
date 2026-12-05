@@ -8,13 +8,17 @@ import { VIEW_W, VIEW_H } from '../src/config.js';
 
 export { installBot } from './bot.js';
 
-export async function bootHeadless({ atlasPath, fps = 60, query = '?autostart=1', fonts = [] }) {
+export async function bootHeadless({ atlasPaths, fps = 60, query = '?autostart=1', fonts = [] }) {
   for (const font of fonts) GlobalFonts.registerFromPath(font);
   GlobalFonts.loadSystemFonts();
-  const image = await loadImage(fs.readFileSync(atlasPath));
-  const atlas = createCanvas(image.width, image.height);
-  atlas.getContext('2d').drawImage(image, 0, 0);
-  setAtlasCanvas(atlas);
+  const pages = [];
+  for (const file of atlasPaths) {
+    const image = await loadImage(fs.readFileSync(file));
+    const canvas = createCanvas(image.width, image.height);
+    canvas.getContext('2d').drawImage(image, 0, 0);
+    pages.push(canvas);
+  }
+  setAtlasCanvas(pages);
   // The game is browser code and expects a window and a document. The engine's headless stage needs neither; these
   // are only here for the game's own calls (devicePixelRatio, location.search, createElement('canvas')).
   globalThis.window = {

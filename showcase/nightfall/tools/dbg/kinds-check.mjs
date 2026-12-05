@@ -190,15 +190,22 @@ const mobAt = (id, name, dx, dy) => page.evaluate(([i, n, x, y, hp]) => {
   g.zstat.stun[slot] = 1e9;
   return slot;
 }, [id, name, dx, dy, HP]);
-/** Step the world until the creature in `slot` has changed health; returns the seconds it took and the change. */
-const untilHurt = async (slot, max = 8) => {
+/**
+ * Step the world until the creature in `slot` has changed health; returns the seconds it took and the change.
+ * `hold` keeps it standing where it is after the blow (a blow dazes it for a moment, then it walks back toward the
+ * survivor, which would blur a reading of how far the blow pushed it).
+ */
+const untilHurt = async (slot, max = 8, hold = false) => {
   const before = (await mob(slot)).hp;
   let t = 0;
   while (t < max) {
     await ff(0.05);
     t += 0.05;
     const now = (await mob(slot)).hp;
-    if (now !== before) return { t, lost: before - now };
+    if (now !== before) {
+      if (hold) await page.evaluate((k) => { window.__game.zstat.stun[k] = 1e9; }, slot);
+      return { t, lost: before - now };
+    }
   }
   return { t, lost: 0 };
 };
@@ -264,7 +271,7 @@ await step('an arrow tower does six to a guard where it does twelve to a zombie,
     await clearMobs();
     const i = await mobAt('tower_arrow', name, 120, 0);
     const p0 = await mob(i);
-    const hit = await untilHurt(i, 4);
+    const hit = await untilHurt(i, 4, true);
     await ff(0.3);
     const p1 = await mob(i);
     out.push({ name, lost: hit.lost, moved: Math.hypot(p1.x - p0.x, p1.y - p0.y), scorch: p1.scorch });

@@ -1,6 +1,6 @@
 // Animals: wild dog, boar, crocodile. Quadrupeds on a small jointed rig (body, head, jaw, tail, four legs).
 // The front is +Z; the legs hang from the body and swing about X (negative = forward); poses are plain tables.
-import { THREE, TAU, at, ball, box, cone, cyl, group, limb, mat, spike } from './char-kit.js';
+import { THREE, TAU, at, ball, box, cone, cyl, group, limb, mat, ring, spike } from './char-kit.js';
 
 const EYE = 0x1c1410;
 const HALF_PI = Math.PI / 2;
@@ -77,8 +77,12 @@ const DOG = {
   headY: 5.5, headZ: 12, tailY: 3.5, tailZ: -10.5, color: FUR, legColor: FUR_D, pawColor: FUR_D,
 };
 
-function buildDog() {
-  const { root, rig } = quadruped(DOG);
+// The same dog, tamed: a pale coat and a red collar, so it is told apart from the wild ones at a glance.
+const AFUR = 0xd6d0c4, AFUR_D = 0x8f887b, AFUR_L = 0xfbf7ef, COLLAR = 0xc23a2e;
+const DOG_ALLY = { ...DOG, color: AFUR, legColor: AFUR_D, pawColor: AFUR_D };
+
+function buildDogOf(dim, FUR, FUR_D, FUR_L, collar) {
+  const { root, rig } = quadruped(dim);
   rig.body.add(at(ball(6.4, FUR_L, { sy: 0.75, sz: 1.5 }), 0, -3.4, 1)); // pale chest and belly
   rig.body.add(at(ball(6.4, FUR, { sy: 1.08 }), 0, 1.4, 7)); // shoulders
   rig.body.add(at(ball(5.8, FUR_D, { sy: 1.02 }), 0, 1, -7)); // haunches
@@ -98,8 +102,13 @@ function buildDog() {
     h.add(at(ball(3, FUR_L, { sy: 0.8 }), s * 4.2, -2.2, 1.2)); // cheek ruff
   }
   rig.tail.add(at(limb(1.7, 11, FUR_D), 0, 0, 0, 2.1, 0, 0), at(ball(2.1, FUR_L), 0, 5.4, -9.4));
+  // The collar: a ring round the neck where it leaves the shoulders (the neck runs up and forward at 2.2 rad from
+  // straight down, and the head and shoulder balls hide the rest of it).
+  if (collar) rig.body.add(at(group(ring(5.9, 1.3, COLLAR)), 0, 3.4, 9.6, 0.94, 0, 0));
   return { root, rig };
 }
+const buildDog = () => buildDogOf(DOG, FUR, FUR_D, FUR_L, false);
+const buildDogAlly = () => buildDogOf(DOG_ALLY, AFUR, AFUR_D, AFUR_L, true);
 
 const DOG_IDLE = [
   { head: [-0.05, 0, 0], tail: [0, 0.35] },
@@ -252,4 +261,6 @@ export const animals = [
   { name: 'chars/dog', build: buildDog, dirs: 8, motion: 12, clips: CLIPS, pose: poseDog },
   { name: 'chars/boar', build: buildBoar, dirs: 8, motion: 14, clips: CLIPS, pose: poseBoar },
   { name: 'chars/crocodile', build: buildCroc, dirs: 8, motion: 16, clips: CLIPS, pose: poseCroc },
+  // The companion: second atlas page (see `chars/villager`).
+  { name: 'chars/dog_ally', build: buildDogAlly, dirs: 8, motion: 12, page: 1, clips: CLIPS, pose: poseDog },
 ];

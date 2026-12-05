@@ -129,6 +129,42 @@ function poseSurvivor(rig, clip, phase, f, dir = 0) {
   rig.armR.rotation.y = -yaw;
 }
 
+// ───────────────────────────── villager ─────────────────────────────
+
+const VSKIN = 0xe6b48c, VSKIN_D = 0xcc9870, VHAIR = 0x9a958e, VHAIR_D = 0x7b766f;
+const VSHIRT = 0x3f73b8, VPANTS = 0x5a5560, VBOOT = 0x4a3524, VSTRAW = 0xdcc47c, VBAND = 0x8a3b2e, VROPE = 0xcdb98a;
+const VILLAGER = { ...SURVIVOR, colors: { skin: VSKIN, shirt: VSHIRT, sleeve: VSHIRT, pants: VPANTS, boot: VBOOT } };
+
+/** A shipwrecked islander: grey hair and a beard under a wide straw hat. */
+function villagerHead() {
+  const g = group();
+  g.add(ball(9, VSKIN, { sy: 0.95, seg: 18 }));
+  g.add(at(ball(1.9, VSKIN_D), 8.7, -1.4, 0.6), at(ball(1.9, VSKIN_D), -8.7, -1.4, 0.6)); // ears
+  g.add(at(ball(1.6, EYE, { sy: 1.25 }), 3.4, -2.0, 7.9), at(ball(1.6, EYE, { sy: 1.25 }), -3.4, -2.0, 7.9));
+  g.add(at(box(3.6, 1.5, 1.4, MOUTH), 0, -5.5, 6.8));
+  g.add(at(cap(9.5, VHAIR, { theta: 0.62, sy: 0.95 }), 0, 0.3, -0.5, -0.45)); // hair at the back and sides
+  g.add(at(ball(5.6, VHAIR_D, { sy: 0.55, sz: 0.72 }), 0, -6.6, 4.3)); // beard
+  g.add(at(ball(3.4, VHAIR_D, { sy: 0.5, sz: 0.6 }), 0, -3.9, 7.4)); // moustache
+  // The hat: a wide brim, a low crown and a dark band.
+  g.add(at(cyl(14.2, 14.6, 1.1, VSTRAW, { seg: 22 }), 0, 5.0, 0));
+  g.add(at(cyl(7.2, 8.6, 5.6, VSTRAW, { seg: 18 }), 0, 8.2, 0));
+  g.add(at(cyl(8.75, 8.75, 1.5, VBAND, { seg: 18 }), 0, 6.2, 0));
+  return g;
+}
+
+function buildVillager() {
+  const { root, rig } = humanoid(VILLAGER);
+  rig.footL.add(boot(VILLAGER.boot, VBOOT));
+  rig.footR.add(boot(VILLAGER.boot, VBOOT));
+  // A tunic belted with rope (the ring lies in the ground plane; it is squeezed front to back like the chest).
+  const rope = ring(7.1, 0.9, VROPE);
+  rope.position.set(0, 2.4, 0);
+  rope.scale.y = 0.72;
+  rig.torso.add(rope);
+  rig.head.add(villagerHead());
+  return { root, rig, anchors: handAnchor };
+}
+
 // ───────────────────────────── zombie ─────────────────────────────
 
 const ZSKIN = 0x8fb08a, ZSKIN_D = 0x6d8f6c, ZSHIRT = 0x8fa3b8, ZSHIRT_D = 0x6f8296, ZPANTS = 0x4a5263, ZSHOE = 0x2b2d33;
@@ -869,4 +905,7 @@ export const chars = [
   { name: 'chars/zombie_guard', build: buildGuard, dirs: 8, motion: 22, clips: UNDEAD_CLIPS, pose: poseGuard },
   { name: 'chars/zombie_healer', build: buildHealer, dirs: 8, motion: 30, clips: UNDEAD_CLIPS, pose: poseHealer },
   { name: 'chars/zombie_ghost', build: buildGhost, dirs: 8, motion: 20, clips: UNDEAD_CLIPS, pose: poseGhost },
+  // The companion: the survivor's rig and poses in other clothes. It lives on the atlas's second page, so the first
+  // page keeps the layout every other sprite was baked into.
+  { name: 'chars/villager', build: buildVillager, dirs: 8, motion: 13, page: 1, clips: { idle: { frames: 2 }, walk: { frames: 6 }, attack: { frames: 4 }, die: { frames: 4, loop: false } }, pose: poseSurvivor },
 ];

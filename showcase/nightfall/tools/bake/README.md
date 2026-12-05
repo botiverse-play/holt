@@ -49,7 +49,10 @@ node tools/bake/run.mjs --only env,items --out out/bake-mine   # some groups, to
   `outlineColor` in `core.js`). No ground is rendered: the game draws its own blob shadows.
 - **Frames** come from the projected bounding box, so round and diagonal models get frames 40–60 % larger than their
   pixels; trimming to the silhouette would shrink the atlas noticeably.
-- **Output**: `atlas.webp` (lossless) + `atlas.json` = `{ scale, yaw, pitch, size, frames: { name: { x, y, w, h, ax, ay, anchors?, char?, clip?, dir?, frame?, frames?, loop?, meta? } } }`.
+- **Output**: `atlas.webp` (lossless) + `atlas.json` = `{ scale, yaw, pitch, size, sizes, frames: { name: { x, y, w, h, ax, ay, anchors?, char?, clip?, dir?, frame?, frames?, loop?, page?, meta? } } }`.
+  A definition marked `page: 1` is packed on a second page (`atlas-1.webp`, its frames carry `"page": 1`), so that no single
+  texture grows past 4096 px; the engine switches pages per frame (`textures.addAtlas(key, [page0, page1], json)`). The
+  companions (the villager and the tamed dog) live there. To re-pack the first page differently, bake with `--only`.
   `ax, ay` is where the model's origin landed, in frame pixels; character frames carry their clip metadata and anchors.
 - **Harness**: `run.mjs` bundles the model files with esbuild and runs them in headless Chromium (Playwright,
   software WebGL2 via SwiftShader). `--only a,b` bundles just those groups, so a half-written group cannot break another bake.

@@ -39,7 +39,7 @@ const bundleFile = path.join(root, 'out/headless-bundle.mjs');
 fs.writeFileSync(bundleFile, bundle.outputFiles[0].text);
 const tBoot = performance.now();
 const mod = await import(pathToFileURL(bundleFile).href);
-const { stage, scene } = await mod.bootHeadless({ atlasPath: path.join(root, 'assets/atlas.webp'), fps });
+const { stage, scene } = await mod.bootHeadless({ atlasPaths: ['atlas.webp', 'atlas-1.webp'].map((f) => path.join(root, 'assets', f)), fps });
 const bootMs = performance.now() - tBoot;
 
 // Time the nested calls by wrapping each one: stage.step ⊃ scene.update ⊃ scene.step.
