@@ -3,7 +3,7 @@ title: "@holtjs/stage — Getting Started"
 description: Open-source 2D & 2.5D TypeScript game and video engine for browsers (WebGPU, WebGL2, Canvas2D), Bun, and Node.js with storyboard editing and direct FFmpeg export.
 ---
 
-`@holtjs/stage` (`v0.14.0`) is an open-source 2D and 2.5D game and video engine written in TypeScript with zero runtime dependencies. It runs the same scene graph interactively in browsers (WebGPU, WebGL2, Canvas2D) and headlessly in **Bun**, **Node.js**, and **Deno** (`createHeadlessStageAsync` across native WebGPU and atlas-sliced Canvas2D), covering multi-page sprite atlases, immediate-mode `DrawStream` batching, skeletal animation, deterministic generator coroutines (`scene.script(function*)`), chunked tilemaps, rotatable 2.5D projection, dynamic lighting, nested Flexbox UI flattening (`mountFlexUi`), multi-cut storyboard editing, and direct 60 FPS `ffmpeg` video output.
+`@holtjs/stage` (`v0.15.0`) is an open-source 2D and 2.5D game and video engine written in TypeScript with zero runtime dependencies. It runs the same scene graph interactively in browsers (WebGPU, WebGL2, Canvas2D) and headlessly in **Bun**, **Node.js**, and **Deno** (`createHeadlessStageAsync` across native WebGPU and atlas-sliced Canvas2D), covering multi-page sprite atlases, immediate-mode `DrawStream` batching, skeletal animation, deterministic generator coroutines (`scene.script(function*)`), seamless neighbor-apron chunked tilemaps, rotatable 2.5D projection, dynamic lighting, responsive `Scale.RESIZE` / `Scale.FIT` viewports, nested Flexbox UI flattening (`mountFlexUi`), multi-cut storyboard editing, and direct 60 FPS `ffmpeg` video output (including automatic MJPEG/VP9 WebM fallback on trimmed `ffmpeg` builds).
 
 :::tip[Guides & Demos]
 - **[2.5D Survival Worlds →](./survival-sandbox/)** — Cutout skeletal rigs, Dual-Grid autotiled maps, rotatable 2.5D camera, night lighting, and delta saves.
@@ -104,7 +104,20 @@ for (let i = 0; i < arrows.count; i++) {
 }
 ```
 
-## HiDPI Viewport Setup
+## Responsive `Scale.RESIZE` & HiDPI Viewport Setup
+
+Pass `scale: { mode: Scale.RESIZE }` to automatically attach a container `ResizeObserver` and orientation/window listeners, resizing the canvas, `scene.cameras.main`, and `mountStage25D` (`autoResize: true`) across portrait and landscape mobile viewports without letterboxing:
+
+```ts
+const game = new Game({
+  type: AUTO,
+  parent: 'app',
+  scale: { mode: Scale.RESIZE },
+  scene: [ResponsiveScene],
+});
+```
+
+For explicit HiDPI backing-buffer control:
 
 ```ts
 const maxDpr = this.game.renderer?.type === WEBGL || this.game.renderer?.type === WEBGPU ? 2 : 1;
