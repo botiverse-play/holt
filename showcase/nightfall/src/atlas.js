@@ -36,10 +36,13 @@ const SURVIVOR = {
 };
 const CLIPS = {};
 for (const [clip, rule] of Object.entries(SURVIVOR)) CLIPS[`survivor/${clip}`] = rule;
-for (const who of ['zombie', 'zombie_runner', 'zombie_brute', 'zombie_leader']) {
+for (const who of ['zombie', 'zombie_runner', 'zombie_brute', 'zombie_leader', 'zombie_guard', 'zombie_ghost']) {
   CLIPS[`${who}/attack`] = { frameRate: 4 / 0.45 }; // one strike
   CLIPS[`${who}/die`] = { frameRate: 4 / 0.7 }; // the fall, then gone
 }
+// A mender's "attack" is a heal: its clip plays over the whole cast.
+CLIPS['zombie_healer/attack'] = { frameRate: 4 / 0.6 };
+CLIPS['zombie_healer/die'] = { frameRate: 4 / 0.7 };
 // The archer's "attack" is a shot: its clip plays over the whole wind-up, the arrow leaving as the draw is let go.
 CLIPS['zombie_archer/attack'] = { frameRate: 4 / 0.7 };
 CLIPS['zombie_archer/die'] = { frameRate: 4 / 0.7 };

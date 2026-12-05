@@ -603,7 +603,7 @@ function modalContent(scene, kind) {
     };
   }
   if (kind === 'help') {
-    const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((i) => wrapLine(t(`help.${i}`), 720));
+    const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].flatMap((i) => wrapLine(t(`help.${i}`), 720));
     return { heading: t('help.heading'), w: 780, h: 182 + lines.length * 26, lines, button: t('ui.back') };
   }
   if (kind === 'down') {

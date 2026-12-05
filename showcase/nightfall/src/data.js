@@ -202,9 +202,16 @@ export const SCATTER = {
 export const MOBS = [
   { name: 'zombie', sprite: 'zombie', hp: 34, speed: 46, r: 10, dmg: 6, cd: 1.8, undead: true, drops: [['meat', 1, 1, 0.35]] },
   { name: 'zombie_runner', sprite: 'zombie_runner', hp: 18, speed: 88, r: 9, dmg: 4, cd: 1.8, undead: true, drops: [['meat', 1, 1, 0.25]] },
-  { name: 'zombie_brute', sprite: 'zombie_brute', hp: 130, speed: 30, r: 16, dmg: 18, cd: 1.8, undead: true, drops: [['meat', 1, 1, 1]] },
+  { name: 'zombie_brute', sprite: 'zombie_brute', hp: 130, speed: 30, r: 16, dmg: 18, cd: 1.8, heavy: true, undead: true, drops: [['meat', 1, 1, 1]] },
   { name: 'zombie_archer', sprite: 'zombie_archer', hp: 24, speed: 52, r: 10, dmg: 7, cd: 2.6, undead: true, archer: { range: 250, near: 120, speed: 380, windup: 0.7 }, drops: [['arrows', 1, 3, 0.6], ['meat', 1, 1, 0.25]] },
   { name: 'zombie_leader', sprite: 'zombie_leader', hp: 420, speed: 34, r: 17, dmg: 22, cd: 2.0, scale: 1.15, undead: true, leader: { aura: 230, speed: 1.25, dmg: 1.2 }, drops: [['ore', 2, 3, 1], ['arrows', 4, 6, 1], ['meat', 2, 2, 1]] },
+  // A guard wears plate: every blow that lands at once loses `armor` of its damage (never all of it), and it barely
+  // staggers. Fire and poison eat through it all the same, because they work over time.
+  { name: 'zombie_guard', sprite: 'zombie_guard', hp: 90, speed: 38, r: 12, dmg: 12, cd: 1.9, armor: 6, heavy: true, undead: true, drops: [['ore', 1, 2, 0.7], ['arrows', 1, 3, 0.5], ['meat', 1, 1, 0.5]] },
+  // A mender keeps behind the others and heals the most wounded of the dead near it every `every` seconds.
+  { name: 'zombie_healer', sprite: 'zombie_healer', hp: 40, speed: 44, r: 10, dmg: 5, cd: 2.4, undead: true, healer: { range: 170, near: 110, every: 3.2, heal: 14 }, drops: [['arrows', 2, 4, 0.8], ['meat', 1, 1, 0.4]] },
+  // A wraith drifts straight at the survivor through walls, trees and rocks, and the cold of an ice tower does not slow it.
+  { name: 'zombie_ghost', sprite: 'zombie_ghost', hp: 26, speed: 60, r: 10, dmg: 8, cd: 1.6, undead: true, ghost: true, drops: [['arrows', 1, 2, 0.5]] },
   { name: 'dog', sprite: 'dog', hp: 26, speed: 118, r: 9, dmg: 7, cd: 1.1, scale: 0.9, aggro: 250, leash: 520, pack: 300, drops: [['raw_meat', 1, 1, 0.7]] },
   { name: 'boar', sprite: 'boar', hp: 70, speed: 150, r: 12, dmg: 13, cd: 1.5, scale: 1.05, aggro: 0, leash: 640, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 1, 0.8]] },
   { name: 'crocodile', sprite: 'crocodile', hp: 110, speed: 62, r: 13, dmg: 16, cd: 1.9, scale: 1.15, aggro: 150, leash: 460, swimmer: 1.9, drops: [['raw_meat', 2, 2, 1], ['hide', 1, 2, 0.8]] },
@@ -230,6 +237,6 @@ export const LEVEL_CAP = 30;
 /** Experience needed to go from `level` to the next one. */
 export const xpForLevel = (level) => 40 + 25 * (level - 1);
 /** What each thing is worth in experience: a kill (scaled by the creature's level), and the other deeds. */
-export const XP = { zombie: 12, zombie_runner: 10, zombie_brute: 40, zombie_archer: 16, zombie_leader: 150, dog: 10, boar: 18, crocodile: 28, craft: 3, build: 5, step: 10 };
+export const XP = { zombie: 12, zombie_runner: 10, zombie_brute: 40, zombie_archer: 16, zombie_leader: 150, zombie_guard: 30, zombie_healer: 24, zombie_ghost: 18, dog: 10, boar: 18, crocodile: 28, craft: 3, build: 5, step: 10 };
 export const xpForKill = (sprite, level) => Math.round((XP[sprite] ?? 0) * (1 + 0.2 * (Math.max(1, level) - 1)));
 export const xpForWave = (wave) => 30 + 10 * wave;
