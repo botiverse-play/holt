@@ -48,6 +48,9 @@ export const ITEMS = {
   pick: { name: 'pick', icon: 'items/pick', stack: 1, tool: { kind: 'pick', speed: 0.55, dur: 40, dmg: 8, sprite: 'tools/pick' } },
   spear: { name: 'spear', icon: 'items/spear', stack: 1, tool: { kind: 'weapon', speed: 0.42, dur: 60, dmg: 20, sprite: 'tools/spear' } },
   bow: { name: 'bow', icon: 'items/bow', stack: 1, tool: { kind: 'bow', speed: 0.8, dur: 80, dmg: 16, sprite: 'tools/bow', ammo: 'arrows', range: 420 } },
+  rod: { name: 'rod', icon: 'items/rod', stack: 1, tool: { kind: 'rod', speed: 0.55, dur: 80, dmg: 5, sprite: 'tools/rod' } },
+  fish: { name: 'fish', icon: 'items/fish', stack: 20, food: { hunger: 8, hp: 0 }, cook: 'fish_cooked' },
+  fish_cooked: { name: 'fish_cooked', icon: 'items/fish_cooked', stack: 20, food: { hunger: 26, hp: 8 } },
   torch: { name: 'torch', icon: 'items/torch', stack: 1, tool: { kind: 'light', speed: 0.45, dur: 60, dmg: 4, sprite: 'tools/torch', light: 200 } },
   axe_iron: { name: 'axe_iron', icon: 'items/axe_iron', stack: 1, tool: { kind: 'axe', speed: 0.34, dur: 80, dmg: 14, sprite: 'tools/axe_iron' } },
   pick_iron: { name: 'pick_iron', icon: 'items/pick_iron', stack: 1, tool: { kind: 'pick', speed: 0.38, dur: 80, dmg: 12, sprite: 'tools/pick_iron' } },
@@ -85,6 +88,7 @@ export const RECIPES = [
   { id: 'torch', out: 1, cost: { twigs: 2, grass: 2 }, tech: 0, cat: 'tool' },
   { id: 'spear', out: 1, cost: { twigs: 2, flint: 1, grass: 2 }, tech: 0, cat: 'tool' },
   { id: 'bow', out: 1, cost: { twigs: 3, rope: 1 }, tech: 0, cat: 'tool' },
+  { id: 'rod', out: 1, cost: { twigs: 3, rope: 1, flint: 1 }, tech: 0, cat: 'tool' },
   { id: 'rope', out: 1, cost: { grass: 3 }, tech: 0, cat: 'tool' },
   { id: 'axe_iron', out: 1, cost: { twigs: 2, ore: 2, rope: 1 }, tech: 2, cat: 'tool' },
   { id: 'pick_iron', out: 1, cost: { twigs: 2, ore: 2, rope: 1 }, tech: 2, cat: 'tool' },
@@ -126,6 +130,11 @@ export const CROP = { time: 75, seedChance: 0.12, drops: { corn: [2, 2], corn_se
  * What a tower's second level does to each of its numbers (an upgrade kit is used on the tower).
  */
 export const UPGRADE = { dmg: 1.6, range: 1.15, cd: 0.8, poison: 1.6, splash: 1.25, cap: 1.5, hp: 1.5 };
+/**
+ * Fishing. `range` = how far from the survivor the float can land; `wait` = seconds before a bite; `window` = how long
+ * a bite can be answered; `cast` = seconds the float takes to fly out.
+ */
+export const FISHING = { range: 150, wait: [2.5, 6.5], window: 0.9, cast: 0.42 };
 /** A creature alight from a fire tower loses this much health a second. */
 export const SCORCH_DPS = 6;
 /** A creature chilled by an ice tower moves at this share of its speed. */
@@ -266,6 +275,6 @@ export const LEVEL_CAP = 30;
 /** Experience needed to go from `level` to the next one. */
 export const xpForLevel = (level) => 40 + 25 * (level - 1);
 /** What each thing is worth in experience: a kill (scaled by the creature's level), and the other deeds. */
-export const XP = { zombie: 12, zombie_runner: 10, zombie_brute: 40, zombie_archer: 16, zombie_leader: 150, zombie_guard: 30, zombie_healer: 24, zombie_ghost: 18, dog: 10, boar: 18, crocodile: 28, craft: 3, build: 5, step: 10, tame: 20, recruit: 30 };
+export const XP = { zombie: 12, zombie_runner: 10, zombie_brute: 40, zombie_archer: 16, zombie_leader: 150, zombie_guard: 30, zombie_healer: 24, zombie_ghost: 18, dog: 10, boar: 18, crocodile: 28, craft: 3, build: 5, step: 10, tame: 20, recruit: 30, fish: 8 };
 export const xpForKill = (sprite, level) => Math.round((XP[sprite] ?? 0) * (1 + 0.2 * (Math.max(1, level) - 1)));
 export const xpForWave = (wave) => 30 + 10 * wave;

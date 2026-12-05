@@ -11,6 +11,8 @@ the archers and the leader that come with the later waves. Towers have a second 
 the arrow and poison ones. The dead come in eight kinds (guards in plate, menders, wraiths that pass through walls).
 Companions: wild dogs tamed with raw meat and castaways who join for cooked food fight beside you, follow you or
 hold a spot, and are lost or knocked out when they fall.
+Fishing: craft a rod, click the water to cast, and click again the moment the float dips to hook a fish; grill it
+on a fire.
 
 ## Build
 
@@ -30,7 +32,7 @@ node build.mjs        # → dist/nightfall.html (what the tools open) and ../../
 | `tools/bake/` | Offline 3D → 2D sprite baker (three.js models rendered in headless Chromium at the game's camera angle). `node tools/bake/run.mjs` bakes every group but the style samples into `assets/`; `--only`, `--held`, `--clip` and `--out` narrow a run. See `tools/bake/README.md` |
 | `tools/shot.mjs`, `tools/scenarios.mjs` | Headless play-through harness and its scripted scenarios (`node tools/shot.mjs --scenario nightfall|save|features`) |
 | `tools/record.mjs`, `tools/headless.mjs` | Clip recorders: frame-stepped in the browser, and pure Node through `createHeadlessStage` |
-| `tools/dbg/` | Probes and one-off checks: animation, tool angles, sprite rotation, play feel (`feel-check.mjs`), the objective chain (`objective-check.mjs`), what can be clicked (`pick-check.mjs`), the shelter respawn (`respawn-check.mjs`), the bow, the archer and the leader (`bow-check.mjs`), waves, rifts and levels (`wave-check.mjs`), … |
+| `tools/dbg/` | Probes and one-off checks: animation, tool angles, sprite rotation, play feel (`feel-check.mjs`), the objective chain (`objective-check.mjs`), what can be clicked (`pick-check.mjs`), the shelter respawn (`respawn-check.mjs`), the bow, the archer and the leader (`bow-check.mjs`), waves, rifts and levels (`wave-check.mjs`), fishing (`fish-check.mjs`), … |
 
 ## Controls
 
@@ -39,6 +41,8 @@ creature shoots it and Space looses at the nearest one hunting you · right clic
 the stack on the ground · `1`–`9`, `0`, `-`, `=` inventory slots ·
 `C` cycles crafting categories · `F` all companions follow / stay · `N` map · `M` mute · `Esc` pause · `Shift+R` clear the save.
 Click a companion to make it stay where it stands or follow you again.
+With a fishing rod in hand, a click on the water casts (Space casts too); while the line is out a click or Space
+strikes at a bite, and reels in otherwise.
 Touch: a virtual joystick appears on the left.
 
 URL parameters: `?autostart=1` skips the title screen, `?seed=<number>` picks the world,

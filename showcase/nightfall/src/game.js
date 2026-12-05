@@ -10,7 +10,7 @@ import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC } from '
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
 import { generateWorld, mapById, BIOME } from './world.js';
-import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW, PALS, TAME_FOOD, RECRUIT_FOOD } from './data.js';
+import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW, PALS, TAME_FOOD, RECRUIT_FOOD, FISHING } from './data.js';
 import { t, saveLang } from './i18n.js';
 import { OBJECTIVES, YIELD, need, counts } from './objectives.js';
 import { dist, clamp } from './util.js';
@@ -122,6 +122,7 @@ export class Nightfall extends Scene {
     this.structSeq = 0;
     this.ground = [];
     this.shots = [];
+    this.fishing = null; // the line that is out: { x, y, state: 'cast' | 'wait' | 'bite', t, biteAt }
     this.corpses = []; // the dead, briefly: they play their fall before they are gone
     this.day = 1;
     this.dayT = 0;
@@ -552,7 +553,7 @@ export class Nightfall extends Scene {
     if (uiPointerMove(this, x, y)) return;
     if (!this.placing) {
       const hit = this.pickAt(x, y);
-      this.hover = hit ? this.describe(hit) : null;
+      this.hover = hit ? this.describe(hit) : this.castHint(x, y);
     }
   }
 
@@ -570,6 +571,12 @@ export class Nightfall extends Scene {
     if (this.mode !== 'play') return;
     this.endHold();
     if (uiPointerDown(this, x, y, p.button === 0, p.event?.pointerType === 'touch')) return; // a right-click on the hotbar drops the stack
+    if (this.fishing) {
+      // While the line is out, a click is for the rod: it strikes at a bite, and reels in otherwise.
+      if (p.button === 2) this.reelIn();
+      else this.strike();
+      return;
+    }
     if (p.button === 2) {
       this.placing = null;
       if (this.openChest) this.closeChest();
@@ -585,7 +592,9 @@ export class Nightfall extends Scene {
     }
     const hit = this.pickAt(x, y);
     if (!hit) {
-      this.setOrder({ kind: 'move', x: wx, y: wy });
+      // With the rod in hand, a click on the water is a cast.
+      if (!this.world.isLand(wx, wy) && this.handTool()?.kind === 'rod') this.setOrder({ kind: 'fish', x: wx, y: wy });
+      else this.setOrder({ kind: 'move', x: wx, y: wy });
       return;
     }
     if (hit.kind === 'mob') {
@@ -635,7 +644,7 @@ export class Nightfall extends Scene {
       this.hoverT = 0;
       if (this.mode === 'play' && !this.modal && !this.placing && !this.ui.hover) {
         const hit = this.pickAt(this.mouse.x, this.mouse.y);
-        this.hover = hit ? this.describe(hit) : null;
+        this.hover = hit ? this.describe(hit) : this.castHint(this.mouse.x, this.mouse.y);
       }
     }
     const settle = Math.exp(-dt * 14);
@@ -671,6 +680,7 @@ export class Nightfall extends Scene {
     }
     this.stepClock(dt);
     this.stepPlayer(dt, now);
+    this.stepFishing(dt);
     this.stepStructures(dt, now);
     this.stepMobs(dt, now);
     this.stepShots(dt);
@@ -1136,6 +1146,7 @@ export class Nightfall extends Scene {
       if (this.followPath(o.x, o.y, dt, this.world.isLand(o.x, o.y))) p.order = null;
       return true;
     }
+    if (o.kind === 'fish') return this.runCastOrder(o, dt);
     let tx;
     let ty;
     let tr;
@@ -1271,6 +1282,25 @@ export class Nightfall extends Scene {
   smartAction() {
     const p = this.player;
     const bow = this.handTool();
+    if (this.fishing) {
+      // The line is out: Space strikes at a bite, and does nothing while the float is only waiting.
+      if (this.fishing.state === 'bite') this.strike();
+      return;
+    }
+    if (bow?.kind === 'rod') {
+      // The rod in hand: cast toward the pointer when it is on the water, else straight ahead.
+      if (p.swim) {
+        this.say('toast.castSwim');
+        return;
+      }
+      const g = this.cam25.screenToGround(this.mouse.x, this.mouse.y, 0, this.tmp2);
+      const spot = this.world.isLand(g.x, g.y)
+        ? this.waterToward(p.x + Math.cos(p.face) * 80, p.y + Math.sin(p.face) * 80) // straight ahead
+        : this.castSpot(g.x, g.y) ?? this.waterToward(g.x, g.y); // at the pointer, or as far toward it as the rod reaches
+      if (spot) this.cast(spot[0], spot[1]);
+      else this.say('toast.castFar');
+      return;
+    }
     if (bow?.kind === 'bow') {
       // A bow in hand: loose at the nearest thing that is hunting the survivor, else where the pointer is.
       let best = -1;
@@ -1733,6 +1763,7 @@ export class Nightfall extends Scene {
     const p = this.player;
     if (p.dead || this.safeT > 0) return;
     if (!silent) {
+      this.fishing = null; // a blow makes the survivor drop the line
       // Hide armor in the bag soaks up part of every blow until it wears out.
       const i = p.inv.findIndex((s) => s && ITEMS[s.itemId].armor);
       if (i >= 0) {
@@ -1762,6 +1793,160 @@ export class Nightfall extends Scene {
       this.die();
     }
   }
+  // =================================================================== fishing
+
+  /** What the pointer says when it is over open water with the rod in hand (null otherwise). */
+  castHint(sx, sy) {
+    if (this.fishing || this.handTool()?.kind !== 'rod') return null;
+    const g = this.cam25.screenToGround(sx, sy, 0, this.tmp2);
+    return this.world.isLand(g.x, g.y) ? null : { text: t('ui.cast') };
+  }
+
+  /** Where the float lands for a cast at (x, y): the point itself when it is water within reach, else null. */
+  castSpot(x, y) {
+    const p = this.player;
+    if (this.world.isLand(x, y) || dist(p.x, p.y, x, y) > FISHING.range) return null;
+    return [x, y];
+  }
+
+  /** The first water on the straight line from the survivor toward (x, y), within reach. Null when there is none. */
+  waterToward(x, y) {
+    const p = this.player;
+    const dx = x - p.x;
+    const dy = y - p.y;
+    const d = Math.hypot(dx, dy) || 1;
+    for (let s = 14; s <= FISHING.range; s += 4) {
+      const px = p.x + (dx / d) * s;
+      const py = p.y + (dy / d) * s;
+      if (!this.world.isLand(px, py)) return [px, py];
+    }
+    return null;
+  }
+
+  /** The tile of land nearest to a point of water, within three tiles of it. Null when there is none that close. */
+  shoreNear(x, y) {
+    const tx = Math.floor(x / TILE);
+    const ty = Math.floor(y / TILE);
+    let best = null;
+    let bestD = Infinity;
+    for (let oy = -3; oy <= 3; oy++) {
+      for (let ox = -3; ox <= 3; ox++) {
+        const cx = (tx + ox + 0.5) * TILE;
+        const cy = (ty + oy + 0.5) * TILE;
+        if (!this.world.isLand(cx, cy)) continue;
+        const d = Math.hypot(cx - x, cy - y);
+        if (d < bestD) { bestD = d; best = [cx, cy]; }
+      }
+    }
+    return best;
+  }
+
+  /** Walk to the shore nearest the water that was clicked at (o.x, o.y), and cast as soon as that water is within reach. */
+  runCastOrder(o, dt) {
+    const p = this.player;
+    if (this.handTool()?.kind !== 'rod') {
+      p.order = null;
+      return false;
+    }
+    if (p.swim) {
+      p.order = null;
+      this.say('toast.castSwim');
+      return false;
+    }
+    if (this.castSpot(o.x, o.y)) {
+      // The water that was clicked is within reach: the float lands on it.
+      if (this.cast(o.x, o.y)) p.order = null;
+      else if ((o.wait = (o.wait ?? 0) + dt) > 0.6) p.order = null; // the rod is still busy from the last cast
+      return false;
+    }
+    o.t = (o.t ?? 0) + dt;
+    if (o.shore === undefined) o.shore = this.shoreNear(o.x, o.y);
+    if (!o.shore || o.t > 12 || this.followPath(o.shore[0], o.shore[1], dt, true)) {
+      // No shore that close, or the shore is reached and the water is still out of reach.
+      p.order = null;
+      this.say('toast.castFar');
+      return false;
+    }
+    return true;
+  }
+
+  /** Cast the line: the float flies out to (x, y), then waits there for a bite. */
+  cast(x, y) {
+    const p = this.player;
+    if (this.fishing || p.dead || p.swim || p.useCd > 0) return false;
+    const tool = this.handTool();
+    if (tool?.kind !== 'rod') return false;
+    this.fishing = { x, y, state: 'cast', t: 0, biteAt: FISHING.wait[0] + this.rand() * (FISHING.wait[1] - FISHING.wait[0]) };
+    p.face = Math.atan2(y - p.y, x - p.x);
+    p.dir = dir8(Math.cos(p.face), Math.sin(p.face));
+    p.swingDur = 0.55;
+    p.swingT = 0.55;
+    p.swingHit = true; // the swing of a cast hits nothing
+    p.swingKind = 'attack';
+    p.useCd = 0.3; // a moment before the next cast: enough that a click right after reeling in does not recast by accident
+    this.wearTool();
+    this.sfx.play('slash', { vol: 0.35 });
+    return true;
+  }
+
+  /** A click or Space while the line is out: it strikes at a bite, and reels in empty otherwise. */
+  strike() {
+    const f = this.fishing;
+    if (!f) return;
+    if (f.state !== 'bite') {
+      this.reelIn();
+      return;
+    }
+    this.fishing = null;
+    const p = this.player;
+    if (this.addItem('fish', 1) > 0) this.dropItem('fish', 1, p.x + Math.cos(p.face) * 26, p.y + Math.sin(p.face) * 26);
+    this.burst(f.x, f.y, 4, { count: 16, speed: 130, up: 150, color: 0xdff4ff, color2: 0xffffff, size: 2.6, life: 0.5 });
+    this.puff(f.x, f.y, 4, { life: 0.5, color: 0xdff4ff, size: 8, alpha: 0.55, grow: 22 });
+    this.pop(f.x, f.y, 22, '+1', 0x9fd8ff);
+    this.sfx.play('plop', { ...this.sight(f.x, f.y) });
+    this.sfx.play('pickup', { gapMs: 80 });
+    this.say('toast.fishCaught', 2200);
+    this.onEvent('fish', 'fish');
+    this.gainXp(XP.fish);
+  }
+
+  /** Reel the line in without a catch. */
+  reelIn() {
+    if (!this.fishing) return;
+    this.fishing = null;
+    this.sfx.play('pickup', { vol: 0.4 });
+  }
+
+  /** The line that is out: the float flies, floats, and dips when a fish takes it. */
+  stepFishing(dt) {
+    const f = this.fishing;
+    if (!f) return;
+    const p = this.player;
+    // Anything but standing still with the rod in hand reels the line in.
+    if (p.dead || p.swim || p.moving || this.handTool()?.kind !== 'rod') {
+      this.reelIn();
+      return;
+    }
+    f.t += dt;
+    if (f.state === 'cast') {
+      if (f.t < FISHING.cast) return;
+      f.state = 'wait';
+      f.t = 0;
+      this.puff(f.x, f.y, 2, { life: 0.5, color: 0xdff4ff, size: 6, alpha: 0.5, grow: 18 });
+      this.sfx.play('plop', { ...this.sight(f.x, f.y), vol: 0.7 });
+    } else if (f.state === 'wait') {
+      if (f.t < f.biteAt) return;
+      f.state = 'bite';
+      f.t = 0;
+      this.burst(f.x, f.y, 4, { count: 10, speed: 90, up: 110, color: 0xdff4ff, color2: 0xffffff, size: 2.4, life: 0.4 });
+      this.sfx.play('plop', { ...this.sight(f.x, f.y) });
+      this.sfx.play('bite', { vol: 0.8 });
+    } else if (f.t > FISHING.window) {
+      this.fishing = null;
+      this.say('toast.fishGotAway', 2200);
+    }
+  }
+
   // =================================================================== structures
 
   stepStructures(dt, now) {
@@ -3000,6 +3185,11 @@ export class Nightfall extends Scene {
       { w: 'sin', f: hz('a5'), t: 0.08, d: 0.16, vol: 0.2 },
     ]);
     s.voices('hit', [{ w: 'sq', f: 520, f1: 260, slide: 0.05, d: 0.06, vol: 0.25 }]);
+    s.foley('plop', (v) => [
+      { kind: 'noise', color: 'white', a: 0.002, h: 0.01, d: 0.14, vol: 0.35, bp: 900 + v * 160, bp1: 300, q: 1.4, seed: 61 + v },
+      { kind: 'modal', f: 430 + v * 40, f1: 150, slide: 0.09, a: 0.002, d: 0.12, vol: 0.3 },
+    ], 3);
+    s.voices('bite', [{ w: 'tri', f: hz('a5'), d: 0.06, vol: 0.25 }, { w: 'tri', f: hz('e6'), t: 0.06, d: 0.1, vol: 0.25 }]);
     s.voices('splat', [
       { w: 'saw', f: 180, f1: 60, slide: 0.12, d: 0.14, vol: 0.3, lp: 1200 },
       { w: 'sq', f: 90, f1: 45, slide: 0.1, d: 0.12, vol: 0.2 },
@@ -3342,6 +3532,27 @@ export class Nightfall extends Scene {
       }
       return best;
     }
+    if (o.kind === 'fish') {
+      // The nearest open water.
+      const tx = Math.floor(p.x / TILE);
+      const ty = Math.floor(p.y / TILE);
+      for (let r = 1; r <= 30; r++) {
+        let best = null;
+        let bestD = Infinity;
+        for (let oy = -r; oy <= r; oy++) {
+          for (let ox = -r; ox <= r; ox++) {
+            if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
+            const x = tx + ox;
+            const y = ty + oy;
+            if (x < 0 || y < 0 || x >= GRID || y >= GRID || this.world.biome[y * GRID + x] !== BIOME.SEA) continue;
+            const d = dist((x + 0.5) * TILE, (y + 0.5) * TILE, p.x, p.y);
+            if (d < bestD) { bestD = d; best = { x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, h: 14 }; }
+          }
+        }
+        if (best) return best;
+      }
+      return null;
+    }
     if (o.station === 'fire') return struct((s) => !!s.def.fire);
     if (o.station === 'farm') return struct((s) => !!s.def.farm && !s.crop);
     return null;
@@ -3405,6 +3616,8 @@ export class Nightfall extends Scene {
       mobs: () => Array.from({ length: this.zworld.count }, (_, s) => ({ name: MOBS[this.zstat.kind[s]].name, sprite: MOBS[this.zstat.kind[s]].sprite, scale: MOBS[this.zstat.kind[s]].scale, x: this.zpos.x[s], y: this.zpos.y[s], hp: this.zstat.hp[s], mode: this.zstat.mode[s] })),
       kinds: () => MOBS.map((m) => ({ sprite: m.sprite, fallback: m.fallback ?? null, allySprite: m.allySprite ?? null, undead: !!m.undead, heavy: !!m.heavy, armor: m.armor ?? 0, healer: m.healer ?? null, ghost: !!m.ghost, tame: !!m.tame, ally: !!m.ally, xp: XP[m.sprite] ?? 0 })),
       pals: () => this.pals(),
+      fishing: () => (this.fishing ? { ...this.fishing } : null),
+      cast: (x, y) => { const spot = this.castSpot(x, y); return spot ? this.cast(spot[0], spot[1]) : false; },
       castaways: () => this.castaways(),
       tame: (entity) => this.tameDog(entity),
       recruit: (entity) => this.recruit(entity),

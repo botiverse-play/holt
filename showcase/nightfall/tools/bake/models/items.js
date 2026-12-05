@@ -1,7 +1,7 @@
 // Inventory icons: one per item id, compact and centred on the origin (the game centres the frame in a 44×44 slot).
 import * as THREE from 'three';
-import { C, TAU, at, ball, blade, blob, box, cone, cyl, group, rng, sblob, log, stick, icon } from './env-kit.js';
-import { axe, axeIron, bow, pick, pickIron, spear, torch } from './tools.js';
+import { C, TAU, at, ball, blade, blob, box, cone, cyl, group, prism, rng, sblob, log, stick, icon } from './env-kit.js';
+import { axe, axeIron, bow, pick, pickIron, rod, spear, torch } from './tools.js';
 
 const DOUBLE = THREE.DoubleSide;
 const HALF_PI = Math.PI / 2;
@@ -204,7 +204,33 @@ function hideArmor() {
   return icon(g, { scale: 1.1 });
 }
 
-const def = (name, build) => ({ name, build });
+// A fish, raw (blue-grey back, pale belly) or grilled (browned, with grill marks across the flank).
+function fish(cooked = false) {
+  const g = new THREE.Group();
+  const back = cooked ? 0xa8642a : 0x5f8fb5;
+  const belly = cooked ? 0xd9a05a : 0xdfe9f0;
+  const fin = cooked ? 0x7a4218 : 0x3f6f95;
+  g.add(at(ball(9, back, { sx: 1.55, sy: 0.82, sz: 0.5, seg: 14 }), 1, 0, 0));
+  g.add(at(ball(7.5, belly, { sx: 1.4, sy: 0.55, sz: 0.52, seg: 12 }), 2, -3.2, 0));
+  g.add(prism([[-12, 0], [-21, 8], [-18.5, 0], [-21, -8]], 1.6, fin)); // tail
+  g.add(prism([[-3, 6.5], [5, 6.5], [1, 12.5]], 1.4, fin)); // dorsal fin
+  g.add(prism([[0, -6.5], [5, -6.5], [3, -10.5]], 1.4, fin)); // pelvic fin
+  if (cooked) for (const x of [-4, 1, 6]) g.add(at(box(1.3, 11, 9.6, 0x5a3014), x, 0.5, 0, 0, 0, 0.35));
+  else g.add(at(ball(1.5, 0x1c1410, { seg: 8 }), 10.5, 1.6, 3.2), at(ball(1.5, 0x1c1410, { seg: 8 }), 10.5, 1.6, -3.2));
+  return icon(g, { tilt: cooked ? 0.15 : -0.2, yaw: 0.15, scale: 1.15 });
+}
+
+// The float on the line: red over white with a dark antenna. It is drawn standing in the water, so it is not centred
+// like an icon: its origin is the waterline.
+function bobber() {
+  const g = new THREE.Group();
+  g.add(at(cyl(3.4, 3.4, 3.2, 0xd9482f, { seg: 10 }), 0, 2.2, 0));
+  g.add(at(cyl(3.4, 1.8, 4, 0xf4ead2, { seg: 10 }), 0, -1.4, 0));
+  g.add(at(cyl(0.6, 0.6, 6, 0x2a1c12, { seg: 5 }), 0, 6.6, 0));
+  return g;
+}
+
+const def = (name, build, page) => ({ name, build, ...(page ? { page } : {}) });
 const toolIcon = (build, scale = 1.25) => () => icon(build(), { scale, tilt: -0.75 });
 
 export const items = [
@@ -236,4 +262,8 @@ export const items = [
   def('items/axe_iron', toolIcon(axeIron)),
   def('items/pick_iron', toolIcon(pickIron)),
   def('items/bow', toolIcon(bow)),
+  def('items/rod', toolIcon(rod, 0.55), 1),
+  def('items/fish', () => fish(false), 1),
+  def('items/fish_cooked', () => fish(true), 1),
+  def('items/bobber', bobber, 1),
 ];

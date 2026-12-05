@@ -188,14 +188,15 @@ export function initUi(scene) {
   region({ x: VIEW_W - 176, y: 146, w: 90, h: 36, onClick: (s) => s.callNight() });
 
   // --- companions: how many follow and how many stay; the panel is a button that switches them all (F does too)
-  ui.palsBg = mkPanel(scene, VIEW_W - 250, 268, 242, 44, { fill: 0xcfc8b6, radius: 9, borderWidth: 2.5 });
-  ui.palsText = mkText(scene, VIEW_W - 129, 280, '', 12, { origin: [0.5, 0.5], color: '#3a2a1e', strokeWidth: 0, depth: 1021 });
-  ui.palsHint = mkText(scene, VIEW_W - 129, 298, '', 10, { origin: [0.5, 0.5], color: '#5a4a3a', strokeWidth: 0, depth: 1021 });
+  // 282 wide: the longest English line ("Companions 3 · 2 following · 1 staying") measures 259 px (Frank's note on #37).
+  ui.palsBg = mkPanel(scene, VIEW_W - 290, 268, 282, 44, { fill: 0xcfc8b6, radius: 9, borderWidth: 2.5 });
+  ui.palsText = mkText(scene, VIEW_W - 149, 280, '', 12, { origin: [0.5, 0.5], color: '#3a2a1e', strokeWidth: 0, depth: 1021 });
+  ui.palsHint = mkText(scene, VIEW_W - 149, 298, t('ui.palsHint'), 10, { origin: [0.5, 0.5], color: '#5a4a3a', strokeWidth: 0, depth: 1021 });
   ui.statics.push(() => setText(ui.palsHint, t('ui.palsHint')));
   ui.palsBg.setVisible(false);
   ui.palsText.setVisible(false);
   ui.palsHint.setVisible(false);
-  region({ x: VIEW_W - 250, y: 268, w: 242, h: 44, active: () => scene.palTally().n > 0, onClick: (s) => s.toggleAllStances() });
+  region({ x: VIEW_W - 290, y: 268, w: 282, h: 44, active: () => scene.palTally().n > 0, onClick: (s) => s.toggleAllStances() });
 
   // --- the leader's health, while one is abroad
   ui.bossBg = mkPanel(scene, VIEW_W / 2 - 190, 30, 380, 30, { fill: 0x2a1c3a, radius: 8 });
@@ -446,7 +447,8 @@ export function updateUi(scene, now) {
 
   // info line: what the pointer is over, or how to place
   let info = '';
-  if (scene.placing) {
+  if (scene.fishing) info = scene.fishing.state === 'bite' ? t('ui.bite') : t('ui.fishing');
+  else if (scene.placing) {
     const gnd = scene.cam25.screenToGround(scene.mouse.x, scene.mouse.y, 0, scene.tmp2);
     const why = scene.whyNot(scene.placing, Math.floor(gnd.x / 40), Math.floor(gnd.y / 40));
     info = why || t('ui.place', { name: STRUCTURES[scene.placing].name });
@@ -454,7 +456,7 @@ export function updateUi(scene, now) {
     info = scene.hover.text;
   }
   setText(ui.info, info);
-  ui.info.setColor(scene.hover?.hostile && !scene.placing ? '#ffb4a0' : TXT);
+  ui.info.setColor(scene.fishing?.state === 'bite' ? '#ffe066' : scene.hover?.hostile && !scene.placing ? '#ffb4a0' : TXT);
 
   // damage numbers: pop up from the blow, drift, fade
   for (let i = 0; i < ui.pops.length; i++) {
@@ -619,7 +621,7 @@ function modalContent(scene, kind) {
     };
   }
   if (kind === 'help') {
-    const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].flatMap((i) => wrapLine(t(`help.${i}`), 720));
+    const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].flatMap((i) => wrapLine(t(`help.${i}`), 720));
     return { heading: t('help.heading'), w: 780, h: 182 + lines.length * 26, lines, button: t('ui.back') };
   }
   if (kind === 'down') {

@@ -146,6 +146,33 @@ const open = async () => {
         }
         return null;
       },
+      /** A shore to fish from near the survivor: stands the survivor on a free tile of land next to the sea and returns a screen point on the water within reach. */
+      waterPoint() {
+        const p = g.player;
+        const ptx = Math.floor(p.x / 40);
+        const pty = Math.floor(p.y / 40);
+        for (let r = 1; r <= 40; r++) {
+          for (let oy = -r; oy <= r; oy++) {
+            for (let ox = -r; ox <= r; ox++) {
+              if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
+              const tx = ptx + ox;
+              const ty = pty + oy;
+              if (tx < 0 || ty < 0 || tx >= 96 || ty >= 96 || g.world.blocked[ty * 96 + tx]) continue;
+              const cx = (tx + 0.5) * 40;
+              const cy = (ty + 0.5) * 40;
+              if (!g.world.isLand(cx, cy)) continue;
+              for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                if (g.world.isLand(cx + dx * 100, cy + dy * 100)) continue;
+                g.debug.teleport(cx, cy);
+                const s = g.debug.screenOf(cx + dx * 100, cy + dy * 100, 0);
+                if (clear(s) || g.pickAt(s.x, s.y)) continue;
+                return { x: s.x, y: s.y };
+              }
+            }
+          }
+        }
+        return null;
+      },
       /** Pack slot that holds an item. */
       slotPoint(itemId) {
         const i = g.player.inv.findIndex((s) => s && s.itemId === itemId);
@@ -312,6 +339,20 @@ const doStep = async (v) => {
     await ff(4);
     return 'clicked a castaway with cooked food in the pack';
   }
+  if (o.kind === 'fish') {
+    const pt = await page.evaluate(() => window.__probe.slotPoint('rod'));
+    if (!pt) return 'no rod in the pack to fish with';
+    await page.mouse.click(pt[0], pt[1]);
+    const w = await page.evaluate(() => window.__probe.waterPoint());
+    if (!w) return 'no shore to fish from';
+    await page.mouse.click(w.x, w.y);
+    for (let i = 0; i < 120 && !(await changed()); i++) {
+      await page.evaluate(() => window.__game.debug.set('hp', 1e6));
+      await ff(0.1);
+      if (await page.evaluate(() => window.__game.debug.fishing()?.state === 'bite')) { await page.mouse.click(w.x, w.y); await ff(0.1); }
+    }
+    return 'clicked the water with the rod, and clicked again at the bite';
+  }
   if (o.kind === 'wave') {
     await page.evaluate(() => window.__game.debug.skipTo('night'));
     for (let i = 0; i < 40 && !(await changed()); i++) { await page.evaluate(() => window.__game.debug.set('hp', 1e6)); await ff(4); } // eating capped the health earlier
@@ -365,7 +406,7 @@ for (let guard = 0; guard < 60; guard++) {
     const o = g.debug.objectives[g.obj.i];
     const r = g.debug.recipes.find((x) => x.id === o.item);
     const cost = r?.cost ?? {};
-    const wants = o.kind === 'have' || o.kind === 'kill' || o.kind === 'cook' || o.kind === 'plant' || o.kind === 'tame' || o.kind === 'recruit'
+    const wants = o.kind === 'have' || o.kind === 'kill' || o.kind === 'cook' || o.kind === 'plant' || o.kind === 'tame' || o.kind === 'recruit' || o.kind === 'fish'
       || ((o.kind === 'craft' || o.kind === 'build') && (Object.entries(cost).some(([k, n]) => g.countItem(k) < n) || r.tech > g.techLevel()));
     return { wants, target: g.debug.objectiveTarget() };
   });
