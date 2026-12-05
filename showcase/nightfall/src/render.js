@@ -6,9 +6,18 @@ import { Camera25D, mountStage25D } from '@holtjs/stage/projection';
 import { bakeDualGridTileset, mountChunkedTilemap } from '@holtjs/stage/tilemap';
 import { DayNightCycle, Lighting2DSystem, lerpRgb } from '@holtjs/stage/lighting';
 import { ISO, TILE, GRID, VIEW_W, VIEW_H, CHAR_SCALE, MELEE_ARC } from './config.js';
-import { ITEMS, STRUCTURES, MOBS, CROP, DAY_LEN, mobHp, FISHING } from './data.js';
+import { ITEMS, STRUCTURES, MOBS, CROP, DAY_LEN, mobHp, FISHING, WEATHER } from './data.js';
 import { BIOME } from './world.js';
 import { registerAtlas } from './atlas.js';
+
+/** A repeatable pseudo-random number in [0, 1) for an integer: the rain must fall the same way in every run of a clip. */
+function hash(n) {
+  let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  x ^= x >>> 13;
+  x = Math.imul(x, 0xc2b2ae35);
+  x ^= x >>> 16;
+  return (x >>> 0) / 4294967296;
+}
 
 /**
  * Ground layers, bottom to top. Each draws only where its `matches` holds, with rounded Dual-Grid borders; the
@@ -681,6 +690,41 @@ export function drawWorld(scene, now, dt) {
       gfx.fillRect(pt.x - size, pt.y - 0.5, size * 2, 1);
       gfx.fillRect(pt.x - 0.5, pt.y - size, 1, size * 2);
     } else gfx.fillRect(pt.x - size / 2, pt.y - size / 2, size, size);
+  }
+
+  // The weather: the dim that the rain brings and its streaks, then the flash and the bolt of a storm.
+  const wet = scene.wet;
+  if (wet > 0.02) {
+    gfx.fillStyle(0x16233a, Math.min(0.3, 0.16 * wet)).fillRect(0, 0, VIEW_W, VIEW_H);
+    const t = now * 0.001;
+    const wind = WEATHER.kinds[scene.weather].wind;
+    gfx.lineStyle(1, 0xd4e4ff, 0.32);
+    for (let i = 0, n = Math.round(110 * wet); i < n; i++) {
+      const fall = 900 + hash(i * 3 + 1) * 500; // px a second
+      const len = 16 + hash(i * 3 + 2) * 14;
+      const y = ((hash(i * 3) * (VIEW_H + 240) + t * fall) % (VIEW_H + 240)) - 120;
+      const x = ((hash(i * 3 + 7) * (VIEW_W + 240) + t * fall * wind) % (VIEW_W + 240)) - 120;
+      gfx.lineBetween(x, y, x - len * wind, y - len);
+    }
+  }
+  if (scene.flashT > 0) gfx.fillStyle(0xffffff, 0.55 * Math.min(1, scene.flashT / 0.32)).fillRect(0, 0, VIEW_W, VIEW_H);
+  if (scene.bolt) {
+    cam.worldToScreen(scene.bolt.x, scene.bolt.y, 0, pt);
+    const k = Math.min(1, scene.bolt.t / 0.18);
+    const seed = Math.round(scene.bolt.x * 7 + scene.bolt.y * 13);
+    const top = pt.x + (hash(seed) - 0.5) * 160;
+    const steps = 8;
+    const xs = [];
+    const ys = [];
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      xs.push(i === steps ? pt.x : top + (pt.x - top) * u + (hash(seed + i * 31) - 0.5) * 60 * (1 - u * 0.5));
+      ys.push(-8 + (pt.y + 8) * u);
+    }
+    gfx.lineStyle(6, 0xbcd4ff, 0.4 * k);
+    for (let i = 0; i < steps; i++) gfx.lineBetween(xs[i], ys[i], xs[i + 1], ys[i + 1]);
+    gfx.lineStyle(2, 0xffffff, k);
+    for (let i = 0; i < steps; i++) gfx.lineBetween(xs[i], ys[i], xs[i + 1], ys[i + 1]);
   }
 
   // ripples around a swimmer

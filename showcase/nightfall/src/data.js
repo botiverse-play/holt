@@ -127,6 +127,23 @@ export const FUEL = { log: 26, planks: 14, twigs: 8, grass: 6 };
 export const CROP = { time: 75, seedChance: 0.12, drops: { corn: [2, 2], corn_seeds: [1, 2] } };
 
 /**
+ * The weather, decided at each dawn for the day that begins and lasting until the next. `clear` is the usual sky;
+ * `rain` and `storm` are the wet kinds. `fuel` and `growth` multiply how fast a fire burns down and a crop grows,
+ * `dim` is how far the sky is pulled down (0..1), `drops` the density of the rain and `wind` its slant. A storm adds
+ * `bolt`: lightning that strikes open ground in view every `every` seconds, for `dmg` to whatever stands within
+ * `radius` px of it.
+ */
+export const WEATHER = {
+  odds: [['clear', 0.65], ['rain', 0.25], ['storm', 0.1]],
+  clearDays: 2, // the first days are clear, so that a new run gets going
+  kinds: {
+    clear: { fuel: 1, growth: 1, dim: 0, drops: 0, wind: 0 },
+    rain: { fuel: 2, growth: 2, dim: 0.4, drops: 1, wind: 0.3 },
+    storm: { fuel: 2, growth: 2, dim: 0.7, drops: 1.9, wind: 0.55, bolt: { every: [8, 15], radius: 40, dmg: 40 } },
+  },
+};
+
+/**
  * What a tower's second level does to each of its numbers (an upgrade kit is used on the tower).
  */
 export const UPGRADE = { dmg: 1.6, range: 1.15, cd: 0.8, poison: 1.6, splash: 1.25, cap: 1.5, hp: 1.5 };

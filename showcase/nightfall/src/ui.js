@@ -161,6 +161,8 @@ export function initUi(scene) {
   const map = scene.add.image(VIEW_W - 99, 54, 'minimap').setDepth(1002);
   scene.hudRoot.add(map);
   ui.dayText = mkText(scene, VIEW_W - 99, 94, t('ui.day', { day: 1, phase: t('phase.day') }), 14, { origin: [0.5, 0] });
+  ui.weatherText = mkText(scene, VIEW_W - 183, 12, '', 11, { mono: true }); // over the map's corner
+  ui.weatherNow = '';
   ui.bar = { x: VIEW_W - 178, y: 115, w: 158, h: 8 };
 
   // --- right-hand buttons: pause, and the crafting panel on/off
@@ -362,6 +364,16 @@ export function updateUi(scene, now) {
   g.fillStyle(OUT, 1).fillRect(mx - 2, b.y - 3, 4, b.h + 6);
   g.fillStyle(0xffffff, 1).fillRect(mx - 1, b.y - 2, 2, b.h + 4);
   setText(ui.dayText, t('ui.day', { day: scene.day, phase: t(`phase.${phaseAt(scene.dayT).id}`) }));
+  // the weather, and what it turns to at the next dawn
+  const wNow = scene.weather;
+  const wSecs = Math.ceil(DAY_LEN - scene.dayT);
+  setText(ui.weatherText, wNow === scene.weatherNext
+    ? t(`weather.${wNow}`)
+    : t('ui.weather', { now: t(`weather.${wNow}`), next: t(`weather.${scene.weatherNext}`), time: `${Math.floor(wSecs / 60)}:${String(wSecs % 60).padStart(2, '0')}` }));
+  if (ui.weatherNow !== wNow) {
+    ui.weatherNow = wNow;
+    ui.weatherText.setColor(wNow === 'storm' ? '#ffd76a' : wNow === 'rain' ? '#bfe0ff' : '#ffffff');
+  }
   setText(ui.fps, `FPS: ${Math.round(scene.game.loop.actualFps || 0)}`);
 
   // objective: the step, and where it points
@@ -621,7 +633,7 @@ function modalContent(scene, kind) {
     };
   }
   if (kind === 'help') {
-    const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].flatMap((i) => wrapLine(t(`help.${i}`), 720));
+    const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].flatMap((i) => wrapLine(t(`help.${i}`), 720));
     return { heading: t('help.heading'), w: 780, h: 182 + lines.length * 26, lines, button: t('ui.back') };
   }
   if (kind === 'down') {

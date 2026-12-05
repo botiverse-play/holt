@@ -11,6 +11,7 @@ export class Sfx {
     this.buffers = new Map();
     this.pickers = new Map();
     this.lastPlayed = new Map();
+    this.beds = new Map(); // looping sounds: name -> { src, gain }
   }
 
   /** Create / resume the AudioContext. Must run inside a user gesture the first time. */
@@ -76,6 +77,26 @@ export class Sfx {
       src.connect(gain).connect(this.ac.destination);
     }
     src.start();
+  }
+
+  /** A looping bed such as rain. Call it again only when the level changes; 0 silences it. */
+  bed(name, vol) {
+    if (!this.ac || this.ac.state !== 'running') return;
+    let b = this.beds.get(name);
+    if (!b) {
+      const buf = this.buffers.get(name);
+      if (!buf) return;
+      const src = this.ac.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const gain = this.ac.createGain();
+      gain.gain.value = 0;
+      src.connect(gain).connect(this.ac.destination);
+      src.start();
+      b = { src, gain };
+      this.beds.set(name, b);
+    }
+    b.gain.gain.setTargetAtTime(this.muted ? 0 : vol, this.ac.currentTime, 0.5);
   }
 
   /** Rendered sample length in seconds (for syncing visuals). */

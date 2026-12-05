@@ -11,6 +11,7 @@ export { installBot } from './bot.js';
 export { installFishing } from './bot-fishing.js';
 export { installLook } from './bot-look.js';
 export { installSiege } from './bot-siege.js';
+export { installWeather } from './bot-weather.js';
 
 export async function bootHeadless({ atlasPaths, fps = 60, query = '?autostart=1', fonts = [], renderer = 'canvas' }) {
   for (const font of fonts) GlobalFonts.registerFromPath(font);

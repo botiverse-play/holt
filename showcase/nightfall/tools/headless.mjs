@@ -1,7 +1,7 @@
 // Renders the showcase clip with @holtjs/stage/headless, deterministic 60 fps, no browser: the Canvas2D renderer, or
 // native Headless WebGPU under Bun. Every frame is one headless tick of the real game scene, encoded to JPEG and piped
 // into ffmpeg.
-// Usage: node tools/headless.mjs [out.webm] [--seconds 30] [--fps 60] [--dry] [--scenario fishing|look|siege] [--digest]
+// Usage: node tools/headless.mjs [out.webm] [--seconds 30] [--fps 60] [--dry] [--scenario fishing|look|siege|weather] [--digest]
 //        [--renderer auto|canvas|webgpu]
 // It also runs under Bun (`bun tools/headless.mjs …`). The default is `auto`: native Headless WebGPU where the machine
 // has it, Canvas2D otherwise. --digest prints a hash over every frame, so two runs on the same renderer can be compared
@@ -46,7 +46,7 @@ const mod = await import(pathToFileURL(bundleFile).href);
 
 const { stage, scene } = await mod.bootHeadless({ atlasPaths: ['atlas.webp', 'atlas-1.webp'].map((f) => path.join(root, 'assets', f)), fps, renderer });
 const gpu = stage.backend !== 'canvas2d';
-const bots = { fishing: mod.installFishing, look: mod.installLook, siege: mod.installSiege };
+const bots = { fishing: mod.installFishing, look: mod.installLook, siege: mod.installSiege, weather: mod.installWeather };
 const bot = (bots[scenario] ?? mod.installBot)(scene, fps, () => stage.step(1));
 const info = () => ({
   ...scene.constructor.name && { scene: scene.constructor.name },
