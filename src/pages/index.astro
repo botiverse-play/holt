@@ -14,7 +14,7 @@ const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
     <title>HOLT — 2D &amp; 2.5D TypeScript Game &amp; Video Engine</title>
     <meta
       name="description"
-      content="Holt (@holtjs/stage, @holtjs/craft, @holtjs/live) is an open-source TypeScript 2D & 2.5D game and video engine for browsers, Bun, and Node.js — with storyboard timeline editing, direct FFmpeg 60 FPS video export, procedural sprite baking, and spatial voice."
+      content="Holt (@holtjs/stage, @holtjs/craft, @holtjs/live) is an open-source TypeScript 2D & 2.5D game and motion-compositing engine for browsers, Bun, and Node.js — with transparent GPU alpha overlays, CameraDirector focus, FFmpeg 60 FPS video compositing, procedural sprite baking, and spatial voice."
     />
     <link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -91,7 +91,7 @@ const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
               </text>
             </svg>
           </a>
-          <span class="kp-ver-pill">v0.16.0</span>
+          <span class="kp-ver-pill">v0.17.1</span>
         </div>
 
         <a href={url('stage/')} class="kp-search-jump">
@@ -215,8 +215,8 @@ const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
             <p class="kp-desc-on-green">
               <strong>HOLT</strong> (<strong>@holtjs/stage</strong>) runs the same scene interactively
               in browsers (WebGPU, WebGL2, Canvas2D) and headlessly in <strong>Bun</strong> &amp;{' '}
-              <strong>Node.js</strong> — with storyboard editing and direct <strong>FFmpeg</strong>{' '}
-              60 FPS video output.
+              <strong>Node.js</strong> — with transparent alpha overlays and <strong>FFmpeg</strong>{' '}
+              60 FPS layer compositing.
             </p>
 
             <div class="kp-hero-btns">
@@ -406,15 +406,15 @@ juice.<span class="cf">shake</span>(<span class="cn">0.32</span>);
 
                 <article class="kp-code-step" data-kp-step="3">
                   <div class="kp-step-head">
-                    <span>Edit &amp; pipe <span style="color:var(--kp-purple);">60 FPS to FFmpeg in Bun / Node</span></span>
+                    <span>Composite <span style="color:var(--kp-purple);">60 FPS alpha overlays in Bun / Node</span></span>
                     <span class="kp-step-pill">Step 4</span>
                   </div>
-                  <pre class="kp-pre"><code><span class="ck">const</span> stage = <span class="cf">createHeadlessStage</span>(&#123;
-  createCanvas, width: <span class="cn">1280</span>, height: <span class="cn">720</span>, fps: <span class="cn">60</span>, scene: IslandScene,
+                  <pre class="kp-pre"><code><span class="ck">const</span> stage = <span class="ck">await</span> <span class="cf">createHeadlessStageAsync</span>(&#123;
+  width: <span class="cn">1280</span>, height: <span class="cn">720</span>, fps: <span class="cn">60</span>, transparent: <span class="cn">true</span>, scene: HudScene,
 &#125;);
-<span class="cf">renderStoryboard</span>(stage, &#123; frames: [<span class="cn">0</span>, <span class="cn">120</span>, <span class="cn">240</span>], columns: <span class="cn">3</span>, createCanvas &#125;);
-<span class="ck">await</span> stage.<span class="cf">encodeVideo</span>(&#123;
-  outputPath: <span class="cs">"trailer.mp4"</span>, frames: <span class="cn">600</span>, audio, <span class="cc">// raw RGBA8888 → FFmpeg</span>
+<span class="ck">await</span> stage.<span class="cf">encodeVideo</span>(&#123; outputPath: <span class="cs">"hud.webm"</span>, frames: <span class="cn">600</span>, alpha: <span class="cn">true</span> &#125;);
+<span class="ck">await</span> <span class="cf">composeVideoLayers</span>(&#123;
+  outputPath: <span class="cs">"final.mp4"</span>, cuts, overlays: [&#123; path: <span class="cs">"hud.webm"</span> &#125;], ducking: <span class="cn">true</span>,
 &#125;);</code></pre>
                 </article>
               </div>
@@ -453,9 +453,9 @@ juice.<span class="cf">shake</span>(<span class="cn">0.32</span>);
             <article class="kp-card kp-eco-box">
               <h3 style="color:var(--kp-lime-bright);">@holtjs/stage</h3>
               <p>
-                2D &amp; 2.5D game and video engine for browsers (WebGPU, WebGL2, Canvas2D), Bun,
-                and Node.js — tilemaps, skeletal rigs, lighting, storyboard cuts, and direct FFmpeg
-                60 FPS export.
+                2D &amp; 2.5D game and motion-compositing engine for browsers (WebGPU, WebGL2,
+                Canvas2D), Bun, and Node.js — tilemaps, skeletal rigs, lighting, alpha overlays, and
+                FFmpeg 60 FPS compositing.
               </p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <a href={url('stage/')} class="kp-key-slate">Stage Docs →</a>

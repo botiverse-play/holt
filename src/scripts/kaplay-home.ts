@@ -2187,7 +2187,7 @@ function initStickyCodePlayground() {
         const simSec = ((this.clock?.simTimeMs ?? 0) / 1000).toFixed(1);
         this.traceText.setText(
           `● REC 60 FPS · ${simSec}s elapsed · 32 active entities\n` +
-            `Bun / Node.js · Storyboard cuts + direct FFmpeg MP4 pipe\n` +
+            `Bun / Node.js · Alpha overlay + FFmpeg 60 FPS composite\n` +
             `Click anywhere inside the frame to interact while recording`,
         );
       }
