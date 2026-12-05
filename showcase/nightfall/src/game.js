@@ -2,7 +2,7 @@
 // World coordinates are ground pixels (x right-up on screen, y right-down); height is a third value where it matters.
 import { Scene, VirtualJoystick, buildSceneDigest, createSurfaceTree } from '@holtjs/stage';
 import { SoaWorld, defineComponent } from '@holtjs/stage/ecs';
-import { resolveCircleObstacles, arcSweepTouches, circleOverlapsCircle, knockbackDecay, stepKnockback } from '@holtjs/stage/hit';
+import { resolveCircleObstacles, resolveCircleAabb, arcSweepTouches, circleOverlapsCircle, knockbackDecay, stepKnockback } from '@holtjs/stage/hit';
 import { FlowFieldGrid, findGridPath } from '@holtjs/stage/nav';
 import { ParticlePool, JuiceController, PARTICLE_SPARKLE, PARTICLE_RECT, PARTICLE_BUBBLE, FADE_PUNCH } from '@holtjs/stage/particles';
 import { buildStepGrassFoley, buildStepSandFoley, buildStepStoneFoley } from '@holtjs/stage/audio';
@@ -41,6 +41,10 @@ const STICK_RIGHT = { left: 0.45, top: 0.25, right: 1, bottom: 0.8 };
 const SWIM_SPEED = 0.55; // swimming is this much slower than walking
 const DROP_DIST = 36; // a dropped stack lands this far from the survivor
 const DROP_ARM = 46; // …and is picked up again only after the survivor has been this far away from it
+const PICK_R = 26; // how near the survivor stands to take something from the ground
+const PICK_ARM = 44; // …and how far the hand reaches for something he cannot walk up to (it lies inside a wall or a rock)
+const STEP_MAX = 4; // a body never moves further than this in one go, so that nothing is skipped over
+const FENCE_HALF = 7; // half the thickness of a fence's post and rails
 const WORK_IMPACT = 0.64; // where in the 6-frame work clip the tool meets its target: the hand is down from frame 3 on
 const BOW_SPEED = 640; // px/s of an arrow the survivor looses
 const BOW_RELEASE = 0.5; // where in the 4-frame shoot clip the string is let go: the drawn frame ends there
@@ -199,6 +203,7 @@ export class Nightfall extends Scene {
     this.sep = { x: 0, y: 0 };
     this.flowOut = [0, 0];
     this.solids = [];
+    this.palRoutes = new Map(); // how each companion goes round what bars its way to its foe (by entity)
     this.pops = []; // floating damage numbers
     this.impacts = []; // flashes where blows landed
     this.kick = { x: 0, y: 0 }; // camera kick, in screen px
@@ -1148,8 +1153,8 @@ export class Nightfall extends Scene {
 
   // =================================================================== player
 
-  /** What stands in the way at (x, y). A door is shut against the dead and open to the survivor and the companions. */
-  solidsNear(x, y, friendly = false) {
+  /** The trees, rocks and bushes round (x, y) that a body cannot stand in. Buildings are kept out of by `pushOutOfBuildings`. */
+  solidsNear(x, y) {
     const list = this.solids;
     list.length = 0;
     const tx = Math.floor(x / TILE);
@@ -1160,10 +1165,93 @@ export class Nightfall extends Scene {
         if (bucket) for (const n of bucket) if (!n.gone && n.def.solid) list.push(n);
       }
     }
-    for (const s of this.structures) {
-      if (!s.dead && s.def.solid && !(friendly && s.def.door) && Math.abs(s.x - x) < 90 && Math.abs(s.y - y) < 90) list.push(s);
-    }
     return list;
+  }
+
+  /** Whether something solid is built on a tile (the join a fence rail runs to). */
+  joined(tx, ty) {
+    if (tx < 0 || ty < 0 || tx >= GRID || ty >= GRID) return false;
+    const o = this.structAt[ty * GRID + tx];
+    return !!o && !o.dead && o.def.solid;
+  }
+
+  /**
+   * Keep a body of radius `r` at `t` out of the buildings round it. A building takes its whole tile, so that walls
+   * that stand side by side are one wall with no way through; a fence takes its post and the rails that run to its
+   * neighbours. A door is shut against the dead and open to the survivor and the companions.
+   */
+  pushOutOfBuildings(t, r, friendly = false) {
+    const tx = Math.floor(t.x / TILE);
+    const ty = Math.floor(t.y / TILE);
+    for (let oy = -1; oy <= 1; oy++) {
+      for (let ox = -1; ox <= 1; ox++) {
+        const cx = tx + ox;
+        const cy = ty + oy;
+        if (cx < 0 || cy < 0 || cx >= GRID || cy >= GRID) continue;
+        const s = this.structAt[cy * GRID + cx];
+        if (!s || s.dead || !s.def.solid || (friendly && s.def.door)) continue;
+        const x0 = cx * TILE;
+        const y0 = cy * TILE;
+        if (!s.def.fence) {
+          resolveCircleAabb(t, r, x0, y0, x0 + TILE, y0 + TILE);
+          continue;
+        }
+        const mx = x0 + TILE / 2;
+        const my = y0 + TILE / 2;
+        const h = FENCE_HALF;
+        const [w, e, n, so] = this.fenceRails(cx, cy);
+        resolveCircleAabb(t, r, mx - h, my - h, mx + h, my + h);
+        if (w || e) resolveCircleAabb(t, r, w ? x0 : mx, my - h, e ? x0 + TILE : mx, my + h);
+        if (n || so) resolveCircleAabb(t, r, mx - h, n ? y0 : my, mx + h, so ? y0 + TILE : my);
+      }
+    }
+  }
+
+  /** Which sides of the fence on a tile have a rail: towards each solid neighbour, or, with none, right across (as it is drawn). */
+  fenceRails(tx, ty) {
+    const w = this.joined(tx - 1, ty);
+    const e = this.joined(tx + 1, ty);
+    const n = this.joined(tx, ty - 1);
+    const so = this.joined(tx, ty + 1);
+    if (w || e || n || so) return [w, e, n, so];
+    return [true, true, false, false];
+  }
+
+  /** How far the point (x, y) is from the part of the building `s` that a creature touches: its solid shape, or its round body. */
+  touchDist(x, y, s) {
+    return s.def.solid ? this.buildingDist(x, y, s) : Math.max(0, dist(x, y, s.x, s.y) - s.r);
+  }
+
+  /** How far the point (x, y) is from the solid shape of the building `s` (0 inside it). */
+  buildingDist(x, y, s) {
+    const x0 = s.tx * TILE;
+    const y0 = s.ty * TILE;
+    const dx = Math.max(x0 - x, 0, x - (x0 + TILE));
+    const dy = Math.max(y0 - y, 0, y - (y0 + TILE));
+    if (!s.def.fence) return Math.hypot(dx, dy);
+    const h = FENCE_HALF;
+    const mx = x0 + TILE / 2;
+    const my = y0 + TILE / 2;
+    const box = (ax, ay, bx, by) => Math.hypot(Math.max(ax - x, 0, x - bx), Math.max(ay - y, 0, y - by));
+    let d = box(mx - h, my - h, mx + h, my + h);
+    const [w, e, n, so] = this.fenceRails(s.tx, s.ty);
+    if (w || e) d = Math.min(d, box(w ? x0 : mx, my - h, e ? x0 + TILE : mx, my + h));
+    if (n || so) d = Math.min(d, box(mx - h, n ? y0 : my, mx + h, so ? y0 + TILE : my));
+    return d;
+  }
+
+  /**
+   * Move the body `t` (radius `r`) by (dx, dy), in steps short enough that it cannot skip over anything thin, and
+   * keep it out of the trees, the rocks and the buildings on the way.
+   */
+  slide(t, dx, dy, r, friendly = false) {
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / STEP_MAX));
+    for (let i = 0; i < n; i++) {
+      t.x += dx / n;
+      t.y += dy / n;
+      resolveCircleObstacles(t, r, this.solidsNear(t.x, t.y));
+      this.pushOutOfBuildings(t, r, friendly);
+    }
   }
 
   /** How fast the survivor moves: slower in the water, quicker on a stone path. */
@@ -1178,11 +1266,11 @@ export class Nightfall extends Scene {
     const p = this.player;
     const lim = TILE * 1.5;
     const t = this.tmp;
-    t.x = clamp(p.x + dx, lim, WORLD - lim);
-    t.y = clamp(p.y + dy, lim, WORLD - lim);
-    resolveCircleObstacles(t, p.r, this.solidsNear(t.x, t.y, true));
-    p.x = t.x;
-    p.y = t.y;
+    t.x = p.x;
+    t.y = p.y;
+    this.slide(t, dx, dy, p.r, true);
+    p.x = clamp(t.x, lim, WORLD - lim);
+    p.y = clamp(t.y, lim, WORLD - lim);
   }
   stepPlayer(dt, now) {
     const p = this.player;
@@ -1289,12 +1377,27 @@ export class Nightfall extends Scene {
       const s = this.zworld.slotOf(o.entity);
       tx = this.zpos.x[s]; ty = this.zpos.y[s]; tr = this.zstat.r[s];
     }
-    // With a bow in hand a creature is shot at from afar: walk only until it is in range.
+    // With a bow in hand a creature is shot at from afar: walk only until it is in range. A thing on the ground is
+    // taken at the distance the hand takes it at (PICK_R): the walk stops where the taking does.
     const bow = o.kind === 'mob' ? this.handTool() : null;
-    const reach = bow?.kind === 'bow' ? bow.range : tr + p.r + (o.kind === 'mob' ? MELEE_REACH - 20 : REACH);
-    if (dist(p.x, p.y, tx, ty) > reach) {
+    const reach = bow?.kind === 'bow' ? bow.range : o.kind === 'item' ? PICK_R : tr + p.r + (o.kind === 'mob' ? MELEE_REACH - 20 : REACH);
+    const away = dist(p.x, p.y, tx, ty);
+    if (away > reach) {
       p.workT = 0;
-      this.followPath(tx, ty, dt, dist(p.x, p.y, tx, ty) > reach + 34);
+      const bx = p.x;
+      const by = p.y;
+      this.followPath(tx, ty, dt, away > reach + 34);
+      if (o.kind === 'item') {
+        // The feet cannot get nearer (it lies where he cannot stand): the hand takes what is within its reach.
+        if (dist(bx, by, p.x, p.y) < this.moveSpeed() * dt * 0.3) {
+          o.stuck = (o.stuck ?? 0) + dt;
+          if (o.stuck > 0.25 && away <= PICK_ARM) {
+            o.item.dropped = false;
+            this.stepPickup(PICK_ARM, o.item);
+            if (o.item.gone) p.order = null;
+          }
+        } else o.stuck = 0;
+      }
       return true;
     }
     if (p.swim) {
@@ -1357,14 +1460,15 @@ export class Nightfall extends Scene {
     return false;
   }
 
-  freeTileNear(tx, ty) {
+  /** The free tile nearest to (tx, ty), counting from (fromX, fromY): the one to walk to when the target itself is not free. */
+  freeTileNear(tx, ty, fromX = this.player.x, fromY = this.player.y) {
     for (let r = 0; r <= 3; r++) {
       let best = null;
       let bestD = Infinity;
       for (let oy = -r; oy <= r; oy++) {
         for (let ox = -r; ox <= r; ox++) {
           if (Math.max(Math.abs(ox), Math.abs(oy)) !== r || !this.world.tileOk(tx + ox, ty + oy)) continue;
-          const d = Math.hypot((tx + ox + 0.5) * TILE - this.player.x, (ty + oy + 0.5) * TILE - this.player.y);
+          const d = Math.hypot((tx + ox + 0.5) * TILE - fromX, (ty + oy + 0.5) * TILE - fromY);
           if (d < bestD) { bestD = d; best = [tx + ox, ty + oy]; }
         }
       }
@@ -1715,23 +1819,54 @@ export class Nightfall extends Scene {
       x = p.x;
       y = p.y;
     }
+    // Nothing is left inside a wall, a tree or a rock: it is set down on the nearest free tile, at the spot of that
+    // tile nearest to where it fell, so that the survivor can always walk up to it.
+    const tx = Math.floor(x / TILE);
+    const ty = Math.floor(y / TILE);
+    if (!this.world.tileOk(tx, ty, true)) {
+      let best = null;
+      let bd = Infinity;
+      for (let oy = -2; oy <= 2; oy++) {
+        for (let ox = -2; ox <= 2; ox++) {
+          if (!this.world.tileOk(tx + ox, ty + oy, true)) continue;
+          const d = Math.hypot((tx + ox + 0.5) * TILE - x, (ty + oy + 0.5) * TILE - y);
+          if (d < bd) {
+            bd = d;
+            best = [tx + ox, ty + oy];
+          }
+        }
+      }
+      if (best) {
+        x = clamp(x, best[0] * TILE + 6, (best[0] + 1) * TILE - 6);
+        y = clamp(y, best[1] * TILE + 6, (best[1] + 1) * TILE - 6);
+      }
+    }
     this.ground.push({ id, n, x, y, bob: this.rand() * 6, gone: false });
   }
 
-  stepPickup() {
+  /**
+   * Take what lies within `maxD` of the survivor (or only the one thing `only`, when it is named). A stack he has
+   * just put down is not swept up again until he has walked away from it.
+   */
+  stepPickup(maxD = PICK_R, only = null) {
     const p = this.player;
     for (let i = this.ground.length - 1; i >= 0; i--) {
       const it = this.ground[i];
+      if (only && it !== only) continue;
       const d = dist(p.x, p.y, it.x, it.y);
-      // Something just dropped is not swept up at once: it waits until the survivor has walked away from it.
       if (it.dropped) {
         if (d > DROP_ARM) it.dropped = false;
         else continue;
       }
-      if (d > 26) continue;
+      if (d > maxD) continue;
       // A dropped tool is the same tool: it keeps the wear it had.
       const left = it.dur01 === undefined ? this.addItem(it.id, it.n) : this.player.bag.addItem(it.id, it.n, 1, it.dur01);
       if (left < it.n) this.sfx.play('pickup', { gapMs: 70 });
+      else if (this.clock.simTimeMs - this.fullWarnAt > 5000) {
+        // There is no room for it, and nothing to show for the walk: say so.
+        this.fullWarnAt = this.clock.simTimeMs;
+        this.toast(t('toast.bagFull'));
+      }
       if (left === 0) {
         it.gone = true;
         this.ground.splice(i, 1);
@@ -2439,6 +2574,7 @@ export class Nightfall extends Scene {
   }
   killMob(s, quiet = false, xp = true) {
     const z = this.zworld;
+    this.palRoutes.delete(z.entityAt(s));
     const kind = this.zstat.kind[s];
     const def = MOBS[kind];
     const x = this.zpos.x[s];
@@ -2645,12 +2781,12 @@ export class Nightfall extends Scene {
     this.sfx.play('pickup', { vol: 0.6 });
   }
 
-  /** The creature a companion in slot `s` goes for: the nearest thing hunting, within its reach. -1 when there is none. */
+  /** The creature a companion in slot `s` goes for: the nearest thing hunting or breaking the camp, within its reach. -1 when there is none. */
   allyTarget(s, x, y) {
     const st = this.zstat;
     // One told to stay holds its ground: it strikes only what comes near its post (the dead that come to break the
     // camp included) and goes back to it between blows, so a fight cannot drag it away. One that follows goes out
-    // to meet whatever is hunting.
+    // to meet whatever is hunting you or breaking the camp.
     const stay = st.stance[s] === 1;
     const cx = stay ? st.hx[s] : x;
     const cy = stay ? st.hy[s] : y;
@@ -2659,11 +2795,37 @@ export class Nightfall extends Scene {
     let bestD = reach;
     for (let j = 0; j < this.zworld.count; j++) {
       const mode = st.mode[j];
-      if (mode !== 0 && !(stay && mode === 3)) continue;
+      if (mode !== 0 && mode !== 3) continue;
       const d = dist(cx, cy, this.zpos.x[j], this.zpos.y[j]);
       if (d < bestD) { bestD = d; best = j; }
     }
     return best;
+  }
+
+  /**
+   * A companion's way round what bars its straight line to a foe at (fx, fy): the survivor's own pathfinding, through
+   * the gates. The route is worked out again when the foe has moved to another tile, and every half second.
+   */
+  palRoute(ent, x, y, fx, fy, now) {
+    let c = this.palRoutes.get(ent);
+    if (!c) {
+      c = { key: -1, at: -1e9, path: null, i: 0, target: -1, near: Infinity, since: now };
+      this.palRoutes.set(ent, c);
+    }
+    const key = Math.floor(fx / TILE) * 1000 + Math.floor(fy / TILE);
+    if (c.key !== key || now - c.at > 500) {
+      c.key = key;
+      c.at = now;
+      const free = this.freeTileNear(Math.floor(fx / TILE), Math.floor(fy / TILE), x, y);
+      // It may be standing in the tile of a tree or a rock (round things leave room round their foot): start from the free tile beside it.
+      const sx = Math.floor(x / TILE);
+      const sy = Math.floor(y / TILE);
+      const from = this.world.tileOk(sx, sy, true) ? [x / TILE, y / TILE] : this.freeTileNear(sx, sy, x, y)?.map((t) => t + 0.5) ?? null;
+      c.path = free && from ? findGridPath(this.tileOk, from[0], from[1], free[0] + 0.5, free[1] + 0.5, { offset: 0, maxRadius: 48, maxExpand: 9000 }) : null;
+      c.i = c.path && c.path.length > 1 ? 1 : 0; // the first waypoint is where it stood when the route was worked out
+    }
+    while (c.path && c.i < c.path.length && dist(x, y, c.path[c.i][0] * TILE, c.path[c.i][1] * TILE) < 12) c.i++;
+    return c;
   }
 
   /** A companion took a blow. A dog that falls is lost; a villager is knocked out and comes round at dawn. */
@@ -2883,7 +3045,7 @@ export class Nightfall extends Scene {
           } else {
             gx = (best.x - x) / (bd || 1);
             gy = (best.y - y) / (bd || 1);
-            if (bd <= best.r + r + 2) speed = 0;
+            if (this.touchDist(x, y, best) <= r + 2) speed = 0;
           }
         }
       }
@@ -2965,6 +3127,30 @@ export class Nightfall extends Scene {
             gx = fx / fd;
             gy = fy / fd;
             if (fd <= r + zstat.r[foe] + 8) speed = 0; // it strikes from just outside the crowd's pushing distance
+            else if (zstat.stance[s] !== 1) {
+              // Something bars the straight way (a wall, a rock): it goes round and through the gates, as the survivor would.
+              const ent = z.entityAt(s);
+              const target = z.entityAt(foe);
+              const c = this.palRoutes.get(ent) ?? this.palRoute(ent, x, y, zpos.x[foe], zpos.y[foe], now);
+              if (c.target !== target) {
+                c.target = target;
+                c.near = Infinity;
+                c.since = now;
+              }
+              if (fd < c.near - 3) {
+                c.near = fd;
+                c.since = now;
+              } else if (now - c.since > 350) {
+                const route = this.palRoute(ent, x, y, zpos.x[foe], zpos.y[foe], now);
+                if (route.path && route.i < route.path.length) {
+                  const wx = route.path[route.i][0] * TILE - x;
+                  const wy = route.path[route.i][1] * TILE - y;
+                  const wd = Math.hypot(wx, wy) || 1;
+                  gx = wx / wd;
+                  gy = wy / wd;
+                } else speed = 0; // no way round: it waits where it stands
+              }
+            }
           } else {
             const stay = zstat.stance[s] === 1;
             const tx = stay ? zstat.hx[s] : p.x;
@@ -3097,9 +3283,14 @@ export class Nightfall extends Scene {
         zvel.kx[s] = 0;
         zvel.ky[s] = 0;
       }
-      t.x = x + (vx + zvel.kx[s]) * dt;
-      t.y = y + (vy + zvel.ky[s]) * dt;
-      if (!def.ghost) resolveCircleObstacles(t, r, this.solidsNear(t.x, t.y, ally)); // a wraith passes through walls, trees and rocks
+      t.x = x;
+      t.y = y;
+      // A wraith passes through walls, trees and rocks.
+      if (!def.ghost) this.slide(t, (vx + zvel.kx[s]) * dt, (vy + zvel.ky[s]) * dt, r, ally);
+      else {
+        t.x += (vx + zvel.kx[s]) * dt;
+        t.y += (vy + zvel.ky[s]) * dt;
+      }
       // Animals that do not swim stay out of the water.
       if (!def.undead && !def.swimmer && !this.world.isLand(t.x, t.y)) {
         t.x = x;
@@ -3122,6 +3313,8 @@ export class Nightfall extends Scene {
           zstat.cd[s] = def.cd;
           zstat.atk[s] = 0.45;
           this.damageMob(foe, zstat.dmg[s], t.x, t.y, 150);
+          // Bitten while it was breaking the camp, it turns on what bit it.
+          if (zstat.mode[foe] === 3) zstat.mode[foe] = 0;
           this.sfx.play('impact', { ...this.sight(t.x, t.y), gapMs: 60, vol: 0.5 });
         }
         continue;
@@ -3172,7 +3365,7 @@ export class Nightfall extends Scene {
         // Whatever the dead touch, they break: the walls and chests in their way, and the fires and fields they walk
         // over, whether they came to besiege the camp or to hunt the survivor. A trap is stepped on, not smashed: it
         // is spent by what it catches.
-        if (b.def.trap || b.def.floor || !circleOverlapsCircle(t.x, t.y, r + 3, b.x, b.y, b.r)) continue;
+        if (b.def.trap || b.def.floor || this.touchDist(t.x, t.y, b) > r + 3) continue;
         zstat.cd[s] = 1.1;
         zstat.atk[s] = 0.45;
         this.damageStructure(b, zstat.dmg[s] * dmgMul);

@@ -1,16 +1,16 @@
 // Renders the showcase clip with @holtjs/stage/headless, deterministic 60 fps, no browser: the Canvas2D renderer, or
 // native Headless WebGPU under Bun. Every frame is one headless tick of the real game scene, encoded to JPEG and piped
 // into ffmpeg.
-// Usage: node tools/headless.mjs [out.webm] [--seconds 30] [--fps 60] [--dry] [--scenario fishing|look|siege|weather|pieces] [--digest]
+// Usage: node tools/headless.mjs [out.webm] [--seconds 30] [--fps 60] [--dry] [--mp4] [--scenario fishing|look|siege|weather|pieces|fixes] [--digest]
 //        [--renderer auto|canvas|webgpu]
 // It also runs under Bun (`bun tools/headless.mjs …`). The default is `auto`: native Headless WebGPU where the machine
 // has it, Canvas2D otherwise. --digest prints a hash over every frame, so two runs on the same renderer can be compared
 // frame by frame.
-// The frames go through JPEG because the only ffmpeg here is the one bundled with Playwright, which reads nothing but
-// MJPEG; `stage.encodeVideo` wants an ffmpeg with rawvideo and libx264, which this machine does not have.
+// The frames go through JPEG: the ffmpeg bundled with Playwright reads nothing but MJPEG (a full ffmpeg does too, and
+// `--mp4` uses one for H.264). `stage.encodeVideo` wants an ffmpeg with rawvideo and libx264.
 import { build } from 'esbuild';
 import { createCanvas, ImageData } from '@napi-rs/canvas';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { homedir } from 'node:os';
@@ -20,7 +20,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const args = process.argv.slice(2);
-const outFile = path.resolve(args[0] && !args[0].startsWith('--') ? args[0] : path.join(root, 'out/nightfall-headless.webm'));
+let outFile = path.resolve(args[0] && !args[0].startsWith('--') ? args[0] : path.join(root, 'out/nightfall-headless.webm'));
+if (args.includes('--mp4')) outFile = outFile.replace(/\.webm$/, '') + '.mp4';
 const opt = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? Number(args[i + 1]) : fallback;
@@ -46,7 +47,7 @@ const mod = await import(pathToFileURL(bundleFile).href);
 
 const { stage, scene } = await mod.bootHeadless({ atlasPaths: ['atlas.webp', 'atlas-1.webp'].map((f) => path.join(root, 'assets', f)), fps, renderer });
 const gpu = stage.backend !== 'canvas2d';
-const bots = { fishing: mod.installFishing, look: mod.installLook, siege: mod.installSiege, weather: mod.installWeather, pieces: mod.installPieces };
+const bots = { fishing: mod.installFishing, look: mod.installLook, siege: mod.installSiege, weather: mod.installWeather, pieces: mod.installPieces, fixes: mod.installFixes };
 const bot = (bots[scenario] ?? mod.installBot)(scene, fps, () => stage.step(1));
 const info = () => ({
   ...scene.constructor.name && { scene: scene.constructor.name },
@@ -57,10 +58,25 @@ const info = () => ({
   structures: scene.structures.map((s) => s.id).join(','), zombies: scene.zworld.count, kills: scene.kills,
 });
 
-const ffmpeg = dry ? null : spawn(path.join(cache, 'ffmpeg-1013/ffmpeg-linux'), [
-  // The ffmpeg bundled with Playwright has no rawvideo demuxer, so frames go in as JPEG.
+// --mp4: an MP4 (H.264) instead of a WebM, encoded by a full ffmpeg from the PATH when there is one. Without it the
+// frames go to the ffmpeg bundled with Playwright, which has no rawvideo demuxer and no H.264 encoder, so they go in
+// as JPEG and come out as VP9.
+const mp4 = args.includes('--mp4');
+let encoder = null; // the full ffmpeg, when one is there
+if (mp4) {
+  for (const bin of ['ffmpeg', path.join(homedir(), '.local/bin/ffmpeg')]) {
+    try {
+      if (execFileSync(bin, ['-hide_banner', '-encoders'], { stdio: ['ignore', 'pipe', 'ignore'] }).includes('libx264')) { encoder = bin; break; }
+    } catch { /* not there, or not runnable */ }
+  }
+  if (!encoder) throw new Error('--mp4 needs an ffmpeg with libx264 on the PATH (or at ~/.local/bin/ffmpeg); this machine has only the one bundled with Playwright');
+}
+const ffmpeg = dry ? null : spawn(encoder ?? path.join(cache, 'ffmpeg-1013/ffmpeg-linux'), [
   '-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', 'pipe:0',
-  '-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '8', '-crf', '36', '-b:v', '0', '-pix_fmt', 'yuv420p', outFile,
+  ...(encoder
+    ? ['-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']
+    : ['-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '8', '-crf', '36', '-b:v', '0', '-pix_fmt', 'yuv420p']),
+  outFile,
 ], { stdio: ['pipe', 'inherit', 'inherit'] });
 const done = new Promise((resolve, reject) => {
   if (!ffmpeg) return resolve();
