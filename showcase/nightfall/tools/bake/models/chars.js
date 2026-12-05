@@ -527,6 +527,258 @@ function poseLeader(rig, clip, phase, f) {
   else if (clip === 'die') apply(rig, L_DIE[f]);
 }
 
+// ───────────────────────────── zombie_guard ─────────────────────────────
+
+const GARMOR = 0xa3acb6, GARMOR_D = 0x646d78, GSHIELD = 0x8f5b38, GSHIELD_D = 0x6b4229, GSTRAP = 0x3d2c20;
+
+const GUARD = {
+  ...ZOMBIE,
+  hipY: 16, chestR: 8.8, waistR: 7.2, shoulderW: 8.8, armR: 3.2, foreR: 2.8, handR: 3.3,
+  colors: { skin: ZSKIN, shirt: GARMOR, sleeveL: ZSKIN, sleeveR: ZSKIN, hand: ZSKIN_D, pants: ZPANTS, boot: ZSHOE },
+};
+
+/** A dented kettle helm with a nasal bar and a spike, over the zombie's own face. */
+function guardHead() {
+  const g = zombieHead();
+  g.add(at(cap(9.9, GARMOR, { theta: 0.5 }), 0, 0.9, 0));
+  g.add(at(ring(9.9, 1.1, GARMOR_D), 0, 0.7, 0));
+  g.add(at(box(1.7, 5.4, 1.5, GARMOR_D), 0, -1.6, 8.7));
+  g.add(at(spike(1.7, 4.2, GARMOR_D), 0, 9.4, 0));
+  return g;
+}
+
+/** A round shield with an iron rim, a boss and a cross brace. Its face is +Y. */
+function shield() {
+  const g = group(at(cyl(9, 9, 1.6, GSHIELD, { seg: 14 }), 0, 0, 0));
+  const rim = new THREE.Group(); // the ring lies flat (axis +Y) like the board
+  rim.add(ring(9, 1.1, GARMOR));
+  g.add(at(rim, 0, 0, 0, Math.PI / 2, 0, 0));
+  g.add(at(box(1.4, 0.8, 17, GSHIELD_D), 0, 0.9, 0), at(box(17, 0.8, 1.4, GSHIELD_D), 0, 0.9, 0));
+  g.add(at(ball(2.8, GARMOR, { sy: 0.7 }), 0, 1.3, 0));
+  return g;
+}
+// How far the shield is turned from "flat against the outside of the forearm" toward "facing ahead" (rad).
+const SHIELD_TURN = -2.18;
+
+/** In plate from helm to knee: a gorget, a belt, a skirt of tassets, a pauldron on each shoulder, shield and axe. */
+function buildGuard() {
+  const { root, rig } = humanoid(GUARD);
+  rig.footL.add(boot(GUARD.boot, ZSHOE));
+  rig.footR.add(boot(GUARD.boot, ZSHOE));
+  rig.head.add(guardHead());
+  rig.torso.add(at(ball(9.6, GARMOR_D, { sy: 0.4, sz: 0.8 }), 0, 12.6, 0));
+  const belt = at(ring(7.5, 1.3, GSTRAP), 0, 1.4, 0);
+  belt.scale.y = 0.74; // the ring's own Y is the body's front-to-back once it lies flat
+  rig.torso.add(belt);
+  rig.torso.add(at(box(3, 3, 1.2, GARMOR), 0, 1.4, 5.6));
+  for (const [x, z, rz] of [[-4.6, 4.4, 0.22], [4.6, 4.4, -0.22], [0, 5, 0], [-4.4, -4.4, 0.22], [4.4, -4.4, -0.22], [0, -5, 0], [-7, 0, 0.5], [7, 0, -0.5]]) {
+    rig.hips.add(at(rag(4.4, 7, 1.5, GARMOR_D), x, 2.6, z, 0, 0, rz));
+  }
+  for (const arm of [rig.armL, rig.armR]) arm.add(at(ball(5.4, GARMOR, { sy: 0.66, flat: true }), 0, 1.6, 0));
+  rig.armR.add(at(spike(1.3, 3.6, GARMOR_D, { flat: true }), -2.6, 4.4, 0, 0, 0, 0.5));
+  // The shield is strapped to the left forearm; with the arm reaching forward it faces ahead and out.
+  rig.foreL.add(at(shield(), 4.2, -4.2, 0, 0, 0, SHIELD_TURN));
+  // The axe is part of the guard: the grip function turns it in the hand for every frame.
+  const model = axe();
+  model.scale.setScalar(0.85);
+  const pivot = new THREE.Group();
+  pivot.add(model);
+  rig.handR.add(pivot);
+  rig.axePivot = pivot;
+  return { root, rig, anchors: handAnchor };
+}
+
+// Upright behind the shield, the axe arm cocked back.
+const G_BASE = {
+  hips: [0, -1, 0, 0, 0, 0], torso: [0.16, 0, 0.04], head: [-0.08, 0, 0.1],
+  armL: [-1.2, 0, 0.1], foreL: [-0.45], armR: [-0.5, 0, -0.2], foreR: [-0.9],
+  stepL: [1.5, 0], stepR: [-1.5, 0],
+};
+const G_IDLE = [
+  G_BASE,
+  { ...G_BASE, hips: [0, -1.7, 0, 0, 0, 0], torso: [0.22, 0, -0.03], head: [-0.02, 0.08, 0.16], armR: [-0.42, 0, -0.24] },
+];
+// The axe comes over the top while the shield swings out to the side.
+const G_ATTACK = [
+  { hips: [0, -0.5, -1.5, 0, -0.2, 0], torso: [-0.12, -0.3, 0], head: [-0.2, 0.25, 0.05], armL: [-1.0, 0, 0.5], foreL: [-0.8], armR: [-2.9, 0, -0.5], foreR: [-0.9], stepL: [2, 0], stepR: [-2, 0] },
+  { hips: [0, -2.5, 3, 0, 0.15, 0], torso: [0.45, 0.3, 0], head: [-0.35, -0.2, 0.05], armL: [-0.9, 0, 0.7], foreL: [-0.6], armR: [-1.3, 0, -0.1], foreR: [-0.15], stepL: [5, 0], stepR: [-3.5, 0] },
+  { hips: [0, -3, 4, 0, 0.2, 0], torso: [0.55, 0.35, 0], head: [-0.4, -0.25, 0.05], armL: [-0.7, 0, 0.75], foreL: [-0.5], armR: [-0.6, 0, 0.2], foreR: [-0.3], stepL: [5.5, 0], stepR: [-4, 0] },
+  { ...G_BASE, hips: [0, -1.6, 1, 0, 0, 0] },
+];
+
+function poseGuard(rig, clip, phase, f, dir = 0) {
+  if (clip === 'idle') apply(rig, G_IDLE[f]);
+  else if (clip === 'walk') {
+    // A stiff march: the shield arm held out before it, the axe arm swinging low.
+    const p = gait(phase, { stride: 5, lift: 2, bob: 1.2, lean: 0.16, roll: 0.06, sway: 0.9, twist: 0.08, armL: 0.08, armR: 0.22, armL0: -1.2, armR0: -0.55, elbow: 0.45, elbowR: 0.75, headRx: -0.08, headRz: 0.06 });
+    p.hips[1] -= 0.8;
+    apply(rig, p);
+  } else if (clip === 'attack') apply(rig, G_ATTACK[f]);
+  else if (clip === 'die') apply(rig, Z_DIE[f]);
+  gripSurvivorTool(rig, rig.axePivot, clip, f, 'axe', dir);
+}
+
+// ───────────────────────────── zombie_healer ─────────────────────────────
+
+const HROBE = 0x2f6f62, HROBE_D = 0x1f4b44, HMASK = 0xece4d0, HGLOW = 0x6dffa0, HSTAFF = 0x5c4832;
+
+const HEALER = {
+  ...ZOMBIE,
+  hipY: 16.5, chestR: 7.8, waistR: 6.3, shoulderW: 7.8, armR: 2.7, foreR: 2.4, handR: 3,
+  colors: { skin: ZSKIN, shirt: HROBE, sleeveL: HROBE, sleeveR: HROBE, hand: ZSKIN_D, pants: HROBE_D, boot: 0x1c2422 },
+};
+
+/** A bone mask with hollow eyes that glow green, under a deep hood whose rim shades the brow. */
+function healerHead() {
+  const g = group();
+  g.add(ball(9, ZSKIN, { sy: 0.95, seg: 16 }));
+  g.add(at(box(12.5, 11, 2, HMASK), 0, -1.2, 7.9));
+  g.add(at(box(3.4, 3, 1.2, 0x141a18), 3.3, -0.4, 8.9), at(box(3.4, 3, 1.2, 0x141a18), -3.3, -0.4, 8.9));
+  const eye = mat(0xffffff, { emissive: HGLOW, emissiveIntensity: 1.3 });
+  g.add(at(ball(1.2, eye), 3.3, -0.4, 9.2), at(ball(1.2, eye), -3.3, -0.4, 9.2));
+  g.add(at(box(5.4, 1.2, 1.2, 0x141a18), 0, -4.4, 9.0));
+  for (const x of [-1.8, 0, 1.8]) g.add(at(box(0.9, 2, 0.9, HMASK), x, -5.4, 9.3));
+  g.add(at(cap(10.6, HROBE, { theta: 0.62, sy: 1.04 }), 0, 0.6, -1.0, -0.35));
+  g.add(at(ball(3.6, HROBE_D, { sy: 0.8 }), 0, 8.6, -8.2, -0.35));
+  return g;
+}
+
+/** Robed and hooded, with a staff whose head is a claw of bone around a shard of green light. */
+function buildHealer() {
+  const { root, rig } = humanoid(HEALER);
+  rig.footL.add(boot(HEALER.boot, 0x1c2422));
+  rig.footR.add(boot(HEALER.boot, 0x1c2422));
+  rig.head.add(healerHead());
+  for (const [x, z, rz] of [[-4.4, 4.2, 0.2], [4.4, 4.2, -0.2], [0, 4.8, 0], [-4.4, -4, 0.2], [4.4, -4, -0.2], [0, -4.6, 0], [-6.6, 0, 0.45], [6.6, 0, -0.45]]) {
+    rig.hips.add(at(rag(4.2, 12, 1.6, HROBE_D), x, 3, z, 0, 0, rz));
+  }
+  rig.torso.add(at(ball(10, HROBE, { sy: 0.45, sz: 0.9 }), 0, 12, -0.8));
+  for (const [x, z, rz] of [[-5.6, 3.4, 0.3], [5.6, 3.4, -0.3], [0, 4.8, 0], [-5.6, -3.4, 0.3], [5.6, -3.4, -0.3], [0, -4.8, 0]]) {
+    rig.torso.add(at(rag(3.8, 6, 1.5, HROBE_D), x, 11.4, z, 0, 0, rz));
+  }
+  for (const [x, y] of [[-3.4, 9.6], [0, 8.2], [3.4, 9.6]]) rig.torso.add(at(ball(1.3, HMASK, { sy: 1.5 }), x, y, 5.2));
+  const staff = group(at(cyl(1.1, 1.1, 40, HSTAFF, { seg: 6 }), 0, 14, 0));
+  for (const a of [0, 2.1, 4.2]) staff.add(at(spike(1, 5, HMASK), Math.cos(a) * 2, 34.5, Math.sin(a) * 2));
+  staff.add(at(ball(3, mat(0xffffff, { emissive: HGLOW, emissiveIntensity: 1.5 }), { seg: 10 }), 0, 37, 0));
+  const pivot = new THREE.Group();
+  pivot.add(staff);
+  rig.handR.add(pivot);
+  rig.staffPivot = pivot;
+  return { root, rig, anchors: handAnchor };
+}
+
+// Stooped a little, the staff held upright before it.
+const H_BASE = {
+  hips: [0, -1, 0, 0, 0, 0], torso: [0.2, 0, 0.04], head: [-0.08, 0, 0.12],
+  armL: [-0.5, 0, 0.25], foreL: [-0.8], armR: [-0.9, 0, -0.2], foreR: [-0.7],
+  stepL: [1.5, 0], stepR: [-1.5, 0],
+};
+const H_IDLE = [
+  H_BASE,
+  { ...H_BASE, hips: [0, -1.8, 0, 0, 0, 0], torso: [0.28, 0, -0.03], head: [-0.02, 0.1, 0.2] },
+];
+// A cast: both arms go up with the staff, then sweep down as the mend goes out.
+const H_ATTACK = [
+  { hips: [0, 0, -0.5, 0, 0, 0], torso: [-0.1, 0, 0], head: [-0.3, 0, 0], armL: [-2.0, 0, 0.5], foreL: [-0.6], armR: [-2.1, 0, -0.3], foreR: [-0.5], stepL: [1.5, 0], stepR: [-1.5, 0] },
+  { hips: [0, 0.6, -1, 0, 0, 0], torso: [-0.22, 0, 0], head: [-0.4, 0, 0], armL: [-2.7, 0, 0.6], foreL: [-0.4], armR: [-2.8, 0, -0.35], foreR: [-0.3], stepL: [1.5, 0], stepR: [-1.5, 0] },
+  { hips: [0, -2, 1, 0, 0, 0], torso: [0.4, 0, 0], head: [-0.2, 0, 0], armL: [-1.3, 0, 0.3], foreL: [-0.3], armR: [-1.5, 0, -0.2], foreR: [-0.4], stepL: [2.5, 0], stepR: [-2, 0] },
+  { ...H_BASE, hips: [0, -1.5, 0.5, 0, 0, 0] },
+];
+
+// The staff stands upright, leaning a little forward, whichever way the mender faces.
+const STAFF_PITCH = 1.35;
+
+function poseHealer(rig, clip, phase, f, dir = 0) {
+  if (clip === 'idle') apply(rig, H_IDLE[f]);
+  else if (clip === 'walk') apply(rig, gait(phase, { stride: 4.2, lift: 1.5, bob: 1.1, lean: 0.2, roll: 0.07, sway: 1, twist: 0.06, armL: 0.2, armR: 0.1, armL0: -0.5, armR0: -0.9, elbow: 0.8, elbowR: 0.7, headRx: -0.08, headRz: 0.08 }));
+  else if (clip === 'attack') apply(rig, H_ATTACK[f]);
+  else if (clip === 'die') apply(rig, Z_DIE[f]);
+  gripSurvivorTool(rig, rig.staffPivot, clip, f, 'staff', dir, STAFF_PITCH);
+}
+
+// ───────────────────────────── zombie_ghost ─────────────────────────────
+
+const GSHROUD = 0xa9cfe2, GSHROUD_D = 0x7399b4, GCAVITY = 0x0f1620, GEYE = 0x9ff0ff, GCLAW = 0xe6f0f6;
+
+const GHOST = {
+  ...ZOMBIE,
+  hipY: 17, pelvisR: 6.6, chestR: 7.4, waistR: 6, shoulderW: 7.6, upper: 7.5, fore: 8, armR: 2.3, foreR: 2, handR: 2.8,
+  colors: { skin: GSHROUD, shirt: GSHROUD, sleeveL: GSHROUD, sleeveR: GSHROUD, hand: GCLAW, pants: GSHROUD, boot: GSHROUD },
+};
+
+/** A pointed cowl with a black hollow where the face should be, and two cold eyes in it. */
+function ghostHead() {
+  const g = group();
+  g.add(ball(8.4, GSHROUD, { seg: 16 }));
+  g.add(at(ball(6.4, GCAVITY, { sz: 0.5 }), 0, -1.2, 5.4));
+  const eye = mat(0xffffff, { emissive: GEYE, emissiveIntensity: 1.4 });
+  g.add(at(ball(1.5, eye), 2.7, -1.0, 8.0), at(ball(1.5, eye), -2.7, -1.0, 8.0));
+  g.add(at(spike(5.6, 9, GSHROUD), 0, 4.5, -4.6, -1.0, 0, 0)); // the peak of the cowl, swept back
+  return g;
+}
+
+/** No legs: a shroud that tapers from the hips to a tail of wisps, hung from a pivot so it can sway. */
+function buildGhost() {
+  const { root, rig } = humanoid(GHOST);
+  rig.legL.visible = false;
+  rig.legR.visible = false;
+  rig.head.add(ghostHead());
+  rig.torso.add(at(ball(9.6, GSHROUD, { sy: 0.45, sz: 0.9 }), 0, 12, -0.6));
+  for (const [x, z, rz] of [[-5, 3.2, 0.3], [5, 3.2, -0.3], [0, 4.4, 0], [-5, -3.2, 0.3], [5, -3.2, -0.3], [0, -4.4, 0]]) {
+    rig.torso.add(at(rag(3.6, 6.5, 1.4, GSHROUD_D), x, 11.4, z, 0, 0, rz));
+  }
+  const tail = new THREE.Group();
+  tail.position.set(0, 1, 0);
+  tail.add(at(cyl(6.9, 2.2, 12, GSHROUD, { seg: 10 }), 0, -6, 0));
+  for (const [x, z, len, rz] of [[-3, 1.6, 6, 0.2], [0, 2.2, 7.5, 0], [3, 1.6, 6, -0.2], [-2.4, -1.8, 7, 0.15], [2.4, -1.8, 6.5, -0.15]]) {
+    tail.add(at(rag(3, len, 1.3, GSHROUD_D), x, -10.5, z, 0, 0, rz));
+  }
+  rig.hips.add(tail);
+  rig.tail = tail;
+  for (const hand of [rig.handL, rig.handR]) {
+    for (const [x, z] of [[-1.5, 0.6], [0, 1.2], [1.5, 0.6]]) hand.add(at(spike(0.9, 3.6, GCLAW), x, -1.6, z, Math.PI, 0, 0));
+  }
+  return { root, rig, anchors: handAnchor };
+}
+
+// It does not walk: it drifts a little above the ground, the arms reaching.
+const W_BASE = {
+  hips: [0, 1.5, 0, 0, 0, 0], torso: [0.3, 0, 0], head: [-0.2, 0, 0.1],
+  armL: [-1.3, 0, 0.2], foreL: [-0.5], armR: [-1.15, 0, -0.2], foreR: [-0.6],
+  tail: [0.3, 0],
+};
+const W_IDLE = [
+  W_BASE,
+  { ...W_BASE, hips: [0, 2.6, 0, 0, 0, 0], torso: [0.36, 0, -0.04], head: [-0.14, 0.1, 0.2], tail: [0.22, 0.08] },
+];
+// The arms sweep down and through, the body lunging on its tail.
+const W_ATTACK = [
+  { hips: [0, 2.5, -1.5, 0, 0, 0], torso: [-0.1, 0, 0], head: [-0.3, 0, 0.1], armL: [-2.6, 0, 0.5], foreL: [-0.7], armR: [-2.4, 0, -0.5], foreR: [-0.8], tail: [0.5, 0] },
+  { hips: [0, 0.5, 3, 0, 0, 0], torso: [0.6, 0, 0], head: [-0.4, 0, 0.1], armL: [-1.3, 0, 0.1], foreL: [-0.15], armR: [-1.2, 0, -0.1], foreR: [-0.2], tail: [-0.1, 0] },
+  { hips: [0, 0, 4, 0, 0, 0], torso: [0.7, 0, 0], head: [-0.45, 0, 0.1], armL: [-0.6, 0, -0.25], foreL: [-0.3], armR: [-0.55, 0, 0.25], foreR: [-0.3], tail: [-0.2, 0] },
+  { ...W_BASE, hips: [0, 1.2, 1, 0, 0, 0], tail: [0.2, 0] },
+];
+// It unravels: thrown back, then sinking into the ground as the shroud folds up.
+const W_DIE = [
+  { hips: [0, 3, -1, -0.2, 0, 0.05], torso: [-0.35, 0, 0.08], head: [-0.5, 0, 0.15], armL: [-0.7, 0, 1.0], foreL: [-0.5], armR: [-1.0, 0, -1.1], foreR: [-0.6], tail: [0.6, 0] },
+  { hips: [0, -3, -1, -0.3, 0, 0.04], torso: [-0.2, 0, 0], head: [0.2, 0, 0.1], armL: [-1.4, 0, 0.9], foreL: [-0.4], armR: [-1.6, 0, -0.9], foreR: [-0.4], tail: [-0.5, 0] },
+  { hips: [0, -9, 0, 0.1, 0, 0], torso: [0.3, 0, 0], head: [0.3, 0, 0], armL: [-0.5, 0, 1.2], foreL: [-0.3], armR: [-0.6, 0, -1.2], foreR: [-0.3], tail: [-1.1, 0] },
+  { hips: [0, -13, 0, 0.2, 0, 0], torso: [0.5, 0, 0], head: [0.4, 0, 0], armL: [-0.3, 0, 1.3], foreL: [-0.2], armR: [-0.4, 0, -1.3], foreR: [-0.2], tail: [-1.4, 0] },
+];
+
+function poseGhost(rig, clip, phase, f) {
+  if (clip === 'idle') apply(rig, W_IDLE[f]);
+  else if (clip === 'walk') {
+    // A drift: the body bobs, the arms reach and the tail sways behind it.
+    const a = phase * TAU;
+    apply(rig, {
+      ...W_BASE, hips: [0, 1.8 + 1.3 * Math.sin(a), 0, 0, 0, 0], torso: [0.34 + 0.04 * Math.cos(a), 0, 0.03 * Math.sin(a)], head: [-0.2, 0, 0.1 + 0.08 * Math.sin(a)],
+      armL: [-1.3 + 0.1 * Math.sin(a), 0, 0.2], armR: [-1.15 - 0.1 * Math.sin(a), 0, -0.2], tail: [0.32 + 0.14 * Math.sin(a), 0.1 * Math.cos(a)],
+    });
+  } else if (clip === 'attack') apply(rig, W_ATTACK[f]);
+  else if (clip === 'die') apply(rig, W_DIE[f]);
+}
+
 // ───────────────────────────── tools in the survivor's hand ─────────────────────────────
 
 // The held tool is baked into every frame as a layer over the body, so its angle, foreshortening and overlap with
@@ -577,7 +829,7 @@ const _side = new THREE.Vector3();
  *   everything else: the shaft points at a fixed pitch straight ahead of the character, however the arm and torso
  *   move, with the blade (the tool's +X) leading toward the front.
  */
-function gripSurvivorTool(rig, pivot, clip, frame, kind, dir = 0) {
+function gripSurvivorTool(rig, pivot, clip, frame, kind, dir = 0, held = null) {
   // A bow is drawn on the second frame of a shot and rests as it is carried the rest of the time.
   const aiming = kind === 'bow' && (clip === 'shoot' || clip === 'attack');
   pivot.children[0].userData.setDrawn?.(aiming && frame === 1);
@@ -585,8 +837,9 @@ function gripSurvivorTool(rig, pivot, clip, frame, kind, dir = 0) {
     pivot.quaternion.setFromAxisAngle(_side.set(1, 0, 0), GRIP_RIGID).multiply(_rollQ);
     return;
   }
-  // A drawn bow stands upright, its arrow pointing straight ahead of the character.
-  const pitch = kind === 'bow' ? (aiming ? BOW_AIM : CARRY_PITCH_BY_DIR[dir]) : kind === 'weapon' ? (clip === 'attack' ? 0 : SPEAR_CARRY_PITCH) : CARRY_PITCH_BY_DIR[dir];
+  // A drawn bow stands upright, its arrow pointing straight ahead of the character. `held` is a fixed pitch for a
+  // thing that is carried the same way whichever way the character faces (a staff).
+  const pitch = held ?? (kind === 'bow' ? (aiming ? BOW_AIM : CARRY_PITCH_BY_DIR[dir]) : kind === 'weapon' ? (clip === 'attack' ? 0 : SPEAR_CARRY_PITCH) : CARRY_PITCH_BY_DIR[dir]);
   _dir.set(0, Math.sin(pitch), Math.cos(pitch));
   _blade.set(0, -Math.cos(pitch), Math.sin(pitch));
   _side.crossVectors(_blade, _dir);
@@ -613,4 +866,7 @@ export const chars = [
   { name: 'chars/zombie_brute', build: buildBrute, dirs: 8, motion: 16, clips: UNDEAD_CLIPS, pose: poseBrute },
   { name: 'chars/zombie_archer', build: buildArcher, dirs: 8, motion: 18, clips: UNDEAD_CLIPS, pose: poseArcher },
   { name: 'chars/zombie_leader', build: buildLeader, dirs: 8, motion: 26, clips: UNDEAD_CLIPS, pose: poseLeader },
+  { name: 'chars/zombie_guard', build: buildGuard, dirs: 8, motion: 22, clips: UNDEAD_CLIPS, pose: poseGuard },
+  { name: 'chars/zombie_healer', build: buildHealer, dirs: 8, motion: 30, clips: UNDEAD_CLIPS, pose: poseHealer },
+  { name: 'chars/zombie_ghost', build: buildGhost, dirs: 8, motion: 20, clips: UNDEAD_CLIPS, pose: poseGhost },
 ];

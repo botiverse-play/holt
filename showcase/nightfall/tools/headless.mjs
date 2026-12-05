@@ -22,16 +22,16 @@ const dry = args.includes('--dry'); // --dry: no video, only the keyframe stills
 const cache = path.join(homedir(), '.cache/ms-playwright');
 fs.mkdirSync(path.join(root, 'out'), { recursive: true });
 
-// Bundle the game for Node. The PNG atlas is loaded from disk here, so the embedded copy is left out.
+// Bundle the game for Node. The atlas is loaded from disk here, so the embedded copy is left out.
 const bundle = await build({
   entryPoints: [path.join(here, 'headless-entry.js')], bundle: true, platform: 'node', format: 'esm', write: false,
-  external: ['@napi-rs/canvas'], loader: { '.png': 'empty', '.json': 'json' }, logLevel: 'warning',
+  external: ['@napi-rs/canvas'], loader: { '.png': 'empty', '.webp': 'empty', '.json': 'json' }, logLevel: 'warning',
 });
 const bundleFile = path.join(root, 'out/headless-bundle.mjs');
 fs.writeFileSync(bundleFile, bundle.outputFiles[0].text);
 const mod = await import(pathToFileURL(bundleFile).href);
 
-const { stage, scene } = await mod.bootHeadless({ atlasPath: path.join(root, 'assets/atlas.png'), fps });
+const { stage, scene } = await mod.bootHeadless({ atlasPath: path.join(root, 'assets/atlas.webp'), fps });
 const bot = mod.installBot(scene, fps, () => stage.step(1));
 const info = () => ({
   ...scene.constructor.name && { scene: scene.constructor.name },

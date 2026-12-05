@@ -3,7 +3,7 @@ import sys, json
 from PIL import Image, ImageChops
 atlas_dir, tool = sys.argv[1], sys.argv[2]
 a = json.load(open(f'{atlas_dir}/atlas.json'))
-im = Image.open(f'{atlas_dir}/atlas.png').convert('RGBA')
+im = Image.open(f'{atlas_dir}/atlas.webp').convert('RGBA')
 fr = a['frames']
 def mask(f): return im.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h'])).getchannel('A').point(lambda v: 255 if v > 128 else 0)
 print(f'{tool}: share of the tool drawn over the body (%), rows = clip frames, cols = d0..d7')

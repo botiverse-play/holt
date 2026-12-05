@@ -393,8 +393,13 @@ export function drawWorld(scene, now, dt) {
     const who = def.sprite;
     const size = K * CHAR_SCALE * (def.scale ?? 1);
     // The store keeps its live entities in dense slots and reuses them, so a sprite follows whatever stands in its slot.
-    const st = scene.zslots[s] ?? (scene.zslots[s] = { entity: -1, atk: 0, tint: 0 });
+    const st = scene.zslots[s] ?? (scene.zslots[s] = { entity: -1, atk: 0, tint: 0, ghost: false });
     st.entity = zworld.entityAt(s);
+    // A wraith is see-through; whatever else later stands in this slot is not.
+    if (!!def.ghost !== st.ghost) {
+      st.ghost = !!def.ghost;
+      spr.setAlpha(def.ghost ? 0.72 : 1);
+    }
     const atk = zstat.atk[s];
     const strike = atk > st.atk + 1e-6;
     st.atk = atk;
@@ -441,6 +446,7 @@ export function drawWorld(scene, now, dt) {
       spr = c.spr = cs.find((x) => !x.busy) ?? makeActor(scene, stage.billboardLayer, 'chars/zombie/die/d0/f0');
       if (!cs.includes(spr)) cs.push(spr);
       spr.setVisible(true);
+      spr.setAlpha(MOBS[c.kind].ghost ? 0.72 : 1);
       spr.playDirectional(`${MOBS[c.kind].sprite}/die`, heading(c.dir), { cameraYaw: ISO.yaw, repeat: 0 });
     }
     spr.busy = true;
@@ -541,11 +547,19 @@ export function drawWorld(scene, now, dt) {
   // The leader's rally: a ring round the leader, a small one under each of the dead it rouses.
   for (let s = 0; s < zworld.count; s++) {
     const def = MOBS[zstat.kind[s]];
-    if (!def.leader && !zstat.buff[s]) continue;
+    if (!def.leader && !def.healer && !zstat.buff[s]) continue;
     cam.worldToScreen(zpos.x[s], zpos.y[s], 0, pt);
     if (def.leader) {
       const r = def.leader.aura * ISO.zoom;
       gfx.lineStyle(2, 0xb06cff, 0.4 + 0.2 * Math.sin(now * 0.004)).strokeEllipse(pt.x, pt.y, r * 2, r);
+    } else if (def.healer) {
+      // A mender's mark, and the wave that spreads from it as it heals.
+      gfx.lineStyle(1.5, 0x8ff0a0, 0.7).strokeEllipse(pt.x, pt.y, 30, 15);
+      if (zstat.atk[s] > 0) {
+        const k = 1 - zstat.atk[s] / 0.6;
+        const r = def.healer.range * ISO.zoom * (0.2 + 0.8 * k);
+        gfx.lineStyle(2, 0x9dffb0, 0.75 * (1 - k)).strokeEllipse(pt.x, pt.y, r * 2, r);
+      }
     } else gfx.lineStyle(1.5, 0xc8a2ff, 0.75).strokeEllipse(pt.x, pt.y, 30, 15);
   }
   // With a bow in hand, a faint ring shows how far it reaches.
@@ -639,6 +653,12 @@ export function drawWorld(scene, now, dt) {
   // The leader carries a faint violet glow, so its robe and crown read at night (it burns at dawn with the rest).
   const leader = scene.leaderInfo();
   if (leader) light('leader', leader.x, leader.y, 34, 100, 0.5, 0.06, 0xb89cff);
+  // Wraiths and menders carry a faint glow of their own (cold blue, sickly green), so they read at night too.
+  for (let s = 0; s < scene.zworld.count; s++) {
+    const def = MOBS[scene.zstat.kind[s]];
+    if (def.ghost) light(`g${scene.zworld.entityAt(s)}`, scene.zpos.x[s], scene.zpos.y[s], 30, 85, 0.45, 0.1, 0x8fd8ff);
+    else if (def.healer) light(`h${scene.zworld.entityAt(s)}`, scene.zpos.x[s], scene.zpos.y[s], 30, 85, 0.45, 0.08, 0x8ff0a0);
+  }
   for (const id of scene.lights.keys()) {
     if (seen.has(id)) continue;
     scene.lighting.removeLight(id);

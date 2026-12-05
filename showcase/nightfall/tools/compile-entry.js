@@ -1,7 +1,7 @@
 // The headless renderer as one executable: `bun build --compile tools/compile-entry.js --outfile out/nightfall-headless`
 // embeds the engine, the canvas addon and the sprite atlas, so the result runs with no Node and no project folder.
 // Usage: out/nightfall-headless [frames]
-import atlas from '../assets/atlas.png' with { type: 'file' };
+import atlas from '../assets/atlas.webp' with { type: 'file' };
 import { bootHeadless, installBot } from './headless-entry.js';
 
 const frames = Number(process.argv[2] ?? 120);

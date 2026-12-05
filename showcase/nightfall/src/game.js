@@ -46,6 +46,9 @@ const BOW_SPEED = 640; // px/s of an arrow the survivor looses
 const BOW_RELEASE = 0.5; // where in the 4-frame shoot clip the string is let go: the drawn frame ends there
 const ARCHER_KIND = MOBS.findIndex((m) => m.archer);
 const LEADER_KIND = MOBS.findIndex((m) => m.leader);
+const GUARD_KIND = MOBS.findIndex((m) => m.armor);
+const HEALER_KIND = MOBS.findIndex((m) => m.healer);
+const GHOST_KIND = MOBS.findIndex((m) => m.ghost);
 const nodeId = (n) => `n${n.tx}_${n.ty}`;
 
 const ZPos = defineComponent('ZPos', { x: 'f32', y: 'f32' });
@@ -58,6 +61,7 @@ const ZStat = defineComponent('ZStat', {
   buff: 'u8', // roused by a leader this step (it moves and hits harder)
   scorch: 'f32', // seconds it stays alight after a fire tower's arrow
   chill: 'f32', // seconds it stays slowed after an ice tower's arrow
+  cast: 'f32', // a mender: seconds until its next heal
 });
 
 /** Facing direction index 0..7 for a ground vector (matches the baker: d × 45° from +X toward +Y). */
@@ -125,6 +129,7 @@ export class Nightfall extends Scene {
     this.xp = 0;
     this.level = 1;
     this.rifts = []; // where the dead come out tonight: { x, y, open, n }
+    this.met = new Set(); // kinds of the dead already met this run (the first of each is announced)
     this.siege = new FlowFieldGrid({ cols: GRID, rows: GRID, cellSize: TILE, free: new Uint8Array(GRID * GRID), maxTargets: 1 }); // leads to the camp
     this.siegeAt = -1e9;
     this.hungryWarned = false;
@@ -1914,6 +1919,7 @@ export class Nightfall extends Scene {
       hp: k.hp * mobHp(level), r: k.r, speed: k.speed * (0.9 + this.rand() * 0.2), dmg: k.dmg * mobDmg(level), cd: 0.6, flash: 0, poison: 0, burn: 0,
       anim: this.rand() * 10, atk: 0, kind, dir: 0,
       mode: k.undead ? 0 : 1, hx: x, hy: y, wx: x, wy: y, wait: this.rand() * 4, stun: 0, rage: 0, lvl: level, fired: 0, buff: 0, scorch: 0, chill: 0,
+      cast: k.healer ? k.healer.every * (0.5 + this.rand() * 0.5) : 0,
     });
     if (z.capacity !== this.zCap) {
       this.zCap = z.capacity;
@@ -1950,10 +1956,16 @@ export class Nightfall extends Scene {
     }
   }
   rollKind() {
+    // One roll of the die picks the kind from fixed bands, so that a kind keeps its share once it has come in: each
+    // band is only open from the wave its kind first appears in.
     const r = this.rand();
-    if (this.wave >= 4 && r < 0.12) return 2; // brutes from the fourth wave
-    if (this.wave >= 3 && r < 0.27) return ARCHER_KIND; // archers from the third
-    if (this.wave >= 2 && r < 0.52) return 1; // runners from the second
+    const w = this.wave;
+    if (w >= 6 && r < 0.08) return HEALER_KIND; // menders from the sixth wave
+    if (w >= 5 && r >= 0.08 && r < 0.18) return GUARD_KIND; // guards from the fifth
+    if (w >= 4 && r >= 0.18 && r < 0.30) return 2; // brutes from the fourth wave
+    if (w >= 3 && r >= 0.30 && r < 0.40) return GHOST_KIND; // wraiths from the third
+    if (w >= 3 && r >= 0.40 && r < 0.55) return ARCHER_KIND; // archers from the third
+    if (w >= 2 && r >= 0.55 && r < 0.80) return 1; // runners from the second
     return 0;
   }
 
@@ -1985,9 +1997,14 @@ export class Nightfall extends Scene {
   damageMob(s, dmg, fromX, fromY, knock, byPlayer = false) {
     const st = this.zstat;
     const def = MOBS[st.kind[s]];
+    if (def.armor) {
+      // Plate turns a light blow: the blow loses `armor` of its damage, never all of it, and it barely moves the wearer.
+      dmg = Math.max(1, dmg - def.armor);
+      knock *= 0.4;
+    }
     st.hp[s] -= dmg;
     st.flash[s] = 1;
-    st.stun[s] = def.undead ? (st.kind[s] === 2 ? 0.04 : 0.2) : 0.14;
+    st.stun[s] = def.undead ? (def.heavy ? 0.04 : 0.2) : 0.14;
     const x = this.zpos.x[s];
     const y = this.zpos.y[s];
     const d = dist(fromX, fromY, x, y) || 1;
@@ -2004,6 +2021,7 @@ export class Nightfall extends Scene {
       this.particles.spawn({ x, y, z: 22, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 40 + this.rand() * 80, gravityZ: 200, life: 0.25, color: 0xfff2c0, size: 2.2, shape: PARTICLE_SPARKLE, fade: FADE_PUNCH });
     }
     this.impact(x, y, 20);
+    if (def.armor) this.sfx.play('clang', { ...this.sight(x, y), gapMs: 120 });
     this.pop(x, y, 34, String(Math.round(dmg)), byPlayer ? 0xffffff : 0xffe08a, dmg >= 18);
     // A wounded animal fights back, and its pack with it.
     if (!def.undead && st.mode[s] !== 0) {
@@ -2067,10 +2085,17 @@ export class Nightfall extends Scene {
         if (at) {
           const kind = this.rollKind();
           const def = MOBS[kind];
-          // Two in five of the plain dead go for the camp's buildings; archers and the leader hunt the survivor.
-          const siege = !!camp && !def.archer && !def.leader && this.nightSpawned % SIEGE_EVERY < 2;
+          // Two in five of the plain dead go for the camp's buildings; archers, menders, wraiths and the leader hunt the survivor.
+          const siege = !!camp && !def.archer && !def.leader && !def.healer && !def.ghost && this.nightSpawned % SIEGE_EVERY < 2;
           const e = this.spawnMob(kind, at[0], at[1], waveLevel(this.wave));
           if (siege) this.zstat.mode[this.zworld.slotOf(e)] = 3;
+          if (!this.met.has(def.sprite)) {
+            // The first of a new kind comes with a word on what makes it different.
+            this.met.add(def.sprite);
+            if (def.armor) this.say('toast.guard', 4200);
+            else if (def.healer) this.say('toast.healer', 4200);
+            else if (def.ghost) this.say('toast.ghost', 4200);
+          }
           if (rift) rift.n++;
           this.nightSpawned++;
         }
@@ -2150,6 +2175,7 @@ export class Nightfall extends Scene {
       const y = zpos.y[s];
       const r = zstat.r[s];
       const def = MOBS[zstat.kind[s]];
+      if (def.healer) zstat.cast[s] -= dt; // counted here, so that a cooldown on its bite does not stretch the wait
       // A blow spoils an archer's draw: the shot waits.
       if (def.archer && zstat.stun[s] > 0 && zstat.atk[s] > 0) {
         zstat.atk[s] = 0;
@@ -2296,11 +2322,33 @@ export class Nightfall extends Scene {
         } else speed = 0;
         if (d <= A.range) zstat.dir[s] = dir8(dx, dy);
       }
+      if (def.healer && zstat.mode[s] === 0) {
+        // A mender keeps behind the dead: it goes to the most wounded of them and stops short; with nobody to mend it
+        // trails the survivor along the flow field and stops well short of them.
+        let best = -1;
+        let low = 0.95;
+        for (let j = 0; j < z.count; j++) {
+          if (j === s || !MOBS[zstat.kind[j]].undead) continue;
+          const frac = zstat.hp[j] / (MOBS[zstat.kind[j]].hp * mobHp(zstat.lvl[j]));
+          if (frac < low && dist(x, y, zpos.x[j], zpos.y[j]) < 260) { low = frac; best = j; }
+        }
+        if (best >= 0) {
+          chase = false;
+          const hx = zpos.x[best] - x;
+          const hy = zpos.y[best] - y;
+          const hd = Math.hypot(hx, hy) || 1;
+          if (hd > def.healer.near) { gx = hx / hd; gy = hy / hd; } else speed = 0;
+        } else if (d <= 180) {
+          chase = false;
+          speed = 0;
+        }
+      }
       if (chase) {
         gx = dx / d;
         gy = dy / d;
-        if (d > 34) {
-          // The flow field yields the next waypoint around obstacles, or null when the straight line is clear.
+        // The flow field yields the next waypoint around obstacles, or null when the straight line is clear. A wraith
+        // has no need of it: it drifts straight at the survivor.
+        if (!def.ghost && d > 34) {
           const wp = this.flow.sample(0, x, y, p.x, p.y, 520, { out: this.flowOut });
           if (wp) {
             const wx = wp[0] - x;
@@ -2312,7 +2360,7 @@ export class Nightfall extends Scene {
         }
         if (def.swimmer && !this.world.isLand(x, y)) speed *= def.swimmer;
       }
-      if (zstat.chill[s] > 0) speed *= CHILL_SLOW;
+      if (zstat.chill[s] > 0 && !def.ghost) speed *= CHILL_SLOW; // a wraith is already as cold as they come
       if (zstat.stun[s] > 0) speed = 0;
       let vx = zvel.vx[s];
       let vy = zvel.vy[s];
@@ -2334,7 +2382,7 @@ export class Nightfall extends Scene {
       }
       t.x = x + (vx + zvel.kx[s]) * dt;
       t.y = y + (vy + zvel.ky[s]) * dt;
-      resolveCircleObstacles(t, r, this.solidsNear(t.x, t.y));
+      if (!def.ghost) resolveCircleObstacles(t, r, this.solidsNear(t.x, t.y)); // a wraith passes through walls, trees and rocks
       // Animals that do not swim stay out of the water.
       if (!def.undead && !def.swimmer && !this.world.isLand(t.x, t.y)) {
         t.x = x;
@@ -2371,13 +2419,41 @@ export class Nightfall extends Scene {
         }
         continue;
       }
-      if (!def.undead) continue;
+      if (!def.undead || def.ghost) continue; // a wraith does not break things: it passes through them
       for (const b of this.structures) {
         if ((!b.def.solid && zstat.mode[s] !== 3) || !circleOverlapsCircle(t.x, t.y, r + 3, b.x, b.y, b.r)) continue;
         zstat.cd[s] = 1.1;
         zstat.atk[s] = 0.45;
         this.damageStructure(b, zstat.dmg[s] * dmgMul);
         break;
+      }
+      if (def.healer) {
+        // A mender heals the most wounded of the dead within its reach, itself excepted.
+        if (zstat.cast[s] <= 0 && zstat.stun[s] <= 0) {
+          let best = -1;
+          let low = 1;
+          for (let j = 0; j < z.count; j++) {
+            if (j === s || !MOBS[zstat.kind[j]].undead) continue;
+            const frac = zstat.hp[j] / (MOBS[zstat.kind[j]].hp * mobHp(zstat.lvl[j]));
+            if (frac < low && dist(x, y, zpos.x[j], zpos.y[j]) <= def.healer.range) { low = frac; best = j; }
+          }
+          if (best >= 0) {
+            const top = MOBS[zstat.kind[best]].hp * mobHp(zstat.lvl[best]);
+            const amt = Math.min(top - zstat.hp[best], def.healer.heal * mobHp(zstat.lvl[s]));
+            zstat.hp[best] += amt;
+            zstat.cast[s] = def.healer.every;
+            zstat.atk[s] = 0.6; // the casting gesture
+            zstat.cd[s] = Math.max(zstat.cd[s], 0.8);
+            this.pop(x, y, 46, `+${Math.round(amt)}`, 0x8ff0a0);
+            this.puff(x, y, 10, { life: 0.7, color: 0x6fe08a, size: 16, alpha: 0.5, grow: 70 });
+            const mendX = zpos.x[best];
+            const mendY = zpos.y[best];
+            for (let i = 0; i < 8; i++) {
+              this.particles.spawn({ x: mendX + (this.rand() - 0.5) * 16, y: mendY + (this.rand() - 0.5) * 10, z: 10 + this.rand() * 20, vx: 0, vy: 0, vz: 40 + this.rand() * 40, life: 0.6, color: 0x9dffb0, size: 2.4, shape: PARTICLE_SPARKLE, fade: FADE_PUNCH });
+            }
+            this.sfx.play('mend', { ...this.sight(x, y), gapMs: 300, vol: 0.7 });
+          } else zstat.cast[s] = 0.4; // nobody is wounded: look again shortly
+        }
       }
     }
   }
@@ -2454,7 +2530,10 @@ export class Nightfall extends Scene {
       const k = this.zstat.kind[s];
       const lvl = this.zstat.lvl[s] || 1;
       const bow = this.handTool()?.kind === 'bow';
-      return { text: `${t(bow ? 'hint.shoot' : 'hint.attack', { name: MOBS[k].name })}${lvl > 1 ? ` · ${t('ui.level')} ${lvl}` : ''}`, hostile: MOBS[k].undead || this.zstat.mode[s] === 0 || this.zstat.mode[s] === 3 };
+      const def = MOBS[k];
+      // What makes the kind different is spelled out on the hint, so the player can tell what to do about it.
+      const trait = def.armor ? t('hint.armor', { n: def.armor }) : def.healer ? t('hint.healer') : def.ghost ? t('hint.ghost') : '';
+      return { text: `${t(bow ? 'hint.shoot' : 'hint.attack', { name: def.name })}${trait}${lvl > 1 ? ` · ${t('ui.level')} ${lvl}` : ''}`, hostile: def.undead || this.zstat.mode[s] === 0 || this.zstat.mode[s] === 3 };
     }
     if (hit.kind === 'item') return { text: t('hint.pickup', { name: ITEMS[hit.item.id].name, n: hit.item.n }) };
     if (hit.kind === 'struct') {
@@ -2526,6 +2605,15 @@ export class Nightfall extends Scene {
     s.foley('swim', (v) => [
       { kind: 'noise', color: 'pink', a: 0.03, h: 0.05, d: 0.25, vol: 0.3, bp: 700 + v * 120, bp1: 1500, q: 0.8, seed: 51 + v },
     ], 3);
+    s.foley('clang', (v) => [
+      { kind: 'modal', f: 1500 + v * 140, a: 0.001, d: 0.07, vol: 0.3 },
+      { kind: 'modal', f: 2350 + v * 190, a: 0.001, d: 0.05, vol: 0.2 },
+      { kind: 'noise', color: 'white', a: 0.001, h: 0.002, d: 0.03, vol: 0.3, hp: 3000, seed: 5 + v },
+    ], 3);
+    s.voices('mend', [
+      { w: 'sin', f: hz('e5'), d: 0.1, vol: 0.2 },
+      { w: 'sin', f: hz('a5'), t: 0.08, d: 0.16, vol: 0.2 },
+    ]);
     s.voices('hit', [{ w: 'sq', f: 520, f1: 260, slide: 0.05, d: 0.06, vol: 0.25 }]);
     s.voices('splat', [
       { w: 'saw', f: 180, f1: 60, slide: 0.12, d: 0.14, vol: 0.3, lp: 1200 },
@@ -2906,6 +2994,7 @@ export class Nightfall extends Scene {
       spawnZombie: (kind, x, y, level) => this.spawnMob(kind, x, y, level),
       spawnMob: (name, x, y) => this.spawnMob(MOBS.findIndex((m) => m.sprite === name), x, y),
       mobs: () => Array.from({ length: this.zworld.count }, (_, s) => ({ name: MOBS[this.zstat.kind[s]].name, sprite: MOBS[this.zstat.kind[s]].sprite, scale: MOBS[this.zstat.kind[s]].scale, x: this.zpos.x[s], y: this.zpos.y[s], hp: this.zstat.hp[s], mode: this.zstat.mode[s] })),
+      kinds: () => MOBS.map((m) => ({ sprite: m.sprite, undead: !!m.undead, heavy: !!m.heavy, armor: m.armor ?? 0, healer: m.healer ?? null, ghost: !!m.ghost, xp: XP[m.sprite] ?? 0 })),
       title: () => openModal(this, 'title'),
       settings: () => ({ ...this.settings }),
       modal: (kind, back) => openModal(this, kind, back),
