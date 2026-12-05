@@ -1,12 +1,12 @@
 ---
 name: stage-video
-description: Complete 7-stage programmatic & AI agent video production SOP using @holtjs/stage, pre-baked math layers (Manim / MathJax), 1.0x audio-master-clock synchronization, quantitative shot-duration budgets, timeline-preserving xfade transitions, boxless single-row subtitles, and multi-gate visual/acoustic QA.
-version: 2.0.0
+description: Complete 7-stage programmatic & AI agent video production SOP using @holtjs/stage, single-source <Display | spoken> & @{word} semantic anchors, two-tier timestamp alignment, pre-baked math layers, quantitative shot-duration budgets, timeline-preserving xfade transitions, automated cut/layout lint gates, and immutable archival.
+version: 2.1.0
 ---
 
 # Programmatic & Agent Video Production SOP (`stage-video`)
 
-Use this skill whenever planning, scripting, storyboarding, editing, or rendering an explainer video, technical demo, product showcase, or multi-track motion-composited video with `@holtjs/stage` (`>= v0.19.0`).
+Use this skill whenever planning, scripting, storyboarding, editing, or rendering an explainer video, technical demo, product showcase, or multi-track motion-composited video with `@holtjs/stage` (`>= v0.20.0`).
 
 `MUST` marks non-negotiable production gates; `SHOULD` marks default engineering practices.
 
@@ -107,21 +107,29 @@ Details: [`references/transitions-and-audio.md`](./references/transitions-and-au
 
 ---
 
-### Stage 4 — `1.0x` Voiceover Master Clock & Breath-Valley Subtitles
+### Stage 4 — Single-Source `<Display | spoken>` Script, Two-Tier Timestamp Sync & `@word` Anchors
 
-1. Synthesize or record per-shot narration at **`speed: 1.00`** (`vo/shot_01.mp3`, ...), measure exact durations via `ffprobe`, and set `shotDurSec = leadInSec + voDurSec + postHoldSec` (clamped `>= minVisualSec` from `computeShotTimingBudget()`).
-2. Run `computeSubtitleCuesFromAudioFiles()` (`@holtjs/stage/headless`) to snap single-row clauses (`<= 14.5` CJK units) to real acoustic RMS breath valleys.
-3. Audit every generated cue in `timeline.json` to confirm zero 1-character orphans, zero broken 4-character idioms or measure phrases, and zero overlapping timestamps.
+1. **Single Source of Truth (`parseAnnotatedScript`) — Never Maintain Separate Subtitle vs. TTS Strings**:
+   - **Never** pass abbreviated clauses to subtitles while feeding longer unedited sentences to TTS; diverging text guarantees cumulative subtitle-to-voiceover drift.
+   - Author one unified script using `<Display | spoken>` dual tokens (e.g., `<repo/math | repo math>`, `<465 | four hundred sixty-five>`) and inline semantic anchors (`@{reveal!}`, `@{focus}key phrase@{/focus}`). `parseAnnotatedScript()` emits `speechText` for synthesis and `subtitleInputText` for single-row segmentation from the exact same token stream.
+2. **Two-Tier Millisecond Timestamp Synchronization (`evidenceWords`)**:
+   - Synthesize full paragraphs in one breath at **`speed: 1.00`** so vocal prosody stays natural (never chop paragraphs into isolated 3-word TTS calls).
+   - **Tier 1 (Native Synthesizer Timestamps — Zero Extra Pass)**: When the speech synthesis endpoint natively returns per-word or per-clause timestamps alongside audio, pass them directly as `evidenceWords` to `computeSubtitleCues()` / `resolveScriptAnchors()`.
+   - **Tier 2 (Forced-Alignment Word Timestamps — Raw-Audio Fallback)**: When the synthesis endpoint returns raw audio bytes only (or for recorded human speech), run a lightweight word-timestamp transcription pass to populate `evidenceWords` (falling back to zero-dependency RMS voiced-energy alignment when offline).
+3. **Bind Visual Choreography to Spoken Words (`resolveScriptAnchors`)**:
+   - Drive spotlights, arrows, and callout reveals via `anchors.sec('id')` and `anchors.envelope('focus', t)` instead of brittle hardcoded seconds (`localT > 8.5`), so script edits automatically reflow every animation.
+   - Balanced paired quotes/brackets (`“...”`, `「...」`, `（...）`) are preserved intact across `segmentSubtitleClauses()`.
 
 ---
 
-### Stage 5 — Pre-Bake Math Layers & Sanitize B-Roll at `2 FPS`
+### Stage 5 — Restrained Math Layers & Automated Cut/Flash Sanitization
 
-1. **Math Layers**: Pre-bake animated symbolic derivations with Manim (`manim render -qh --fps 60 -t --format=webm`) or static Computer Modern TeX plates with `mathjax-full` + `@resvg/resvg-js` (`3×` straight-alpha PNGs). Never write raw ASCII math (`sqrt(1 - v^2/c^2)`) on screen.
-2. **Mandatory `2 FPS` Source B-Roll Window Strip Audit**:
-   - Coarse `1/10s` thumbnails miss fast internal cuts inside third-party videos!
-   - For **every** external B-roll cut `[startSec, startSec + durationSec + transitionSec]`, extract a **`2 fps` contact strip** (`ffmpeg -ss <start> -t <dur+tr> -i raw.mp4 -vf "fps=2,scale=320:180,tile=5x4"`) and visually inspect every frame.
-   - **Reject immediately** any window containing internal rapid-fire montage cuts, sudden white/black flashes, talking-head cutaways, or uncropped burned-in captions (`zoom: 1.30..1.35, cropY: 0.0`).
+1. **Formula Restraint & Genuine TeX Plates**:
+   - **Keep narrative hook, documentary verification, and closing perspective acts formula-free.** Place equations **only** at the 2–4 pivotal conceptual steps where compact notation sharpens visual intuition; express everything else through physical metaphors and moving geometry.
+   - Pre-bake animated derivations with Manim (`manim render -qh --fps 60 -t --format=webm`) or static Computer Modern TeX plates with `mathjax-full` + `@resvg/resvg-js` (`3×` straight-alpha PNGs). Never write raw ASCII math (`sqrt(1 - v^2/c^2)`) on screen.
+2. **Automated Cut/Flash Sanitization (`auditVideoCuts` + `renderVideoContactSheet`)**:
+   - Run `await auditVideoCuts(cuts, { throwOnError: true })` (`@holtjs/stage/headless`) to scan every external trim window (including `xfade` tail handles) at `32×32` `rgb24` and mechanically block hidden jump cuts or sub-second flash montages.
+   - Use `await renderVideoContactSheet(path, { aroundPhrase, transcriptWords })` to inspect candidate footage with an external metadata gutter *below* each frame cell (never occluding in-frame bottom captions).
 
 Details: [`references/math-and-subtitles.md`](./references/math-and-subtitles.md) and [`references/qa-and-archival.md`](./references/qa-and-archival.md).
 
@@ -187,6 +195,6 @@ await composeVideoLayers({
 
 ### Stage 7 — Visual/Acoustic QA, Scorecard & Immutable Per-Version Archival
 
-1. **Pre-Encode Storyboard QA**: Render `renderStoryboard(stage, { frames, columns: 3, tileScale: 0.5, labels: false })` across every shot and visually verify zero text overlap, safe-zone margins (`y <= 615` above single-row subtitles), and crisp TeX plates.
+1. **Programmatic Layout & Storyboard QA (`validateStageLayout` + `renderStoryboard`)**: Run `validateStageLayout(stage, { frames, throwOnError: true })` (zero-raster `fastForward` check catching viewport overflow, subtitle safe-zone intrusion, HUD badge overlap, and sibling `TextObject` collisions in milliseconds), then inspect `renderStoryboard(stage, { frames, columns: 3, tileScale: 0.5, labels: false })`.
 2. **Post-Mux Composite & Transition QA**: Inspect `tile=3x3` frames sampled from the final `.mp4` (including transition windows) + run `ffprobe` (`r_frame_rate=60/1`) + `ffmpeg -af volumedetect` (`mean_volume` `-26` to `-20 dB`, `max_volume` `-6` to `-1 dB`, zero `0.0 dB` clipping).
 3. **Immutable Versioned Directories**: Keep shared source files in `raw/`, and create a **brand-new folder (`v1/`, `v2/`, `v3/`, ...)** for every iteration (`script.md`, `storyboard.md`, `vo/`, `math/`, `qa/`, `build.ts`, `output-vN.mp4`). **Never overwrite or delete** any prior version's artifacts.
