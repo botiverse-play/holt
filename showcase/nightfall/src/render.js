@@ -85,6 +85,41 @@ function blobCanvas() {
   return cv;
 }
 
+/** How many texels of gutter go round each cell of the ground's tileset. */
+const TILESET_PAD = 2;
+
+/**
+ * The ground's tileset with a gutter round every cell. The ground is drawn turned by 45° with linear filtering, so
+ * without one a tile's border blends in the texels of whatever cell sits next to it in the atlas (another corner
+ * mask, or nothing at all), and that shows as a hairline along every tile edge and a cross where two edges meet.
+ * Each cell is copied out with its own edge texels repeated round it, so a border samples only the tile's own colours.
+ */
+function padTileset(src, ts, cols, rows, pad = TILESET_PAD) {
+  const cell = ts + pad * 2;
+  const cv = document.createElement('canvas');
+  cv.width = cols * cell;
+  cv.height = rows * cell;
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const sx = c * ts;
+      const sy = r * ts;
+      const dx = c * cell + pad;
+      const dy = r * cell + pad;
+      ctx.drawImage(src, sx, sy, ts, ts, dx, dy, ts, ts);
+      ctx.drawImage(src, sx, sy, ts, 1, dx, dy - pad, ts, pad); // the four edges, stretched outward
+      ctx.drawImage(src, sx, sy + ts - 1, ts, 1, dx, dy + ts, ts, pad);
+      ctx.drawImage(src, sx, sy, 1, ts, dx - pad, dy, pad, ts);
+      ctx.drawImage(src, sx + ts - 1, sy, 1, ts, dx + ts, dy, pad, ts);
+      for (const [ex, ey] of [[0, 0], [ts - 1, 0], [0, ts - 1], [ts - 1, ts - 1]]) { // and the corners
+        ctx.drawImage(src, sx + ex, sy + ey, 1, 1, dx + (ex ? ts : -pad), dy + (ey ? ts : -pad), pad, pad);
+      }
+    }
+  }
+  return cv;
+}
+
 export function initRender(scene) {
   registerAtlas(scene);
 
@@ -99,9 +134,13 @@ export function initRender(scene) {
   const layers = GROUND_BIOMES.map((l) => ({ ...l, fillColor: pal[l.key][0], edgeColor: pal[l.key][1], speckleColor: pal[l.key][2] }));
   scene.mapColors = GROUND_BIOMES.map((l) => pal[l.key][0]);
   const tileset = bakeDualGridTileset('ground', TILE, layers);
+  // The atlas itself becomes the padded copy: the frames are cut from it on every renderer, and the Canvas2D chunk
+  // cache draws straight from `tileset.canvas` with those same cuts.
+  tileset.canvas = padTileset(tileset.canvas, TILE, 16, tileset.layers.length);
+  const cell = TILE + TILESET_PAD * 2;
   const tex = scene.textures.addImage('ground', tileset.canvas, { filterMode: FilterMode.LINEAR });
   tileset.layers.forEach((layer, li) => {
-    for (let mask = 0; mask < 16; mask++) tex.add(`${layer.id}:${mask}`, 0, mask * TILE, li * TILE, TILE, TILE);
+    for (let mask = 0; mask < 16; mask++) tex.add(`${layer.id}:${mask}`, 0, TILESET_PAD + mask * cell, TILESET_PAD + li * cell, TILE, TILE);
   });
   const ground = mountChunkedTilemap(scene, scene.world.tilemap, tileset, { trackId: 'world.ground' });
   ground.container.removeFromDisplayList();
