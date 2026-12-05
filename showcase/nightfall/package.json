@@ -2,9 +2,9 @@
   "name": "nightfall-v4",
   "private": true,
   "type": "module",
-  "description": "孤岛守夜 v4 — Krafteers-style isometric survival demo on @holtjs/stage 0.15.0",
+  "description": "孤岛守夜 v4 — Krafteers-style isometric survival demo on @holtjs/stage 0.20.0",
   "dependencies": {
-    "@holtjs/stage": "^0.15.0"
+    "@holtjs/stage": "^0.20.0"
   },
   "devDependencies": {
     "@holtjs/craft": "^0.6.1",
