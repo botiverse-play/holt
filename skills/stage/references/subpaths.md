@@ -1,6 +1,6 @@
 # `@holtjs/stage` Subpath API Quick Reference
 
-All symbols verified against `src/*.ts` (`@holtjs/stage@0.10.1`, 21 subpaths).
+All symbols verified against `src/*.ts` (`@holtjs/stage@0.18.0`, 23 subpaths).
 
 ## `@holtjs/stage` (~71.3 kB gz · Core Engine Barrel)
 - **Bootstrap & Lifecycle**: `Stage` / `Stage2D` (namespaces), `AUTO`, `WEBGPU`, `WEBGL`, `CANVAS`, `Scale` (`NONE`, `FIT`, `RESIZE`), `Scenes`, `Game` (`.stepSimOnly()`, `.kernel`, `.anims`), `Scene` (`.update()` simulation + `.preRender()` presentation, `.anims`), `SceneManager`, `ScaleManager` (`.fitToContainer()`), `GameLoop`, `EngineClock`, `LoaderPlugin` (`.atlas()`), `JsonCache`, `GameObjectFactory` (`scene.add.sprite`, `shapeBatch`, `instancedBatch`, `customPass`, `panel`, `blitter`, etc.), `AnimationManager` (`.create()`, `.createFromAtlas()`, `.generateFrameNames()`, `.generateFrameNumbers()`)
@@ -23,14 +23,16 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.10.1`, 21 subpaths).
 - `StageKernel` (`game.kernel`): `.use(plugin)`, `.remove(id)`, `.get(id)`, `.addInputProvider(p)`, `.actions`, `.digest()`
 - `ActionMap`: `.bind(action, codes)`, `.unbind(action)`, `.isDown(action)`, `.justPressed(action)`, `.justReleased(action)`, `.axis(negAction, posAction)`
 - `createInputTimeline(opts?)`: `.moveTo()`, `.click(trackIdOrPt, atMs, opts?)`, `.drag()`, `.pressKey()`, `.typeText()` (with optional rendered virtual cursor & click ripples via `showCursor: true`)
-- `createInputRecorder(id?)`, `createInputReplay(entries, id?)`
-- Types: `StagePlugin`, `InputProvider`, `StageInputEvent`, `InputTargetSpec`, `TimelineClickOptions`, `TimelineDragOptions`, `TimelineKeyOptions`, `InputTimelineOptions`, `InputTimelinePlugin`, `InputRecorderPlugin`, `RecordedInputEntry`
+- `createInputRecorder(id?)`, `createInputReplay(entries, id?)`, `createCameraDirector(opts?)` (`.cutTo()`, `.panTo()`, `.follow()`, `.spotlight()`, `.clearSpotlight()`), `RollbackSession` (`.fromSoaWorld()`, `.advance()`, `.applyAuthoritativeInput()`, `.rewindTo()`, `.checksumAt()`), `createRollbackSession(opts)`
+- Types: `StagePlugin`, `InputProvider`, `StageInputEvent`, `InputTargetSpec`, `TimelineClickOptions`, `TimelineDragOptions`, `TimelineKeyOptions`, `InputTimelineOptions`, `InputTimelinePlugin`, `InputRecorderPlugin`, `RecordedInputEntry`, `CameraDirectorPlugin`, `CameraDirectorTarget`, `CameraPanOptions`, `CameraSpotlightOptions`, `RollbackStateCodec`, `RollbackSessionOptions`, `RollbackResult`, `RollbackStats`
 
-## `@holtjs/stage/headless` (~38.6 kB gz · pure Node with `@napi-rs/canvas`)
-- `createHeadlessStage(opts)`: `.step()`, `.stepToMs()`, `.stepToFrame()`, `.fastForward(frames)`, `.pointerDown/Move/Up()`, `.keyDown/Up()`, `.toRgba()`, `.toRgbaInto(out)`, `.toPng()`, `.digest()`, `.recordFrames({ ..., reuseFrameBuffer? })`
+## `@holtjs/stage/headless` (~44 kB gz · Headless WebGPU, Alpha Overlays, FFmpeg Compositor & Batch Rollouts)
+- `createHeadlessStageAsync(opts)` (`openHeadlessStage`), `createHeadlessStage(opts)`: `.step()`, `.stepToMs()`, `.stepToFrame()`, `.fastForward(frames)`, `.pointerDown/Move/Up()`, `.keyDown/Up()`, `.toRgba()`, `.toRgbaAsync()`, `.toPng()`, `.toPngAsync()`, `.encodeVideo(opts)` (`alpha?: boolean`), `.digest()`, `.recordFrames({ ..., reuseFrameBuffer? })`
+- `composeVideoLayers(opts)` (`CompositeOverlayLayer` `scale`/`width`/`height`), `buildFfmpegCompositeArgs(opts)`, `computeSubtitleCuesFromAudioFiles(segs, opts?)`, `unpremultiplyRgbaInPlace(rgba)`
+- `runHeadlessRollouts(opts)` -> `HeadlessRolloutReport` (`summary` with `min / max / mean / p50 / p95 / sum`, `ticksPerSecond`, `results`)
 - `renderStoryboard(stage, opts)` -> `{ png, width, height, digests }`
 - `createAudioTimeline(opts?)`: `.addAtMs()`, `.addAtFrame()`, `.toStereoPcm16()`, `.toWav()`
-- Types: `HeadlessCanvasLike`, `CreateHeadlessCanvas`, `HeadlessStageOptions`, `HeadlessRecordedFrame`, `RecordFramesOptions`, `HeadlessStage`, `StoryboardOptions`, `StoryboardResult`, `AudioCueOptions`, `AudioTimelineOptions`, `AudioTimeline`
+- Types: `HeadlessCanvasLike`, `CreateHeadlessCanvas`, `HeadlessStageOptions`, `AsyncHeadlessStageOptions`, `HeadlessRecordedFrame`, `RecordFramesOptions`, `HeadlessStage`, `StoryboardOptions`, `StoryboardResult`, `AudioCueOptions`, `AudioTimelineOptions`, `AudioTimeline`, `EncodeVideoWithFfmpegOptions`, `EncodeVideoResult`, `ComposeVideoLayersOptions`, `ComposeVideoLayersResult`, `CompositeVideoCut`, `CompositeOverlayLayer`, `CompositeVoiceoverSegment`, `HeadlessRolloutOptions`, `HeadlessRolloutReport`, `MetricSummaryStats`
 
 ## `@holtjs/stage/rig2d` (~5.7 kB gz · zero DOM)
 - Skeleton & Mixer: `defineRig2DSkeleton(def)`, `Rig2DInstance` (`.play(clip, opts?)`, `.playOverlay(clip, { maskBones?, loop? })`, `.clearOverlay()`, `.setAttachment(slot, attachment)`, `.applySkin(skinNameOrMap)`, `.setSlotTint()`, `.setBoneManualOffset()`, `.onEvent(fn)`, `.step(deltaMs)`, `.getBoneWorldTransform(bone, out?)`)
@@ -39,9 +41,9 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.10.1`, 21 subpaths).
 
 ## `@holtjs/stage/tilemap` (~3.5 kB gz · zero DOM)
 - Sparse Chunk Storage: `ChunkedTilemap` (`.getGround(tx, ty)`, `.setGround(tx, ty, turfId)`, `.getOverlay(tx, ty)`, `.setOverlay(tx, ty, id, solid?)`, `.isWalkable(tx, ty)`, `.sampleDualGridMask()`, `.sampleOverlayBlob47()`, `.extractWalkGrid(...)`, `.exportModifiedCells()`), `TileCellFlags`, `packChunkKey`, `unpackChunkX`, `unpackChunkY`, `floorDiv`, `positiveMod`
-- Autotilers & Procedural Biomes: `computeDualGridMask(...)` (16-tile Oskar Stålberg Dual-Grid), `computeBlob47Index(...)` (47-tile Blob), `bakeDualGridTileset(textureKey, tileSize, layers, createCanvas?)`, `SurvivalBiomes`, `createIslandBiomeGenerator(cfg)`, `hash2D`, `valueNoise2D`, `fbm2D`
-- Scene Streaming Adapter: `mountChunkedTilemap(scene, tilemap, atlas, opts?)` -> `MountedChunkedTilemap` (`.container`, `.update(viewBounds)`, `.destroy()`)
-- Types: `TileChunk`, `ChunkGeneratorFn`, `ChunkedTilemapOptions`, `IslandBiomeConfig`, `DualGridLayerSpec`, `BakedDualGridAtlas`, `MountedChunkedTilemap`
+- Autotilers & Procedural Biomes: `computeDualGridMask(...)` (16-tile half-offset Dual-Grid), `computeBlob47Index(...)` (47-tile Blob), `bakeDualGridTileset(textureKey, tileSize, layers, opts?)` (`extrude: 2`, `filterMode`), `SurvivalBiomes`, `createIslandBiomeGenerator(cfg)`, `hash2D`, `valueNoise2D`, `fbm2D`
+- Scene Streaming Adapter: `mountChunkedTilemap(scene, tilemap, atlas, opts?)` -> `MountedChunkedTilemap` (`.container`, `.update(viewBounds)`, `.destroy()`, default `chunkCache: true` + `chunkApron: 2`)
+- Types: `TileChunk`, `ChunkGeneratorFn`, `ChunkedTilemapOptions`, `IslandBiomeConfig`, `DualGridLayerSpec`, `BakeDualGridTilesetOptions`, `BakedDualGridAtlas`, `MountChunkedTilemapOptions`, `MountedChunkedTilemap`
 
 ## `@holtjs/stage/projection` (~2.8 kB gz · zero DOM)
 - `Camera25D`: `.worldToScreen(wx, wy, wz?, out?)`, `.screenToGround(sx, sy, planeZ?, out?)` (exact inverse across any 360° `yaw`), `.rotateSteps(steps, stepAngleRad?)`, `.setYawImmediate(yawRad)`, `.step(deltaMs)`, `.getGroundViewportBounds()`, `.computeSunShadowVector(...)`
@@ -84,11 +86,15 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.10.1`, 21 subpaths).
 ## `@holtjs/stage/nav` (~2.3 kB gz · zero DOM)
 - `FlowFieldGrid`, `buildCircleObstacleGrid`, `buildTileWalkGrid`, `computeFlowField`, `isFlowLineClear`, `sampleFlowStep`, `hasGridLineOfSight`, `findGridPath`, `steerToward`
 
-## `@holtjs/stage/particles` (~3.0 kB gz · zero DOM)
-- `ParticlePool`, `drawParticlePool`, `AmbientEmitterPool`, `JuiceController`, `PARTICLE_RECT`, `PARTICLE_SPARKLE`, `PARTICLE_BUBBLE`, `PARTICLE_WAKE`, `FADE_PUNCH`, `FADE_SINE`, `FADE_FLICKER`, `FADE_EASE`, `FADE_LINEAR`, `FLAG_SIZE_POP`
+## `@holtjs/stage/particles` (~3.6 kB gz · zero DOM)
+- `ParticlePool`, `drawParticlePool`, `AmbientEmitterPool`, `JuiceController`, `LocomotionFeel` (`.impulse()`, `.step()`, `.applyTo()`), `PARTICLE_RECT`, `PARTICLE_SPARKLE`, `PARTICLE_BUBBLE`, `PARTICLE_WAKE`, `FADE_PUNCH`, `FADE_SINE`, `FADE_FLICKER`, `FADE_EASE`, `FADE_LINEAR`, `FLAG_SIZE_POP`
 
 ## `@holtjs/stage/audio` (~4.0 kB gz · zero DOM)
 - `renderFoley`, `renderFoleyVariants`, `createVariantPicker`, `buildSwimStrokeFoley`, `buildDiveInFoley`, `buildClimbOutFoley`, `buildStepWoodFoley`, `buildStepGrassFoley`, `buildStepSandFoley`, `buildStepStoneFoley`, `buildStepSoftFoley`, `midi`, `noteNum`, `hz`, `synthVoice`, `tune`, `renderVoices`, `spatialMix`, `encodeWavPcm16`
 
-## `@holtjs/stage/ecs` (~3.5 kB gz · zero DOM)
-- `SoaWorld`, `defineComponent`, `entityIndex`, `entityGeneration`, `sortSlotsByDepth`, `cullAndSortSlots`, `partitionDepthBands`
+## `@holtjs/stage/ecs` (~4.5 kB gz · zero DOM)
+- `SoaWorld` (`.snapshot()`, `.restore()`, `.checksum()`, `.select()`), `defineComponent`, `defineTag`, `defineEvent`, `entityIndex`, `entityGeneration`, `sortSlotsByDepth`, `cullAndSortSlots`, `partitionDepthBands`
+
+## `@holtjs/stage/subtitles` (~4.1 kB gz · zero DOM)
+- `segmentSubtitleClauses(text, opts?)`, `computeSubtitleCues(segments, opts?)`, `extractRmsEnvelope(pcm, sampleRate, hopSec?)`, `decodeWavMonoPcm(wavBytes)`, `measureSubtitleUnits(str)`, `mountSubtitleOverlay(scene, cues, opts?)`
+- Types: `SubtitleClause`, `SegmentSubtitleOptions`, `SubtitleInputSegment`, `ComputeSubtitleCuesOptions`, `SubtitleCue`, `RmsEnvelope`, `MountSubtitleOverlayOptions`, `SubtitleOverlayHandle`

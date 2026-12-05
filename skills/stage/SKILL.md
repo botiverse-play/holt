@@ -3,13 +3,13 @@ name: stage
 description: Build zero-dependency WebGPU/WebGL2/Canvas2D 2D & 2.5D games, GPU SDF UIs, StageKernel plugins, survival sandboxes, and zero-browser 60 FPS programmable videos/images with @holtjs/stage (RendererWebGpu, StageKernel, InputTimeline, Rig2D cutout skeletons, Dual-Grid ChunkedTilemap, Camera25D projection, DayNightCycle & 2D normal-map lighting, WorldDeltaSave, PanelObject, Flex/Wrap layout, damped springs, SurfaceTree barriers, SoaWorld ECS, SpatialHashGrid, FlowFieldGrid/A* nav, deterministic hit/knockback, ParticlePool/JuiceController, procedural audio DSP, headless 60 FPS recorder, and zero-PII buildSceneDigest tracing).
 ---
 
-# Building 2D/2.5D Games, WebGPU UI & 60 FPS Video with `@holtjs/stage`
+# Building 2D/2.5D Games, WebGPU UI & 60 FPS Motion Compositing with `@holtjs/stage`
 
-Use this skill whenever creating or modifying a browser 2D/2.5D game, WebGPU/WebGL2 canvas UI, survival sandbox, automated `InputTimeline` test, or pure-Node headless image/storyboard/60 FPS video pipeline built on `@holtjs/stage` (`v0.10.1`, 21 subpaths).
+Use this skill whenever creating or modifying a browser 2D/2.5D game, WebGPU/WebGL2 canvas UI, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.18.0`, 23 subpaths). For end-to-end programmatic/explainer video production (storyboarding, Manim/MathJax equation layers, waveform-aligned single-row subtitles, and QA gates), also load `stage-video`.
 
-For the exhaustive exported symbol list across all 21 subpaths, see [references/subpaths.md](references/subpaths.md).
+For the exhaustive exported symbol list across all 23 subpaths, see [references/subpaths.md](references/subpaths.md).
 
-## 1. Install & Choose from the 21 Subpaths
+## 1. Install & Choose from the 23 Subpaths
 
 ```bash
 pnpm add @holtjs/stage
@@ -22,8 +22,8 @@ pnpm add @holtjs/stage
 | Core engine (`Game`, `Scene`, `SpriteObject`, `AnimationManager`, `ShapeBatch`, `InstancedBatch`, `Panel`, `Graphics`, `Container`, `Text`) | `@holtjs/stage` | Browser (Headless via `./headless`) |
 | Sprite-sheet & 4/8-directional atlas animation (`AnimationManager`, `createFromAtlas`) | `@holtjs/stage/anims` | Yes |
 | Native WebGPU WGSL batch & analytical SDF renderer (`RendererWebGpu`, `requestWebGpuDevice`) | `@holtjs/stage/webgpu` | Browser WebGPU |
-| `StageKernel` plugins, `ActionMap`, semantic `createInputTimeline`, recorder/replay | `@holtjs/stage/kernel` | Yes |
-| Zero-browser 60 FPS Node PNG, storyboard & stereo video (`createHeadlessStage`) | `@holtjs/stage/headless` | Yes (`@napi-rs/canvas`) |
+| `StageKernel` plugins, `ActionMap`, `createInputTimeline`, `createCameraDirector`, `RollbackSession` | `@holtjs/stage/kernel` | Yes |
+| Headless WebGPU/Canvas2D 60 FPS PNG, Alpha Overlays, `composeVideoLayers` & `runHeadlessRollouts` | `@holtjs/stage/headless` | Yes (Bun / Node / Deno) |
 | 2D cutout skeletal rig, O(1) equipment/skin swap, 2-layer bone-masked mixer | `@holtjs/stage/rig2d` | Yes |
 | Sparse `ChunkedTilemap`, 16-tile Dual-Grid & 47-tile Blob autotilers, island generator | `@holtjs/stage/tilemap` | Yes |
 | Rotatable oblique `Camera25D` + `mountStage25D` upright cylindrical billboards | `@holtjs/stage/projection` | Yes |
@@ -40,6 +40,7 @@ pnpm add @holtjs/stage
 | Zero-GC particles, ambient emitters, hitstop + trauma shake | `@holtjs/stage/particles` | Yes |
 | Procedural WebAudio foley DSP, stereo pan, sfxr voices, WAV | `@holtjs/stage/audio` | Yes |
 | Dense TypedArray `SoaWorld` ECS, depth sort, 2.5D `DepthBand`s | `@holtjs/stage/ecs` | Yes |
+| Single-row prosodic subtitle splitter, RMS waveform breath-valley aligner & boxless `mountSubtitleOverlay` | `@holtjs/stage/subtitles` | Yes |
 
 ## 2. WebGPU-First + HiDPI Camera Bootstrap
 
@@ -132,7 +133,7 @@ import {
   captureWorldDelta, encodeWorldDeltaBytes,
 } from '@holtjs/stage/world';
 
-// 1. Infinite/Island Chunked Tilemap + 16-tile Oskar Stålberg Dual-Grid Autotiler
+// 1. Infinite/Island Chunked Tilemap + 16-tile Dual-Grid Autotiler
 const tilemap = new ChunkedTilemap({
   chunkSize: 16,
   tileSize: 36,
@@ -245,35 +246,47 @@ scene.tweens.spring({
 scene.tweens.to({ targets: card, alpha: { from: 0, to: 1 }, duration: 180, ease: 'outCubic' });
 ```
 
-## 7. Zero-Browser 60 FPS Image, Storyboard & Video Rendering (`@holtjs/stage/headless`)
+## 7. Headless 60 FPS Alpha Overlays, `CameraDirector` & `composeVideoLayers` (`@holtjs/stage/headless`)
 
 ```ts
-import { createCanvas, Path2D } from '@napi-rs/canvas';
-import { createHeadlessStage, renderStoryboard, createAudioTimeline } from '@holtjs/stage/headless';
-import { renderFoley, buildStepWoodFoley } from '@holtjs/stage/audio';
+import { createCameraDirector } from '@holtjs/stage/kernel';
+import {
+  composeVideoLayers,
+  createHeadlessStageAsync,
+  renderStoryboard,
+} from '@holtjs/stage/headless';
 
-const stage = createHeadlessStage({
-  createCanvas,
-  Path2D,
+const director = createCameraDirector();
+const stage = await createHeadlessStageAsync({
+  renderer: 'auto',
   width: 1280,
   height: 720,
   fps: 60,
-  backgroundColor: '#131722',
-  scene: MyScene,
+  transparent: true, // straight-alpha RGBA readback (`unpremultiplyRgbaInPlace`)
+  plugins: [director],
+  scene: OverlayScene,
 });
 
-// Fast-forward simulation without rasterizing intermediate frames, or render a 3x2 storyboard PNG:
-const board = renderStoryboard(stage, {
-  frames: [0, 60, 120, 180, 240, 300],
-  columns: 3,
-  tileScale: 0.5,
-  createCanvas,
-});
+// 1. Visual QA keyframe contact sheet + paired SceneDigest array:
+const qa = renderStoryboard(stage, { frames: [0, 120, 240, 360], columns: 2, tileScale: 0.5 });
 
-const audio = createAudioTimeline({ sampleRate: 44100 });
-audio.addAtFrame(12, 60, renderFoley(buildStepWoodFoley(0), 44100), { pan: -0.4, gain: 0.7 });
-const wavBytes = audio.toWav(5000);
+// 2. Encode 60 FPS transparent Alpha Overlay (`libvpx-vp9` `yuva420p` on .webm, `qtrle` on .mov):
+await stage.encodeVideo({ outputPath: 'overlay.webm', frames: 600, alpha: true });
 stage.destroy();
+
+// 3. Composite external video cuts + Stage Alpha Overlay + voiceover segments + ducked BGM:
+await composeVideoLayers({
+  outputPath: 'final.mp4',
+  fps: 60,
+  cuts: [
+    { path: 'shot1.mp4', startSec: 2, durationSec: 5, zoom: 1.25, cropY: 0 },
+    { path: 'shot2.mp4', startSec: 0, durationSec: 5 },
+  ],
+  overlays: [{ path: 'overlay.webm', startSec: 0 }],
+  voiceoverSegments: [{ path: 'seg0.mp3', startSec: 0.4 }],
+  bgmPath: 'bgm.wav',
+  ducking: true,
+});
 ```
 
 ## 8. High-Value Gotchas (Avoid These Mistakes!)
