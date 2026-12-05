@@ -211,6 +211,95 @@ function palisade() {
   return g;
 }
 
+// ───────────────────────── building pieces ─────────────────────────
+
+/** One pointed stake standing on the ground. */
+function stake(r, h, color, tip = C.woodPale) {
+  const g = new THREE.Group();
+  g.add(at(cyl(r, r, h, color, { seg: 7 }), 0, h / 2, 0));
+  g.add(at(cone(r, r * 1.6, tip, { seg: 7 }), 0, h + r * 0.8, 0));
+  return g;
+}
+
+/** Two rails from the tile centre to the middle of one edge: a fence is drawn from these, one for each side it joins. */
+function fenceHalf(dx, dz) {
+  const g = new THREE.Group();
+  g.add(beam([0, 5.5, 0], [dx * 20, 5.5, dz * 20], 1.8, C.woodDark));
+  g.add(beam([0, 12, 0], [dx * 20, 12, dz * 20], 1.8, C.woodLight));
+  return g;
+}
+
+/** A whole straight section along X: the fence on its own, and its icon. */
+function fenceStraight() {
+  const g = new THREE.Group();
+  for (const x of [-18, 0, 18]) g.add(at(stake(2.9, 15, C.wood), x, 0, 0));
+  g.add(beam([-20, 5.5, 0], [20, 5.5, 0], 1.8, C.woodDark));
+  g.add(beam([-20, 12, 0], [20, 12, 0], 1.8, C.woodLight));
+  return g;
+}
+
+/**
+ * A palisade block with a gateway through it. The opening is on the +Z face (the one the camera sees on the right);
+ * the caller turns the whole block a quarter for a wall that runs the other way. `open` swings the leaf out.
+ */
+function gate(open) {
+  const g = new THREE.Group();
+  const rand = rng(9);
+  const tones = [C.bark, C.barkDark, 0x9a6a40];
+  for (let ix = 0; ix < 4; ix++) {
+    for (let iz = 0; iz < 4; iz++) {
+      if (iz === 3 && (ix === 1 || ix === 2)) continue; // the doorway
+      const x = -15 + ix * 10, z = -15 + iz * 10;
+      const h = 26 + rand() * 2.5;
+      const c = tones[(ix + iz * 2 + (rand() > 0.55 ? 1 : 0)) % 3];
+      g.add(at(cyl(5.05, 5.05, h, c, { seg: 8 }), x, h / 2, z));
+      g.add(at(cone(5.05, 7.5, C.woodLight, { seg: 8 }), x, h + 3.75, z));
+    }
+  }
+  // The rope that binds the block, left off the doorway.
+  g.add(at(box(41, 3.4, 1.2, C.rope), 0, 15, -20));
+  for (const s of [-1, 1]) {
+    g.add(at(box(1.2, 3.4, 41, C.rope), s * 20, 15, 0));
+    g.add(at(box(10.5, 3.4, 1.2, C.rope), s * 15.2, 15, 20));
+  }
+  // The doorway: a dark passage under a lintel.
+  g.add(at(box(19, 24, 3, C.char), 0, 12, 12.5));
+  g.add(at(box(23, 5.5, 12, C.woodDark), 0, 26, 14.5));
+  // The leaf: planks on two battens, hinged on the left jamb.
+  const leaf = new THREE.Group();
+  leaf.add(at(box(18.6, 22, 2, C.woodLight), 9.3, 11, 0));
+  for (const y of [5.5, 16.5]) leaf.add(at(box(18.6, 2.6, 1.2, C.woodDark), 9.3, y, 1.4));
+  leaf.add(at(box(2.6, 2.6, 1.4, C.ironLight), 15, 11, 1.6));
+  g.add(at(leaf, -9.3, 0, 19.4, 0, open ? -1.9 : 0, 0));
+  return g;
+}
+
+/** A tile of planks. */
+function woodFloor() {
+  const g = new THREE.Group();
+  g.add(at(box(40, 1.2, 40, C.woodDeep), 0, 0.6, 0));
+  const tones = [C.wood, C.woodLight, C.wood, C.woodDark, C.woodLight];
+  for (let i = 0; i < 5; i++) g.add(at(box(40, 1, 7, tones[i]), 0, 1.7, -16 + i * 8));
+  return g;
+}
+
+/** A tile of cobbles. */
+function stonePath() {
+  const g = new THREE.Group();
+  g.add(at(box(39, 1, 39, C.slateDark), 0, 0.5, 0));
+  const rand = rng(21);
+  const tones = [C.stone, C.stoneLight, C.stone, C.stoneDark];
+  for (let ix = 0; ix < 4; ix++) {
+    for (let iz = 0; iz < 4; iz++) {
+      const r = 5.3 + rand() * 0.9;
+      const c = tones[(ix * 3 + iz * 5 + (rand() > 0.5 ? 1 : 0)) % 4];
+      const stone = blob(r, c, { seed: ix * 4 + iz + 3, bump: 0.12, detail: 1, sy: 0.3, flat: true });
+      g.add(at(stone, -14.4 + ix * 9.6 + (rand() - 0.5) * 1.6, 1.3, -14.4 + iz * 9.6 + (rand() - 0.5) * 1.6));
+    }
+  }
+  return g;
+}
+
 // ───────────────────────── towers ─────────────────────────
 
 /** Crossbow built along +X (the caller turns it): stock, swept bow arms, string and a bolt. */
@@ -489,6 +578,7 @@ function rift() {
 
 const def = (name, build, meta) => (meta ? { name, build, meta } : { name, build });
 const FIRE_META = { loop: true, frames: 4 };
+const PAGE1 = { page: 1 };
 
 export const struct = [
   ...[0, 1, 2, 3].map((f) => def(`struct/campfire#${f}`, () => campfire(f), FIRE_META)),
@@ -500,6 +590,16 @@ export const struct = [
   def('struct/science', workbench),
   def('struct/workshop', forge),
   def('struct/wall', palisade),
+  // Building pieces, on the second atlas page.
+  def('struct/fence', fenceStraight, PAGE1),
+  def('struct/fence_post', () => stake(2.9, 15, C.wood), PAGE1),
+  ...[[1, 0, 'e'], [-1, 0, 'w'], [0, 1, 's'], [0, -1, 'n']].map(([dx, dz, side]) => def(`struct/fence_${side}`, () => fenceHalf(dx, dz), PAGE1)),
+  def('struct/door_x', () => gate(false), PAGE1),
+  def('struct/door_x_open', () => gate(true), PAGE1),
+  def('struct/door_z', () => at(gate(false), 0, 0, 0, 0, -HALF_PI, 0), PAGE1),
+  def('struct/door_z_open', () => at(gate(true), 0, 0, 0, 0, -HALF_PI, 0), PAGE1),
+  def('struct/floor', woodFloor, PAGE1),
+  def('struct/path', stonePath, PAGE1),
   def('struct/tower_arrow', () => tower({ kind: 'arrow' })),
   def('struct/tower_arrow2', () => tower({ kind: 'arrow', level: 2 })),
   def('struct/tower_poison', () => tower({ kind: 'poison' })),

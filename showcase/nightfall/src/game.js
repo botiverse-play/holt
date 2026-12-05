@@ -10,7 +10,7 @@ import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC, CLICK_M
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
 import { generateWorld, mapById, BIOME } from './world.js';
-import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW, PALS, TAME_FOOD, RECRUIT_FOOD, FISHING, WEATHER } from './data.js';
+import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW, PALS, TAME_FOOD, RECRUIT_FOOD, FISHING, PIECES, WEATHER } from './data.js';
 import { t, saveLang } from './i18n.js';
 import { OBJECTIVES, YIELD, need, counts } from './objectives.js';
 import { dist, clamp } from './util.js';
@@ -181,6 +181,11 @@ export class Nightfall extends Scene {
     this.sfx = new Sfx();
     this.soundsLoaded = false;
     this.flow = new FlowFieldGrid({ cols: GRID, rows: GRID, cellSize: TILE, free: new Uint8Array(GRID * GRID), maxTargets: 1 });
+    // The living walk their own field: the dead's, with the doors open.
+    this.flowAlly = new FlowFieldGrid({ cols: GRID, rows: GRID, cellSize: TILE, free: new Uint8Array(GRID * GRID), maxTargets: 1 });
+    this.structAt = new Array(GRID * GRID).fill(null); // the structure standing on each tile, if any
+    this.roadMask = new Uint8Array(GRID * GRID); // the tiles paved with a stone path
+    this.tileOk = (tx, ty) => this.world.tileOk(tx, ty, true); // what the survivor's own walks may cross
     this.navCell = -1;
     this.navAt = -1e9;
     this.navDirty = true;
@@ -601,6 +606,13 @@ export class Nightfall extends Scene {
       return;
     }
     const hit = this.pickAt(x, y);
+    // An axe in the hand takes a building piece back down: hold the pointer on it. A short click is left alone, so
+    // that clicking a path to walk on it does not pull it up.
+    const under = this.structAt[Math.floor(wy / TILE) * GRID + Math.floor(wx / TILE)];
+    const piece = hit ? (hit.kind === 'struct' && hit.s.def.piece ? hit.s : null) : under?.def.piece ? under : null;
+    if (piece && this.handTool()?.kind === 'axe') {
+      this.hold = { x, y, fired: false, timer: setTimeout(() => { this.setOrder({ kind: 'struct', s: piece, take: true }); }, PIECES.hold * 1000) };
+    }
     if (!hit) {
       // With the rod in hand, a click on the water is a cast.
       if (!this.world.isLand(wx, wy) && this.handTool()?.kind === 'rod') this.setOrder({ kind: 'fish', x: wx, y: wy });
@@ -628,7 +640,7 @@ export class Nightfall extends Scene {
     const hold = this.hold;
     if (!hold) return;
     this.endHold();
-    if (!hold.fired) hold.r.onClick?.(this, hold.x, hold.y, false);
+    if (!hold.fired) hold.r?.onClick?.(this, hold.x, hold.y, false);
   }
 
   // =================================================================== frame
@@ -653,7 +665,7 @@ export class Nightfall extends Scene {
     if (this.hoverT > 250) {
       this.hoverT = 0;
       if (this.mode === 'play' && !this.modal && !this.placing && !this.ui.hover) {
-        const hit = this.pickAt(this.mouse.x, this.mouse.y);
+        const hit = this.pickAt(this.mouse.x, this.mouse.y) ?? this.floorAt(this.mouse.x, this.mouse.y);
         this.hover = hit ? this.describe(hit) : this.castHint(this.mouse.x, this.mouse.y);
       }
     }
@@ -691,6 +703,7 @@ export class Nightfall extends Scene {
     }
     this.stepClock(dt);
     this.stepWeather(dt);
+    this.stepDoors();
     this.stepPlayer(dt, now);
     this.stepFishing(dt);
     this.stepStructures(dt, now);
@@ -1113,8 +1126,21 @@ export class Nightfall extends Scene {
 
   syncNav() {
     const free = this.flow.free;
-    const { biome, blocked } = this.world;
-    for (let i = 0; i < free.length; i++) free[i] = biome[i] !== BIOME.SEA && !blocked[i] ? 1 : 0;
+    const allyFree = this.flowAlly.free;
+    const { biome, blocked, doors } = this.world;
+    const { structAt, roadMask } = this;
+    structAt.fill(null);
+    roadMask.fill(0);
+    for (const s of this.structures) {
+      if (s.dead) continue;
+      structAt[s.ty * GRID + s.tx] = s;
+      if (s.def.road) roadMask[s.ty * GRID + s.tx] = 1;
+    }
+    for (let i = 0; i < free.length; i++) {
+      const land = biome[i] !== BIOME.SEA;
+      free[i] = land && !blocked[i] ? 1 : 0;
+      allyFree[i] = land && (!blocked[i] || doors[i] === 1) ? 1 : 0;
+    }
     this.siege.free.set(free);
     this.siegeAt = -1e9;
     this.navDirty = true;
@@ -1122,7 +1148,8 @@ export class Nightfall extends Scene {
 
   // =================================================================== player
 
-  solidsNear(x, y) {
+  /** What stands in the way at (x, y). A door is shut against the dead and open to the survivor and the companions. */
+  solidsNear(x, y, friendly = false) {
     const list = this.solids;
     list.length = 0;
     const tx = Math.floor(x / TILE);
@@ -1134,9 +1161,16 @@ export class Nightfall extends Scene {
       }
     }
     for (const s of this.structures) {
-      if (!s.dead && s.def.solid && Math.abs(s.x - x) < 90 && Math.abs(s.y - y) < 90) list.push(s);
+      if (!s.dead && s.def.solid && !(friendly && s.def.door) && Math.abs(s.x - x) < 90 && Math.abs(s.y - y) < 90) list.push(s);
     }
     return list;
+  }
+
+  /** How fast the survivor moves: slower in the water, quicker on a stone path. */
+  moveSpeed() {
+    const p = this.player;
+    if (p.swim) return PLAYER_SPEED * SWIM_SPEED;
+    return this.roadMask[Math.floor(p.y / TILE) * GRID + Math.floor(p.x / TILE)] ? PLAYER_SPEED * PIECES.roadSpeed : PLAYER_SPEED;
   }
 
   /** Move by (dx, dy). Anything but solid things and the edge of the map is passable, water included. */
@@ -1146,7 +1180,7 @@ export class Nightfall extends Scene {
     const t = this.tmp;
     t.x = clamp(p.x + dx, lim, WORLD - lim);
     t.y = clamp(p.y + dy, lim, WORLD - lim);
-    resolveCircleObstacles(t, p.r, this.solidsNear(t.x, t.y));
+    resolveCircleObstacles(t, p.r, this.solidsNear(t.x, t.y, true));
     p.x = t.x;
     p.y = t.y;
   }
@@ -1172,7 +1206,7 @@ export class Nightfall extends Scene {
     let moving = false;
     if (ix || iy) {
       const l = Math.hypot(ix, iy) || 1;
-      const speed = PLAYER_SPEED * Math.min(1, l) * (p.swim ? SWIM_SPEED : 1);
+      const speed = this.moveSpeed() * Math.min(1, l);
       const w = this.cam25.cameraInputToWorld(ix / l, iy / l, this.tmp2);
       this.movePlayer(w.x * speed * dt, w.y * speed * dt);
       p.face = Math.atan2(w.y, w.x);
@@ -1270,7 +1304,7 @@ export class Nightfall extends Scene {
     }
     p.face = Math.atan2(ty - p.y, tx - p.x);
     if (o.kind === 'node') this.workNode(o.node, dt);
-    else if (o.kind === 'struct') this.useStructure(o.s);
+    else if (o.kind === 'struct') this.useStructure(o.s, o.take);
     else if (o.kind === 'item') { o.item.dropped = false; this.stepPickup(); if (o.item.gone) p.order = null; } // asked for by name
     else if (o.kind === 'tame') { p.order = null; this.tameDog(o.entity); }
     else if (o.kind === 'recruit') { p.order = null; this.recruit(o.entity); }
@@ -1295,7 +1329,7 @@ export class Nightfall extends Scene {
         p.pathKey = key;
         const free = this.freeTileNear(goal[0], goal[1]);
         p.path = free
-          ? findGridPath(this.world.tileOk, p.x / TILE, p.y / TILE, free[0] + 0.5, free[1] + 0.5, { offset: 0, maxRadius: 48, maxExpand: 9000 })
+          ? findGridPath(this.tileOk, p.x / TILE, p.y / TILE, free[0] + 0.5, free[1] + 0.5, { offset: 0, maxRadius: 48, maxExpand: 9000 })
           : null;
         p.pathI = 0;
       }
@@ -1308,7 +1342,7 @@ export class Nightfall extends Scene {
     const dx = gx - p.x;
     const dy = gy - p.y;
     const l = Math.hypot(dx, dy) || 1;
-    const step = Math.min(l, PLAYER_SPEED * (p.swim ? SWIM_SPEED : 1) * dt);
+    const step = Math.min(l, this.moveSpeed() * dt);
     const bx = p.x;
     const by = p.y;
     this.movePlayer((dx / l) * step, (dy / l) * step);
@@ -1341,6 +1375,7 @@ export class Nightfall extends Scene {
 
   /** Show where an order was given: a ring on the ground at the thing it is about, which spreads and fades. */
   markOrder(order) {
+    if (!order) return; // clearing the order
     const at = order.kind === 'move' || order.kind === 'fish' ? order
       : order.kind === 'node' ? order.node
         : order.kind === 'item' ? order.item
@@ -1706,9 +1741,15 @@ export class Nightfall extends Scene {
     }
   }
 
-  useStructure(s) {
+  useStructure(s, take = false) {
     const p = this.player;
     const def = s.def;
+    if (def.piece) {
+      // A building piece does nothing but stand there, unless the order was to take it back down.
+      p.order = null;
+      if (take && this.handTool()?.kind === 'axe') this.takePiece(s);
+      return;
+    }
     if (s.id === 'chest') {
       // Clicking the open chest again closes it. Either way the order ends here, or it would reopen the chest next step.
       p.order = null;
@@ -2044,6 +2085,27 @@ export class Nightfall extends Scene {
 
   // =================================================================== structures
 
+  /** A door stands open while the survivor or a companion is at it. The dead never get through: they break it like a wall. */
+  stepDoors() {
+    const { structAt, zworld, zstat, zpos } = this;
+    const open = (x, y) => {
+      const cx = Math.floor(x / TILE);
+      const cy = Math.floor(y / TILE);
+      for (let oy = -1; oy <= 1; oy++) {
+        for (let ox = -1; ox <= 1; ox++) {
+          const tx = cx + ox;
+          const ty = cy + oy;
+          if (tx < 0 || ty < 0 || tx >= GRID || ty >= GRID) continue;
+          const s = structAt[ty * GRID + tx];
+          if (s && s.def.door && dist(x, y, s.x, s.y) < PIECES.doorRange) s.open = true;
+        }
+      }
+    };
+    for (const s of this.structures) if (s.def.door) s.open = false;
+    open(this.player.x, this.player.y);
+    for (let s = 0; s < zworld.count; s++) if (zstat.mode[s] === 4) open(zpos.x[s], zpos.y[s]);
+  }
+
   stepStructures(dt, now) {
     const sky = WEATHER.kinds[this.weather];
     for (const s of this.structures) {
@@ -2205,17 +2267,28 @@ export class Nightfall extends Scene {
     if (s.hp <= 0) this.destroyStructure(s);
   }
 
-  destroyStructure(s) {
+  /** `taken` is a piece its owner took back down: it comes apart quietly, without the crash of a thing broken. */
+  destroyStructure(s, taken = false) {
     s.dead = true;
     if (this.openChest === s) this.openChest = null;
-    this.burst(s.x, s.y, 20, { count: 26, speed: 180, color: 0x8a6a45, color2: 0x5b4634, size: 3.4, life: 0.6, shape: PARTICLE_RECT });
-    this.puff(s.x, s.y, 4, { life: 0.6, color: 0xe9dcb4, size: 12, alpha: 0.55, grow: 26 });
-    this.sfx.play('boom', { ...this.sight(s.x, s.y), vol: 0.7 });
-    this.structures.splice(this.structures.indexOf(s), 1);
-    if (s.def.solid) {
-      this.world.rebuildBlocked(this.structures);
-      this.syncNav();
+    if (!taken) {
+      this.burst(s.x, s.y, 20, { count: 26, speed: 180, color: 0x8a6a45, color2: 0x5b4634, size: 3.4, life: 0.6, shape: PARTICLE_RECT });
+      this.puff(s.x, s.y, 4, { life: 0.6, color: 0xe9dcb4, size: 12, alpha: 0.55, grow: 26 });
+      this.sfx.play('boom', { ...this.sight(s.x, s.y), vol: 0.7 });
     }
+    this.structures.splice(this.structures.indexOf(s), 1);
+    // A path or a floor changes no blocking, but the maps that know the pieces are rebuilt all the same.
+    this.world.rebuildBlocked(this.structures);
+    this.syncNav();
+  }
+
+  /** A building piece taken back down: the piece itself goes back into the pack. */
+  takePiece(s) {
+    this.destroyStructure(s, true);
+    this.puff(s.x, s.y, 8, { life: 0.4, color: 0xe9dcb4, size: 8, alpha: 0.5, grow: 18 });
+    this.give({ [s.id]: 1 });
+    this.sfx.play('pickup', { ...this.sight(s.x, s.y) });
+    this.toast(t('toast.takenBack', { name: s.def.name }));
   }
 
   // =================================================================== the dead
@@ -2687,6 +2760,7 @@ export class Nightfall extends Scene {
       this.navAt = now;
       this.navDirty = false;
       this.flow.compute(0, p.x, p.y);
+      this.flowAlly.compute(0, p.x, p.y);
     }
     if (camp && now - this.siegeAt > 500) {
       this.siegeAt = now;
@@ -2784,6 +2858,7 @@ export class Nightfall extends Scene {
       let chase = true;
       // A companion (mode 4), one knocked out (5) or a castaway waiting to be found (6) is not a hunter.
       const ally = zstat.mode[s] >= 4;
+      if (ally && this.roadMask[Math.floor(y / TILE) * GRID + Math.floor(x / TILE)]) speed *= PIECES.roadSpeed; // a companion keeps up on a path
       let foe = -1; // the creature a companion goes for
       let leap = null; // where a companion left far behind turns up
       if (def.undead && zstat.mode[s] === 3) {
@@ -2906,7 +2981,19 @@ export class Nightfall extends Scene {
             else if (hd > (stay ? 10 : PALS.follow + (s % 3) * 12)) {
               gx = (tx - x) / hd;
               gy = (ty - y) / hd;
-              if (!stay && hd > 120) speed = Math.max(speed, PLAYER_SPEED * 1.12); // run to catch up
+              if (!stay) {
+                if (hd > 120) speed = Math.max(speed, PLAYER_SPEED * 1.12); // run to catch up
+                // Round the walls and through the doors: the field the living walk by gives the next step whenever
+                // the straight line to the survivor is blocked.
+                const wp = this.flowAlly.sample(0, x, y, p.x, p.y, 520, { out: this.flowOut });
+                if (wp) {
+                  const wx = wp[0] - x;
+                  const wy = wp[1] - y;
+                  const wd = Math.hypot(wx, wy) || 1;
+                  gx = wx / wd;
+                  gy = wy / wd;
+                }
+              }
             } else if (!stay && hd > 1) zstat.dir[s] = dir8(p.x - x, p.y - y);
           }
         } else if (mode === 6) {
@@ -3012,7 +3099,7 @@ export class Nightfall extends Scene {
       }
       t.x = x + (vx + zvel.kx[s]) * dt;
       t.y = y + (vy + zvel.ky[s]) * dt;
-      if (!def.ghost) resolveCircleObstacles(t, r, this.solidsNear(t.x, t.y)); // a wraith passes through walls, trees and rocks
+      if (!def.ghost) resolveCircleObstacles(t, r, this.solidsNear(t.x, t.y, ally)); // a wraith passes through walls, trees and rocks
       // Animals that do not swim stay out of the water.
       if (!def.undead && !def.swimmer && !this.world.isLand(t.x, t.y)) {
         t.x = x;
@@ -3085,7 +3172,7 @@ export class Nightfall extends Scene {
         // Whatever the dead touch, they break: the walls and chests in their way, and the fires and fields they walk
         // over, whether they came to besiege the camp or to hunt the survivor. A trap is stepped on, not smashed: it
         // is spent by what it catches.
-        if (b.def.trap || !circleOverlapsCircle(t.x, t.y, r + 3, b.x, b.y, b.r)) continue;
+        if (b.def.trap || b.def.floor || !circleOverlapsCircle(t.x, t.y, r + 3, b.x, b.y, b.r)) continue;
         zstat.cd[s] = 1.1;
         zstat.atk[s] = 0.45;
         this.damageStructure(b, zstat.dmg[s] * dmgMul);
@@ -3149,7 +3236,7 @@ export class Nightfall extends Scene {
       test(zpos.x[s], zpos.y[s], `chars/${this.actorOf(def, zstat.mode[s])}/walk/d0/f0`, { kind: 'mob', entity: zworld.entityAt(s) }, 4, CHAR_SCALE * (def.scale ?? 1));
     }
     for (const it of this.ground) test(it.x, it.y, ITEMS[it.id].icon, { kind: 'item', item: it }, 8);
-    for (const s of this.structures) if (!s.dead) test(s.x, s.y, this.pickFrame(s), { kind: 'struct', s });
+    for (const s of this.structures) if (!s.dead && !s.def.floor) test(s.x, s.y, this.pickFrame(s), { kind: 'struct', s }); // a floor lies flat: it is not clicked like a building
     const g = this.cam25.screenToGround(sx, sy, 0, pt);
     const tx = Math.floor(g.x / TILE);
     const ty = Math.floor(g.y / TILE);
@@ -3177,10 +3264,44 @@ export class Nightfall extends Scene {
   /** Atlas frame name of a structure in its current state. */
   structFrame(s) {
     const d = s.def;
+    if (d.door) return `${d.sprite}_${this.doorAxis(s)}${s.open ? '_open' : ''}`;
     if (s.level > 1 && d.sprite2) return d.sprite2;
     if (d.fire && s.fuel <= 0) return d.spriteOut;
     if (s.open && d.spriteOpen) return d.spriteOpen;
     return d.sprite;
+  }
+
+  /** Which way a door lies: along the wall it stands in, which is the way its neighbours run. */
+  doorAxis(s) {
+    const joins = (tx, ty) => {
+      const o = this.structAt[ty * GRID + tx];
+      return !!o && o.def.solid;
+    };
+    return joins(s.tx - 1, s.ty) || joins(s.tx + 1, s.ty) || (!joins(s.tx, s.ty - 1) && !joins(s.tx, s.ty + 1)) ? 'x' : 'z';
+  }
+
+  /** The floor or path under a screen point, for the hint line: it lies flat, so it is not picked like a building. */
+  floorAt(x, y) {
+    const g = this.cam25.screenToGround(x, y, 0, this.tmp2);
+    const s = this.structAt[Math.floor(g.y / TILE) * GRID + Math.floor(g.x / TILE)];
+    return s && s.def.floor ? { kind: 'struct', s } : null;
+  }
+
+  /**
+   * The sprites a fence is drawn from: the straight section on its own, or a post with a pair of rails towards each
+   * fence, wall or door beside it.
+   */
+  fenceParts(s) {
+    const joins = (tx, ty) => {
+      const o = this.structAt[ty * GRID + tx];
+      return !!o && o.def.solid;
+    };
+    const parts = [];
+    if (joins(s.tx + 1, s.ty)) parts.push('e');
+    if (joins(s.tx - 1, s.ty)) parts.push('w');
+    if (joins(s.tx, s.ty + 1)) parts.push('s');
+    if (joins(s.tx, s.ty - 1)) parts.push('n');
+    return parts.length ? ['post', ...parts] : [''];
   }
 
   /** The frame a structure's click box comes from. A burning fire is drawn as one of its animated frames, and its box is that frame's. */
@@ -3221,6 +3342,7 @@ export class Nightfall extends Scene {
       }
       if (s.id === 'chest') return { text: t('hint.chest', { name: d.name }) };
       if (d.tech) return { text: t('hint.tech', { name: d.name, hp: Math.ceil(s.hp) }) };
+      if (d.piece) return { text: t(this.handTool()?.kind === 'axe' ? 'hint.pieceAxe' : 'hint.piece', { name: d.name, hp: Math.ceil(s.hp) }) };
       return { text: t('hint.hp', { name: d.name, hp: Math.ceil(s.hp) }) };
     }
     const n = hit.node;

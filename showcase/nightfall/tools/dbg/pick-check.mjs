@@ -50,9 +50,12 @@ const r = await page.evaluate(() => {
     const s = g.makeStructure(id, spot[0], spot[1]);
     g.structures.push(s);
     g.world.rebuildBlocked(g.structures);
+    g.syncNav(); // the maps that know which tile a structure stands on
     const c = centre(s);
     const hit = c ? g.pickAt(c.x, c.y) : null;
-    out.structs.push({ id, frame: c?.frame ?? g.pickFrame(s), picked: !!hit && hit.s === s, fuel: s.fuel });
+    // A floor or a path lies flat: it is not picked like a building (a click on it walks there), but the hint line finds it.
+    const foot = g.debug.screenOf(s.x, s.y, 0);
+    out.structs.push({ id, frame: c?.frame ?? g.pickFrame(s), picked: !!hit && hit.s === s, fuel: s.fuel, flat: !!s.def.floor, under: g.floorAt(foot.x, foot.y)?.s === s });
     if (s.def.fire) { // the same fire, burnt out
       s.fuel = 0;
       const c2 = centre(s);
@@ -62,6 +65,7 @@ const r = await page.evaluate(() => {
     s.dead = true;
     g.structures.splice(g.structures.indexOf(s), 1);
     g.world.rebuildBlocked(g.structures);
+    g.syncNav();
   }
   // World nodes: the nearest few of each kind, when nothing stands in front of them.
   for (const type of Object.keys(g.debug.nodeTypes)) {
@@ -109,7 +113,8 @@ const r = await page.evaluate(() => {
 const items = await page.evaluate(() => Object.entries(window.__game.debug.items ?? {}).map(([id, d]) => ({ id, icon: d.icon, exists: !!window.__game.spriteSize(d.icon) })));
 await browser.close();
 
-const badStructs = r.structs.filter((s) => !s.picked);
+const badStructs = r.structs.filter((s) => !s.flat && !s.picked);
+const badFlat = r.structs.filter((s) => s.flat && (s.picked || !s.under));
 const badFires = r.fires.filter((s) => !s.picked);
 const badNodes = r.nodes.filter((n) => !n.decor && n.tried > 0 && n.ok < n.tried);
 const clickableDecor = r.nodes.filter((n) => n.decor && n.ok > 0);
@@ -117,6 +122,7 @@ const noNodes = r.nodes.filter((n) => n.error);
 const badItems = items.filter((i) => !i.exists);
 const lines = [
   [badStructs.length === 0 && r.structs.length >= 12, 'every structure answers a click on its middle', `${r.structs.length - badStructs.length}/${r.structs.length}${badStructs.length ? ` — not clickable: ${badStructs.map((s) => `${s.id} (${s.frame})`).join(', ')}` : ''}`],
+  [badFlat.length === 0 && r.structs.some((s) => s.flat), 'a floor or a path is not clicked like a building, and the hint line finds it', `${r.structs.filter((s) => s.flat && !s.picked && s.under).length}/${r.structs.filter((s) => s.flat).length} flat pieces: not picked, found under the pointer${badFlat.length ? ` — wrong: ${badFlat.map((s) => s.id).join(', ')}` : ''}`],
   [badFires.length === 0 && r.fires.length === 2, 'a burnt-out fire answers a click too', `${r.fires.length - badFires.length}/${r.fires.length}${badFires.length ? ` — not clickable: ${badFires.map((s) => `${s.id} (${s.frame})`).join(', ')}` : ''}`],
   [badNodes.length === 0, 'every kind of harvestable node answers a click on its middle', `${r.nodes.filter((n) => !n.decor).reduce((a, n) => a + (n.ok ?? 0), 0)}/${r.nodes.filter((n) => !n.decor).reduce((a, n) => a + (n.tried ?? 0), 0)} nodes over ${r.nodes.filter((n) => !n.decor && !n.error).length} kinds${badNodes.length ? ` — not clickable: ${badNodes.map((n) => `${n.type} (${n.frame}) ${n.ok}/${n.tried}`).join(', ')}` : ''}`],
   [clickableDecor.length === 0, 'scenery (flowers, reeds) is drawn but is not a target', clickableDecor.length ? `clickable by mistake: ${clickableDecor.map((n) => n.type).join(', ')}` : `${r.nodes.filter((n) => n.decor && n.tried > 0).map((n) => `${n.type} 0/${n.tried}`).join(', ')}`],

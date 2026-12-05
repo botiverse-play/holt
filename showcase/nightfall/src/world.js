@@ -268,20 +268,21 @@ export function generateWorld(seed, mapId = 'island') {
   });
 
   const blocked = new Uint8Array(tiles); // solid nodes and structures
+  const doors = new Uint8Array(tiles); // the doors among them: the living walk through, the dead do not
   const explored = new Uint8Array(tiles);
   const world = {
-    seed, map, rand, biome, elev, nodes, spawn, shore, animalSpawns, castaways, tilemap, blocked, explored, occupied,
+    seed, map, rand, biome, elev, nodes, spawn, shore, animalSpawns, castaways, tilemap, blocked, doors, explored, occupied,
     biomeAt(x, y) {
       const tx = Math.floor(x / TILE);
       const ty = Math.floor(y / TILE);
       return tx < 0 || ty < 0 || tx >= GRID || ty >= GRID ? BIOME.SEA : biome[ty * GRID + tx];
     },
     isLand(x, y) { return this.biomeAt(x, y) !== BIOME.SEA; },
-    /** Tile predicate for the engine's pathfinding: land with nothing solid on it. */
-    tileOk(tx, ty) {
+    /** Tile predicate for the engine's pathfinding: land with nothing solid on it. A door counts as open for the living. */
+    tileOk(tx, ty, doorsOk = false) {
       if (tx < 0 || ty < 0 || tx >= GRID || ty >= GRID) return false;
       const i = ty * GRID + tx;
-      return biome[i] !== BIOME.SEA && !blocked[i];
+      return biome[i] !== BIOME.SEA && (!blocked[i] || (doorsOk && doors[i] === 1));
     },
     reveal(x, y, radius = 5) {
       const cx = Math.floor(x / TILE);
@@ -295,8 +296,13 @@ export function generateWorld(seed, mapId = 'island') {
     /** Recompute the solid-tile mask from nodes and structures, and mirror it into the tilemap's cell flags. */
     rebuildBlocked(structures) {
       blocked.fill(0);
+      doors.fill(0);
       for (const n of nodes) if (!n.gone && n.def.solid) blocked[n.ty * GRID + n.tx] = 1;
-      for (const b of structures) if (b.def.solid) blocked[b.ty * GRID + b.tx] = 1;
+      for (const b of structures) {
+        if (!b.def.solid) continue;
+        blocked[b.ty * GRID + b.tx] = 1;
+        if (b.def.door) doors[b.ty * GRID + b.tx] = 1;
+      }
       for (let i = 0; i < tiles; i++) {
         const tx = i % GRID;
         const ty = (i - tx) / GRID;
