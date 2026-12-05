@@ -3,7 +3,7 @@ import sys, json
 from PIL import Image, ImageDraw
 atlas_dir, out, tools = sys.argv[1], sys.argv[2], sys.argv[3].split(',')
 a = json.load(open(f'{atlas_dir}/atlas.json'))
-im = Image.open(f'{atlas_dir}/atlas.png').convert('RGBA')
+im = Image.open(f'{atlas_dir}/atlas.webp').convert('RGBA')
 fr = a['frames']
 def crop(f): return im.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h']))
 clips = [('idle', 2), ('walk', 6), ('work', 6), ('attack', 4)]

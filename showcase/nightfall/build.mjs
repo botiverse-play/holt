@@ -19,7 +19,7 @@ const result = await build({
   write: false,
   logLevel: 'warning',
   tsconfigRaw: '{}', // the site's own tsconfig.json (Astro) is not this project's; do not let esbuild read it
-  loader: { '.png': 'dataurl', '.json': 'json' },
+  loader: { '.png': 'dataurl', '.webp': 'dataurl', '.json': 'json' },
 });
 const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const template = await readFile('src/nightfall.html', 'utf8');

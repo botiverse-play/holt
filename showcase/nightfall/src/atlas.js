@@ -1,5 +1,5 @@
-// The sprite atlas, embedded in the bundle (PNG as a data URL, JSON as an object).
-import atlasUrl from '../assets/atlas.png';
+// The sprite atlas, embedded in the bundle (the image as a data URL, JSON as an object).
+import atlasUrl from '../assets/atlas.webp';
 import atlasJson from '../assets/atlas.json';
 
 /** Decode the embedded atlas into a canvas. Call once, before the game boots. */

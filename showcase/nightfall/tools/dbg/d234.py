@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 atlas_dir, out, tool = sys.argv[1], sys.argv[2], sys.argv[3]
 rows = [tuple(r.split(':')) for r in sys.argv[4].split(',')]
 a = json.load(open(f'{atlas_dir}/atlas.json')); fr = a['frames']
-im = Image.open(f'{atlas_dir}/atlas.png').convert('RGBA')
+im = Image.open(f'{atlas_dir}/atlas.webp').convert('RGBA')
 def cell(clip, f, d):
     b = fr[f'chars/survivor/{clip}/d{d}/f{f}']
     c = Image.new('RGBA', (150, 170), (96, 130, 70, 255))

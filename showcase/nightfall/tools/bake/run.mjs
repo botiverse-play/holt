@@ -1,6 +1,6 @@
 // Bakes the sprite atlas: node tools/bake/run.mjs [--only name,name] [--held tool,..] [--clip name] [--out assets]
 // With no --only it bakes every group but the style samples (`sample`): see GAME_GROUPS below.
-// Renders every model in headless Chromium (software WebGL2) and writes atlas.png, atlas.json and review sheets.
+// Renders every model in headless Chromium (software WebGL2) and writes atlas.webp (lossless), atlas.json and review sheets.
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -77,9 +77,9 @@ if (clashes.length) {
 }
 
 const save = async (file, dataUrl) => writeFile(file, Buffer.from(dataUrl.split(',')[1], 'base64'));
-await save(path.join(outDir, 'atlas.png'), result.atlas);
+await save(path.join(outDir, 'atlas.webp'), result.atlas);
 await writeFile(path.join(outDir, 'atlas.json'), JSON.stringify(result.json));
 for (const [group, dataUrl] of Object.entries(result.previews)) await save(path.join(previewDir, `preview-${group}.png`), dataUrl);
-console.log(`baked ${result.count} sprites into ${result.json.size.join('×')} in ${((Date.now() - t0) / 1000).toFixed(1)}s → ${path.relative(root, outDir)}/atlas.{png,json}`);
+console.log(`baked ${result.count} sprites into ${result.json.size.join('×')} in ${((Date.now() - t0) / 1000).toFixed(1)}s → ${path.relative(root, outDir)}/atlas.{webp,json}`);
 console.log(`review sheets: ${Object.keys(result.previews).map((g) => `${path.relative(root, previewDir)}/preview-${g}.png`).join(', ')}`);
 if (problems.length) { console.log(`problems:\n${[...new Set(problems)].slice(0, 10).join('\n')}`); process.exitCode = 1; }

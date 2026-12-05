@@ -33,13 +33,13 @@ fs.mkdirSync(path.join(root, 'out'), { recursive: true });
 
 const bundle = await build({
   entryPoints: [path.join(here, 'headless-entry.js')], bundle: true, platform: 'node', format: 'esm', write: false,
-  external: ['@napi-rs/canvas'], loader: { '.png': 'empty', '.json': 'json' }, logLevel: 'warning',
+  external: ['@napi-rs/canvas'], loader: { '.png': 'empty', '.webp': 'empty', '.json': 'json' }, logLevel: 'warning',
 });
 const bundleFile = path.join(root, 'out/headless-bundle.mjs');
 fs.writeFileSync(bundleFile, bundle.outputFiles[0].text);
 const tBoot = performance.now();
 const mod = await import(pathToFileURL(bundleFile).href);
-const { stage, scene } = await mod.bootHeadless({ atlasPath: path.join(root, 'assets/atlas.png'), fps });
+const { stage, scene } = await mod.bootHeadless({ atlasPath: path.join(root, 'assets/atlas.webp'), fps });
 const bootMs = performance.now() - tBoot;
 
 // Time the nested calls by wrapping each one: stage.step ⊃ scene.update ⊃ scene.step.

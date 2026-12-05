@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 const root = process.argv[2];
-const img = await loadImage(fs.readFileSync(`${root}/assets/atlas.png`));
+const img = await loadImage(fs.readFileSync(`${root}/assets/atlas.webp`));
 const atlas = createCanvas(img.width, img.height);
 atlas.getContext('2d').drawImage(img, 0, 0);
 const dst = createCanvas(1280, 720);

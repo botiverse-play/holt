@@ -49,7 +49,7 @@ node tools/bake/run.mjs --only env,items --out out/bake-mine   # some groups, to
   `outlineColor` in `core.js`). No ground is rendered: the game draws its own blob shadows.
 - **Frames** come from the projected bounding box, so round and diagonal models get frames 40–60 % larger than their
   pixels; trimming to the silhouette would shrink the atlas noticeably.
-- **Output**: `atlas.png` + `atlas.json` = `{ scale, yaw, pitch, size, frames: { name: { x, y, w, h, ax, ay, anchors?, char?, clip?, dir?, frame?, frames?, loop?, meta? } } }`.
+- **Output**: `atlas.webp` (lossless) + `atlas.json` = `{ scale, yaw, pitch, size, frames: { name: { x, y, w, h, ax, ay, anchors?, char?, clip?, dir?, frame?, frames?, loop?, meta? } } }`.
   `ax, ay` is where the model's origin landed, in frame pixels; character frames carry their clip metadata and anchors.
 - **Harness**: `run.mjs` bundles the model files with esbuild and runs them in headless Chromium (Playwright,
   software WebGL2 via SwiftShader). `--only a,b` bundles just those groups, so a half-written group cannot break another bake.
