@@ -5,6 +5,10 @@ import { HOLD_MS } from './config.js';
 import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, DAY_LEN, PHASES, phaseAt, waveSize, RIFTS, LEVEL_CAP, xpForLevel } from './data.js';
 import { t, getLang } from './i18n.js';
 import { MAPS } from './world.js';
+import { LEVELS, levelById } from './levels.js';
+
+// The dictionary lookup, under another name: openModal makes a helper of its own for drawing text and calls it `t`.
+const word = t;
 
 const OUT = 0x2a1c12;
 const OUT_CSS = '#2a1c12';
@@ -331,7 +335,7 @@ export function updateUi(scene, now) {
   const night = scene.phase === 'night';
   const secs = Math.ceil(scene.timeToNight());
   setText(ui.waveText, night ? t('ui.waveNow', { n: scene.wave, left: scene.waveLeft() }) : t('ui.waveNext', { n: scene.wave + 1, time: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` }));
-  setText(ui.waveSub, night ? t('ui.waveSubNight') : t('ui.waveSize', { n: waveSize(scene.wave + 1), rifts: scene.rifts.length || RIFTS }));
+  setText(ui.waveSub, night ? t('ui.waveSubNight') : t('ui.waveSize', { n: waveSize(scene.wave + scene.waveBase + 1), rifts: scene.rifts.length || RIFTS }));
   ui.startWave.bg.setVisible(!night);
   ui.startWave.tx.setVisible(!night);
   // the leader
@@ -379,9 +383,13 @@ export function updateUi(scene, now) {
   // objective: the step, and where it points
   const view = scene.objectiveView();
   if (view) {
-    setText(ui.goalSub, `${t('ui.objective')} ${Math.min(view.index + 1, view.total)}/${view.total}`);
+    setText(ui.goalSub, `${view.level ? t(`lvl.${view.level}`) : t('ui.objective')} ${Math.min(view.index + 1, view.total)}/${view.total}`);
     setText(ui.goalText, view.need > 1 ? `${view.title}  ${view.n}/${view.need}` : view.title);
     setIcon(scene, ui.goalIcon, view.icon, 42, 676, 34);
+  } else if (scene.levelId) {
+    // A level that is won and being played on: no step is left.
+    setText(ui.goalSub, t(`lvl.${scene.levelId}`));
+    setText(ui.goalText, t('won.done'));
   }
   drawObjectiveMarker(scene, g, now);
   const pulse = Math.sin(now * 0.009) > 0;
@@ -599,7 +607,8 @@ function modalContent(scene, kind) {
   if (kind === 'title') {
     return {
       // 700 px: the longest English line is about 650 px, and it used to poke out of a 620-wide dialog.
-      heading: t('title.heading'), w: 700, lines: [1, 2, 3, 4].map((i) => t(`title.${i}`)), button: t('title.start'), lang: t('title.lang'),
+      // 426 px: two labelled rows of buttons under the lines, the campaign's levels and the maps of free play.
+      heading: t('title.heading'), w: 700, h: 426, lines: [1, 2, 3, 4].map((i) => t(`title.${i}`)), button: t('title.start'), lang: t('title.lang'),
       chips: [{ text: t('title.help'), onClick: () => openModal(scene, 'help', 'title') }],
     };
   }
@@ -608,6 +617,7 @@ function modalContent(scene, kind) {
       heading: t('pause.heading'), lines: [1, 2, 3].map((i) => t(`pause.${i}`)), button: t('pause.resume'),
       chips: [
         { text: t('pause.settings'), onClick: () => openModal(scene, 'settings', 'pause') },
+        { text: t('won.levels'), x: 16 + 104 + 8, onClick: () => scene.toLevels() }, // the way back to the level list
         { text: t('title.help'), right: true, onClick: () => openModal(scene, 'help', 'pause') },
       ],
     };
@@ -635,6 +645,18 @@ function modalContent(scene, kind) {
   if (kind === 'help') {
     const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].flatMap((i) => wrapLine(t(`help.${i}`), 720));
     return { heading: t('help.heading'), w: 780, h: 182 + lines.length * 26, lines, button: t('ui.back') };
+  }
+  if (kind === 'won') {
+    // A level is finished: the next one is offered, or, after the last, the islands are left to play.
+    const next = scene.wonNext ? levelById(scene.wonNext) : null;
+    return {
+      heading: t('won.heading'),
+      lines: [t('won.1', { name: t(`lvl.${scene.levelId}`), day: scene.day, kills: scene.kills }), next ? t('won.2', { name: t(`lvl.${next.id}`) }) : t('won.3')],
+      button: next ? t('won.next') : t('won.stay'),
+      chips: next
+        ? [{ text: t('won.levels'), onClick: () => scene.toLevels() }, { text: t('won.stay'), right: true, onClick: () => scene.stayAfterWin() }]
+        : [{ text: t('won.levels'), onClick: () => scene.toLevels() }],
+    };
   }
   if (kind === 'down') {
     return {
@@ -684,13 +706,13 @@ export function openModal(scene, kind, back = null, quiet = false) {
   const button = scene.add.container(bx, by, [buttonBg, t(bw / 2, 16, content.button, 18)]);
   button.setTrackId(`nightfall.${kind}.action`).setRole('button').setSurface(`nightfall.${kind}`);
   children.push(button);
-  const act = kind === 'title' ? () => scene.start() : kind === 'pause' ? () => scene.resume() : kind === 'down' ? () => scene.respawn() : kind === 'over' ? () => scene.restart() : () => scene.modalBack();
+  const act = kind === 'title' ? () => scene.start() : kind === 'pause' ? () => scene.resume() : kind === 'down' ? () => scene.respawn() : kind === 'over' ? () => scene.restart() : kind === 'won' ? () => scene.nextLevel() : () => scene.modalBack();
   const buttons = [{ x: x + bx, y: y + by, w: bw, h: bh, onClick: act }];
   // Small buttons in the top corners (help on the title, settings and help on pause).
   const cw = 104;
   const ch = 30;
   for (const c of content.chips ?? []) {
-    const cx = c.right ? w - cw - 16 : 16;
+    const cx = c.x ?? (c.right ? w - cw - 16 : 16); // `x` places a chip that is neither in the left nor in the right corner
     children.push(scene.add.panel(cx, 16, cw, ch, { ...chip, fillColor: 0xcfc8b6 }));
     children.push(t(cx + cw / 2, 16 + ch / 2 - 9, c.text, 14, '#3a2a1e', 0));
     buttons.push({ x: x + cx, y: y + 16, w: cw, h: ch, onClick: c.onClick });
@@ -707,21 +729,32 @@ export function openModal(scene, kind, back = null, quiet = false) {
     buttons.push({ x: x + rx, y: y + ry, w: rw, h: rh, onClick: row.onClick });
   });
   if (kind === 'title') {
-    // The map to play on: one button each, the current one highlighted; picking another one reloads the page onto it.
+    // The campaign: one button per level. A level not reached yet is grey and says so when clicked; one that is
+    // finished is green; the one being played is yellow. Under it, free play: one button per map, as before.
     const lang = getLang();
     const mw = 108;
     const mh = 34;
     const gap = 8;
-    const mx0 = (w - (MAPS.length * mw + (MAPS.length - 1) * gap)) / 2;
-    const my = 204;
-    MAPS.forEach((m, i) => {
-      const on = m.id === scene.mapId;
-      const cx = mx0 + i * (mw + gap);
-      children.push(scene.add.panel(cx, my, mw, mh, { ...chip, fillColor: on ? YELLOW : 0xcfc8b6 }));
-      children.push(t(cx + mw / 2, my + mh / 2 - 9, m.name[lang], 14, '#3a2a1e', 0));
-      if (!on) buttons.push({ x: x + cx, y: y + my, w: mw, h: mh, onClick: () => scene.setMap(m.id) });
-    });
-    children.push(t(w / 2, 244, scene.world.map.blurb[lang], 12, '#5a4a3a', 0));
+    const done = scene.levelsDone();
+    const row = (list, top, label, fill, text, onClick) => {
+      const x0 = (w - (list.length * mw + (list.length - 1) * gap)) / 2;
+      children.push(t(x0, top - 18, label, 13, '#5a4a3a', 0).setOrigin(0, 0));
+      list.forEach((item, i) => {
+        const cx = x0 + i * (mw + gap);
+        children.push(scene.add.panel(cx, top, mw, mh, { ...chip, fillColor: fill(item) }));
+        children.push(t(cx + mw / 2, top + mh / 2 - 9, text(item, i), 14, '#3a2a1e', 0));
+        buttons.push({ x: x + cx, y: y + top, w: mw, h: mh, onClick: () => onClick(item) });
+      });
+    };
+    row(LEVELS, 218, word('ui.campaign'),
+      (l) => (!done.includes(l.id) && l.id === scene.levelId ? YELLOW : done.includes(l.id) ? 0xa9d68a : !scene.levelOpen(l.id) ? 0xa9a394 : 0xcfc8b6),
+      (l, i) => `${i + 1} ${word(`lvl.${l.id}`)}`,
+      (l) => { if (l.id !== scene.levelId) scene.setLevel(l.id); });
+    row(MAPS, 278, word('ui.free'),
+      (m) => (m.id === scene.mapId && !scene.levelId ? YELLOW : 0xcfc8b6),
+      (m) => m.name[lang],
+      (m) => { if (m.id !== scene.mapId || scene.levelId) scene.setMap(m.id); });
+    children.push(t(w / 2, 320, scene.world.map.blurb[lang], 12, '#5a4a3a', 0));
     // The language: a small switch in the top-right corner.
     const lw = 78;
     const lh = 30;

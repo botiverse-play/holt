@@ -13,6 +13,7 @@ import { generateWorld, mapById, BIOME } from './world.js';
 import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW, PALS, TAME_FOOD, RECRUIT_FOOD, FISHING, PIECES, WEATHER } from './data.js';
 import { t, saveLang } from './i18n.js';
 import { OBJECTIVES, YIELD, need, counts } from './objectives.js';
+import { LEVELS, levelById, levelIndex } from './levels.js';
 import { dist, clamp } from './util.js';
 import { initRender, drawWorld } from './render.js';
 import { initUi, updateUi, uiPointerDown, uiPointerMove, showBanner, showToast, openModal, closeModal, refreshTexts } from './ui.js';
@@ -33,6 +34,7 @@ const TECH_RANGE = 300;
 const STATION_KIND = [null, 'workbench', 'forge']; // recipe tier → the engine's workstation kind
 const SAVE_KEY = 'nightfall-v4-save';
 const MAP_KEY = 'nightfall-v4-map';
+const LEVEL_KEY = 'nightfall-v4-levels'; // the levels finished so far
 const SETTINGS_KEY = 'nightfall-v4-settings';
 const DEFAULT_SETTINGS = { sound: true, vibrate: true, leftHand: true, markers: true };
 // Where a finger may start the movement stick: the left half by default, the right half for a left-handed player.
@@ -137,7 +139,10 @@ export class Nightfall extends Scene {
     this.seed = Number(q.get('seed') ?? 20261203);
     let savedMap = null;
     try { savedMap = localStorage.getItem(MAP_KEY); } catch { /* storage unavailable */ }
-    this.mapId = mapById(q.get('map') ?? savedMap ?? 'island').id;
+    // A level (the campaign) brings its own map and its own chain of objectives; without one it is free play.
+    const lvl = levelById(q.get('level'));
+    this.levelId = lvl ? lvl.id : null;
+    this.mapId = lvl ? lvl.map : mapById(q.get('map') ?? savedMap ?? 'island').id;
     this.settings = { ...DEFAULT_SETTINGS };
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* storage unavailable */ }
     this.hold = null; // a finger resting on a pack slot (see uiPointerDown)
@@ -174,6 +179,9 @@ export class Nightfall extends Scene {
     this.spawnT = 0;
     this.leaderDue = false; // tonight's wave brings a leader
     this.obj = { i: 0, n: 0 }; // the current step of the objective chain, and how far along it is
+    this.objectives = lvl ? lvl.steps : OBJECTIVES; // the chain being followed: a level's, or the long one of free play
+    this.waveBase = lvl ? lvl.base : 0; // a level's nights are counted from here
+    this.wonNext = null; // the level offered after this one is won
     this.ever = {}; // what has happened, by kind: so a step that was done early is skipped at once
     this.objTarget = null;
     this.objTargetAt = -1e9;
@@ -205,6 +213,7 @@ export class Nightfall extends Scene {
     })));
     this.player = makePlayer(this.world.spawn.x, this.world.spawn.y, new InventoryContainer(this.items, INV_SLOTS));
     this.addItem('corn_seeds', 3); // enough to start a farm
+    if (lvl) for (const [id, n] of Object.entries(lvl.kit ?? {})) this.addItem(id, n); // what a level starts with
 
     this.particles = new ParticlePool({ capacity: 1200 });
     this.juice = new JuiceController({ level: 2, shakePx: [0, 3, 6] });
@@ -293,7 +302,9 @@ export class Nightfall extends Scene {
     closeModal(this);
     const resumed = !this.started && this.loadRun(); // the first start continues a saved run, when there is one
     this.started = true;
-    showBanner(this, t('banner.day', { day: this.day }), t(resumed ? 'banner.resumed' : 'banner.daySub'));
+    const lvl = levelById(this.levelId);
+    if (lvl) showBanner(this, t('banner.level', { n: levelIndex(lvl.id) + 1, name: t(`lvl.${lvl.id}`) }), t(`obj.${this.objectives[0].id}`));
+    else showBanner(this, t('banner.day', { day: this.day }), t(resumed ? 'banner.resumed' : 'banner.daySub'));
     this.announceObjective(true);
   }
 
@@ -345,7 +356,7 @@ export class Nightfall extends Scene {
       openModal(this, 'down');
     } else {
       this.mode = 'over';
-      this.clearSave();
+      if (!this.levelId) this.clearSave(); // a level run is not saved, and must not take the free-play save with it
       openModal(this, 'over');
     }
   }
@@ -387,7 +398,7 @@ export class Nightfall extends Scene {
     if (this.phase !== 'night') return 0;
     let alive = 0;
     for (let s = 0; s < this.zworld.count; s++) if (MOBS[this.zstat.kind[s]].undead) alive++;
-    return waveSize(this.wave) - this.nightSpawned + alive;
+    return waveSize(this.wave + this.waveBase) - this.nightSpawned + alive;
   }
 
   /** The leader abroad tonight, if any: its health, its level and where it stands. */
@@ -460,7 +471,7 @@ export class Nightfall extends Scene {
     const shelter = this.findShelter();
     if (!shelter) { // nothing can be built while the survivor is down, but never wake with nowhere to wake
       this.mode = 'over';
-      this.clearSave();
+      if (!this.levelId) this.clearSave();
       openModal(this, 'over');
       return;
     }
@@ -516,6 +527,7 @@ export class Nightfall extends Scene {
     else if (this.modal.kind === 'pause') this.resume();
     else if (this.modal.kind === 'down') this.respawn();
     else if (this.modal.kind === 'over') this.restart();
+    else if (this.modal.kind === 'won') this.nextLevel();
     else this.modalBack(); // settings, help
   }
 
@@ -831,7 +843,7 @@ export class Nightfall extends Scene {
       for (const r of this.rifts) r.open = true;
       this.nightSpawned = 0;
       this.spawnT = 1.5;
-      this.leaderDue = this.wave % LEADER_EVERY === 0;
+      this.leaderDue = (this.wave + this.waveBase) % LEADER_EVERY === 0;
       this.sfx.play('horn');
     }
   }
@@ -846,9 +858,10 @@ export class Nightfall extends Scene {
     this.onEvent('wave');
     this.rifts = [];
     if (this.wave > 0) {
-      const bonus = xpForWave(this.wave);
+      const held = this.wave + this.waveBase; // the wave that was held, counted from the level's base
+      const bonus = xpForWave(held);
       this.gainXp(bonus);
-      this.toast(t('toast.waveCleared', { n: this.wave, xp: bonus }), 3200);
+      this.toast(t('toast.waveCleared', { n: held, xp: bonus }), 3200);
     }
     this.sfx.play('dawn');
     for (let s = 0; s < this.zworld.count; s++) if (MOBS[this.zstat.kind[s]].undead) this.zstat.burn[s] = 2.5;
@@ -2514,7 +2527,7 @@ export class Nightfall extends Scene {
     // One roll of the die picks the kind from fixed bands, so that a kind keeps its share once it has come in: each
     // band is only open from the wave its kind first appears in.
     const r = this.rand();
-    const w = this.wave;
+    const w = this.wave + this.waveBase; // a level's first night brings what its base says it should
     if (w >= 6 && r < 0.08) return HEALER_KIND; // menders from the sixth wave
     if (w >= 5 && r >= 0.08 && r < 0.18) return GUARD_KIND; // guards from the fifth
     if (w >= 4 && r >= 0.18 && r < 0.30) return 2; // brutes from the fourth wave
@@ -2902,10 +2915,10 @@ export class Nightfall extends Scene {
     const z = this.zworld;
     const p = this.player;
     const camp = this.campPoint();
-    if (this.phase === 'night' && this.nightSpawned < waveSize(this.wave)) {
+    if (this.phase === 'night' && this.nightSpawned < waveSize(this.wave + this.waveBase)) {
       this.spawnT -= dt;
       if (this.spawnT <= 0) {
-        this.spawnT = Math.max(0.9, 2 - 0.06 * this.wave);
+        this.spawnT = Math.max(0.9, 2 - 0.06 * (this.wave + this.waveBase));
         const rift = this.rifts.length ? this.rifts[this.nightSpawned % this.rifts.length] : null;
         const at = rift ? [rift.x + (this.rand() - 0.5) * 22, rift.y + (this.rand() - 0.5) * 22] : this.pickShore();
         if (at) {
@@ -2913,7 +2926,7 @@ export class Nightfall extends Scene {
           const def = MOBS[kind];
           // Two in five of the plain dead go for the camp's buildings; archers, menders, wraiths and the leader hunt the survivor.
           const siege = !!camp && !def.archer && !def.leader && !def.healer && !def.ghost && this.nightSpawned % SIEGE_EVERY < 2;
-          const e = this.spawnMob(kind, at[0], at[1], waveLevel(this.wave));
+          const e = this.spawnMob(kind, at[0], at[1], waveLevel(this.wave + this.waveBase));
           if (siege) this.zstat.mode[this.zworld.slotOf(e)] = 3;
           if (!this.met.has(def.sprite)) {
             // The first of a new kind comes with a word on what makes it different.
@@ -2926,12 +2939,12 @@ export class Nightfall extends Scene {
           this.nightSpawned++;
         }
       }
-      if (this.leaderDue && this.nightSpawned >= Math.min(3, waveSize(this.wave))) {
+      if (this.leaderDue && this.nightSpawned >= Math.min(3, waveSize(this.wave + this.waveBase))) {
         // Every fifth wave a leader comes out of the first rift, once the wave has begun to arrive.
         const rift = this.rifts[0] ?? null;
         const at = rift ? [rift.x, rift.y] : this.pickShore();
         if (at) {
-          this.spawnMob(LEADER_KIND, at[0], at[1], waveLevel(this.wave));
+          this.spawnMob(LEADER_KIND, at[0], at[1], waveLevel(this.wave + this.waveBase));
           if (rift) rift.n++;
           this.leaderDue = false;
           this.say('toast.leader', 3200);
@@ -3811,7 +3824,7 @@ export class Nightfall extends Scene {
 
   /** Autosave entry point: the delta, framed by the engine, as base64 in localStorage. */
   saveRun() {
-    if (typeof localStorage === 'undefined' || (this.mode !== 'play' && this.mode !== 'pause') || this.player.dead) return false;
+    if (typeof localStorage === 'undefined' || this.levelId || (this.mode !== 'play' && this.mode !== 'pause') || this.player.dead) return false; // a level run is one attempt: it is not saved
     try {
       const bytes = encodeWorldDeltaBytes(this.snapshotRun());
       let bin = '';
@@ -3826,7 +3839,7 @@ export class Nightfall extends Scene {
 
   /** Continue a saved run; false when there is none, or it does not fit this world. */
   loadRun() {
-    if (typeof localStorage === 'undefined') return false;
+    if (typeof localStorage === 'undefined' || this.levelId) return false;
     try {
       const savedMap = localStorage.getItem(MAP_KEY);
       if (savedMap && savedMap !== this.mapId) return false; // the save belongs to another map
@@ -3851,6 +3864,7 @@ export class Nightfall extends Scene {
     try { localStorage.setItem(MAP_KEY, id); } catch { /* storage unavailable */ }
     const url = new URL(window.location.href);
     url.searchParams.set('map', id);
+    url.searchParams.delete('level');
     url.searchParams.delete('autostart');
     window.location.href = url.toString();
   }
@@ -3869,7 +3883,7 @@ export class Nightfall extends Scene {
     if (!this.obj || this.mode !== 'play') return;
     const seen = (this.ever[kind] ??= new Map());
     seen.set(id, (seen.get(id) ?? 0) + n);
-    const o = OBJECTIVES[this.obj.i];
+    const o = this.objectives[this.obj.i];
     if (!o || !counts(o, kind, id)) return;
     this.obj.n += n;
     if (this.obj.n >= need(o)) this.advanceObjective();
@@ -3877,15 +3891,19 @@ export class Nightfall extends Scene {
 
   /** A step whose requirement is a state (the pack holds something) is checked now and then, not by events. */
   checkObjective() {
-    const o = OBJECTIVES[this.obj.i];
+    const o = this.objectives[this.obj.i];
     if (o && o.kind === 'have' && this.mode === 'play' && this.countItem(o.item) >= need(o)) this.advanceObjective();
   }
 
   /** The current step is done: say so, and move on. */
   advanceObjective() {
-    const done = OBJECTIVES[this.obj.i];
+    const done = this.objectives[this.obj.i];
     this.obj.i++;
     this.obj.n = 0;
+    if (this.levelId && this.obj.i >= this.objectives.length) {
+      this.completeLevel();
+      return;
+    }
     this.gainXp(XP.step);
     this.objTargetAt = -1e9;
     this.toast(t('toast.objectiveDone', { what: t(`obj.${done.id}`) }), 2600);
@@ -3893,9 +3911,77 @@ export class Nightfall extends Scene {
     this.announceObjective();
   }
 
+  /** The last step of a level is done: remember it, and offer the next one. */
+  completeLevel() {
+    const next = LEVELS[levelIndex(this.levelId) + 1] ?? null;
+    this.levelDone(this.levelId);
+    this.wonNext = next ? next.id : null;
+    this.mode = 'won';
+    openModal(this, 'won');
+  }
+
+  /** The levels finished so far (an empty list where there is no storage). */
+  levelsDone() {
+    try {
+      const list = JSON.parse(localStorage.getItem(LEVEL_KEY) ?? '[]');
+      return Array.isArray(list) ? list.filter((id) => levelById(id)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  levelDone(id) {
+    const done = this.levelsDone();
+    if (!done.includes(id)) done.push(id);
+    try { localStorage.setItem(LEVEL_KEY, JSON.stringify(done)); } catch { /* storage unavailable */ }
+    return done;
+  }
+
+  /** Is a level open? The first one always is, and every finished level opens the next. */
+  levelOpen(id) {
+    const i = levelIndex(id);
+    if (i < 0) return false;
+    const done = this.levelsDone();
+    return i === 0 || done.includes(id) || done.includes(LEVELS[i - 1].id);
+  }
+
+  /** Start a level: the page is loaded onto it, as switching the map is (the world is generated at start-up). */
+  setLevel(id) {
+    if (!this.levelOpen(id)) {
+      this.toast(t('toast.locked'));
+      return false;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('level', id);
+    url.searchParams.delete('map');
+    url.searchParams.delete('autostart');
+    window.location.href = url.toString();
+    return true;
+  }
+
+  /** The dialog's button after a level is won: on to the next level, which starts at once, or stay and keep playing. */
+  nextLevel() {
+    if (!this.wonNext) { this.stayAfterWin(); return; }
+    const url = new URL(window.location.href);
+    url.searchParams.set('level', this.wonNext);
+    url.searchParams.set('autostart', '1');
+    url.searchParams.delete('map');
+    window.location.href = url.toString();
+  }
+
+  /** The level list, from the dialog that comes up when a level is won. */
+  toLevels() {
+    openModal(this, 'title');
+  }
+
+  stayAfterWin() {
+    closeModal(this);
+    this.mode = 'play';
+  }
+
   /** Enter the current step: skip it at once when it was already done, else say what it is. */
   announceObjective(atOnce = false) {
-    const o = OBJECTIVES[this.obj.i];
+    const o = this.objectives[this.obj.i];
     if (!o || o.kind === 'end' || this.mode !== 'play') return;
     if (this.alreadyDone(o)) { this.advanceObjective(); return; }
     const story = t(`obj.${o.id}.story`);
@@ -3916,11 +4002,11 @@ export class Nightfall extends Scene {
 
   /** What the objective panel shows: the step, its text and icon, and how far along it is. */
   objectiveView() {
-    const o = OBJECTIVES[this.obj.i];
+    const o = this.objectives[this.obj.i];
     if (!o) return null;
     const n = o.kind === 'have' ? this.countItem(o.item) : this.obj.n;
     return {
-      index: this.obj.i, total: OBJECTIVES.length - 1, id: o.id, title: t(`obj.${o.id}`), icon: o.icon,
+      index: this.obj.i, total: this.levelId ? this.objectives.length : OBJECTIVES.length - 1, id: o.id, title: t(`obj.${o.id}`), icon: o.icon, level: this.levelId,
       n: Math.min(need(o), n), need: need(o),
       recipe: o.kind === 'craft' || o.kind === 'build' ? o.item : null, // the recipe row to point out
       slot: o.kind === 'eat' || o.kind === 'build' ? o.item : null, // the pack slot to point out
@@ -3937,7 +4023,7 @@ export class Nightfall extends Scene {
   }
 
   findObjectiveTarget() {
-    const o = OBJECTIVES[this.obj.i];
+    const o = this.objectives[this.obj.i];
     if (!o || this.mode !== 'play') return null;
     const p = this.player;
     const nearest = (list) => list.reduce((best, n) => (!best || dist(n.x, n.y, p.x, p.y) < dist(best.x, best.y, p.x, p.y) ? n : best), null);
@@ -4035,8 +4121,9 @@ export class Nightfall extends Scene {
       },
       give: (id, n = 1) => this.addItem(id, n),
       objective: () => this.objectiveView(),
+      level: () => ({ id: this.levelId, map: this.mapId, base: this.waveBase, steps: this.objectives.length, done: this.levelsDone(), open: LEVELS.map((l) => this.levelOpen(l.id)) }),
       objectiveTarget: () => this.objectiveTarget(),
-      objectives: OBJECTIVES,
+      objectives: this.objectives,
       recipes: RECIPES,
       structs: STRUCTURES,
       nodeTypes: NODE_TYPES,
@@ -4055,7 +4142,7 @@ export class Nightfall extends Scene {
       callNight: () => this.callNight(),
       wave: () => ({
         wave: this.wave, level: this.level, xp: this.xp, need: xpForLevel(this.level), maxHp: this.maxHp(),
-        rifts: this.rifts.map((r) => ({ x: r.x, y: r.y, open: r.open, n: r.n })), left: this.waveLeft(), size: waveSize(Math.max(1, this.wave)), timeToNight: this.timeToNight(),
+        rifts: this.rifts.map((r) => ({ x: r.x, y: r.y, open: r.open, n: r.n })), left: this.waveLeft(), size: waveSize(Math.max(1, this.wave + this.waveBase)), timeToNight: this.timeToNight(),
       }),
       shelter: () => this.findShelter(),
       towers: () => this.structures.filter((s) => !s.dead && s.def.ammo).map((s) => ({ id: s.id, level: s.level, hp: s.hp, ammo: s.ammo, frame: this.structFrame(s) })),
