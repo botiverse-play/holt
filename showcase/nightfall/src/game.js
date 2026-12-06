@@ -4052,6 +4052,8 @@ export class Nightfall extends Scene {
   announceObjective(atOnce = false) {
     const o = this.objectives[this.obj.i];
     if (!o || o.kind === 'end' || this.mode !== 'play') return;
+    // The nights already survived count toward a step of nights: the chain asks for the fourth night, not four more.
+    if (o.kind === 'wave') this.obj.n = Math.min(need(o), this.day - 1);
     if (this.alreadyDone(o)) { this.advanceObjective(); return; }
     const story = t(`obj.${o.id}.story`);
     if (story === `obj.${o.id}.story`) return;
@@ -4062,7 +4064,7 @@ export class Nightfall extends Scene {
   /** Was this step's requirement met before it became current? */
   alreadyDone(o) {
     if (o.kind === 'have') return this.countItem(o.item) >= need(o);
-    if (o.kind === 'wave') return this.day > 1;
+    if (o.kind === 'wave') return this.day - 1 >= need(o); // a night survived is a night survived, however many the step asks for
     const seen = this.ever[o.kind];
     if (!seen) return false;
     if (o.kind === 'kill') return o.mob === 'animal' ? MOBS.some((m) => !m.undead && seen.get(m.sprite)) : !!seen.get(o.mob);

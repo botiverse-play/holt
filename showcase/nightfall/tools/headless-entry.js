@@ -15,6 +15,7 @@ export { installWeather } from './bot-weather.js';
 export { installPieces } from './bot-pieces.js';
 export { installFixes } from './bot-fixes.js';
 export { installLevels } from './bot-levels.js';
+export { installNights } from './bot-nights.js';
 export { installBag } from './bot-bag.js';
 export { installFeel } from './bot-feel.js';
 

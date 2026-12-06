@@ -6,6 +6,8 @@
 //   next     — the win dialog leads to the next level (Enter), to staying on (chip) or to the level list (chip)
 //   waves    — a level's nights are counted from its base: the last level's first night is the fifth wave and
 //              brings the leader, whose death is that level's first step
+//   nights   — a level is won after the nights its last step asks for, however late its other steps are done: the
+//              nights already survived count toward that step, and a step whose nights are all survived is done at once
 //   kit      — each level starts with its kit (and nothing else, beyond the seeds every run starts with)
 //   maps     — each level's map has what its steps need: ore on the crags, dogs on the coast, a castaway in the mire
 //   saves    — a level run is one attempt: it writes no save, loads none, and a fall in it leaves the free-play save
@@ -231,6 +233,51 @@ await step('a level\'s nights are counted from its base', async () => {
   await page.evaluate(() => window.__game.debug.skipTo('night'));
   const free = await page.evaluate(() => { const g = window.__game; return { wave: g.wave, base: g.waveBase, due: g.leaderDue, size: g.debug.wave().size }; });
   check(free.wave === 1 && free.base === 0 && free.due === false && free.size === 5, 'free play: night 1 is wave 1, no leader', JSON.stringify(free));
+});
+
+// =================================================================== the nights a level asks for
+// A step of nights is not won by reaching it after the first dawn: the nights already survived count toward it, and
+// the level is won when their number reaches what the step asks for. (Found by the play bot: it finished the coast's
+// rod, fish and dog on the second day, and the level was won on the spot.)
+const liveNight = async () => {
+  await page.evaluate(() => { const g = window.__game; g.hurtPlayer = () => {}; g.damageStructure = () => {}; }); // lived through, not fought
+  await page.evaluate(() => window.__game.debug.skipTo('night'));
+  await ff(72); // the night is 70 s long: this stops two seconds into the next day
+  return page.evaluate(() => { const g = window.__game; return { day: g.day, phase: g.phase, mode: g.mode, modal: g.modal?.kind ?? null, view: g.debug.objective() }; });
+};
+await step('a level is won after its nights, however late its other steps are done', async () => {
+  await open('?level=coast&autostart=1&lang=en');
+  const first = await liveNight();
+  check(first.day === 2 && first.phase === 'day' && first.mode === 'play', 'the first night is lived through', JSON.stringify(first));
+  for (let s = 0; s < 3; s++) await doStep(s);
+  const v = await page.evaluate(() => ({ mode: window.__game.mode, modal: window.__game.modal?.kind ?? null, view: window.__game.debug.objective() }));
+  check(v.mode === 'play' && v.modal === null && v.view.id === 'nights4' && v.view.index === 3 && v.view.n === 1 && v.view.need === 4,
+    'the step of nights is current, and counts the night already survived', JSON.stringify(v));
+  const second = await liveNight();
+  const third = await liveNight();
+  check(second.mode === 'play' && second.view.n === 2 && third.mode === 'play' && third.view.n === 3 && third.view.need === 4,
+    'two more nights: three of four, still not won', `${JSON.stringify(second.view)} ${JSON.stringify(third.view)}`);
+  const fourth = await liveNight();
+  check(fourth.mode === 'won' && fourth.modal === 'won', 'the fourth night wins the level', JSON.stringify(fourth));
+});
+await step('a step of nights is done at once when its nights were all survived first', async () => {
+  // Level 4: five nights are lived through first; then the sowing and the castaway are done, and nothing is left.
+  await open('?level=mire&autostart=1&lang=en');
+  let last = null;
+  for (let k = 0; k < 5; k++) last = await liveNight();
+  check(last.day === 6 && last.mode === 'play' && last.view.id === 'sow3', 'five nights are lived through with the first step still open', JSON.stringify(last));
+  await doStep(0);
+  const r = await doStep(1);
+  const after = await page.evaluate(() => ({ mode: window.__game.mode, modal: window.__game.modal?.kind ?? null }));
+  check(r.id === 'recruit' && after.mode === 'won' && after.modal === 'won', 'the last step before the nights is done: the nights are all survived, the level is won', `${JSON.stringify(r)} ${JSON.stringify(after)}`);
+});
+await step('free play: the one night of the long chain is still skipped once it was survived', async () => {
+  await open('?autostart=1&lang=en');
+  const night = await liveNight();
+  await page.evaluate(() => { window.__game.obj.i = 31; }); // the step before the night, without walking the whole chain
+  const r = await doStep(31); // wallsUp
+  const v = await view();
+  check(night.day === 2 && r.id === 'wallsUp' && v.id === 'farm' && v.index === 33, 'the night step is passed over on the second day', `${JSON.stringify(r)} ${JSON.stringify(v)}`);
 });
 
 // =================================================================== the win dialog

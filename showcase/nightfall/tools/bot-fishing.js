@@ -3,6 +3,44 @@
 // other bots it is a showcase, not a fair run: it stocks up through the debug API, clears the ground round the
 // spot and places the fire, while crafting, walking, casting, striking and cooking go through the game's own code
 // paths. `advance()` moves the game on by one frame; the caller decides how (one headless tick).
+/** A shore near the survivor: a free tile of land with open sea next to it and a walkable stretch of land behind it. */
+export function findShore(g) {
+  const p = g.player;
+  const w = g.world;
+  const ptx = Math.floor(p.x / 40);
+  const pty = Math.floor(p.y / 40);
+  const cands = [];
+  for (let r = 1; r <= 40 && cands.length < 60; r++) {
+    for (let oy = -r; oy <= r; oy++) {
+      for (let ox = -r; ox <= r; ox++) {
+        if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
+        const tx = ptx + ox;
+        const ty = pty + oy;
+        if (tx < 0 || ty < 0 || tx >= 96 || ty >= 96) continue;
+        const cx = (tx + 0.5) * 40;
+        const cy = (ty + 0.5) * 40;
+        if (!w.isLand(cx, cy) || w.blocked[ty * 96 + tx]) continue;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (!w.isLand(cx + dx * 40, cy + dy * 40)) cands.push({ cx, cy, dx, dy, d: Math.hypot(cx - p.x, cy - p.y) });
+        }
+      }
+    }
+  }
+  cands.sort((a, b) => a.d - b.d);
+  for (const c of cands) {
+    if (w.isLand(c.cx + c.dx * 100, c.cy + c.dy * 100) || w.isLand(c.cx + c.dx * 140, c.cy + c.dy * 140)) continue;
+    let back = 0;
+    for (; back < 200; back += 10) {
+      const x = c.cx - c.dx * (back + 10);
+      const y = c.cy - c.dy * (back + 10);
+      if (!w.isLand(x, y) || w.blocked[Math.floor(y / 40) * 96 + Math.floor(x / 40)]) break;
+    }
+    if (back < 150) continue;
+    return { stand: [c.cx, c.cy], water: [c.cx + c.dx * 100, c.cy + c.dy * 100], dir: [c.dx, c.dy], back: [c.cx - c.dx * back, c.cy - c.dy * back] };
+  }
+  return null;
+}
+
 export function installFishing(g, fps, advance) {
   let frame = 0;
   const done = {};
@@ -16,41 +54,7 @@ export function installFishing(g, fps, advance) {
   const slot = (id) => p.inv.findIndex((s) => s && s.itemId === id);
   const struct = (id) => g.structures.find((s) => s.id === id && !s.dead);
 
-  // A shore near the spawn: a free tile of land with open sea next to it and a walkable stretch of land behind it.
-  const shore = (() => {
-    const ptx = Math.floor(p.x / 40);
-    const pty = Math.floor(p.y / 40);
-    const cands = [];
-    for (let r = 1; r <= 40 && cands.length < 60; r++) {
-      for (let oy = -r; oy <= r; oy++) {
-        for (let ox = -r; ox <= r; ox++) {
-          if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
-          const tx = ptx + ox;
-          const ty = pty + oy;
-          if (tx < 0 || ty < 0 || tx >= 96 || ty >= 96) continue;
-          const cx = (tx + 0.5) * 40;
-          const cy = (ty + 0.5) * 40;
-          if (!w.isLand(cx, cy) || w.blocked[ty * 96 + tx]) continue;
-          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            if (!w.isLand(cx + dx * 40, cy + dy * 40)) cands.push({ cx, cy, dx, dy, d: Math.hypot(cx - p.x, cy - p.y) });
-          }
-        }
-      }
-    }
-    cands.sort((a, b) => a.d - b.d);
-    for (const c of cands) {
-      if (w.isLand(c.cx + c.dx * 100, c.cy + c.dy * 100) || w.isLand(c.cx + c.dx * 140, c.cy + c.dy * 140)) continue;
-      let back = 0;
-      for (; back < 200; back += 10) {
-        const x = c.cx - c.dx * (back + 10);
-        const y = c.cy - c.dy * (back + 10);
-        if (!w.isLand(x, y) || w.blocked[Math.floor(y / 40) * 96 + Math.floor(x / 40)]) break;
-      }
-      if (back < 150) continue;
-      return { stand: [c.cx, c.cy], water: [c.cx + c.dx * 100, c.cy + c.dy * 100], dir: [c.dx, c.dy], back: [c.cx - c.dx * back, c.cy - c.dy * back] };
-    }
-    return null;
-  })();
+  const shore = findShore(g);
 
   let casts = 0;
   const cast = g.cast.bind(g);
