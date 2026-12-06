@@ -22,6 +22,7 @@ export async function loadAtlas(root) {
 }
 
 export { playBot };
+export { RECIPES } from '../src/data.js';
 
 /** A fresh game for one run. The engine fills it in (the scene's create) when the rollout's stage takes it. */
 export function makeScene(query) {
