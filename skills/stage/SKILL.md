@@ -45,8 +45,7 @@ pnpm add @holtjs/stage
 ## 2. WebGPU-First + HiDPI Camera Bootstrap
 
 ```ts
-import { AUTO, Game, Scene, Scale, WEBGL, WEBGPU } from '@holtjs/stage';
-import { requestWebGpuDevice } from '@holtjs/stage/webgpu';
+import { Scene, Scale, WEBGL, WEBGPU, createGame } from '@holtjs/stage';
 
 class MyScene extends Scene {
   dpr = 1;
@@ -70,14 +69,8 @@ class MyScene extends Scene {
   }
 }
 
-const canvas = document.createElement('canvas');
-document.getElementById('stage')!.appendChild(canvas);
-const gpu = await requestWebGpuDevice(canvas, { powerPreference: 'high-performance' });
-
-new Game({
-  type: gpu ? WEBGPU : AUTO,
-  canvas,
-  webgpu: gpu ?? undefined,
+await createGame({
+  parent: '#stage',
   width: 960,
   height: 540,
   backgroundColor: '#131722',

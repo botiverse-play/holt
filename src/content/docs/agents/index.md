@@ -11,7 +11,7 @@ npx skills add botiverse-play/holt
 
 ## Included Agent Skills
 
-- **`stage`** (`skills/stage/SKILL.md`): Building zero-dependency WebGPU / WebGL2 / Canvas2D 2D & 2.5D games, GPU SDF UI, survival sandboxes, `StageKernel` plugins, and headless 60 FPS scenes with `@holtjs/stage` (`v0.20.0`, 23 subpaths).
+- **`stage`** (`skills/stage/SKILL.md`): Building zero-dependency WebGPU / WebGL2 / Canvas2D 2D & 2.5D games (`await createGame`), GPU SDF UI, survival sandboxes, `StageKernel` plugins, and headless 60 FPS scenes with `@holtjs/stage` (`v0.21.0`, 23 subpaths).
 - **`stage-video`** (`skills/stage-video/SKILL.md` + `skills/stage-video/references/*.md`): Seven-stage programmatic & AI agent video production SOP (`v2.1.0`) — continuous prose scripting (`script.md` before `storyboard.md` at `1.0x` natural speech cadence), single-source `<Display | spoken>` & `@{word}` semantic anchors (`parseAnnotatedScript`, `resolveScriptAnchors`) with two-tier millisecond timestamp sync, quantitative shot & equation hold-duration budgets (`computeShotTimingBudget`, `validateShotTimings`), timeline-preserving `xfade` transitions (`composeVideoLayers`), **Manim** (`-t` transparent `.webm`) & **`mathjax-full`** pre-baked math layers, automated cut/flash boundary scanning (`auditVideoCuts`, `renderVideoContactSheet`), pre-encode layout safe-zone linting (`validateStageLayout`), and immutable `vN/` archival.
 
 The same files are also bundled inside the installed npm package under `node_modules/@holtjs/stage/`:
