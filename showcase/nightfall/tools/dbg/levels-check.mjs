@@ -1,7 +1,7 @@
 // Probe for the levels (the campaign): five levels on the five maps, each with its own chain of steps, its own
 // starting difficulty and its own starting kit, opened one after the other as each is finished.
 //   list     — a fresh player sees only the first level open; a locked level says so and does nothing; a click on an
-//              open level loads it, and Start begins it on that level's map with that level's first step
+//              open level starts it at once, on that level's map and with that level's first step
 //   chain    — every level's steps can be done in order, the last one wins the level, and the win is remembered
 //   next     — the win dialog leads to the next level (Enter), to staying on (chip) or to the level list (chip)
 //   waves    — a level's nights are counted from its base: the last level's first night is the fifth wave and
@@ -57,12 +57,18 @@ const LEVELS = [
 ];
 const SAVE_KEY = 'nightfall-v4-save';
 
-// The dialog's place on a 1280×720 view, and the level buttons in it (see openModal and the title's rows in ui.js).
-const DLG = { x: (1280 - 700) / 2, y: (720 - 426) / 2 - 10 };
-const levelButton = (i) => ({ x: DLG.x + (700 - (5 * 108 + 4 * 8)) / 2 + i * 116 + 54, y: DLG.y + 218 + 17 });
+// The left edge of a 700 px dialog on a 1280×720 view (the main menu's width).
+const DLG = { x: (1280 - 700) / 2 };
+// A real click on the k-th button of the dialog that is up. On the main menu the buttons are its six (Continue, New
+// game, Levels, Free play, Settings, How to play) and its language switch; on the page of levels, Back and the five.
+const press = async (k) => {
+  const at = await page.evaluate((i) => { const b = window.__game.modal?.buttons[i]; return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null; }, k);
+  if (!at) throw new Error(`no button ${k} on the dialog`);
+  await click(at);
+};
 // The small buttons in the top corners of the win dialog, which is 340 px high (the default).
 const chip = (right) => ({ x: DLG.x + (right ? 700 - 104 - 16 : 16) + 52, y: (720 - 340) / 2 - 10 + 16 + 15 });
-// The pause dialog's second chip (620 px wide, 340 px high): the level list.
+// The pause dialog's second chip (620 px wide, 340 px high): the main menu.
 const pauseLevels = { x: (1280 - 620) / 2 + 16 + 104 + 8 + 52, y: (720 - 340) / 2 - 10 + 16 + 15 };
 
 // Load the page. Real time passes between the scripted steps; stop it from advancing the world (the game only steps
@@ -133,23 +139,22 @@ await step('fresh player: only the first level is open', async () => {
 
 await step('a locked level says so and does nothing', async () => {
   await open('?lang=en');
-  await click(levelButton(1));
+  await press(2); // Levels
+  await press(2); // the second level
   const r = await page.evaluate(() => ({ toast: window.__game.lastToast, modal: window.__game.modal?.kind, level: window.__game.levelId }));
-  check(r.modal === 'title' && r.level === null && r.toast === 'Finish the level before it first' && !(await search()).includes('level='), 'a locked level says so and does nothing', JSON.stringify(r));
+  check(r.modal === 'levels' && r.level === null && r.toast === 'Finish the level before it first' && !(await search()).includes('level='), 'a locked level says so and does nothing', JSON.stringify(r));
 });
 
-await step('a click on the first level loads it', async () => {
+await step('a click on the first level starts it', async () => {
   await open('?lang=en');
-  await afterNav(() => click(levelButton(0)), 'level=isle');
+  await press(2);
+  await afterNav(() => press(1), 'level=isle');
   const l = await level();
-  check(l.id === 'isle' && l.map === 'island' && l.base === 0 && l.steps === 4 && !(await search()).includes('autostart'), 'a click on the first level loads it', `${JSON.stringify(l)} ${await search()}`);
-  const r = await page.evaluate(() => ({ modal: window.__game.modal?.kind, mode: window.__game.mode }));
-  check(r.modal === 'title' && r.mode !== 'play', 'it comes up on the title, not in the middle of a run', JSON.stringify(r));
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(250);
+  const r = await page.evaluate(() => ({ modal: window.__game.modal?.kind ?? null, mode: window.__game.mode }));
+  check(l.id === 'isle' && l.map === 'island' && l.base === 0 && l.steps === 4 && r.mode === 'play' && r.modal === null && /autostart=1/.test(await search()), 'a click on the first level starts it at once', `${JSON.stringify(l)} ${await search()} ${JSON.stringify(r)}`);
   const v = await view();
   const banner = await page.evaluate(() => ({ title: window.__game.ui.bannerTitle.text, sub: window.__game.ui.bannerSub.text }));
-  check(v && v.level === 'isle' && v.total === 4 && v.id === 'campfire', 'Start begins it at its first step', JSON.stringify(v));
+  check(v && v.level === 'isle' && v.total === 4 && v.id === 'campfire', 'it begins at its first step', JSON.stringify(v));
   check(banner.title === 'Level 1 · Lone Isle' && banner.sub === 'Craft a campfire', 'the banner names the level and its first step', JSON.stringify(banner));
 });
 
@@ -299,21 +304,23 @@ await step('the win dialog: next level, stay, level list', async () => {
   await page.keyboard.press('Enter');
   await page.waitForTimeout(200);
   const back = await page.evaluate(() => ({ mode: window.__game.mode, modal: window.__game.modal?.kind ?? null }));
-  check(back.mode === 'play' && back.modal === null, 'the title\'s Start goes back to the run', JSON.stringify(back));
-  // Win again and take the level list.
+  check(back.mode === 'play' && back.modal === null, 'the menu\'s first button (Enter) goes back to the run', JSON.stringify(back));
+  // Win again and take the main menu, then the list of levels.
   await page.evaluate(() => { const g = window.__game; g.obj.i = 0; g.obj.n = 0; });
   for (let s = 0; s < 4; s++) await doStep(s);
-  await click(chip(false)); // "Levels"
+  await click(chip(false)); // "Menu"
   const list = await page.evaluate(() => ({ modal: window.__game.modal?.kind, mode: window.__game.mode }));
-  check(list.modal === 'title', '"Levels" opens the level list', JSON.stringify(list));
+  check(list.modal === 'title' && list.mode === 'won', '"Menu" opens the main menu', JSON.stringify(list));
   await shot('title-after-win');
   // And from there the next level, which was opened by the win.
-  await afterNav(() => click(levelButton(1)), 'level=coast');
+  await press(2);
+  await afterNav(() => press(2), 'level=coast');
   const l = await level();
-  check(l.id === 'coast' && l.map === 'archipelago' && l.base === 1, 'the coast is open in the list now', JSON.stringify(l));
+  const started = await page.evaluate(() => window.__game.mode);
+  check(l.id === 'coast' && l.map === 'archipelago' && l.base === 1 && started === 'play', 'the coast is open in the list now, and a click starts it', `${JSON.stringify(l)} mode ${started}`);
 });
 
-await step('the pause dialog leads to the level list', async () => {
+await step('the pause dialog leads to the main menu', async () => {
   await open('?level=isle&autostart=1&lang=en');
   await page.evaluate(() => window.__game.pause());
   const paused = await page.evaluate(() => ({ mode: window.__game.mode, modal: window.__game.modal?.kind }));
@@ -323,7 +330,7 @@ await step('the pause dialog leads to the level list', async () => {
   await page.waitForTimeout(200);
   const back = await page.evaluate(() => ({ mode: window.__game.mode, modal: window.__game.modal?.kind ?? null, view: window.__game.debug.objective()?.id }));
   check(paused.mode === 'pause' && paused.modal === 'pause' && list.modal === 'title' && back.mode === 'play' && back.modal === null && back.view === 'campfire',
-    'the pause dialog leads to the level list, and Start goes back to the run', `${JSON.stringify(paused)} ${JSON.stringify(list)} ${JSON.stringify(back)}`);
+    'the pause dialog leads to the main menu, and Enter goes back to the run', `${JSON.stringify(paused)} ${JSON.stringify(list)} ${JSON.stringify(back)}`);
   await open('?autostart=1&lang=en');
   await page.evaluate(() => window.__game.pause());
   await click(pauseLevels);

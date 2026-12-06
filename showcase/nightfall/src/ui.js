@@ -22,6 +22,9 @@ const BLUE_DARK = 0x3f6fb4;
 const BLUE_ROW = 0x7fb0ea;
 const GREY = 0xe4dece;
 const RED = 0xd9482f;
+const PLAIN = 0xcfc8b6; // a menu button that is neither the way on nor closed
+const LOCKED = 0xa9a394;
+const DONE = 0xa9d68a;
 const ORANGE = 0xe8963a;
 const INV = 12;
 const SLOT = 50;
@@ -633,13 +636,39 @@ function wrapLine(text, width) {
   return out;
 }
 
+/** The pages a dialog steps back from (Escape, or the gamepad's cancel). */
+export const BACK_KINDS = ['settings', 'help', 'levels', 'maps', 'confirm'];
+
 function modalContent(scene, kind) {
   if (kind === 'title') {
+    // The main menu: what there is to go on with, a way to start over, and the way to everything else.
+    const held = scene.started; // opened from pause: the run in hand comes first
+    const save = held ? null : scene.savedRun();
+    const on = held || !!save;
     return {
       // 700 px: the longest English line is about 650 px, and it used to poke out of a 620-wide dialog.
-      // 426 px: two labelled rows of buttons under the lines, the campaign's levels and the maps of free play.
-      heading: t('title.heading'), w: 700, h: 426, lines: [1, 2, 3, 4].map((i) => t(`title.${i}`)), button: t('title.start'), lang: t('title.lang'),
-      chips: [{ text: t('title.help'), onClick: () => openModal(scene, 'help', 'title') }],
+      heading: t('title.heading'), w: 700, lines: [1, 2, 3, 4].map((i) => t(`title.${i}`)), lang: t('title.lang'),
+      menu: [
+        { text: held ? t('menu.resume') : t('menu.continue'), sub: held ? t('menu.inHand') : save ? t('menu.saved', { day: save.day, lv: save.level, map: scene.mapName(save.mapId) }) : t('menu.noSaveYet'), fill: on ? GREEN : LOCKED, onClick: () => scene.continueRun() },
+        { text: t('menu.new'), sub: t('menu.newSub', { map: scene.mapName(scene.mapId) }), fill: on ? PLAIN : GREEN, onClick: () => scene.newGame() },
+        { text: t('menu.campaign'), sub: t('menu.campaignSub', { done: scene.levelsDone().length, total: LEVELS.length }), fill: PLAIN, onClick: () => openModal(scene, 'levels', 'title') },
+        { text: t('menu.free'), sub: t('menu.freeSub'), fill: PLAIN, onClick: () => openModal(scene, 'maps', 'title') },
+        { text: t('menu.settings'), fill: PLAIN, onClick: () => openModal(scene, 'settings', 'title') },
+        { text: t('menu.help'), fill: PLAIN, onClick: () => openModal(scene, 'help', 'title') },
+      ],
+    };
+  }
+  if (kind === 'levels') {
+    return { heading: t('levels.heading'), lines: [t('levels.1')], button: t('ui.back'), levels: true };
+  }
+  if (kind === 'maps') {
+    return { heading: t('maps.heading'), lines: [t('maps.1')], button: t('ui.back'), maps: true };
+  }
+  if (kind === 'confirm') {
+    // What is about to be given up is said in the lines; the way back is the chip in the corner.
+    return {
+      heading: t('confirm.heading'), lines: scene.confirm?.lines ?? [], button: t('confirm.yes'), act: () => scene.confirm?.act?.(),
+      chips: [{ text: t('ui.back'), right: true, onClick: () => scene.modalBack() }],
     };
   }
   if (kind === 'pause') {
@@ -647,30 +676,33 @@ function modalContent(scene, kind) {
       heading: t('pause.heading'), lines: [1, 2, 3].map((i) => t(`pause.${i}`)), button: t('pause.resume'),
       chips: [
         { text: t('pause.settings'), onClick: () => openModal(scene, 'settings', 'pause') },
-        { text: t('won.levels'), x: 16 + 104 + 8, onClick: () => scene.toLevels() }, // the way back to the level list
+        { text: t('menu.title'), x: 16 + 104 + 8, onClick: () => scene.toLevels() }, // the way back to the main menu
         { text: t('title.help'), right: true, onClick: () => openModal(scene, 'help', 'pause') },
       ],
     };
   }
   if (kind === 'settings') {
-    // One row per setting: the label, and a button that shows its value and flips it.
+    // One row per setting: the label, and a button that shows its value and changes it.
     const s = scene.settings;
     const onOff = (v) => t(v ? 'ui.on' : 'ui.off');
     const row = (label, value, onClick) => ({ label, value, onClick });
-    // A flipped setting redraws the page in place, so the row shows what it now is.
-    const flip = (key) => () => { scene.setSetting(key, !scene.settings[key]); openModal(scene, 'settings', 'pause', true); };
-    return {
-      heading: t('settings.heading'), h: 446, button: t('ui.back'),
-      rows: [
-        row(t('settings.sound'), onOff(s.sound), flip('sound')),
-        row(t('settings.vibrate'), onOff(s.vibrate), flip('vibrate')),
-        row(t('settings.joystick'), t(s.leftHand ? 'settings.left' : 'settings.right'), flip('leftHand')),
-        row(t('settings.markers'), onOff(s.markers), flip('markers')),
-        row(t('settings.language'), t('settings.langName'), () => scene.setLanguage(getLang() === 'zh' ? 'en' : 'zh')),
-        row(t('settings.save'), t('settings.saveNow'), () => { scene.saveRun(); scene.toast(t('settings.saved')); }),
-        row(t('settings.reset'), t('settings.resetDo'), () => { scene.clearSave(); scene.restart(); }),
-      ],
-    };
+    // A changed setting redraws the page in place, so the row shows what it now is.
+    const again = () => openModal(scene, 'settings', scene.modal?.back ?? 'pause', true);
+    const flip = (key) => () => { scene.setSetting(key, !scene.settings[key]); again(); };
+    const rows = [
+      row(t('settings.sound'), onOff(s.sound), flip('sound')),
+      row(t('settings.volume'), t('settings.vol', { n: Math.round((s.volume ?? 1) * 100) }), () => { scene.setSetting('volume', (s.volume ?? 1) <= 0.25 ? 1 : Math.round(((s.volume ?? 1) - 0.25) * 4) / 4); again(); } /* a step down, and back to full from silence */),
+      row(t('settings.vibrate'), onOff(s.vibrate), flip('vibrate')),
+      row(t('settings.joystick'), t(s.leftHand ? 'settings.left' : 'settings.right'), flip('leftHand')),
+      row(t('settings.markers'), onOff(s.markers), flip('markers')),
+      row(t('settings.language'), t('settings.langName'), () => scene.setLanguage(getLang() === 'zh' ? 'en' : 'zh')),
+    ];
+    // The saved run is in the player's hands only while one is being played.
+    if (scene.started && !scene.levelId) {
+      rows.push(row(t('settings.save'), t('settings.saveNow'), () => { scene.saveRun(); scene.toast(t('settings.saved')); }));
+      rows.push(row(t('settings.reset'), t('settings.resetDo'), () => { scene.clearSave(); scene.restart(); }));
+    }
+    return { heading: t('settings.heading'), h: 92 + rows.length * 38 + 88, button: t('ui.back'), rows };
   }
   if (kind === 'help') {
     const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].flatMap((i) => wrapLine(t(`help.${i}`), 720));
@@ -684,8 +716,8 @@ function modalContent(scene, kind) {
       lines: [t('won.1', { name: t(`lvl.${scene.levelId}`), day: scene.day, kills: scene.kills }), next ? t('won.2', { name: t(`lvl.${next.id}`) }) : t('won.3')],
       button: next ? t('won.next') : t('won.stay'),
       chips: next
-        ? [{ text: t('won.levels'), onClick: () => scene.toLevels() }, { text: t('won.stay'), right: true, onClick: () => scene.stayAfterWin() }]
-        : [{ text: t('won.levels'), onClick: () => scene.toLevels() }],
+        ? [{ text: t('menu.title'), onClick: () => scene.toLevels() }, { text: t('won.stay'), right: true, onClick: () => scene.stayAfterWin() }]
+        : [{ text: t('menu.title'), onClick: () => scene.toLevels() }],
     };
   }
   if (kind === 'down') {
@@ -703,13 +735,19 @@ function modalContent(scene, kind) {
 }
 
 /**
- * `quiet` redraws a dialog where it stands (a setting was flipped) instead of letting it drop in again.
+ * `quiet` redraws a dialog where it stands (a setting was changed) instead of letting it drop in again.
+ * `extra` is what a confirmation says and does: { lines, act }.
  */
-export function openModal(scene, kind, back = null, quiet = false) {
+export function openModal(scene, kind, back = null, quiet = false, extra = null) {
+  if (extra) scene.confirm = extra;
   closeModal(scene);
   const content = modalContent(scene, kind);
   const w = content.w ?? 620;
-  const h = content.h ?? 340;
+  const lines = content.lines ?? [];
+  const gap = kind === 'title' ? 27 : kind === 'help' ? 26 : 30;
+  const top = 96 + lines.length * gap + 14; // where what follows the lines begins
+  const h = content.h ?? (content.menu ? top + Math.ceil(content.menu.length / 2) * 70 - 12 + 22
+    : content.levels ? top + 34 + 92 : content.maps ? top + 34 + 28 + 92 : 340);
   const x = (VIEW_W - w) / 2;
   const y = (VIEW_H - h) / 2 - 10;
   const chip = { borderColor: OUT, borderWidth: 2.5, radius: 9, topGlintColor: 0xffffff, topGlintAlpha: 0.3, topGlintHeight: 8 };
@@ -724,26 +762,46 @@ export function openModal(scene, kind, back = null, quiet = false) {
     fillColor: GREY, borderColor: OUT, borderWidth: 4, radius: 18, topGlintColor: 0xffffff, topGlintAlpha: 0.35, topGlintHeight: 16,
   });
   const children = [bg, t(w / 2, 26, content.heading, 36, '#5a3d12')];
-  const gap = kind === 'title' ? 27 : kind === 'help' ? 26 : 30;
-  (content.lines ?? []).forEach((line, i) => children.push(t(w / 2, 96 + i * gap, line, 15, '#3a2a1e', 0)));
-  const bw = 230;
-  const bh = 52;
-  const bx = (w - bw) / 2;
-  const by = h - 76;
-  const buttonBg = scene.add.panel(0, 0, bw, bh, {
-    fillColor: GREEN, borderColor: OUT, borderWidth: 3, radius: 14, topGlintColor: 0xffffff, topGlintAlpha: 0.35, topGlintHeight: 12,
-  });
-  const button = scene.add.container(bx, by, [buttonBg, t(bw / 2, 16, content.button, 18)]);
-  button.setTrackId(`nightfall.${kind}.action`).setRole('button').setSurface(`nightfall.${kind}`);
-  children.push(button);
-  const act = kind === 'title' ? () => scene.start() : kind === 'pause' ? () => scene.resume() : kind === 'down' ? () => scene.respawn() : kind === 'over' ? () => scene.restart() : kind === 'won' ? () => scene.nextLevel() : () => scene.modalBack();
-  const buttons = [{ x: x + bx, y: y + by, w: bw, h: bh, onClick: act }];
-  // Small buttons in the top corners (help on the title, settings and help on pause).
+  lines.forEach((line, i) => children.push(t(w / 2, 96 + i * gap, line, 15, '#3a2a1e', 0)));
+  const buttons = [];
+  // What the dialog's own button does (the Enter key goes through the scene's modalAction, which asks the same).
+  const act = content.act ?? (kind === 'title' ? () => scene.modalAction() : kind === 'pause' ? () => scene.resume() : kind === 'down' ? () => scene.respawn() : kind === 'over' ? () => scene.restart() : kind === 'won' ? () => scene.nextLevel() : () => scene.modalBack());
+  if (content.menu) {
+    // The main menu: two columns of large buttons, each with a line that says what it leads to.
+    const mw = 310;
+    const mh = 58;
+    const mg = 12;
+    const x0 = (w - 2 * mw - mg) / 2;
+    content.menu.forEach((m, i) => {
+      const cx = x0 + (i % 2) * (mw + mg);
+      const cy = top + Math.floor(i / 2) * (mh + mg);
+      const cellBg = scene.add.panel(0, 0, mw, mh, { fillColor: m.fill, borderColor: OUT, borderWidth: 3, radius: 13, topGlintColor: 0xffffff, topGlintAlpha: 0.35, topGlintHeight: 12 });
+      const parts = [cellBg, t(mw / 2, m.sub ? 10 : 19, m.text, 19)];
+      if (m.sub) parts.push(t(mw / 2, 35, m.sub, 12, '#ffe9a8', 2));
+      const cell = scene.add.container(cx, cy, parts);
+      cell.setTrackId(`nightfall.title.menu${i}`).setRole('button').setSurface('nightfall.title');
+      children.push(cell);
+      buttons.push({ x: x + cx, y: y + cy, w: mw, h: mh, onClick: m.onClick });
+    });
+  } else {
+    const bw = 230;
+    const bh = 52;
+    const bx = (w - bw) / 2;
+    const by = h - 76;
+    const buttonBg = scene.add.panel(0, 0, bw, bh, {
+      fillColor: GREEN, borderColor: OUT, borderWidth: 3, radius: 14, topGlintColor: 0xffffff, topGlintAlpha: 0.35, topGlintHeight: 12,
+    });
+    const button = scene.add.container(bx, by, [buttonBg, t(bw / 2, 16, content.button, 18)]);
+    button.setTrackId(`nightfall.${kind}.action`).setRole('button').setSurface(`nightfall.${kind}`);
+    children.push(button);
+    buttons.push({ x: x + bx, y: y + by, w: bw, h: bh, onClick: act });
+  }
+  // Small buttons in the top corners (settings and help on pause, the way back from a confirmation).
   const cw = 104;
   const ch = 30;
   for (const c of content.chips ?? []) {
     const cx = c.x ?? (c.right ? w - cw - 16 : 16); // `x` places a chip that is neither in the left nor in the right corner
-    children.push(scene.add.panel(cx, 16, cw, ch, { ...chip, fillColor: 0xcfc8b6 }));
+    children.push(scene.add.panel(cx, 16, cw, ch, { ...chip, fillColor: PLAIN }));
     children.push(t(cx + cw / 2, 16 + ch / 2 - 9, c.text, 14, '#3a2a1e', 0));
     buttons.push({ x: x + cx, y: y + 16, w: cw, h: ch, onClick: c.onClick });
   }
@@ -758,39 +816,44 @@ export function openModal(scene, kind, back = null, quiet = false) {
     children.push(t(rx + rw / 2, ry + rh / 2 - 9, row.value, 14, '#3a2a1e', 0));
     buttons.push({ x: x + rx, y: y + ry, w: rw, h: rh, onClick: row.onClick });
   });
-  if (kind === 'title') {
-    // The campaign: one button per level. A level not reached yet is grey and says so when clicked; one that is
-    // finished is green; the one being played is yellow. Under it, free play: one button per map, as before.
-    const lang = getLang();
+  // One row of five buttons, each 108 px wide: the levels of the campaign, or the islands of free play.
+  const rowOf = (list, top2, fill, text, onClick) => {
     const mw = 108;
     const mh = 34;
-    const gap = 8;
+    const mg = 8;
+    const x0 = (w - (list.length * mw + (list.length - 1) * mg)) / 2;
+    list.forEach((item, i) => {
+      const cx = x0 + i * (mw + mg);
+      children.push(scene.add.panel(cx, top2, mw, mh, { ...chip, fillColor: fill(item) }));
+      children.push(t(cx + mw / 2, top2 + mh / 2 - 9, text(item, i), 14, '#3a2a1e', 0));
+      buttons.push({ x: x + cx, y: y + top2, w: mw, h: mh, onClick: () => onClick(item) });
+    });
+  };
+  if (content.levels) {
+    // The campaign. A level not reached yet is grey and says so when clicked; one that is finished is green; the
+    // one being played is yellow. A click starts the level: it is one attempt, and is not saved.
     const done = scene.levelsDone();
-    const row = (list, top, label, fill, text, onClick) => {
-      const x0 = (w - (list.length * mw + (list.length - 1) * gap)) / 2;
-      children.push(t(x0, top - 18, label, 13, '#5a4a3a', 0).setOrigin(0, 0));
-      list.forEach((item, i) => {
-        const cx = x0 + i * (mw + gap);
-        children.push(scene.add.panel(cx, top, mw, mh, { ...chip, fillColor: fill(item) }));
-        children.push(t(cx + mw / 2, top + mh / 2 - 9, text(item, i), 14, '#3a2a1e', 0));
-        buttons.push({ x: x + cx, y: y + top, w: mw, h: mh, onClick: () => onClick(item) });
-      });
-    };
-    row(LEVELS, 218, word('ui.campaign'),
-      (l) => (!done.includes(l.id) && l.id === scene.levelId ? YELLOW : done.includes(l.id) ? 0xa9d68a : !scene.levelOpen(l.id) ? 0xa9a394 : 0xcfc8b6),
+    rowOf(LEVELS, top,
+      (l) => (l.id === scene.levelId ? YELLOW : done.includes(l.id) ? DONE : !scene.levelOpen(l.id) ? LOCKED : PLAIN),
       (l, i) => `${i + 1} ${word(`lvl.${l.id}`)}`,
-      (l) => { if (l.id !== scene.levelId) scene.setLevel(l.id); });
-    row(MAPS, 278, word('ui.free'),
-      (m) => (m.id === scene.mapId && !scene.levelId ? YELLOW : 0xcfc8b6),
+      (l) => scene.setLevel(l.id, true));
+  }
+  if (content.maps) {
+    // Free play: one long run on the island that is clicked, saved as it goes.
+    const lang = getLang();
+    rowOf(MAPS, top,
+      (m) => (m.id === scene.mapId && !scene.levelId ? YELLOW : PLAIN),
       (m) => m.name[lang],
-      (m) => { if (m.id !== scene.mapId || scene.levelId) scene.setMap(m.id); });
-    children.push(t(w / 2, 320, scene.world.map.blurb[lang], 12, '#5a4a3a', 0));
+      (m) => scene.newGame(m.id));
+    children.push(t(w / 2, top + 46, scene.world.map.blurb[lang], 12, '#5a4a3a', 0));
+  }
+  if (kind === 'title') {
     // The language: a small switch in the top-right corner.
     const lw = 78;
     const lh = 30;
     const lx = w - lw - 16;
     const ly = 16;
-    children.push(scene.add.panel(lx, ly, lw, lh, { ...chip, fillColor: 0xcfc8b6 }));
+    children.push(scene.add.panel(lx, ly, lw, lh, { ...chip, fillColor: PLAIN }));
     children.push(t(lx + lw / 2, ly + lh / 2 - 9, content.lang, 14, '#3a2a1e', 0));
     buttons.push({ x: x + lx, y: y + ly, w: lw, h: lh, onClick: () => scene.setLanguage(getLang() === 'zh' ? 'en' : 'zh') });
   }
@@ -801,6 +864,7 @@ export function openModal(scene, kind, back = null, quiet = false) {
     id: `nightfall.${kind}`, band: 'modal', barrier: 'modal',
     onCancel: () => {
       if (kind === 'pause') scene.resume();
+      else if (BACK_KINDS.includes(kind)) scene.modalBack();
       return true;
     },
   });

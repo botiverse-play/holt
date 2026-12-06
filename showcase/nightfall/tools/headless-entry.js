@@ -16,6 +16,7 @@ export { installPieces } from './bot-pieces.js';
 export { installFixes } from './bot-fixes.js';
 export { installLevels } from './bot-levels.js';
 export { installNights } from './bot-nights.js';
+export { installMenu } from './bot-menu.js';
 export { installBag } from './bot-bag.js';
 export { installFeel } from './bot-feel.js';
 
@@ -40,6 +41,17 @@ export async function bootHeadless({ atlasPaths, fps = 60, query = '?autostart=1
     addEventListener() {},
   };
   globalThis.document = { createElement: () => createCanvas(8, 8), getElementById: () => null };
+  // There is no page, so there is no storage either: a map in memory stands in for localStorage, and what the game
+  // saves, reads and clears is real for the length of the run.
+  if (typeof globalThis.localStorage === 'undefined') {
+    const mem = new Map();
+    globalThis.localStorage = {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => { mem.set(k, String(v)); },
+      removeItem: (k) => { mem.delete(k); },
+      clear: () => mem.clear(),
+    };
+  }
   const game = new Nightfall();
   // 'auto' and 'webgpu' go through the async initializer, which finds native WebGPU when the machine has it; 'auto'
   // falls back to Canvas2D when it does not.
