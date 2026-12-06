@@ -29,8 +29,14 @@ const GAP = 6;
 const BAR_W = INV * SLOT + (INV - 1) * GAP + 18;
 const BAR_X = Math.round((VIEW_W - BAR_W) / 2);
 const BAR_Y = VIEW_H - 68;
+const ROW2_Y = BAR_Y - (SLOT + GAP); // the slots a grown pack adds, above the twelve it starts with
+const ARMOR_X = BAR_X + BAR_W + 10; // the armor slot, beside the hotbar
+const ARMOR_Y = BAR_Y + 8;
+const TOAST_Y = BAR_Y - 58; // the line of notices just above the pack
+const INFO_Y = BAR_Y - 30; // the line that says what the pointer is over
+const AMMO_Y = BAR_Y - 24; // the arrows left, above the pack's right end
 const CRAFT = { x: 12, y: 92, w: 284, rowH: 38, top: 36 };
-const CHEST = { x: 742, y: 360, w: 226, h: 252 };
+const CHEST = { x: 742, y: 336, w: 226, h: 252 }; // above the second row of a grown pack's slots
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
 const PHASE_COLOR = { day: 0xf2d16b, dusk: 0xe8963a, night: 0x3c4f8a };
 
@@ -145,7 +151,8 @@ export function initUi(scene) {
   block(8, 6, 250, 86);
   block(VIEW_W - 196, 4, 192, 130);
   block(8, CRAFT.y - 4, CRAFT.w + 8, 392, () => ui.showCraft);
-  block(BAR_X - 4, BAR_Y - 4, BAR_W + 8, SLOT + 24);
+  block(BAR_X - 4, BAR_Y - 4, BAR_W + 8 + SLOT + 14, SLOT + 24);
+  block(BAR_X - 4, ROW2_Y - 4, BAR_W + 8, SLOT + 24, () => scene.player.inv.length > INV);
 
   // --- meters
   mkPanel(scene, 12, 10, 240, 78);
@@ -220,17 +227,26 @@ export function initUi(scene) {
   ui.markerText = mkText(scene, 0, 0, '', 12, { origin: [0.5, 0.5], color: '#ffe9a8' });
 
   // --- hotbar
+  // Twelve slots in the lower row, and the twelve a grown pack adds above them (shown only once the pack has grown).
   mkPanel(scene, BAR_X, BAR_Y, BAR_W, SLOT + 16, { fill: YELLOW, radius: 12 });
-  for (let i = 0; i < INV; i++) {
-    const x = BAR_X + 9 + i * (SLOT + GAP);
-    const y = BAR_Y + 8;
-    mkPanel(scene, x, y, SLOT, SLOT, { fill: YELLOW_DARK, radius: 9, borderWidth: 2, glint: 0.12, depth: 1001 });
-    mkText(scene, x + 4, y + 1, KEYS[i], 10, { color: '#5a3d12', stroke: '', strokeWidth: 0, depth: 1021 });
+  ui.row2Bar = mkPanel(scene, BAR_X, ROW2_Y, BAR_W, SLOT + 16, { fill: YELLOW, radius: 12 });
+  ui.row2Bgs = []; // the bar and the slot panels; the icons and counts of the second row are shown by the draw loop
+  for (let i = 0; i < INV * 2; i++) {
+    const x = BAR_X + 9 + (i % INV) * (SLOT + GAP);
+    const y = (i < INV ? BAR_Y : ROW2_Y) + 8;
+    const bg = mkPanel(scene, x, y, SLOT, SLOT, { fill: YELLOW_DARK, radius: 9, borderWidth: 2, glint: 0.12, depth: 1001 });
+    if (i < INV) mkText(scene, x + 4, y + 1, KEYS[i], 10, { color: '#5a3d12', stroke: '', strokeWidth: 0, depth: 1021 });
     const icon = mkIcon(scene, x + SLOT / 2, y + SLOT / 2 - 2);
     const count = mkText(scene, x + SLOT - 4, y + SLOT - 17, '', 12, { origin: [1, 0], depth: 1021 });
+    if (i >= INV) ui.row2Bgs.push(bg);
     ui.slots.push({ x, y, count, icon });
-    region({ x, y, w: SLOT, h: SLOT, onClick: (s, _x, _y, shift) => s.useSlot(i, shift), onRightClick: (s) => s.dropSlot(i) });
+    region({ x, y, w: SLOT, h: SLOT, active: i < INV ? undefined : () => scene.player.inv.length > INV, onClick: (s, _x, _y, shift) => s.useSlot(i, shift), onRightClick: (s) => s.dropSlot(i) });
   }
+  // The armor slot: armor worn here does not take a pack slot. Click it to take the armor off.
+  mkPanel(scene, ARMOR_X, ARMOR_Y, SLOT, SLOT, { fill: YELLOW_DARK, radius: 9, borderWidth: 2, glint: 0.12, depth: 1001 });
+  label(ARMOR_X + 1, ARMOR_Y - 16, 'ui.armor', 11, { color: '#ffe9a8', strokeWidth: 2, depth: 1021 });
+  ui.armorIcon = mkIcon(scene, ARMOR_X + SLOT / 2, ARMOR_Y + SLOT / 2 - 2);
+  region({ x: ARMOR_X, y: ARMOR_Y, w: SLOT, h: SLOT, onClick: (s) => s.unequipArmor() });
 
   // --- crafting: one row per recipe; only the active category's rows are shown
   const tabStep = (CRAFT.w - 12) / RECIPE_CATS.length; // the tabs share the panel's width, however many there are
@@ -287,12 +303,12 @@ export function initUi(scene) {
   for (const part of ui.chestParts) part.setVisible(false);
 
   // --- floating lines
-  ui.info = mkText(scene, VIEW_W / 2, BAR_Y - 30, '', 14, { origin: [0.5, 0], depth: 1030 });
-  ui.toastText = mkText(scene, VIEW_W / 2, BAR_Y - 58, '', 15, { origin: [0.5, 0], depth: 1031 }).setAlpha(0);
+  ui.info = mkText(scene, VIEW_W / 2, INFO_Y, '', 14, { origin: [0.5, 0], depth: 1030 });
+  ui.toastText = mkText(scene, VIEW_W / 2, TOAST_Y, '', 15, { origin: [0.5, 0], depth: 1031 }).setAlpha(0);
   ui.bannerTitle = mkText(scene, VIEW_W / 2, 118, '', 34, { origin: [0.5, 0], strokeWidth: 6, depth: 1032 }).setAlpha(0);
   ui.bannerSub = mkText(scene, VIEW_W / 2, 162, '', 15, { origin: [0.5, 0], depth: 1032 }).setAlpha(0);
   ui.fps = mkText(scene, VIEW_W - 12, VIEW_H - 20, '', 11, { origin: [1, 0], mono: true, color: '#ffe9a8', strokeWidth: 2 });
-  ui.ammoText = mkText(scene, BAR_X + BAR_W - 6, BAR_Y - 24, '', 12, { origin: [1, 0], color: '#ffe9a8', depth: 1021 }).setVisible(false);
+  ui.ammoText = mkText(scene, BAR_X + BAR_W - 6, AMMO_Y, '', 12, { origin: [1, 0], color: '#ffe9a8', depth: 1021 }).setVisible(false);
   label(VIEW_W / 2, 10, 'ui.keys', 11, { origin: [0.5, 0], color: '#ffe9a8', strokeWidth: 2 }).setAlpha(0.85);
 
   ui.gfx = scene.add.graphics().setDepth(1003);
@@ -396,7 +412,14 @@ export function updateUi(scene, now) {
   const wantCat = view?.recipe ? RECIPE_CATS.findIndex(([id]) => id === RECIPES.find((r) => r.id === view.recipe)?.cat) : -1;
 
   // hotbar
-  for (let i = 0; i < INV; i++) {
+  const grown = p.inv.length > INV;
+  ui.row2Bar.setVisible(grown);
+  // The lines that sit just above the pack move up with its second row.
+  ui.toastText.y = grown ? TOAST_Y - (SLOT + GAP) : TOAST_Y;
+  ui.info.y = grown ? INFO_Y - (SLOT + GAP) : INFO_Y;
+  ui.ammoText.y = grown ? AMMO_Y - (SLOT + GAP) : AMMO_Y;
+  ui.row2Bgs.forEach((bg, k) => bg.setVisible(p.inv.length > INV + k)); // only the slots the pack has
+  for (let i = 0; i < p.inv.length; i++) {
     const s = ui.slots[i];
     const slot = p.inv[i];
     if (!slot) {
@@ -413,6 +436,13 @@ export function updateUi(scene, now) {
       g.fillStyle(ratio > 0.5 ? 0x9be05a : ratio > 0.25 ? 0xffd24a : 0xff5a3c, 1).fillRect(s.x + 6, s.y + SLOT - 7, (SLOT - 12) * ratio, 3);
     }
   }
+  // armor slot: what is worn, and how much of it is left
+  if (p.armor) {
+    setIcon(scene, ui.armorIcon, ITEMS[p.armor.itemId].icon, ARMOR_X + SLOT / 2, ARMOR_Y + SLOT / 2 - 2, SLOT - 8);
+    const left = Math.max(0, p.armor.durability01);
+    g.fillStyle(0x3a2a1e, 0.9).fillRect(ARMOR_X + 6, ARMOR_Y + SLOT - 7, SLOT - 12, 3);
+    g.fillStyle(left > 0.5 ? 0x9be05a : left > 0.25 ? 0xffd24a : 0xff5a3c, 1).fillRect(ARMOR_X + 6, ARMOR_Y + SLOT - 7, (SLOT - 12) * left, 3);
+  } else ui.armorIcon.setVisible(false);
   if (p.hand >= 0) g.lineStyle(4, 0xffffff, 1).strokeRoundedRect(ui.slots[p.hand].x - 1, ui.slots[p.hand].y - 1, SLOT + 2, SLOT + 2, 9);
   if (view?.slot && pulse) {
     const i = p.inv.findIndex((s) => s && s.itemId === view.slot);

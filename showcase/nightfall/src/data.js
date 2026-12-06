@@ -38,6 +38,7 @@ export const ITEMS = {
   raw_meat: { name: 'raw_meat', icon: 'items/raw_meat', stack: 20, food: { hunger: 8, hp: 0 }, cook: 'meat_cooked' },
   hide: { name: 'hide', icon: 'items/hide', stack: 20 },
   hide_armor: { name: 'hide_armor', icon: 'items/hide_armor', stack: 1, armor: { reduce: 0.3, dur: 24 } },
+  bag: { name: 'bag', icon: 'items/bag', stack: 1, bag: 4 }, // used from the pack: it adds four slots
   corn: { name: 'corn', icon: 'items/corn', stack: 20, food: { hunger: 14, hp: 2 }, cook: 'corn_cooked' },
   corn_cooked: { name: 'corn_cooked', icon: 'items/corn_cooked', stack: 20, food: { hunger: 24, hp: 6 } },
   corn_seeds: { name: 'corn_seeds', icon: 'items/corn_seeds', stack: 40 },
@@ -101,6 +102,7 @@ export const RECIPES = [
   { id: 'chest', out: 1, cost: { log: 3, twigs: 2 }, tech: 0, cat: 'survival' },
   { id: 'farm_plot', out: 1, cost: { grass: 2, twigs: 2 }, tech: 0, cat: 'survival' },
   { id: 'hide_armor', out: 1, cost: { hide: 3, rope: 1 }, tech: 0, cat: 'survival' },
+  { id: 'bag', out: 1, cost: { hide: 2, rope: 1 }, tech: 0, cat: 'survival' },
   { id: 'firepit', out: 1, cost: { log: 2, rock: 6, clay: 2 }, tech: 1, cat: 'survival' },
   { id: 'planks', out: 2, cost: { log: 1 }, tech: 1, cat: 'survival' },
   { id: 'science', out: 1, cost: { log: 4, rock: 4, flint: 2 }, tech: 0, cat: 'build' },

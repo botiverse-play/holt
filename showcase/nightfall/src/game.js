@@ -23,7 +23,8 @@ const PLAYER_R = 9;
 const PLAYER_SPEED = 178;
 const REACH = 26; // how far beyond a target's radius the player can work on it
 const MELEE_REACH = 48;
-const INV_SLOTS = 12;
+const INV_SLOTS = 12; // the pack a run starts with
+const BAG_MAX = 24; // …and what three hide bags make of it
 const PLACE_RANGE = 360;
 const RESPAWN_HP = 60; // health after waking at a shelter
 const RESPAWN_SAFE = 3; // seconds nothing can hurt the survivor after waking
@@ -118,7 +119,7 @@ function makePlayer(x, y, bag) {
   return {
     x, y, r: PLAYER_R, face: 0, dir: 2, moving: false, stride: 0, stepT: 0,
     hp: 100, hunger: 100,
-    bag, get inv() { return this.bag.slots; }, hand: -1,
+    bag, get inv() { return this.bag.slots; }, hand: -1, armor: null, // `armor` is the armor slot: what is worn there
     order: null, path: null, pathI: 0, pathKey: '', stuckT: 0,
     swingT: 0, swingDur: 0.4, swingHit: true, swingKind: '', workT: 0, useCd: 0, shotAt: null,
     hurtT: 0, dead: false, swim: false,
@@ -960,7 +961,7 @@ export class Nightfall extends Scene {
   /** Click or number key on an inventory slot. */
   useSlot(i, shift = false) {
     const p = this.player;
-    if (i < 0 || i >= INV_SLOTS) return;
+    if (i < 0 || i >= p.inv.length) return;
     const slot = p.inv[i];
     if (this.openChest) {
       if (slot) this.chestPut(i, shift ? Math.ceil(slot.count / 2) : slot.count);
@@ -972,6 +973,8 @@ export class Nightfall extends Scene {
     }
     const def = ITEMS[slot.itemId];
     if (def.food) this.eat(i);
+    else if (def.bag) this.useBag(i);
+    else if (def.armor) this.equipArmor(i);
     else if (def.tool) {
       p.hand = p.hand === i ? -1 : i;
       this.placing = null;
@@ -980,6 +983,54 @@ export class Nightfall extends Scene {
       this.placing = this.placing === slot.itemId ? null : slot.itemId;
       p.hand = -1;
     }
+  }
+
+  /** Use a hide bag from the pack: the pack grows by four slots, up to twenty-four. The bag is used up. */
+  useBag(i) {
+    const p = this.player;
+    const slot = p.inv[i];
+    if (!slot || !ITEMS[slot.itemId].bag) return false;
+    if (p.inv.length >= BAG_MAX) {
+      this.say('toast.bagMax', 2600);
+      return false;
+    }
+    const grown = new InventoryContainer(this.items, Math.min(BAG_MAX, p.inv.length + ITEMS[slot.itemId].bag));
+    for (let k = 0; k < p.inv.length; k++) grown.slots[k] = p.inv[k];
+    p.bag = grown;
+    p.inv[i] = null;
+    this.syncHand();
+    this.say('toast.bagGrown', 2600, { n: p.inv.length });
+    this.sfx.play('craft', { vol: 0.5 });
+    return true;
+  }
+
+  /** Wear the armor in pack slot `i`: it moves to the armor slot, and what was worn goes back into that slot. */
+  equipArmor(i) {
+    const p = this.player;
+    const slot = p.inv[i];
+    if (!slot || !ITEMS[slot.itemId].armor) return false;
+    const worn = p.armor;
+    p.armor = slot;
+    p.inv[i] = worn ?? null;
+    if (p.hand === i) p.hand = -1;
+    this.sfx.play('pickup');
+    this.say('toast.armorOn', 1600);
+    return true;
+  }
+
+  /** Take the armor off: it goes back into the pack, if there is room. */
+  unequipArmor() {
+    const p = this.player;
+    if (!p.armor) return false;
+    const left = p.bag.addItem(p.armor.itemId, 1, p.armor.freshness01, p.armor.durability01);
+    if (left > 0) {
+      this.say('toast.bagFull');
+      return false;
+    }
+    p.armor = null;
+    this.sfx.play('pickup');
+    this.say('toast.armorOff', 1600);
+    return true;
   }
 
   /**
@@ -2075,14 +2126,16 @@ export class Nightfall extends Scene {
     if (p.dead || this.safeT > 0) return;
     if (!silent) {
       this.fishing = null; // a blow makes the survivor drop the line
-      // Hide armor in the bag soaks up part of every blow until it wears out.
-      const i = p.inv.findIndex((s) => s && ITEMS[s.itemId].armor);
-      if (i >= 0) {
-        const armor = ITEMS[p.inv[i].itemId].armor;
+      // Armor soaks up part of every blow until it wears out: the armor worn in the armor slot, or, as before, any
+      // in the pack.
+      const worn = p.armor ?? p.inv.find((s) => s && ITEMS[s.itemId].armor);
+      if (worn) {
+        const armor = ITEMS[worn.itemId].armor;
         dmg *= 1 - armor.reduce;
-        p.inv[i].durability01 -= 1 / armor.dur;
-        if (p.inv[i].durability01 <= 1e-6) {
-          p.inv[i] = null;
+        worn.durability01 -= 1 / armor.dur;
+        if (worn.durability01 <= 1e-6) {
+          if (p.armor === worn) p.armor = null;
+          else p.inv[p.inv.indexOf(worn)] = null;
           this.toast(t('toast.armorBroken'));
         }
       }
@@ -3738,13 +3791,16 @@ export class Nightfall extends Scene {
       if (s.dead) continue;
       entities.push({ id: `s${s.uid}`, kind: 'struct', x: s.x, y: s.y, state: { id: s.id, hp: s.hp, fuel: s.fuel, ammo: s.ammo, cd: s.cd, level: s.level, crop: s.crop ? s.crop.t : -1, chest: s.bag ? JSON.stringify(s.bag.toJSON()) : '' } });
     }
-    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n], weather: this.weather, weatherNext: this.weatherNext, deaths: this.deaths, wave: this.wave, xp: this.xp, level: this.level, leaderDue: this.leaderDue ? 1 : 0, rifts: this.rifts.map((r) => [Math.round(r.x), Math.round(r.y), r.open ? 1 : 0]), pals: this.pals().map((c) => [c.kind, Math.round(c.x), Math.round(c.y), Math.round(c.hp), c.stance, c.lvl]), cast: this.castaways().map((c) => c.home).filter((i) => i >= 0) } });
+    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, armor: p.armor ? { ...p.armor } : null, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n], weather: this.weather, weatherNext: this.weatherNext, deaths: this.deaths, wave: this.wave, xp: this.xp, level: this.level, leaderDue: this.leaderDue ? 1 : 0, rifts: this.rifts.map((r) => [Math.round(r.x), Math.round(r.y), r.open ? 1 : 0]), pals: this.pals().map((c) => [c.kind, Math.round(c.x), Math.round(c.y), Math.round(c.hp), c.stance, c.lvl]), cast: this.castaways().map((c) => c.home).filter((i) => i >= 0) } });
     return captureWorldDelta({ seed: this.seed, dayCount: this.day, time01: this.dayT / DAY_LEN, tilemap: this.world.tilemap, spawnedOrModifiedEntities: entities, removedSeedEntityIds: removed, playerInventory: p.bag });
   }
 
   /** Put a snapshot back onto a freshly generated world. Returns false when it belongs to another world. */
   restoreRun(snap) {
     if (snap.seed !== this.seed) return false;
+    // A grown pack is saved as a longer row of slots: the pack takes that size before the slots are put back.
+    const savedSlots = snap.playerInventory?.length ?? 0;
+    if (savedSlots > INV_SLOTS) this.player.bag = new InventoryContainer(this.items, Math.min(BAG_MAX, savedSlots));
     applyWorldDelta(snap, { tilemap: this.world.tilemap, playerInventory: this.player.bag });
     const byId = new Map(snap.spawnedOrModifiedEntities.map((e) => [e.id, e]));
     const gone = new Set(snap.removedSeedEntityIds);
@@ -3785,6 +3841,7 @@ export class Nightfall extends Scene {
       p.hp = pl.state.hp;
       p.hunger = pl.state.hunger;
       p.hand = pl.state.hand;
+    p.armor = pl.state.armor ?? null;
       this.kills = pl.state.kills;
       this.elapsed = pl.state.elapsed;
       this.nightSpawned = pl.state.nightSpawned;

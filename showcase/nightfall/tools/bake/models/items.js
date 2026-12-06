@@ -204,6 +204,19 @@ function hideArmor() {
   return icon(g, { scale: 1.1 });
 }
 
+/**
+ * A hide bag: a fat pouch with a darker flap, a rope tied round its neck and a pale front.
+ */
+function bag() {
+  const g = new THREE.Group();
+  g.add(at(sblob(12, HIDE, { seed: 7, bump: 0.07, sx: 1.1, sy: 0.95, sz: 0.8 }), 0, -3, 0)); // the pouch
+  g.add(at(sblob(8.5, HIDE_D, { seed: 8, bump: 0.06, sx: 1.15, sy: 0.6, sz: 0.85 }), 0, 7.5, 0.5)); // the flap
+  g.add(at(box(22, 2.6, 17.5, C.rope), 0, 3.4, 0)); // the rope round the neck
+  g.add(at(ball(3.2, C.rope), 8.5, 3.4, 8.5)); // its knot
+  g.add(at(sblob(6.5, HIDE_L, { seed: 10, bump: 0.05, sx: 1, sy: 0.8, sz: 0.3 }), -1, -4.5, 8.2)); // the paler front
+  return icon(g, { scale: 1.05 });
+}
+
 // A fish, raw (blue-grey back, pale belly) or grilled (browned, with grill marks across the flank).
 function fish(cooked = false) {
   const g = new THREE.Group();
@@ -248,6 +261,7 @@ export const items = [
   def('items/raw_meat', () => meat(false, true)),
   def('items/hide', hide),
   def('items/hide_armor', hideArmor),
+  def('items/bag', bag),
   def('items/corn', () => corn(false)),
   def('items/corn_cooked', () => corn(true)),
   def('items/corn_seeds', cornSeeds),
