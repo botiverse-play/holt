@@ -230,8 +230,8 @@ export const NODE_TYPES = {
 export const SCATTER = {
   1: [['palm', 0.03], ['flint', 0.035], ['clay', 0.02], ['twigs', 0.015]],
   2: [['grass', 0.07], ['twigs', 0.03], ['flower', 0.02], ['flint', 0.012], ['berry_bush', 0.01], ['tree_a', 0.008], ['tree_b', 0.005], ['boulder', 0.003]],
-  3: [['tree_a', 0.075], ['tree_b', 0.065], ['twigs', 0.03], ['grass', 0.02], ['tree_dead', 0.01], ['flint', 0.012], ['boulder', 0.01], ['berry_bush', 0.01], ['flower', 0.008]],
-  4: [['boulder', 0.04], ['flint', 0.022], ['ore', 0.012], ['tree_dead', 0.008], ['grass', 0.006]],
+  3: [['tree_a', 0.13], ['tree_b', 0.11], ['twigs', 0.03], ['grass', 0.02], ['tree_dead', 0.015], ['flint', 0.012], ['boulder', 0.01], ['berry_bush', 0.01], ['flower', 0.008]],
+  4: [['boulder', 0.06], ['flint', 0.03], ['ore', 0.018], ['tree_dead', 0.01], ['grass', 0.008]],
   5: [['reed', 0.08], ['clay', 0.05], ['twigs', 0.015], ['grass', 0.012]],
 };
 

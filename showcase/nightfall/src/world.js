@@ -163,12 +163,11 @@ export function generateWorld(seed, mapId = 'island') {
     occupied[ty * GRID + tx] = 1;
     return node;
   };
-  const maxRoll = Math.max(...Object.values(SCATTER).map((list) => list.reduce((sum, [, p]) => sum + p, 0))) + 0.01;
   for (let ty = 1; ty < GRID - 1; ty++) {
     for (let tx = 1; tx < GRID - 1; tx++) {
       const list = SCATTER[biome[ty * GRID + tx]];
       if (!list) continue;
-      let roll = rand() * maxRoll;
+      let roll = rand(); // the table's numbers are the chance of each thing on a tile: a roll past their sum leaves it bare
       for (const [type, p] of list) {
         if (roll < p) { addNode(type, tx, ty); break; }
         roll -= p;

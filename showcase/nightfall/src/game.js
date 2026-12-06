@@ -671,7 +671,17 @@ export class Nightfall extends Scene {
     }
     else if (hit.kind === 'item') this.setOrder({ kind: 'item', item: hit.item });
     else if (hit.kind === 'struct') this.setOrder({ kind: 'struct', s: hit.s });
-    else this.setOrder({ kind: 'node', node: hit.node });
+    else {
+      // A thing that needs a tool the survivor has not got is refused on the spot, with the reason: no walk to
+      // nothing.
+      const need = hit.node.def.tool;
+      if (need && !this.player.inv.some((s) => s && ITEMS[s.itemId].tool?.kind === need)) {
+        this.say('toast.noTool', 2200, { tool: t(`item.${need}`) });
+        this.sfx.play('deny');
+        return;
+      }
+      this.setOrder({ kind: 'node', node: hit.node });
+    }
   }
 
   endHold() {
@@ -1597,6 +1607,7 @@ export class Nightfall extends Scene {
               : cur.entity === order.entity);
     p.order = order;
     if (same) return;
+    this.sfx.play('tick'); // the click is heard at once, wherever the survivor is
     p.path = null;
     p.pathKey = '';
     p.stuckT = 0;
@@ -3706,6 +3717,7 @@ export class Nightfall extends Scene {
     s.voices('craft', [{ w: 'tri', f: 660, f1: 880, slide: 0.04, d: 0.05, vol: 0.18 }]);
     s.voices('eat', [{ w: 'sin', f: 520, f1: 780, slide: 0.08, d: 0.1, vol: 0.25 }]);
     s.voices('pickup', [{ w: 'tri', f: 880, f1: 1320, slide: 0.05, d: 0.07, vol: 0.15 }]);
+    s.voices('tick', [{ w: 'tri', f: 1400, f1: 1000, slide: 0.03, d: 0.045, vol: 0.13 }]);
     s.voices('open', [{ w: 'sq', f: 220, f1: 330, slide: 0.06, d: 0.08, vol: 0.15 }]);
     s.voices('growl', [
       { w: 'saw', f: 70, f1: 45, slide: 0.5, d: 0.6, vol: 0.4, lp: 500 },

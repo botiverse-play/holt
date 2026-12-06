@@ -138,6 +138,7 @@ await step('the ring ages with the clock and is gone after 0.55 s', async () => 
 
 await step('a click on a tree marks its foot, not the ground behind it', async () => {
   await open();
+  await page.evaluate(() => window.__game.debug.give('axe', 1)); // a tree is only worked with an axe: the click must give the order
   const tree = await call('tree');
   if (!tree) throw new Error('no tree in reach');
   const m = await call('press', tree.x, tree.y, 16);

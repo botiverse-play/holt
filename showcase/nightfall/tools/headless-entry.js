@@ -16,6 +16,7 @@ export { installPieces } from './bot-pieces.js';
 export { installFixes } from './bot-fixes.js';
 export { installLevels } from './bot-levels.js';
 export { installBag } from './bot-bag.js';
+export { installFeel } from './bot-feel.js';
 
 export async function bootHeadless({ atlasPaths, fps = 60, query = '?autostart=1', fonts = [], renderer = 'canvas' }) {
   for (const font of fonts) GlobalFonts.registerFromPath(font);
