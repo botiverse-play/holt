@@ -1,7 +1,8 @@
 // Renders the showcase clip with @holtjs/stage/headless, deterministic 60 fps, no browser: the Canvas2D renderer, or
 // native Headless WebGPU under Bun. Every frame is one headless tick of the real game scene, encoded to JPEG and piped
 // into ffmpeg.
-// Usage: node tools/headless.mjs [out.webm] [--seconds 30] [--fps 60] [--dry] [--mp4] [--scenario fishing|look|siege|weather|pieces|fixes] [--digest]
+// Usage: node tools/headless.mjs [out.webm] [--seconds 30] [--fps 60] [--dry] [--mp4] [--scenario fishing|look|siege|weather|pieces|fixes|levels] [--digest]
+//        [--query '?lang=en']   (the page's query string; the levels showcase starts from the title, so it wants one without autostart)
 //        [--renderer auto|canvas|webgpu]
 // It also runs under Bun (`bun tools/headless.mjs …`). The default is `auto`: native Headless WebGPU where the machine
 // has it, Canvas2D otherwise. --digest prints a hash over every frame, so two runs on the same renderer can be compared
@@ -32,6 +33,7 @@ const dry = args.includes('--dry'); // --dry: no video, only the keyframe stills
 const scenario = args.includes('--scenario') ? args[args.indexOf('--scenario') + 1] : null; // which showcase to play
 const hash = args.includes('--digest') ? createHash('sha256') : null; // over the bytes of every frame
 const renderer = args.includes('--renderer') ? args[args.indexOf('--renderer') + 1] : 'auto';
+const query = args.includes('--query') ? args[args.indexOf('--query') + 1] : '?autostart=1';
 if (!['auto', 'canvas', 'webgpu'].includes(renderer)) throw new Error(`--renderer must be auto, canvas or webgpu, not ${renderer}`);
 const cache = path.join(homedir(), '.cache/ms-playwright');
 fs.mkdirSync(path.join(root, 'out'), { recursive: true });
@@ -45,9 +47,9 @@ const bundleFile = path.join(root, 'out/headless-bundle.mjs');
 fs.writeFileSync(bundleFile, bundle.outputFiles[0].text);
 const mod = await import(pathToFileURL(bundleFile).href);
 
-const { stage, scene } = await mod.bootHeadless({ atlasPaths: ['atlas.webp', 'atlas-1.webp'].map((f) => path.join(root, 'assets', f)), fps, renderer });
+const { stage, scene } = await mod.bootHeadless({ atlasPaths: ['atlas.webp', 'atlas-1.webp'].map((f) => path.join(root, 'assets', f)), fps, renderer, query });
 const gpu = stage.backend !== 'canvas2d';
-const bots = { fishing: mod.installFishing, look: mod.installLook, siege: mod.installSiege, weather: mod.installWeather, pieces: mod.installPieces, fixes: mod.installFixes };
+const bots = { fishing: mod.installFishing, look: mod.installLook, siege: mod.installSiege, weather: mod.installWeather, pieces: mod.installPieces, fixes: mod.installFixes, levels: mod.installLevels };
 const bot = (bots[scenario] ?? mod.installBot)(scene, fps, () => stage.step(1));
 const info = () => ({
   ...scene.constructor.name && { scene: scene.constructor.name },
