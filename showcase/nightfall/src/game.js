@@ -9,14 +9,14 @@ import { buildStepGrassFoley, buildStepSandFoley, buildStepStoneFoley } from '@h
 import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC, CLICK_MARK } from './config.js';
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
-import { generateWorld, mapById, BIOME } from './world.js';
+import { generateWorld, mapById, MAPS, BIOME } from './world.js';
 import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW, PALS, TAME_FOOD, RECRUIT_FOOD, FISHING, PIECES, WEATHER } from './data.js';
-import { t, saveLang } from './i18n.js';
+import { t, saveLang, getLang } from './i18n.js';
 import { OBJECTIVES, YIELD, need, counts } from './objectives.js';
 import { LEVELS, levelById, levelIndex } from './levels.js';
 import { dist, clamp } from './util.js';
 import { initRender, drawWorld } from './render.js';
-import { initUi, updateUi, uiPointerDown, uiPointerMove, showBanner, showToast, openModal, closeModal, refreshTexts } from './ui.js';
+import { initUi, updateUi, uiPointerDown, uiPointerMove, showBanner, showToast, openModal, closeModal, refreshTexts, BACK_KINDS } from './ui.js';
 
 
 const PLAYER_R = 9;
@@ -37,7 +37,7 @@ const SAVE_KEY = 'nightfall-v4-save';
 const MAP_KEY = 'nightfall-v4-map';
 const LEVEL_KEY = 'nightfall-v4-levels'; // the levels finished so far
 const SETTINGS_KEY = 'nightfall-v4-settings';
-const DEFAULT_SETTINGS = { sound: true, vibrate: true, leftHand: true, markers: true };
+const DEFAULT_SETTINGS = { sound: true, volume: 1, vibrate: true, leftHand: true, markers: true };
 // Where a finger may start the movement stick: the left half by default, the right half for a left-handed player.
 const STICK_LEFT = { left: 0, top: 0.25, right: 0.55, bottom: 0.8 };
 const STICK_RIGHT = { left: 0.45, top: 0.25, right: 1, bottom: 0.8 };
@@ -298,10 +298,11 @@ export class Nightfall extends Scene {
 
   // =================================================================== lifecycle
 
-  start() {
+  start({ fresh = false } = {}) {
     this.mode = 'play';
     closeModal(this);
-    const resumed = !this.started && this.loadRun(); // the first start continues a saved run, when there is one
+    if (fresh) this.clearSave();
+    const resumed = !fresh && !this.started && this.loadRun(); // the first start continues a saved run, when there is one
     this.started = true;
     const lvl = levelById(this.levelId);
     if (lvl) showBanner(this, t('banner.level', { n: levelIndex(lvl.id) + 1, name: t(`lvl.${lvl.id}`) }), t(`obj.${this.objectives[0].id}`));
@@ -318,7 +319,87 @@ export class Nightfall extends Scene {
 
   applySettings() {
     this.sfx.muted = !this.settings.sound;
+    this.sfx.volume = this.settings.volume ?? 1;
+    if (this.rainBed) this.sfx.bed('rain', this.rainBed); // a bed already playing takes the new level at once
     this.joystick?.setZone(this.settings.leftHand ? STICK_LEFT : STICK_RIGHT);
+  }
+
+  /** An island's name in the current language. */
+  mapName(id) {
+    return MAPS.find((m) => m.id === id)?.name[getLang()] ?? id;
+  }
+
+  /** What the saved run says about itself, for the menu: its island, day and survivor level. Null when there is none. */
+  savedRun() {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const text = localStorage.getItem(SAVE_KEY);
+      if (!text) return null;
+      const bin = atob(text);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const snap = decodeWorldDeltaBytes(bytes);
+      const pl = snap.spawnedOrModifiedEntities.find((e) => e.id === 'player');
+      const mapId = localStorage.getItem(MAP_KEY) ?? this.mapId;
+      if (!pl || !MAPS.some((m) => m.id === mapId)) return null;
+      return { mapId, day: snap.dayCount, level: pl.state.level ?? 1 };
+    } catch {
+      return null;
+    }
+  }
+
+  /** The menu's first button: back to the run in hand (the menu was opened from pause), or on with the saved one. */
+  continueRun() {
+    if (this.started) {
+      this.mode = 'play';
+      closeModal(this);
+      return true;
+    }
+    const save = this.savedRun();
+    if (!save) {
+      this.toast(t('menu.noSave'));
+      return false;
+    }
+    // The save lies on another island, or a level is loaded: free play is where it continues.
+    if (this.levelId || save.mapId !== this.mapId) this.goto({ map: save.mapId, autostart: true });
+    else this.start();
+    return true;
+  }
+
+  /** A fresh free-play run on an island. It replaces the saved run (or the one in hand), so the menu asks first. */
+  newGame(mapId = this.mapId, asked = false) {
+    if (!asked && (this.started || this.savedRun())) {
+      const save = this.savedRun();
+      const lines = [];
+      if (this.started) lines.push(t('confirm.inHand'));
+      if (save) lines.push(t('confirm.new', { map: this.mapName(save.mapId), day: save.day, lv: save.level }));
+      openModal(this, 'confirm', 'title', false, { lines, act: () => this.newGame(mapId, true) });
+      return;
+    }
+    if (this.started || this.levelId || mapId !== this.mapId) {
+      // The world is generated at start-up: a run in hand, a level or another island is left by loading the page.
+      this.clearSave();
+      this.goto({ map: mapId, autostart: true });
+      return;
+    }
+    this.start({ fresh: true });
+  }
+
+  /** Load the page onto an island or a level: the world is generated at start-up, so this is a reload. */
+  goto({ map = null, level = null, autostart = false }) {
+    const url = new URL(window.location.href);
+    if (map) {
+      url.searchParams.set('map', map);
+      url.searchParams.delete('level');
+      try { localStorage.setItem(MAP_KEY, map); } catch { /* storage unavailable */ }
+    }
+    if (level) {
+      url.searchParams.set('level', level);
+      url.searchParams.delete('map');
+    }
+    if (autostart) url.searchParams.set('autostart', '1');
+    else url.searchParams.delete('autostart');
+    window.location.href = url.toString();
   }
 
   /** A short buzz on a phone, when the player wants it. */
@@ -517,14 +598,13 @@ export class Nightfall extends Scene {
   }
 
   restart() {
-    const url = new URL(window.location.href);
-    url.searchParams.set('autostart', '1');
-    window.location.href = url.toString();
+    this.goto({ autostart: true });
   }
 
   modalAction() {
     if (!this.modal) return;
-    if (this.modal.kind === 'title') this.start();
+    if (this.modal.kind === 'title') { if (this.started || this.savedRun()) this.continueRun(); else this.newGame(); } // Enter: go on with what there is
+    else if (this.modal.kind === 'confirm') this.confirm?.act?.();
     else if (this.modal.kind === 'pause') this.resume();
     else if (this.modal.kind === 'down') this.respawn();
     else if (this.modal.kind === 'over') this.restart();
@@ -575,7 +655,7 @@ export class Nightfall extends Scene {
       // Space is the attack key: mashing it over a death screen must not restart the run.
       if (e.code === 'Enter' || (e.code === 'Space' && this.modal.kind === 'title')) this.modalAction();
       else if (e.code === 'Escape' && this.modal.kind === 'pause') this.resume();
-      else if (e.code === 'Escape' && (this.modal.kind === 'settings' || this.modal.kind === 'help')) this.modalBack();
+      else if (e.code === 'Escape' && BACK_KINDS.includes(this.modal.kind)) this.modalBack();
       return;
     }
     if (e.code === 'Escape') {
@@ -3930,12 +4010,7 @@ export class Nightfall extends Scene {
 
   /** Switch to another map: the world is generated at start-up, so this reloads the page onto it. */
   setMap(id) {
-    try { localStorage.setItem(MAP_KEY, id); } catch { /* storage unavailable */ }
-    const url = new URL(window.location.href);
-    url.searchParams.set('map', id);
-    url.searchParams.delete('level');
-    url.searchParams.delete('autostart');
-    window.location.href = url.toString();
+    this.goto({ map: id });
   }
 
   /** Switch the language of every text on screen. */
@@ -4015,30 +4090,22 @@ export class Nightfall extends Scene {
   }
 
   /** Start a level: the page is loaded onto it, as switching the map is (the world is generated at start-up). */
-  setLevel(id) {
+  setLevel(id, autostart = false) {
     if (!this.levelOpen(id)) {
       this.toast(t('toast.locked'));
       return false;
     }
-    const url = new URL(window.location.href);
-    url.searchParams.set('level', id);
-    url.searchParams.delete('map');
-    url.searchParams.delete('autostart');
-    window.location.href = url.toString();
+    this.goto({ level: id, autostart });
     return true;
   }
 
   /** The dialog's button after a level is won: on to the next level, which starts at once, or stay and keep playing. */
   nextLevel() {
     if (!this.wonNext) { this.stayAfterWin(); return; }
-    const url = new URL(window.location.href);
-    url.searchParams.set('level', this.wonNext);
-    url.searchParams.set('autostart', '1');
-    url.searchParams.delete('map');
-    window.location.href = url.toString();
+    this.goto({ level: this.wonNext, autostart: true });
   }
 
-  /** The level list, from the dialog that comes up when a level is won. */
+  /** The main menu, from the pause dialog or the one that comes up when a level is won. */
   toLevels() {
     openModal(this, 'title');
   }

@@ -1,6 +1,6 @@
-// The showcase for the levels (the campaign), recorded offline by tools/headless.mjs (`--scenario levels --query '?lang=en'`):
-// the title with its two rows (a click on a level that is not open says so), the first level from its banner through
-// its four steps and three nights to the win dialog, and the level list with the next level open.
+// The showcase for the levels (the campaign), recorded offline by tools/headless.mjs (`--scenario levels --query '?level=isle&lang=en'`):
+// the main menu and its page of levels (a click on a level that is not open says so), the first level from its banner
+// through its four steps and three nights to the win dialog, and the menu after the win with the next level open.
 // Like the other bots it is a showcase, not a fair run: it stocks up through the debug API, clears the ground round
 // the spot, builds the camp by hand and runs the nights at twelve times the speed with the survivor out of reach of
 // harm, while the clicks, the crafting, the placing and the passing of the nights go through the game's own code.
@@ -16,11 +16,12 @@ export function installLevels(g, fps, advance) {
   const hx = Math.floor(p.x / 40);
   const hy = Math.floor(p.y / 40);
   const centre = (dx, dy) => [(hx + dx + 0.5) * 40, (hy + dy + 0.5) * 40];
-  // The title dialog (700×426 on a 1280×720 view) and the buttons in it, as openModal lays them out.
-  const dlg = { x: (1280 - 700) / 2, y: (720 - 426) / 2 - 10 };
   const click = (x, y) => g.onPointerDown({ x: x * g.dpr, y: y * g.dpr, button: 0, event: { pointerType: 'mouse' } });
-  const levelButton = (i) => click(dlg.x + 64 + i * 116 + 54, dlg.y + 218 + 17);
-  const startButton = () => click(dlg.x + 350, dlg.y + 426 - 76 + 26);
+  // A click on the k-th button of the dialog that is up, where openModal put it.
+  const press = (k) => {
+    const b = g.modal?.buttons[k];
+    if (b) click(b.x + b.w / 2, b.y + b.h / 2);
+  };
   const build = (id, dx, dy) => {
     if (g.whyNot(id, hx + dx, hy + dy)) return null;
     g.debug.build(id, ...centre(dx, dy));
@@ -55,10 +56,14 @@ export function installLevels(g, fps, advance) {
   return () => {
     const t = frame++ / fps;
     simNow = Math.max(simNow, g.clock.simTimeMs);
-    // 1. The title: a click on the second level, which is not open yet, says so; Start begins the first one.
-    if (once('locked', t, 1.2)) levelButton(1);
+    // 1. The menu: Levels opens the list, a click on the second level (not open yet) says so, and a click on the
+    //    first one starts it. Starting a level loads the page onto it; here, where the page cannot load another
+    //    page, the click is followed by what the loaded page does at once (the query has autostart).
+    if (once('openLevels', t, 0.8)) press(2);
+    if (once('locked', t, 1.9)) press(2);
     if (once('start', t, 3.2)) {
-      startButton();
+      press(1);
+      g.start();
       g.hurtPlayer = () => {}; // the nights are a show of the campaign, not a fight to the death
       g.damageStructure = () => {}; // …and the camp stands through them
       for (const n of g.nodes) if (Math.hypot(n.x - p.x, n.y - p.y) < 300) g.removeNode(n);

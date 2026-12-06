@@ -8,6 +8,7 @@ export class Sfx {
     this.ac = null;
     this.sr = 44100;
     this.muted = false;
+    this.volume = 1; // the master level, 0..1
     this.buffers = new Map();
     this.pickers = new Map();
     this.lastPlayed = new Map();
@@ -68,7 +69,7 @@ export class Sfx {
     src.buffer = buf;
     src.playbackRate.value = rate;
     const gain = this.ac.createGain();
-    gain.gain.value = vol * mix.vol;
+    gain.gain.value = vol * mix.vol * this.volume;
     const pan = this.ac.createStereoPanner ? this.ac.createStereoPanner() : null;
     if (pan) {
       pan.pan.value = mix.pan;
@@ -96,7 +97,7 @@ export class Sfx {
       b = { src, gain };
       this.beds.set(name, b);
     }
-    b.gain.gain.setTargetAtTime(this.muted ? 0 : vol, this.ac.currentTime, 0.5);
+    b.gain.gain.setTargetAtTime(this.muted ? 0 : vol * this.volume, this.ac.currentTime, 0.5);
   }
 
   /** Rendered sample length in seconds (for syncing visuals). */
