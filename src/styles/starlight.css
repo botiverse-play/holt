@@ -232,7 +232,13 @@ site-search button[data-open-modal]:hover {
 @media (min-width: 50rem) {
   .sl-markdown-content table {
     display: table;
-    overflow: hidden;
+    font-size: 0.88rem;
+  }
+  .sl-markdown-content table :is(th, td) {
+    padding: 0.52rem 0.6rem;
+  }
+  .sl-markdown-content table td:last-child {
+    overflow-wrap: break-word;
   }
 }
 
@@ -241,6 +247,12 @@ site-search button[data-open-modal]:hover {
   padding: 0.15em 0.42em;
   border: 1px solid var(--sl-color-hairline-shade);
   font-size: 0.86em;
+}
+
+.sl-markdown-content table td:first-child code:not(pre code),
+.sl-markdown-content table td[style*='right'] code:not(pre code),
+.sl-markdown-content table td[style*='right'] {
+  white-space: nowrap;
 }
 
 .sl-markdown-content :is(h2, h3) code:not(pre code) {
