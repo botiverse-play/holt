@@ -271,11 +271,24 @@ await step('the dead turn on a companion that is nearer than the survivor', asyn
   await teleport(p.x + 400, p.y + 150);
   await ff(0.5);
   const d = await pal('dog');
-  const z = await spawnAt('zombie', d.x + 150, d.y, HP);
-  await ff(5);
+  // The zombie comes straight at the dog from 150 px off: clear what stands round it, and start it on land.
+  const off = await page.evaluate(([x, y]) => {
+    const g = window.__game;
+    for (const n of g.nodes) if (Math.hypot(n.x - x, n.y - y) < 260) g.removeNode(n);
+    for (const [dx, dy] of [[150, 0], [-150, 0], [0, 150], [0, -150]]) if (g.world.isLand(x + dx, y + dy)) return [dx, dy];
+    return [150, 0];
+  }, [d.x, d.y]);
+  const z = await spawnAt('zombie', d.x + off[0], d.y + off[1], HP);
+  // The dog bites what comes within its reach and the bite knocks it back: the zombie is nearest just before each
+  // bite, so the nearest it got is what the check looks at, not where it stood when the five seconds ended.
+  let nearest = Infinity;
+  for (let i = 0; i < 50; i++) {
+    await ff(0.1);
+    nearest = Math.min(nearest, dist(await mob(z), await pal('dog')));
+  }
   const zed = await mob(z);
   const after = await pal('dog');
-  check(after.stance === 1 && after.hp < after.max && dist(zed, after) < 50 && dist(zed, await player()) > 300 && dist(after, d) < 45,
+  check(after.stance === 1 && after.hp < after.max && nearest < 50 && dist(zed, await player()) > 300 && dist(after, d) < 45,
     'the dead turn on a companion that is nearer than the survivor',
     `the dog (${Math.round(after.hp)}/${Math.round(after.max)}, stance ${after.stance}) is ${Math.round(dist(zed, after))} px from the zombie, the survivor ${Math.round(dist(zed, await player()))} px; the dog is ${Math.round(dist(after, d))} px from its post`);
   await clearMobs();
@@ -479,7 +492,8 @@ await step('the chain has the two new steps, and they point at a dog and a casta
   const nearest = (list) => list.sort((a, b) => Math.hypot(a.x - t1.x, a.y - t1.y) - Math.hypot(b.x - t1.x, b.y - t1.y))[0];
   const dog = t1 ? nearest((await mobs()).filter((m) => m.sprite === 'dog' && (m.mode === 1 || m.mode === 2))) : null;
   const t2 = await at(iRecruit);
-  const c = t2 ? nearest(await castaways()) : null;
+  // The nearest castaway to where the step points (the helper above measures from the dog's target).
+  const c = t2 ? [...(await castaways())].sort((a, b) => Math.hypot(a.x - t2.x, a.y - t2.y) - Math.hypot(b.x - t2.x, b.y - t2.y))[0] : null;
   check(iTame > 0 && iRecruit === iTame + 1 && ids[ids.length - 1] === 'hold' && !!dog && Math.hypot(dog.x - t1.x, dog.y - t1.y) < 3 && !!c && Math.hypot(c.x - t2.x, c.y - t2.y) < 3,
     'the chain has the two new steps, and they point at a dog and a castaway',
     `steps ${iTame + 1} and ${iRecruit + 1} of ${ids.length - 1}: tame → ${t1 && dog ? `${Math.round(Math.hypot(t1.x - (await player()).x, t1.y - (await player()).y))} px to a wild dog (${Math.round(Math.hypot(dog.x - t1.x, dog.y - t1.y))} px off)` : 'nothing'}, recruit → ${t2 && c ? `${Math.round(Math.hypot(t2.x - (await player()).x, t2.y - (await player()).y))} px to a castaway (${Math.round(Math.hypot(c.x - t2.x, c.y - t2.y))} px off)` : 'nothing'}`);

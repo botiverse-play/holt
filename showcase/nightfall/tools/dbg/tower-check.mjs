@@ -40,6 +40,9 @@ const open = async () => {
     const g = window.__game;
     const real = g.step;
     g.step = function (dt, now) { if (window.__ff) real.call(this, dt, now); };
+    // The towers are built and shot at within 300 px of the survivor: clear what stands round, so that the map's
+    // trees do not stand between a tower and its target.
+    for (const n of g.nodes) if (Math.hypot(n.x - g.player.x, n.y - g.player.y) < 760) g.removeNode(n);
     const clear = (s) => (s.x < 310 && s.y < 660) || s.y > 600 || s.y < 100 || s.x > 900; // under the HUD
     window.__probe = {
       towers: () => (g.debug.towers ? g.debug.towers() : null),
@@ -126,6 +129,15 @@ const tower = async (id, n = 0) => (await towers()).filter((t) => t.id === id)[n
 const zombieAt = (id, dx, dy, n = 0, still = true) => page.evaluate(([i, x, y, k, hold, hp]) => {
   const g = window.__game;
   const s = g.structures.filter((q) => !q.dead && q.id === i)[k];
+  // The same distance from the tower, whichever way is land and is out of the reach of the other towers of its kind
+  // (a zombie in the reach of both would be shot by both).
+  const reach = Math.hypot(x, y);
+  const others = g.structures.filter((q) => !q.dead && q.id === i && q !== s);
+  for (let k = 0; k < 8; k++) {
+    const ax = Math.round(Math.cos((k * Math.PI) / 4) * reach);
+    const ay = Math.round(Math.sin((k * Math.PI) / 4) * reach);
+    if (g.world.isLand(s.x + ax, s.y + ay) && others.every((q) => Math.hypot(q.x - s.x - ax, q.y - s.y - ay) > 325)) { x = ax; y = ay; break; }
+  }
   const e = g.debug.spawnZombie(0, s.x + x, s.y + y, 1);
   const slot = g.zworld.slotOf(e);
   g.zstat.hp[slot] = hp;

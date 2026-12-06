@@ -120,6 +120,7 @@ for (const [name, viewport, touch, turned, box] of [
       `${name}: a tap on open ground lands there`,
       `tapped (${at.x.toFixed(0)}, ${at.y.toFixed(0)}) on screen, view (${free.lx.toFixed(0)}, ${free.ly.toFixed(0)}): order ${o ? `${o.kind} to (${o.x.toFixed(1)}, ${o.y.toFixed(1)})` : `none (mode ${o?.mode ?? '?'}, modal ${o?.modal ?? 'none'})`}, the spot is (${free.x.toFixed(1)}, ${free.y.toFixed(1)})`);
   }
+  await page.evaluate(() => window.__game.debug.give('axe', 1)); // a tree is only worked with an axe: the tap must give the order
   const tree = await call(page, 'tree');
   if (!tree) check(false, `${name}: a tap on a tree lands on it`, 'no tree in view');
   else {

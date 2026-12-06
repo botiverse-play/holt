@@ -39,6 +39,9 @@ const open = async () => {
     const g = window.__game;
     const real = g.step;
     g.step = function (dt, now) { if (window.__ff) real.call(this, dt, now); };
+    // The probe shoots at creatures up to 560 px off: clear what stands round the survivor, so that a click on one
+    // reaches it wherever the map put the trees.
+    for (const n of g.nodes) if (Math.hypot(n.x - g.player.x, n.y - g.player.y) < 640) g.removeNode(n);
     window.__probe = {
       ui: () => {
         const sub = g.ui.waveSub;
@@ -72,8 +75,8 @@ const open = async () => {
        */
       spawnFree(name, d, level = 1) {
         const p = g.player;
-        for (let k = 0; k < 16; k++) {
-          const a = (k / 16) * 6.283;
+        for (let k = 0; k < 48; k++) {
+          const a = (k / 48) * 6.283;
           const e = name === 'zombie' ? g.debug.spawnZombie(0, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, level) : g.debug.spawnMob(name, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
           const i = g.zworld.slotOf(e);
           const s = g.debug.screenOf(g.zpos.x[i], g.zpos.y[i], 0);
