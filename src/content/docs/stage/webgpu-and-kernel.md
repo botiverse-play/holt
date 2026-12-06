@@ -9,11 +9,10 @@ description: WebGPU rendering (@holtjs/stage/webgpu), StageKernel plugins, Camer
 
 ## 1. WebGPU Renderer (`@holtjs/stage/webgpu`)
 
-Call `requestWebGpuDevice()` to initialize `navigator.gpu` when supported and fall back cleanly to `AUTO` (WebGL2 → Canvas2D) otherwise:
+`await createGame()` probes `navigator.gpu` automatically and falls back cleanly to WebGL2 or Canvas2D when WebGPU is unavailable:
 
 ```ts
-import { AUTO, BlendModes, Game, Scene, Scale, WEBGPU } from '@holtjs/stage';
-import { requestWebGpuDevice } from '@holtjs/stage/webgpu';
+import { BlendModes, Scene, Scale, createGame } from '@holtjs/stage';
 
 class WebGpuHudScene extends Scene {
   create() {
@@ -32,17 +31,8 @@ class WebGpuHudScene extends Scene {
   }
 }
 
-const canvas = document.createElement('canvas');
-document.getElementById('app')!.appendChild(canvas);
-
-const gpu = await requestWebGpuDevice(canvas, { powerPreference: 'high-performance' });
-
-new Game({
-  type: gpu ? WEBGPU : AUTO,
-  canvas,
-  gpuDevice: gpu?.device,
-  gpuContext: gpu?.context,
-  gpuFormat: gpu?.format,
+await createGame({
+  parent: '#app',
   width: 960,
   height: 540,
   backgroundColor: '#0f172a',

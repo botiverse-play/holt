@@ -3,7 +3,7 @@ title: "@holtjs/stage — Getting Started"
 description: Open-source 2D & 2.5D TypeScript game and motion-compositing engine for browsers (WebGPU, WebGL2, Canvas2D), Bun, and Node.js with transparent alpha overlays and 60 FPS FFmpeg compositing.
 ---
 
-`@holtjs/stage` (`v0.20.0`) is an open-source 2D and 2.5D game and motion-compositing engine written in TypeScript with zero runtime dependencies. It runs the same scene graph interactively in browsers (WebGPU, WebGL2, Canvas2D) and headlessly in **Bun**, **Node.js**, and **Deno** (`createHeadlessStageAsync` across native WebGPU and atlas-sliced Canvas2D), covering multi-page sprite atlases, immediate-mode `DrawStream` batching, skeletal animation, deterministic generator coroutines (`scene.script(function*)`), sub-millisecond `'HSOA'` binary ECS state snapshots & `RollbackSession` prediction/time-travel debugging, single-process `runHeadlessRollouts` balance sweeps, velocity-driven `LocomotionFeel` squash/stretch, seamless neighbor-apron chunked tilemaps, rotatable 2.5D projection, dynamic lighting, responsive `Scale.RESIZE` / `Scale.FIT` viewports, nested Flexbox UI flattening (`mountFlexUi`), `CameraDirector` focus & spotlight choreography, single-source `<Display | spoken>` & `@{word}` semantic anchors + single-row cinema subtitles (`@holtjs/stage/subtitles`), automated B-roll cut/flash scanning & pre-encode layout safe-zone validation (`auditVideoCuts`, `validateStageLayout`), straight-alpha transparent overlay export (`alpha: true`), and declarative 60 FPS `ffmpeg` layer compositing with timeline-preserving `xfade` transitions (`composeVideoLayers`).
+`@holtjs/stage` (`v0.21.0`) is an open-source 2D and 2.5D game and motion-compositing engine written in TypeScript with zero runtime dependencies. It runs the same scene graph interactively in browsers (`createGame` auto-negotiating WebGPU, WebGL2, and Canvas2D) and headlessly in **Bun**, **Node.js**, and **Deno** (`createHeadlessStageAsync` across native WebGPU and atlas-sliced Canvas2D), covering multi-page sprite atlases, immediate-mode `DrawStream` batching, skeletal animation, deterministic generator coroutines (`scene.script(function*)`), sub-millisecond `'HSOA'` binary ECS state snapshots & `RollbackSession` prediction/time-travel debugging, single-process `runHeadlessRollouts` balance sweeps, velocity-driven `LocomotionFeel` squash/stretch, seamless neighbor-apron chunked tilemaps, rotatable 2.5D projection, dynamic lighting, responsive `Scale.RESIZE` / `Scale.FIT` viewports, nested Flexbox UI flattening (`mountFlexUi`), `CameraDirector` focus & spotlight choreography, single-source `<Display | spoken>` & `@{word}` semantic anchors + single-row cinema subtitles (`@holtjs/stage/subtitles`), automated B-roll cut/flash scanning & pre-encode layout safe-zone validation (`auditVideoCuts`, `validateStageLayout`), straight-alpha transparent overlay export (`alpha: true`), and declarative 60 FPS `ffmpeg` layer compositing with timeline-preserving `xfade` transitions (`composeVideoLayers`).
 
 :::tip[Guides & Demos]
 - **[2.5D Survival Worlds →](./survival-sandbox/)** — Cutout skeletal rigs, Dual-Grid autotiled maps, rotatable 2.5D camera, night lighting, and delta saves.
@@ -23,18 +23,15 @@ pnpm add @holtjs/stage
 
 ## Quick Start
 
-Use `requestWebGpuDevice()` when you want WebGPU with automatic fallback to `AUTO` (WebGL2 → Canvas2D):
+`await createGame()` mounts `<canvas>` into `parent` and negotiates `WebGPU → WebGL2 → Canvas2D` automatically with zero manual GPU setup:
 
 ```ts
 import {
-  AUTO,
-  Game,
   Scene,
   Scale,
-  WEBGPU,
   computeFlexLayout,
+  createGame,
 } from '@holtjs/stage';
-import { requestWebGpuDevice } from '@holtjs/stage/webgpu';
 
 class DemoScene extends Scene {
   create() {
@@ -64,16 +61,8 @@ class DemoScene extends Scene {
   }
 }
 
-const canvas = document.createElement('canvas');
-document.getElementById('app')!.appendChild(canvas);
-const gpu = await requestWebGpuDevice(canvas);
-
-new Game({
-  type: gpu ? WEBGPU : AUTO,
-  canvas,
-  gpuDevice: gpu?.device,
-  gpuContext: gpu?.context,
-  gpuFormat: gpu?.format,
+await createGame({
+  parent: '#app',
   width: 640,
   height: 360,
   backgroundColor: '#236e9c',
