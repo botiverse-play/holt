@@ -701,15 +701,25 @@ export function updateUi(scene, now) {
     g.fillRect(VIEW_W - d, d, d, VIEW_H - d * 2);
   }
 
-  // The gamepad's pointer: an arrow, and a ring round the dialog button it is on.
+  // Whatever the pointer is on and can click lights up: a dialog's button, or a button of the HUD. The pad's pointer
+  // is a pointer like any other; a finger has nothing to hover with, so a touch gets no ring. `lit` is what the
+  // probe reads.
   const pg = ui.padGfx;
   pg.clear();
   const pad = scene.pad;
+  const mouse = scene.mouse;
+  const point = pad?.active ? pad.cursor : mouse.inside && !mouse.touch ? mouse : null;
+  let lit = null;
+  if (point && scene.modal) lit = (scene.modal.buttons ?? []).find((q) => point.x >= q.x && point.x <= q.x + q.w && point.y >= q.y && point.y <= q.y + q.h) ?? null;
+  // (A region that only keeps a click from reaching the ground behind it does nothing when hovered.)
+  else if (point) lit = ui.regions.findLast((q) => point.x >= q.x && point.x <= q.x + q.w && point.y >= q.y && point.y <= q.y + q.h && (!q.active || q.active()) && (q.onClick || q.onRightClick || q.slot !== undefined)) ?? null;
+  ui.lit = lit;
+  if (lit) {
+    const r = Math.min(lit.r ?? 8, lit.h / 2);
+    if (scene.modal) pg.fillStyle(0xffffff, 0.26).fillRoundedRect(lit.x + 3, lit.y + 3, lit.w - 6, lit.h - 6, Math.max(1, r - 3)); // a dialog's button washes lighter
+    pg.lineStyle(3, 0xffe066, 1).strokeRoundedRect(lit.x - 2, lit.y - 2, lit.w + 4, lit.h + 4, r + 2);
+  }
   if (pad?.active) {
-    if (scene.modal) {
-      const b = (scene.modal.buttons ?? []).find((q) => pad.cursor.x >= q.x && pad.cursor.x <= q.x + q.w && pad.cursor.y >= q.y && pad.cursor.y <= q.y + q.h);
-      if (b) pg.lineStyle(4, 0xffe066, 1).strokeRoundedRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8, 13);
-    }
     const k = pad.rt ? 1.3 : 1.5; // pressed: a little smaller, as a button goes in
     const pts = PAD_ARROW.map(([ax, ay]) => ({ x: pad.cursor.x + ax * k, y: pad.cursor.y + ay * k }));
     pg.fillStyle(0x000000, 0.35).fillPoints(pts.map((q) => ({ x: q.x + 2, y: q.y + 3 })), true);
@@ -1068,7 +1078,7 @@ export function openModal(scene, kind, back = null, quiet = false, extra = null)
       const cell = scene.add.container(cx, cy, parts);
       cell.setTrackId(`nightfall.title.menu${i}`).setRole('button').setSurface('nightfall.title');
       children.push(cell);
-      buttons.push({ x: x + cx, y: y + cy, w: mw, h: mh, onClick: m.onClick });
+      buttons.push({ x: x + cx, y: y + cy, w: mw, h: mh, r: 13, onClick: m.onClick });
     });
   } else {
     const bw = 230;
@@ -1081,7 +1091,7 @@ export function openModal(scene, kind, back = null, quiet = false, extra = null)
     const button = scene.add.container(bx, by, [buttonBg, t(bw / 2, 16, content.button, 18)]);
     button.setTrackId(`nightfall.${kind}.action`).setRole('button').setSurface(`nightfall.${kind}`);
     children.push(button);
-    buttons.push({ x: x + bx, y: y + by, w: bw, h: bh, onClick: act });
+    buttons.push({ x: x + bx, y: y + by, w: bw, h: bh, r: 14, onClick: act });
   }
   // Small buttons in the top corners (settings and help on pause, the way back from a confirmation).
   const cw = 104;
@@ -1090,7 +1100,7 @@ export function openModal(scene, kind, back = null, quiet = false, extra = null)
     const cx = c.x ?? (c.right ? w - cw - 16 : 16); // `x` places a chip that is neither in the left nor in the right corner
     children.push(scene.add.panel(cx, 16, cw, ch, { ...chip, fillColor: PLAIN }));
     children.push(t(cx + cw / 2, 16 + ch / 2 - 9, c.text, 14, '#3a2a1e', 0));
-    buttons.push({ x: x + cx, y: y + 16, w: cw, h: ch, onClick: c.onClick });
+    buttons.push({ x: x + cx, y: y + 16, w: cw, h: ch, r: 9, onClick: c.onClick });
   }
   // Settings: a label on the left, a button with the value on the right.
   const rw = 200;
@@ -1101,7 +1111,7 @@ export function openModal(scene, kind, back = null, quiet = false, extra = null)
     children.push(t(40, ry + 6, row.label, 16, '#3a2a1e', 0).setOrigin(0, 0));
     children.push(scene.add.panel(rx, ry, rw, rh, { ...chip, fillColor: YELLOW }));
     children.push(t(rx + rw / 2, ry + rh / 2 - 9, row.value, 14, '#3a2a1e', 0));
-    buttons.push({ x: x + rx, y: y + ry, w: rw, h: rh, onClick: row.onClick });
+    buttons.push({ x: x + rx, y: y + ry, w: rw, h: rh, r: 9, onClick: row.onClick });
   });
   // One row of five buttons, each 108 px wide: the levels of the campaign, or the islands of free play.
   const rowOf = (list, top2, fill, text, onClick) => {
@@ -1113,7 +1123,7 @@ export function openModal(scene, kind, back = null, quiet = false, extra = null)
       const cx = x0 + i * (mw + mg);
       children.push(scene.add.panel(cx, top2, mw, mh, { ...chip, fillColor: fill(item) }));
       children.push(t(cx + mw / 2, top2 + mh / 2 - 9, text(item, i), 14, '#3a2a1e', 0));
-      buttons.push({ x: x + cx, y: y + top2, w: mw, h: mh, onClick: () => onClick(item) });
+      buttons.push({ x: x + cx, y: y + top2, w: mw, h: mh, r: 9, onClick: () => onClick(item) });
     });
   };
   if (content.levels) {
@@ -1142,7 +1152,7 @@ export function openModal(scene, kind, back = null, quiet = false, extra = null)
     const ly = 16;
     children.push(scene.add.panel(lx, ly, lw, lh, { ...chip, fillColor: PLAIN }));
     children.push(t(lx + lw / 2, ly + lh / 2 - 9, content.lang, 14, '#3a2a1e', 0));
-    buttons.push({ x: x + lx, y: y + ly, w: lw, h: lh, onClick: () => scene.setLanguage(getLang() === 'zh' ? 'en' : 'zh') });
+    buttons.push({ x: x + lx, y: y + ly, w: lw, h: lh, r: 9, onClick: () => scene.setLanguage(getLang() === 'zh' ? 'en' : 'zh') });
   }
   box.add(children);
   root.add([scrim, box]);
