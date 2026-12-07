@@ -3,9 +3,7 @@ title: "@holtjs/live — Voice & Dictation SDK"
 description: TypeScript SDK for browser voice rooms, streaming speech dictation, a hostable dictation and meeting-room server, anti-howling co-location, and WebGL2 camera effects.
 ---
 
-`@holtjs/live` (`v0.6.0`) is a TypeScript SDK with zero runtime dependencies. It covers the browser side of voice rooms and dictation, and the server side that issues permits, streams speech to text and hosts meeting rooms. The same server code runs on Cloudflare Workers and on Node.js.
-
-It powers voice dictation in [Raft](https://raft.build) and meetings and captions in Raft Deck.
+`@holtjs/live` (`v0.6.0`) is a TypeScript SDK with zero runtime dependencies. It covers the browser side of voice rooms and dictation, and the server side that issues permits, streams speech to text and hosts meeting rooms. The dictation server (`server/core`) and the speech building blocks run on both Cloudflare Workers and Node.js; the meeting-room server targets Cloudflare Workers.
 
 ## Installation
 
@@ -21,12 +19,13 @@ The package declares no dependencies. A page that still uses the legacy LiveKit 
 
 | Import Path | Purpose |
 |---|---|
-| `@holtjs/live` | Shared constants and types (`PURPOSES`, `Caption`, `VoicePermit`, …); no DOM, no runtime |
+| `@holtjs/live` | Shared constants and types (`PURPOSES`, `Caption`, `VoicePermit`, …); no DOM, no runtime dependencies |
 | `@holtjs/live/client` | Join a Cloudflare Realtime voice room: tuned microphone, iOS playback unlock, reconnects, live captions, route probing |
 | `@holtjs/live/dictation` | Web and Electron streaming dictation engine: 16 kHz AudioWorklet capture, WebCodecs Opus with PCM16 fallback, HTTP whole-utterance fallback |
 | `@holtjs/live/dictation-worklet` | Self-contained `AudioWorkletProcessor` bundle for strict `script-src 'self'` CSP |
 | `@holtjs/live/howl` | Anti-howling feedback detector and co-location acoustic fingerprint matcher (also runs on servers) |
 | `@holtjs/live/camera-fx` | WebGL2 virtual background, beauty filter and fail-closed camera mirroring |
+| `@holtjs/live/range` | Spatial / proximity voice engine: distance attenuation, floors, zones, groups |
 | `@holtjs/live/media` | Room HTTP API types shared by client and server |
 
 ### Server
@@ -34,8 +33,8 @@ The package declares no dependencies. A page that still uses the legacy LiveKit 
 | Import Path | Purpose |
 |---|---|
 | `@holtjs/live/server` | Voice permits (`hv1` / `hv2`) and service-signed auth; pure Web Crypto |
-| `@holtjs/live/server/core` | The dictation server: permits, `GET /v1/stream` (single-use and reusable 1-hour tokens), `POST /v1/dictate`, quota, Soniox, transcript refinement, and Deck-style protocol v1 streams |
-| `@holtjs/live/server/node` | Node-only parts: an Opus worker pool and a WebSocket dialer |
+| `@holtjs/live/server/core` | The dictation server: permits, `GET /v1/stream` (single-use and reusable 1-hour tokens), `POST /v1/dictate`, quota, Soniox, transcript refinement, and protocol v1 streams on a product's own signed permits |
+| `@holtjs/live/server/node` | Node-only parts: an Opus worker pool (`server/node/opus-worker`) and a WebSocket dialer |
 | `@holtjs/live/server/rooms` | The meeting-room server: Cloudflare Realtime SFU room Durable Object, server-side meeting transcription, Cloudflare and Agora adapters, `routeRooms` |
 | `@holtjs/live/server/rooms/core` | The same without the Durable Objects (no `cloudflare:workers` import) |
 
@@ -57,7 +56,7 @@ These run on Cloudflare Workers and on Node.js alike.
 ## Dictation in the browser
 
 ```ts
-import workletUrl from "@holtjs/live/dictation-worklet?url";
+import workletUrl from "@holtjs/live/dictation-worklet?url"; // Vite; otherwise serve the worklet file from your own origin
 import { createDictationClient } from "@holtjs/live/dictation";
 
 const client = createDictationClient({
@@ -90,20 +89,23 @@ const core = createLiveCore({
   log: (event) => logger.info(event), // never transcript text, permits or keys
 });
 
-// your backend, for a signed-in user: a reusable 1-hour token
-const permit = await core.issuePermit({ sub: userId, scope: serverId, maxMs: 600_000, dailyLimitS: 7_200, reusable: true });
+// your backend, for a signed-in user: a reusable 1-hour token, sent to the client
+const issued = await core.issuePermit({ sub: userId, scope: serverId, maxMs: 600_000, dailyLimitS: 7_200, reusable: true });
+if (issued.ok) sendToClient(issued.permit);
 
 // GET /v1/stream: check before the upgrade, then hand the socket over
-const a = await core.prepareStream({ permit, authorization, subprotocols, origin });
+const a = await core.prepareStream({ permit: url.searchParams.get("permit"), authorization, subprotocols, origin });
 if (!a.ok) return reply(a.status, a.headers, a.body);
 // upgrade with a.protocol, then core.openStream(socket, a.ticket)
 ```
+
+On Node.js, also pass `dial: wsDialer(WebSocket)` from `@holtjs/live/server/node` (outbound WebSockets to the speech provider). Pass an `opus` pool to accept Opus streams; without one, only PCM16 is offered.
 
 Storage is the `LiveStore` interface. Any implementation must pass the bundled `runStoreConformance` suite.
 
 ## Hosting meeting rooms
 
-`server/rooms` is the room server of the holt-live service, moved into the package. A product's own Worker can host its meeting rooms and server-side transcription instead of calling holt-live. The wire formats are unchanged, so `@holtjs/live/client` needs only the grant URL of the host.
+`server/rooms` is a complete meeting-room server packaged as a library. A Cloudflare Worker can host its own meeting rooms and server-side transcription with it. The wire formats are unchanged, so `@holtjs/live/client` needs only the grant URL of the host.
 
 ```ts
 import { CfSfuRoomBase, TranscribeRoomBase, routeRooms } from "@holtjs/live/server/rooms";
