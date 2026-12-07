@@ -1,6 +1,6 @@
 // Close-ups for a visual check of fishing: the line out by day, a bite by day, a bite by night, and the companions
 // panel in English and in Chinese with three companions (two following, one staying).
-// Usage: node tools/dbg/fish-shots.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/fish-shots.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

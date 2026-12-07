@@ -5,7 +5,7 @@
 //             reach its foe, waits inside when there is no gate, and leaves a grazing animal alone until it is hit;
 //   loot    — a thing on the ground is taken when the survivor stands within reach of it: a click on it walks him
 //             there, a thing inside a wall is set down beside it, and a full bag says so.
-// Usage: node tools/dbg/fixes-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/fixes-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

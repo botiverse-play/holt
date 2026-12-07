@@ -12,7 +12,7 @@
 //   maps     — each level's map has what its steps need: ore on the crags, dogs on the coast, a castaway in the mire
 //   saves    — a level run is one attempt: it writes no save, loads none, and a fall in it leaves the free-play save
 //              alone; free play still has the long chain
-// Usage: node tools/dbg/levels-check.mjs [--html other-build.html] [--shots]   (after node build.mjs)
+// Usage: bun tools/dbg/levels-check.mjs [--html other-build.html] [--shots]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

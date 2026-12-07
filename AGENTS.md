@@ -12,8 +12,11 @@ Public documentation, live WebGL2 showcase, and AI Agent Skills hub for the `@ho
 ## Verification Gate
 
 ```bash
-pnpm install
-pnpm run build
+bun install
+bun run build:bun    # Node fallback: pnpm install && pnpm run build
 ```
+
+The showcase under `showcase/nightfall/` is built, baked and probed with Bun as well: `bun install`, `bun build.mjs`,
+`bun tools/bake/run.mjs`, `bun tools/dbg/<name>-check.mjs` (each also runs under Node).
 
 For visual or interactive changes, serve `dist/` in headless Chromium at 2× DPR (WebGL2) and verify zero console/page/HTTP errors across homepage interactive labs, Starlight docs, and standalone demos.

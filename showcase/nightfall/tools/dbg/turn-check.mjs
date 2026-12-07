@@ -1,7 +1,7 @@
 // Probe for the default landscape layout (2026-12-05): the game is landscape. A touch screen held upright gets the
 // stage turned a quarter, so that the game fills the screen sideways, and a tap lands where it is seen; the movement
 // stick walks the survivor the way it is pushed; a landscape screen and a desktop window are letterboxed as before.
-// Usage: node tools/dbg/turn-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/turn-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

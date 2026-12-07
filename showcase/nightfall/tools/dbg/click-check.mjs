@@ -1,7 +1,7 @@
 // Probe for the click marker (2026-12-05): a click on open ground, a tree, a wall or a dropped item leaves a ring on
 // the ground at the thing it is about; the ring ages with the game clock and is gone after CLICK_MARK seconds; it
 // is drawn; placing a building and a right-click leave none.
-// Usage: node tools/dbg/click-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/click-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

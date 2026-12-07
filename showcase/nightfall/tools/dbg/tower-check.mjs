@@ -1,7 +1,7 @@
 // Probe for the towers (2026-12-04): crafting an upgrade kit and using it on a tower with a click, what the second
 // level changes (sprite, health, capacity, damage, reach, rate of fire), the fire tower (what it hits burns), the ice
 // tower (what it hits is slowed), the leader's light, what a save keeps, and the width of the title dialog.
-// Usage: node tools/dbg/tower-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/tower-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

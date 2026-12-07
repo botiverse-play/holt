@@ -1,7 +1,7 @@
 // Probe for the settings page, the help page and touch (2026-12-04): the help page from the title screen, the settings
 // page from the pause menu (sound, volume, vibration, stick side, goal markers, language, save now, clear and restart), what a
 // reload keeps, the M key, holding a pack slot with a finger to drop the stack, and the vibration setting.
-// Usage: node tools/dbg/settings-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/settings-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -1,6 +1,6 @@
 // Plays the real game headless, with no rendering, through the engine's rollout runner: a bot that only does what a
 // player can do plays each run from a fresh start, on a different map seed, and the outcomes are summarised.
-// Usage: node tools/playbot.mjs [--runs 8] [--seed 1] [--level isle] [--seconds 1500] [--quiet]
+// Usage: bun tools/playbot.mjs [--runs 8] [--seed 1] [--level isle] [--seconds 1500] [--quiet]
 //   --level <id>  a campaign level (its map, steps, starting wave and kit); without it, free play on the island
 import { build } from 'esbuild';
 import { createCanvas } from '@napi-rs/canvas';

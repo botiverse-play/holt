@@ -1,6 +1,6 @@
 // Probe for waves and growth (2026-12-04): the wave panel and its Start wave button, the rifts the dead come out of,
 // the part of a wave that besieges the camp, experience and levels, healing when fed, and what a save keeps.
-// Usage: node tools/dbg/wave-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/wave-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

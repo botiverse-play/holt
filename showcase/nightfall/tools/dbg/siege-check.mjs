@@ -1,7 +1,7 @@
 // Probe for what the dead break (2026-12-05): the dead break whatever they touch, whether they came to besiege the
 // camp or to hunt the survivor — the walls and chests in their way, and the campfire and the field they walk over.
 // A trap is stepped on rather than smashed; a wraith, an archer within range and the animals break nothing.
-// Usage: node tools/dbg/siege-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/siege-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

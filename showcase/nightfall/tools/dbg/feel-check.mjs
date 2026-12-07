@@ -2,7 +2,7 @@
 //   1. Clicking the same rock again while it is being mined must not restart the swing (nor must Space).
 //   2. A harvested plant is gone and is not a target any more: not drawn, not hoverable, not clickable.
 //   3. Right-click on a backpack slot drops the stack on the ground (it is not destroyed, not re-picked at once).
-// Usage: node tools/dbg/feel-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/feel-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

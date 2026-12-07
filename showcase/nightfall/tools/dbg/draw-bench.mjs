@@ -1,5 +1,5 @@
 // How long one drawImage takes for sources of different size under @napi-rs/canvas: the cost follows the size of the
-// SOURCE, not of the part drawn, so drawing sprites out of one big atlas is slow. Usage: node tools/dbg/draw-bench.mjs
+// SOURCE, not of the part drawn, so drawing sprites out of one big atlas is slow. Usage: bun tools/dbg/draw-bench.mjs
 import fs from 'node:fs';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 const root = process.argv[2];

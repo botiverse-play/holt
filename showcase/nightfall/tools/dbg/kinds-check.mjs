@@ -1,7 +1,7 @@
 // Probe for the new kinds of the dead (2026-12-04): the armoured guard (what its plate turns, what gets through), the
 // mender (who it heals, how often, where it stands), the wraith (through walls, through cold), who is sent to besiege
 // the camp, the first of each kind being announced, the mix of the waves, and the sprites.
-// Usage: node tools/dbg/kinds-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/kinds-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

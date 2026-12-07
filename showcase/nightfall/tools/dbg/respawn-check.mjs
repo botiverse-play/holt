@@ -5,7 +5,7 @@
 //   4. Waking at night with the dead already on the shelter: they are thrown back and dazed, and the survivor lives.
 //   5. Starving to death also ends at the shelter; Enter wakes the survivor.
 //   6. A save keeps the shelter and the number of falls.
-// Usage: node tools/dbg/respawn-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/respawn-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -1,5 +1,5 @@
 // Crop a region of a PNG and scale it up, for looking at baked sprites closely.
-// Usage: node tools/dbg/zoom.mjs <in.png> <out.png> [x y w h] [scale]   (no region = the whole image)
+// Usage: bun tools/dbg/zoom.mjs <in.png> <out.png> [x y w h] [scale]   (no region = the whole image)
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { writeFileSync } from 'node:fs';
 

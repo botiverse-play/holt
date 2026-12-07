@@ -1,5 +1,5 @@
 // Regression probe for two bugs found while building 0.11: idle animals used to hunt the player from anywhere on the
-// map, and creature names piled up "mob." after a language switch. Usage: node tools/dbg/regress-check.mjs
+// map, and creature names piled up "mob." after a language switch. Usage: bun tools/dbg/regress-check.mjs
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

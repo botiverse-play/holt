@@ -10,7 +10,10 @@
     "build:demos": "node scripts/build-demos.mjs",
     "dev": "node scripts/build-demos.mjs && astro dev",
     "build": "node scripts/build-demos.mjs && astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "build:demos:bun": "bun scripts/build-demos.mjs",
+    "dev:bun": "bun scripts/build-demos.mjs && bun --bun astro dev",
+    "build:bun": "bun scripts/build-demos.mjs && bun --bun astro build"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.2",

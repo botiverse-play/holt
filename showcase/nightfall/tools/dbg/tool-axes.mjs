@@ -1,5 +1,5 @@
 // Prints, for the survivor's held tool, the screen-space direction of the shaft (+Y) and the blade (+X) per facing.
-// Usage: node out/dbg/tool-axes.mjs [clip] [frame]
+// Usage: bun out/dbg/tool-axes.mjs [clip] [frame]
 import * as THREE from 'three';
 import { chars } from '../bake/models/chars.js';
 

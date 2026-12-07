@@ -2,7 +2,7 @@
 // for clear, rain and storm), the forecast comes true, rain doubles how fast a fire and a held torch burn down and a
 // crop grows, a storm strikes open ground in view every 8 to 15 s and hurts whatever stands within 40 px of the bolt
 // (buildings excepted), clear and rainy skies have no lightning, the weather survives a save, and the HUD says it.
-// Usage: node tools/dbg/weather-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/weather-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

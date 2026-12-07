@@ -7,7 +7,7 @@
 //            lying in the pack still soaks up blows, as it did before
 //   saves  — a grown pack and worn armor come back with a saved run
 //   ui     — the second row of slots and the armor slot answer real clicks
-// Usage: node tools/dbg/bag-check.mjs [--html other-build.html] [--shots]   (after node build.mjs)
+// Usage: bun tools/dbg/bag-check.mjs [--html other-build.html] [--shots]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -3,7 +3,7 @@
 // the survivor straight across at twice the speed of swimming, no shark bites a rafter and the raft wears out; a shark
 // comes for a swimmer in deep water, bites 2.5 s after it appears and then every 2 s for 14, lingers where the swimmer
 // left the water and can be killed from the bank.
-// Usage: node tools/dbg/sea-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/sea-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

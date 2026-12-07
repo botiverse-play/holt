@@ -7,7 +7,7 @@
 //   pipe   – writing the frame to ffmpeg, back-pressure included
 // The same script runs under Node and under Bun, so the two can be compared.
 // With --draws it also says which sources the canvas drawImage calls come from and what each costs per frame.
-// Usage: node tools/bench-headless.mjs [--frames 900] [--fps 60] [--draws]     (or: bun tools/bench-headless.mjs …)
+// Usage: bun tools/bench-headless.mjs [--frames 900] [--fps 60] [--draws]     (or: bun tools/bench-headless.mjs …)
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';

@@ -2,7 +2,7 @@
 // included), every kind of world node, every item icon and every creature, the frame it is drawn with exists and
 // a click on the middle of the sprite lands on it. Found on 2026-12-04: a burning campfire had no click box, so
 // it could not be clicked to cook or to feed it.
-// Usage: node tools/dbg/pick-check.mjs   (after node build.mjs)
+// Usage: bun tools/dbg/pick-check.mjs   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

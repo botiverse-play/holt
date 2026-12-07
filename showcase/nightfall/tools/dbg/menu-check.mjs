@@ -8,7 +8,7 @@
 //   islands  — a click on an island starts a free-play run there
 //   settings — the volume steps, the sound switch and the language are changed from the menu and remembered
 //   pause    — pause → Menu → the first button goes back to the run in hand
-// Usage: node tools/dbg/menu-check.mjs [--html other-build.html] [--shots]   (after node build.mjs)
+// Usage: bun tools/dbg/menu-check.mjs [--html other-build.html] [--shots]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -1,7 +1,7 @@
 // Probe for the guided objective chain (2026-12-04): every step can be completed, in order, with the game's own
 // actions (real clicks and key presses); the panel text and the world marker follow; a save keeps the position;
 // a step that was done early is skipped.
-// Usage: node tools/dbg/objective-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/objective-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

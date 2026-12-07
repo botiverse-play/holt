@@ -2,7 +2,7 @@
 // companions walk through and the dead do not, a floor or a path lies on the ground and the dead leave it alone, a
 // path is walked a fifth faster, an axe held on a piece takes it back down (a short click does not), and all of it
 // survives a save.
-// Usage: node tools/dbg/pieces-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/pieces-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -1,7 +1,7 @@
 // Renders the showcase clip with @holtjs/stage/headless, deterministic 60 fps, no browser: the Canvas2D renderer, or
 // native Headless WebGPU under Bun. Every frame is one headless tick of the real game scene, encoded to JPEG and piped
 // into ffmpeg.
-// Usage: node tools/headless.mjs [out.webm] [--seconds 30] [--fps 60] [--dry] [--mp4] [--scenario fishing|look|siege|weather|pieces|fixes|levels|nights|menu|bag|feel|wavebase|sea|feedback] [--digest]
+// Usage: bun tools/headless.mjs [out.webm] [--seconds 30] [--fps 60] [--dry] [--mp4] [--scenario fishing|look|siege|weather|pieces|fixes|levels|nights|menu|bag|feel|wavebase|sea|feedback] [--digest]
 //        [--query '?lang=en']   (the page's query string; the levels showcase starts from the title, so it wants one without autostart)
 //        [--renderer auto|canvas|webgpu]
 // It also runs under Bun (`bun tools/headless.mjs …`). The default is `auto`: native Headless WebGPU where the machine

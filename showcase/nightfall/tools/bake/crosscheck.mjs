@@ -1,5 +1,5 @@
 // Bakes a sample of the game's models with this project's baker and with @holtjs/craft/three and compares them.
-// Usage: node tools/bake/crosscheck.mjs
+// Usage: bun tools/bake/crosscheck.mjs
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { mkdir, writeFile } from 'node:fs/promises';

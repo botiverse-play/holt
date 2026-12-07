@@ -5,9 +5,9 @@ Renders the game's 3D models into one atlas with an orthographic camera that mat
 pre-rendered, saturated look of *Krafteers: Tomb Defenders* — not hand-drawn, not pixel art.
 
 ```bash
-node tools/bake/run.mjs                         # every group but the style samples → assets/atlas.{png,json}, review sheets in out/bake/
-node tools/bake/run.mjs --only sample --out out/bake-sample   # the style samples on their own (never bake them into the game's atlas)
-node tools/bake/run.mjs --only env,items --out out/bake-mine   # some groups, to another folder
+bun tools/bake/run.mjs                         # every group but the style samples → assets/atlas.{png,json}, review sheets in out/bake/
+bun tools/bake/run.mjs --only sample --out out/bake-sample   # the style samples on their own (never bake them into the game's atlas)
+bun tools/bake/run.mjs --only env,items --out out/bake-mine   # some groups, to another folder
 ```
 
 ## Files
@@ -17,7 +17,7 @@ node tools/bake/run.mjs --only env,items --out out/bake-mine   # some groups, to
 | `core.js` | Camera, lights, outline, packing, review sheets. Shared: do not change the look from a model file. |
 | `kit.js` | Modelling helpers (`box`, `cyl`, `cone`, `ball`, `limb`, `blob`, `tube`, `blade`, `mat`, `at`, `group`, `rng`). Add new helpers in your own model file. |
 | `models/*.js` | One file per group, each exporting an array of definitions. |
-| `page.js`, `run.mjs` | Browser entry and Node runner. |
+| `page.js`, `run.mjs` | Browser entry and the runner (`bun tools/bake/run.mjs`, or `node …`). |
 
 ## Conventions
 
@@ -37,7 +37,7 @@ node tools/bake/run.mjs --only env,items --out out/bake-mine   # some groups, to
 - Chunky shapes with clear silhouettes. Anything thinner than about 2 px disappears at game size (sprites are baked at 2× and drawn at half size).
 - Slightly exaggerated proportions: big heads on characters, fat trunks, oversized leaves and stones.
 - Details that matter at game size only: a door and a window on a hut, not individual bricks.
-- Compare against the style samples (`node tools/bake/run.mjs --only sample --out out/bake-sample`, then `out/bake-sample/preview-sample.png`) and the reference sheet `../../research/krafteers-sheet.jpg`.
+- Compare against the style samples (`bun tools/bake/run.mjs --only sample --out out/bake-sample`, then `out/bake-sample/preview-sample.png`) and the reference sheet `../../research/krafteers-sheet.jpg`.
   Read your own review sheet after every bake and fix what looks thin, dark, noisy or off-model.
 
 ## Things the baker does that are easy to miss

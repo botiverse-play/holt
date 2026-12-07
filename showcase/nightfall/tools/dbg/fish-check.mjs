@@ -2,7 +2,7 @@
 // and the strike, a missed bite, reeling in (a click, a right-click, moving, putting the rod away), walking to the
 // shore, no cast from the water, a blow that drops the line, wear, a full pack, cooking and eating the catch, the
 // two new steps of the chain, the save, the two fixes to the companions panel, and the sprites.
-// Usage: node tools/dbg/fish-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/fish-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
