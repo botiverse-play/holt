@@ -552,6 +552,92 @@ const glbBytes = encodeMeshToGlb([{ name: 'Vase', geometry: createLatheGeometry(
 const loaded = await loadGltfIntoScene(scene, glbBytes);
 ```
 
+---
+
+## 12. Offscreen `RenderTarget3D` Portals, Composable WGSL Post-Processing (`SSAO`/`FXAA`/`ColorGrading`), Radiance `.hdr` IBL, `ParticleSystem3D` & `DecalProjector3D` (`v0.37.0`)
+
+`@holtjs/stage` (`v0.37.0`) brings zero-copy offscreen 3D render targets, a composable WGSL post-processing chain, zero-dependency Radiance `.hdr` (`RGBE`) 5-mip equirectangular IBL, hardware-instanced 3D particles, and 6-plane OBB-clipped 3D decals to `./pbr3d` and `./entity` (`0.0 kB` added to the 2D root barrel):
+
+- **Zero-Copy Offscreen `RenderTarget3D` (`createRenderTarget3D`, `engine.renderToTarget`, `engine.renderToTargetAsync`)**:
+  - Renders any `Scene` / `Scene3D` from an arbitrary `Camera`, `Entity`, or `PerspectiveCamera3D` into a dedicated 16-bit HDR 4× MSAA offscreen target (`renderToTarget` with `0` CPU readback, or `renderToTargetAsync` with optional `RGBA8` pixel readback).
+  - Bind `rt.texture` directly onto any `PhysicalMaterial3D` (`map`, `emissiveMap`) or `ShaderMaterial3D` (`textures`) for live in-world portals, CCTV monitors, and rear-view mirrors, with automatic WebGPU read-write feedback hazard protection if a monitor is visible inside its own camera view.
+- **Composable WGSL Post-Processing Stack (`Scene.postProcessing`) & Quarter-Res Frosted Rough-Glass Pyramid**:
+  - **Zero-MRT World-Space `SSAO` (`ssao: { enabled, intensity, radius, bias }`)**: Reconstructs exact 3D world coordinates and min-derivative camera-facing normals from `opaqueResolveTex.a` Euclidean ray distance (`0` extra G-Buffer MRT cost on 4× MSAA Pass 1), evaluates a 12-sample rotated cosine-hemisphere Vogel spiral with range falloff, and applies a 9-tap depth-bilateral half-res blur + self-emissive highlight bypass.
+  - **`ColorGrading`, `Vignette`, Lottes `FXAA` & Custom WGSL `createPostProcessPass3D` Ping-Pong Chain**: Linear HDR white-balance (`temperature`, `tint`), perceptual `gamma`, midtone `contrast`, luma-preserving `saturation`, radial `vignette`, directional `FXAA`, and arbitrary multi-pass custom WGSL `PostProcessPass3D` shaders (`postU.params[0..3]` in a `256`-byte strided `postUboPool`). Adds `0` extra GPU passes when disabled.
+  - **Depth-Guarded Frosted Rough-Glass Pyramid**: Whenever any transmissive glass material has `roughness > 0.08`, automatically builds a quarter-resolution tent-filtered opaque pyramid preserving foreground occluder `min(.a)` depth to blend crisp Snell refraction smoothly into frosted glass.
+- **Radiance `.hdr` (`RGBE`) Codec & 5-Mip `rgba16float` GGX IBL (`parseHdrRgbe`, `encodeHdrRgbe`, `createProceduralStudioHdr3D`, `Scene.environmentMap`)**:
+  - Decodes and encodes uncompressed or 4-channel adaptive RLE `#?RADIANCE`/`#?RGBE` panoramas, prefilters 5 spherical solid-angle-weighted (`1 / sin(theta)` pole-compensated) `rgba16float` mip levels, and samples explicit-LOD `textureSampleLevel` reflections + optional rotated/blurred skybox backdrops (`environmentBackground`, `environmentBackgroundBlur`, `environmentRotation`) with zero `atan2` `2π` wrap-seam artifacts.
+- **Zero-GC SoA Hardware-Instanced `ParticleSystem3D` & 6-Plane OBB `DecalProjector3D`**:
+  - `ParticleSystem3D`: Contiguous `Float32Array` pools (`'point' | 'sphere' | 'cone' | 'box'` emitters, `burst()`, `emissionRate`, `gravity`, exponential `drag`, `'billboard' | 'velocity-stretched' | 'mesh'` orientation, `sizeOverLifetime`, `colorOverLifetime`) rendered in **1 WebGPU instanced draw call**.
+  - `DecalProjector3D` (`projectDecalGeometry3D`): 6-plane Sutherland-Hodgman OBB triangle clipper with `normalAngleLimitDeg` back-face rejection, planar UV mapping, and `+normalOffset` Z-fighting prevention — wrapping scorch marks, paint splatters, and reticles cleanly across 90° corners and curved geometry.
+
+```ts
+import {
+  Camera,
+  DecalProjector3D,
+  MeshRenderer,
+  ParticleSystem3D,
+  PhysicalMaterial3D,
+  createEngine,
+  createPlaneGeometry,
+  createPostProcessPass3D,
+  createRenderTarget3D,
+  parseHdrRgbe,
+} from '@holtjs/stage/entity';
+
+const engine = await createEngine({ width: 1280, height: 720, msaaSamples: 4 });
+const scene = engine.activeScene;
+
+// 1. Load a Radiance .hdr (RGBE) equirectangular panorama into 5-mip GGX IBL + skybox
+const hdrBytes = new Uint8Array(await (await fetch('/assets/sunset_studio_1k.hdr')).arrayBuffer());
+scene.environmentMap = parseHdrRgbe(hdrBytes);
+scene.environmentBackground = true;
+scene.environmentBackgroundBlur = 0.06;
+
+// 2. Configure World-Space SSAO + ColorGrading + Vignette + FXAA + Custom WGSL Post-Pass
+const dispersionPass = createPostProcessPass3D({
+  name: 'EdgeDispersion',
+  uniforms: [0.0012, 0, 0, 0],
+  fragmentWgsl: /* wgsl */ `
+    let d = (uv - vec2<f32>(0.5)) * postU.params[0].x;
+    let r = textureSampleLevel(inputTex, linearSamp, clamp(uv + d, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
+    let g = textureSampleLevel(inputTex, linearSamp, uv, 0.0).g;
+    let b = textureSampleLevel(inputTex, linearSamp, clamp(uv - d, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
+    return vec4<f32>(r, g, b, 1.0);
+  `,
+});
+scene.postProcessing = {
+  ssao: { enabled: true, intensity: 0.95, radius: 0.5 },
+  colorGrading: { contrast: 1.06, saturation: 1.1, temperature: 0.08 },
+  vignette: { intensity: 0.25, smoothness: 0.48 },
+  fxaa: { enabled: true },
+  passes: [dispersionPass],
+};
+
+// 3. Zero-copy Offscreen RenderTarget3D bound onto an in-world portal/monitor mesh
+const portalRt = createRenderTarget3D(640, 360, { msaaSamples: 4 });
+const portalCam = scene.createRootEntity('PortalCam').addComponent(Camera);
+portalCam.priority = 0;
+
+const screen = scene.createRootEntity('Monitor');
+const screenMr = screen.addComponent(MeshRenderer);
+screenMr.geometry = createPlaneGeometry(1.92, 1.08);
+screenMr.material = new PhysicalMaterial3D({ map: portalRt.texture, unlit: true });
+
+// 4. Hardware-instanced 3D sparks (1 draw call) + 6-plane OBB corner DecalProjector3D
+const sparks = scene.createRootEntity('Sparks').addComponent(ParticleSystem3D);
+sparks.configure({ maxParticles: 256, shape: 'cone', orientation: 'velocity-stretched', blendMode: 'additive' }).burst(80);
+
+const decal = scene.createRootEntity('CornerScorch').addComponent(DecalProjector3D);
+decal.size = [1.4, 1.4, 1.2];
+decal.rebake();
+
+// Per-frame render loop: offscreen portal target -> main hero canvas
+engine.renderToTarget(portalRt, portalCam);
+await engine.renderFrameAsync();
+```
+
+
 
 
 
