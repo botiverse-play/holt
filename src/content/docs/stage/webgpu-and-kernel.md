@@ -324,3 +324,54 @@ console.log(`Throughput: ${report.ticksPerSecond} sim ticks/s across ${report.ru
 console.log('Win rate:', report.summary.survived.mean);
 console.log('Median HP:', report.summary.hpRemaining.p50, 'P95 clear (s):', report.summary.clearTimeSec.p95);
 ```
+
+---
+
+## 5. Isomorphic Web + Native `SDL3 + wgpu-native` App Host (`@holtjs/stage/sdl3`)
+
+`@holtjs/stage/sdl3` (`11.5 kB` gz) unifies browser `<canvas>` apps and zero-Electron native `Bun` (`bun:ffi`) / `Node.js` (`koffi`) + `libSDL3` + `wgpu-native` desktop UI tools and handheld games behind LÖVE-style orthogonal subsystem adapters (`window`, `event` + `ime`, `gamepad`, `cursor`, `system`, `audio`) and `createStageAppHost`:
+
+```ts
+import {
+  createStageAppHost,
+  isPrimaryShortcut,
+  packWgpuSurfaceDescriptor,
+} from '@holtjs/stage/sdl3';
+
+const host = await createStageAppHost({
+  // Auto-selects createWebSubsystems({ canvas }) in browsers or createSdl3Subsystems() on Bun/Node:
+  canvas: typeof document !== 'undefined' ? document.querySelector('#app') : null,
+  sdl3: { title: 'Holt Studio', width: 1280, height: 800, borderlessTitlebar: true },
+  // 'on-demand' sleeps at 0% CPU/GPU when idle; use 'continuous' for 60/120Hz action games:
+  presentMode: 'on-demand',
+  scene, // automatically forwards 3D pointer events to Scene.dispatchPointerEvent3D!
+  hasActiveAnimations: () => uiTweens.stats().active > 0,
+  onEvent(ev, h) {
+    // Platform-aware Cmd+S (macOS/iOS) vs Ctrl+S (Windows/Linux):
+    if (ev.type === 'key-down' && isPrimaryShortcut(ev, 'KeyS', h.env)) {
+      saveProject();
+    }
+    if (ev.type === 'file-drop') {
+      importDroppedAsset(ev.files[0].path);
+    }
+  },
+  onUpdate(dtSec) {
+    engine.update(dtSec);
+  },
+  async onRender() {
+    await engine.renderFrameAsync();
+  },
+});
+
+// Safe custom titlebar padding (e.g. { left: 76, right: 0, top: 28 } on borderless macOS):
+const { left: safeLeftPx } = host.env.titlebarSafeInset;
+
+// Position OS PinYin/Kana IME candidate popup directly below a GPU SDF text field caret:
+host.subsystems.event.startTextInput({ x: safeLeftPx + 240, y: 64, width: 220, height: 24 });
+
+// On native SDL3, pack the OS window handle into a 64-bit wgpu-native v29+ WGPUSurfaceDescriptor:
+const nativeHandle = host.subsystems.window.getNativeSurfaceHandle?.();
+const packedSurface = nativeHandle ? packWgpuSurfaceDescriptor(nativeHandle) : null;
+
+await host.run();
+```
