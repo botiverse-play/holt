@@ -1,6 +1,6 @@
 # `@holtjs/stage` Subpath API Quick Reference
 
-All symbols verified against `src/*.ts` (`@holtjs/stage@0.27.0`, 28 subpaths).
+All symbols verified against `src/*.ts` (`@holtjs/stage@0.27.1`, 28 subpaths).
 
 ## `@holtjs/stage` (~71.3 kB gz · Core Engine Barrel)
 - **Bootstrap & Lifecycle**: `Stage` / `Stage2D` (namespaces), `AUTO`, `WEBGPU`, `WEBGL`, `CANVAS`, `Scale` (`NONE`, `FIT`, `RESIZE`), `Scenes`, `Game` (`.stepSimOnly()`, `.kernel`, `.anims`), `Scene` (`.update()` simulation + `.preRender()` presentation, `.anims`), `SceneManager`, `ScaleManager` (`.fitToContainer()`), `GameLoop`, `EngineClock`, `LoaderPlugin` (`.atlas()`), `JsonCache`, `GameObjectFactory` (`scene.add.sprite`, `shapeBatch`, `instancedBatch`, `customPass`, `panel`, `blitter`, etc.), `AnimationManager` (`.create()`, `.createFromAtlas()`, `.generateFrameNames()`, `.generateFrameNumbers()`)
@@ -61,8 +61,8 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.27.0`, 28 subpaths).
 - Binary Delta Save (`HWLD`): `captureWorldDelta(...)`, `applyWorldDelta(...)`, `encodeWorldDeltaBytes(snapshot)`, `decodeWorldDeltaBytes(bytes)`
 - Types: `ItemDef`, `ItemStack`, `RecipeDef`, `WorkstationJob`, `WorkstationSnapshot`, `WorldEntityRecord`, `TileCellDelta`, `WorldDeltaSnapshot`
 
-## `@holtjs/stage/flex` (~2.3 kB gz · zero DOM)
-- `resolvePadding(p)`, `computeFlexLayout(container, items)`, `computeWrapLayout(container, items)`
+## `@holtjs/stage/flex` (~4.2 kB gz · zero DOM)
+- `resolvePadding(p)`, `computeFlexLayout(container, items)`, `computeWrapLayout(container, items)`, `flattenFlexTree(root, bounds, opts?)`, `mountFlexUi(scene, spec, opts?)` (auto-normalizes physical `InputPlugin` `'pointerdown'` coordinates under `Camera.configureHiDpi`)
 
 ## `@holtjs/stage/tween` (~1.4 kB gz · zero DOM)
 - `TweenManager`: `.to(opts)` (`.add(opts)` alias), `.spring(opts)`, `.step(deltaMs)`, `.clear()`, `.stats()`
