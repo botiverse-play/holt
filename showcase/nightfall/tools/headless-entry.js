@@ -5,6 +5,7 @@ import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas';
 import { createHeadlessStage, createHeadlessStageAsync } from '@holtjs/stage/headless';
 import { Nightfall } from '../src/game.js';
 import { setAtlasCanvas } from '../src/atlas.js';
+import { initLang } from '../src/i18n.js';
 import { VIEW_W, VIEW_H } from '../src/config.js';
 
 export { installBot } from './bot.js';
@@ -21,6 +22,7 @@ export { installWavebase } from './bot-wavebase.js';
 export { installSea } from './bot-sea.js';
 export { installFeedback } from './bot-feedback.js';
 export { installPad } from './bot-pad.js';
+export { installTooltip } from './bot-tooltip.js';
 export { installBag } from './bot-bag.js';
 export { installFeel } from './bot-feel.js';
 
@@ -45,6 +47,9 @@ export async function bootHeadless({ atlasPaths, fps = 60, query = '?autostart=1
     addEventListener() {},
   };
   globalThis.document = { createElement: () => createCanvas(8, 8), getElementById: () => null };
+  // The page picks its language as it loads (main.js); a headless run has no page, so it is done here: the same
+  // words as the browser, in the language the query asks for.
+  initLang(query);
   // There is no page, so there is no storage either: a map in memory stands in for localStorage, and what the game
   // saves, reads and clears is real for the length of the run.
   if (typeof globalThis.localStorage === 'undefined') {

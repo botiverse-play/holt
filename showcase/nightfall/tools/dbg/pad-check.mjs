@@ -116,7 +116,7 @@ const state = () => page.evaluate(() => {
     x: p.x, y: p.y, hand: p.hand, hunger: p.hunger, order: p.order?.kind ?? null,
     inv: p.inv.map((s) => (s ? `${s.itemId}x${s.count}` : null)),
     pad: !!g.pad, device: g.pad?.device?.id ?? null, cursor: g.pad ? { ...g.pad.cursor } : null, move: g.pad ? { ...g.pad.move } : null,
-    info: g.ui.info._t, hoverSlot: g.ui.hover?.slot ?? null,
+    info: g.ui.info._t, tip: g.tooltips?.currentAlt ?? null, hoverSlot: g.ui.hover?.slot ?? null,
     craft: g.ui.showCraft, cat: g.craftCat, map: g.showMap, placing: g.placing,
     toasts: window.__toasts ?? [], rumble: window.__rumble ?? 0,
   };
@@ -203,9 +203,10 @@ await step('the pointer over a pack slot says what the pad can do with it', asyn
   const i = await slotOf('berries');
   const at = await slotAt(i);
   await steer(at.x, at.y);
+  await page.waitForFunction(() => window.__game.tooltips.isVisible, null, { timeout: 2500 }).catch(() => {});
   const s = await state();
-  check(s.hoverSlot === i && s.info.includes('RT') && s.info.includes('LT') && s.info.includes('X + LT') && s.info.includes('Berries'),
-    'the pointer over a pack slot says what the pad can do with it', `slot ${i}: ${s.info}`);
+  check(s.hoverSlot === i && s.tip?.includes('RT') && s.tip.includes('LT') && s.tip.includes('X + LT') && s.tip.includes('Berries'),
+    'the pointer over a pack slot says what the pad can do with it', `slot ${i}: ${s.tip}`);
 });
 
 // ---- 6. RT uses what is in the slot; LT drops the stack; X with LT drops half
@@ -243,12 +244,12 @@ await step('a real pointer takes the screen back, and its own hint with it', asy
   await page.mouse.move(at.x - 60, at.y - 80);
   await frames(3);
   await page.mouse.move(at.x, at.y);
-  await frames(4);
+  await page.waitForFunction(() => window.__game.tooltips.isVisible, null, { timeout: 2500 }).catch(() => {});
   const s = await state();
   await tap(B.Y);
   const t = await state();
-  check(!s.cursor.visible && s.info.includes('left-click') && s.info.includes('Shift+right-click') && t.cursor.visible,
-    'a real pointer takes the screen back, and its own hint with it', `mouse over the logs: pointer ${s.cursor.visible ? 'shown' : 'hidden'}, line: ${s.info}; after a pad button: ${t.cursor.visible ? 'shown' : 'hidden'}`);
+  check(!s.cursor.visible && s.tip?.includes('left-click') && s.tip.includes('Shift+right-click') && t.cursor.visible,
+    'a real pointer takes the screen back, and its own hint with it', `mouse over the logs: pointer ${s.cursor.visible ? 'shown' : 'hidden'}, tooltip: ${s.tip}; after a pad button: ${t.cursor.visible ? 'shown' : 'hidden'}`);
 });
 
 // ---- 8. A acts like Space: it hits the enemy at hand

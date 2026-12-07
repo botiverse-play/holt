@@ -210,10 +210,10 @@ await step('a pack slot says what it holds and what can be done with it; right-c
     g.toast = (text, ms) => { if (/^Pack:/.test(String(text))) window.__hints++; return toast(text, ms); };
   });
   const at = await page.evaluate(() => { const g = window.__game; const of = (id) => { const u = g.ui.slots[g.player.inv.findIndex((s) => s && s.itemId === id)]; return [u.x + 25, u.y + 25]; }; return { flint: of('flint'), log: of('log'), berries: of('berries') }; });
-  // the pointer over the slot: the info line says what it is and what can be done with it
+  // the pointer over the slot: the tooltip says what it is and what can be done with it
   await page.mouse.move(at.flint[0], at.flint[1]);
-  await page.waitForTimeout(200);
-  const tip = await page.evaluate(() => window.__game.ui.info._t ?? window.__game.ui.info.text ?? '');
+  await page.waitForFunction(() => window.__game.tooltips.isVisible, null, { timeout: 2500 }).catch(() => {});
+  const tip = await page.evaluate(() => window.__game.tooltips.currentAlt ?? '');
   // right-click: all of it, in front of the survivor; and the first press on a slot says what the pack can do
   await page.mouse.click(at.flint[0], at.flint[1], { button: 'right' });
   await page.waitForTimeout(150);

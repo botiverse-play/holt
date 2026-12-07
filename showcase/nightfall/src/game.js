@@ -17,7 +17,7 @@ import { LEVELS, levelById, levelIndex } from './levels.js';
 import { dist, clamp } from './util.js';
 import { initRender, drawWorld } from './render.js';
 import { atlasPages } from './atlas.js';
-import { initUi, updateUi, uiPointerDown, uiPointerMove, uiMenuTap, showBanner, showToast, openModal, closeModal, refreshTexts, BACK_KINDS, SLOT } from './ui.js';
+import { initUi, updateUi, uiPointerDown, uiPointerMove, uiMenuTap, showBanner, showToast, openModal, closeModal, refreshTexts, tipHover, BACK_KINDS, SLOT } from './ui.js';
 import { makePad, stepPad } from './pad.js';
 
 
@@ -718,7 +718,9 @@ export class Nightfall extends Scene {
     const y = p.y / this.dpr;
     this.mouse.x = x;
     this.mouse.y = y;
-    this.hover = null;
+    // The layer listens to the browser's pointer itself. The pointers the game makes up (the pad's, and the ones the
+    // offline bots move) are told to it here, in game pixels; a real pointer is told twice, which changes nothing.
+    if (!p.isDown) this.tooltips.setPointer(x, y, p.event?.pointerType === 'gamepad' ? 'gamepad' : 'mouse');
     if (p.event?.pointerType !== 'gamepad') this.pad.cursor.visible = false; // a real pointer takes the screen back
     // A finger that slides off the slot it was holding is no longer holding it.
     if (this.hold && !this.hold.fired && Math.hypot(x - this.hold.x, y - this.hold.y) > 14) this.endHold();
@@ -730,12 +732,14 @@ export class Nightfall extends Scene {
         this.endHold();
       }
     }
-    if (this.mode !== 'play' || this.modal) return;
-    if (uiPointerMove(this, x, y)) return;
-    if (!this.placing) {
-      const hit = this.pickAt(x, y);
-      this.hover = hit ? this.describe(hit) : this.castHint(x, y) ?? this.sailHint(x, y);
+    if (this.mode !== 'play' || this.modal || uiPointerMove(this, x, y) || this.placing) {
+      this.hover = null;
+      tipHover(this, null);
+      return;
     }
+    const { hit, hint } = this.hoverAt(x, y);
+    this.hover = hint;
+    tipHover(this, hit);
   }
 
   onPointerDown(p) {
@@ -745,6 +749,7 @@ export class Nightfall extends Scene {
     const y = p.y / this.dpr;
     this.mouse.x = x;
     this.mouse.y = y;
+    this.tooltips.hide(); // a click puts the tooltip away at once
     if (this.modal) {
       for (const b of this.modal.buttons ?? []) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) b.onClick();
       return;
@@ -866,8 +871,9 @@ export class Nightfall extends Scene {
     if (this.hoverT > 250) {
       this.hoverT = 0;
       if (this.mode === 'play' && !this.modal && !this.placing && !this.ui.hover) {
-        const hit = this.pickAt(this.mouse.x, this.mouse.y) ?? this.floorAt(this.mouse.x, this.mouse.y);
-        this.hover = hit ? this.describe(hit) : this.castHint(this.mouse.x, this.mouse.y) ?? this.sailHint(this.mouse.x, this.mouse.y);
+        const { hit, hint } = this.hoverAt(this.mouse.x, this.mouse.y, true);
+        this.hover = hint;
+        tipHover(this, hit);
       }
     }
     const settle = Math.exp(-dt * 14);
@@ -4120,6 +4126,7 @@ export class Nightfall extends Scene {
       if (sx < pt.x - w / 2 - pad || sx > pt.x + w / 2 + pad || sy < pt.y - h - pad || sy > pt.y + pad) return;
       if (pt.depth > bestDepth) {
         bestDepth = pt.depth;
+        hit.box = { x: pt.x - w / 2 - pad, y: pt.y - h - pad, width: w + pad * 2, height: h + pad * 2 }; // where it was found
         best = hit;
       }
     };
@@ -4147,7 +4154,21 @@ export class Nightfall extends Scene {
         for (const n of bucket) if (!n.gone && !n.empty && !n.def.decor) test(n.x, n.y, this.nodeFrame(n), { kind: 'node', node: n });
       }
     }
-    return drop && dropDepth >= bestDepth ? { kind: 'item', item: drop } : best;
+    if (!(drop && dropDepth >= bestDepth)) return best;
+    const f = this.spriteSize(ITEMS[drop.id].icon);
+    this.cam25.worldToScreen(drop.x, drop.y, ITEM_HOVER, pt);
+    const hw = (f.w * ISO.zoom) / 2 + ITEM_PAD; // the picture's half width on screen, and the pad round it
+    const hh = (f.h * ISO.zoom) / 2 + ITEM_PAD;
+    return { kind: 'item', item: drop, box: { x: pt.x - hw, y: pt.y - hh, width: hw * 2, height: hh * 2 } };
+  }
+
+  /** What the pointer at (x, y) is over: the hit, and the hint for it with the box it was found in. */
+  hoverAt(x, y, floors = false) {
+    const hit = this.pickAt(x, y) ?? (floors ? this.floorAt(x, y) : null);
+    const hint = hit ? this.describe(hit) : this.castHint(x, y) ?? this.sailHint(x, y);
+    // Water under a rod or a raft has no box of its own: the pointer is what it was found by.
+    if (hint) hint.box = hit?.box ?? { x: x - 1, y: y - 1, width: 2, height: 2 };
+    return { hit, hint };
   }
 
   /** Atlas frame name of a node in its current state. */

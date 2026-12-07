@@ -249,7 +249,9 @@ await step('the HUD says the weather and its forecast, in both languages', async
   await page.waitForTimeout(350);
   const en = await call('hud');
   await page.evaluate(() => window.__game.setLanguage('zh'));
-  await page.waitForTimeout(350);
+  // The line is rewritten on the next drawn frame, and a frame that re-rasterises every label can be a slow one:
+  // wait for the redraw rather than for a fixed time.
+  await page.waitForFunction(() => /雨/.test(window.__game.ui.weatherText?._t ?? ''), null, { timeout: 4000 }).catch(() => {});
   const zh = await call('hud');
   const clock = /\d+:\d\d/;
   check(/Rain/.test(en) && /Storm/.test(en) && clock.test(en) && /雨/.test(zh) && /雷暴/.test(zh) && clock.test(zh),
