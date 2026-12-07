@@ -185,8 +185,10 @@ await step('Levels, Free play, Settings and How to play open from the menu and c
   const st = await modal();
   await shot('settings');
   // The save rows are on every settings page; "Save now" and "Clear and restart" need a free-play run in hand.
+  // Full screen and Add to Home screen are on every settings page too (the phone step); there is no stick row any more.
   const stText = st?.texts.join(' ') ?? '';
-  check(st?.kind === 'settings' && st.back === 'title' && st.buttons.length === 9 && /Volume/.test(st.texts[3]) && /100%/.test(st.texts[4]) && /Export save/.test(stText) && /Import save/.test(stText) && !/Save now/.test(stText),
+  check(st?.kind === 'settings' && st.back === 'title' && st.buttons.length === 10 && /Volume/.test(st.texts[3]) && /100%/.test(st.texts[4]) && /Export save/.test(stText) && /Import save/.test(stText)
+    && /Full screen/.test(stText) && /Add to Home screen/.test(stText) && !/Touch stick/.test(stText) && !/Save now/.test(stText),
     'Settings opens from the menu, with a volume, the save rows and without the rows that need a run in hand', `${st?.kind}: ${st?.texts.join(' | ')}`);
   await key('Escape');
   check((await modal())?.kind === 'title', 'Escape steps back from Settings to the menu', '');

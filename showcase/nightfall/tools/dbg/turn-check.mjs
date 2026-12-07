@@ -1,6 +1,7 @@
 // Probe for the default landscape layout (2026-12-05): the game is landscape. A touch screen held upright gets the
-// stage turned a quarter, so that the game fills the screen sideways, and a tap lands where it is seen; the movement
-// stick walks the survivor the way it is pushed; a landscape screen and a desktop window are letterboxed as before.
+// stage turned a quarter, so that the game fills the screen sideways, and a tap lands where it is seen; a landscape
+// screen and a desktop window are letterboxed as before. There is no movement stick (2026-12-07): a finger that
+// lands where it used to be and slides is a tap where it landed.
 // Usage: bun tools/dbg/turn-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
@@ -83,7 +84,7 @@ const open = async (viewport, touch) => {
         const l = Math.hypot(want.x, want.y) || 1;
         window.__ff = true;
         try { g.debug.ff(seconds); } finally { window.__ff = false; }
-        return { before, after: { x: g.player.x, y: g.player.y }, want: { x: want.x / l, y: want.y / l }, active: g.joystick.active, stick: { x: g.joystick.x, y: g.joystick.y } };
+        return { before, after: { x: g.player.x, y: g.player.y }, want: { x: want.x / l, y: want.y / l }, stick: g.joystick ?? null };
       },
       order: () => {
         const o = g.player.order;
@@ -135,11 +136,12 @@ for (const [name, viewport, touch, turned, box] of [
       `tapped (${at.x.toFixed(0)}, ${at.y.toFixed(0)}) on screen, view (${tree.lx.toFixed(0)}, ${tree.ly.toFixed(0)}): order ${o ? o.kind : 'none'}${o?.kind === 'node' ? `, the picked tree's trunk is ${off.toFixed(1)} px from the tap in the view${o.node === tree.node ? ' (the very tree)' : ''}` : ''}`);
   }
   if (touch) {
-    // The movement stick: a finger lands in its zone (the left half of the view, clear of the panels) and is pushed
-    // toward the top of the view; the survivor must walk that way on the ground.
+    // No movement stick: a finger that lands where the stick used to be (the left half of the view, clear of the
+    // panels) and slides is a tap where it landed — the survivor walks to that spot, not the way the finger slid.
     await call(page, 'clear');
     const from = await call(page, 'onScreen', 352, 378);
     const to = await call(page, 'onScreen', 352, 290);
+    const spot = await page.evaluate(() => { const w = window.__game.cam25.screenToGround(352, 378, 0, { x: 0, y: 0, depth: 0 }); return { x: w.x, y: w.y }; });
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from.x, y: from.y, id: 1 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: to.x, y: to.y, id: 1 }] });
@@ -149,10 +151,12 @@ for (const [name, viewport, touch, turned, box] of [
     const dx = r.after.x - r.before.x;
     const dy = r.after.y - r.before.y;
     const gone = Math.hypot(dx, dy);
-    const cos = gone ? (dx * r.want.x + dy * r.want.y) / gone : 0;
-    check(r.active && r.stick.y < -0.5 && Math.abs(r.stick.x) < 0.35 && gone > 40 && cos > 0.9,
-      `${name}: the movement stick walks the survivor the way it is pushed`,
-      `finger from (${from.x.toFixed(0)}, ${from.y.toFixed(0)}) to (${to.x.toFixed(0)}, ${to.y.toFixed(0)}) on screen: stick (${r.stick.x.toFixed(2)}, ${r.stick.y.toFixed(2)}), active ${r.active}; in 0.8 s he went ${gone.toFixed(0)} px, ${(Math.acos(Math.min(1, cos)) * 180 / Math.PI).toFixed(0)}° off "up the view"`);
+    const l = Math.hypot(spot.x - r.before.x, spot.y - r.before.y) || 1;
+    const cos = gone ? (dx * (spot.x - r.before.x) + dy * (spot.y - r.before.y)) / (gone * l) : 0;
+    const o = await call(page, 'order');
+    check(r.stick === null && gone > 40 && cos > 0.9 && !!o && o.kind === 'move' && Math.hypot(o.x - spot.x, o.y - spot.y) < 2,
+      `${name}: no movement stick — a finger in its old zone walks the survivor to where it landed`,
+      `finger from (${from.x.toFixed(0)}, ${from.y.toFixed(0)}) to (${to.x.toFixed(0)}, ${to.y.toFixed(0)}) on screen: no stick (${r.stick}); in 0.8 s he went ${gone.toFixed(0)} px, ${(Math.acos(Math.min(1, cos)) * 180 / Math.PI).toFixed(0)}° off the spot the finger landed on (${spot.x.toFixed(0)}, ${spot.y.toFixed(0)}); the order is ${o ? `${o.kind} to (${o.x.toFixed(1)}, ${o.y.toFixed(1)})` : 'none'}`);
   }
   if (turned) await page.screenshot({ path: path.resolve('out/dbg/turn-upright.png') });
   await ctx.close();

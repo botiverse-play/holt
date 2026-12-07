@@ -1,6 +1,9 @@
 // Small deterministic math helpers shared by world generation, art and gameplay.
 import { TILE } from './config.js';
 
+/** True on a touch screen (a phone or a tablet), where the pointer is a finger. */
+export const isTouch = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
 export function mulberry32(seed) {
   let a = seed >>> 0;
   return function rand() {

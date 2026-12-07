@@ -5,9 +5,11 @@ import { Nightfall } from './game.js';
 import { loadAtlas, setAtlasCanvas } from './atlas.js';
 import { VIEW_W, VIEW_H } from './config.js';
 import { initLang, getLang, t } from './i18n.js';
+import { initPwa } from './pwa.js';
 
 async function boot() {
   initLang(); // English unless the URL (?lang=zh) or the last choice says otherwise
+  initPwa(t); // full screen, add to the home screen, the offline copy: none of it is needed to play
   const screen = document.getElementById('boot');
   const label = screen?.querySelector('span');
   if (label) label.textContent = t('boot.loading');
@@ -44,3 +46,10 @@ window.__demoInfo = () => {
 };
 
 boot();
+
+// Opened with no network: the copy kept on this device plays the same, and it is worth saying so once, at the start
+// of a run (a dialog is over the toast).
+if (!navigator.onLine && navigator.serviceWorker?.controller) {
+  const say = () => (window.__game?.mode === 'play' ? window.__game.say('pwa.offline', 5000) : setTimeout(say, 400));
+  say();
+}
