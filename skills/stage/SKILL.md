@@ -5,7 +5,7 @@ description: Build zero-dependency WebGPU/WebGL2/Canvas2D 2D, 2.5D & 3D games, G
 
 # Building 2D/2.5D/3D Games, WebGPU UI & 60 FPS Motion Compositing with `@holtjs/stage`
 
-Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, 3D open-world / vehicle / humanoid character sandbox, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.32.0`, 35 subpaths). For end-to-end programmatic/explainer video production, also load `stage-video`.
+Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, 3D open-world / vehicle / humanoid character sandbox, custom WGSL shader / WebGPU compute simulation, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.33.0`, 35 subpaths). For end-to-end programmatic/explainer video production, also load `stage-video`.
 
 For the exhaustive exported symbol list across all 35 subpaths, see [references/subpaths.md](references/subpaths.md).
 
@@ -48,9 +48,9 @@ pnpm add @holtjs/stage
 | Dense TypedArray `SoaWorld` ECS, depth sort, 2.5D `DepthBand`s | `@holtjs/stage/ecs` | Yes |
 | Single-row prosodic subtitle splitter, RMS waveform breath-valley aligner & boxless `mountSubtitleOverlay` | `@holtjs/stage/subtitles` | Yes |
 | WebGPU 3D SDF ray-marcher & XPBD soft-rope solver (`createXpbdRopeSolver3D`) | `@holtjs/stage/sdf3d` | Yes |
-| Declarative 3D PBR, `InstancedMesh3D`, `mergeStaticMeshes3D` HLOD, Dual-Cascade (`cascades: 2`) PCF shadows, 64 `PointLight3D`/`SpotLight3D`s, HDR `Bloom`, 2-pass physical glass, `deformGeometryByImpact3D`, Gerstner ocean helpers, `gc()` & `renderPbrSceneToMp4` | `@holtjs/stage/pbr3d` | Yes |
-| Unified 2D+3D `Entity`/`Component`/`Script`, `SpotLight`, `Scene.bloom`, `InstancedMeshRenderer`, `SkinnedMeshRenderer` + 19-bone humanoid retargeting & sockets, analytical `solveTwoBoneIk3D`, `Animator` (`crossFadeTo`, bone-masked `setLayer`), batched `SpriteRenderer`, 3-mode `UICanvas` & `engine.gc()` | `@holtjs/stage/entity` | Yes |
-| Zero-dependency glTF 2.0 / `.glb` loader (with `skins` skeletal skinning & `KHR_lights_punctual` `spot` lights), encoder & pure-TS PNG codec (`loadGltfIntoScene`) | `@holtjs/stage/gltf` | Yes |
+| Declarative 3D PBR, custom WGSL `ShaderMaterial3D` & `PhysicalMaterial3D.shaderHook`, WebGPU `@compute` (`createComputeKernel3D`, `StorageBuffer3D`, zero-copy `gpuInstanceBuffer`/`gpuVertexBuffer`), `normalMap` (`bakeNormalMapFromHeight3D`) & `aoMap`, `InstancedMesh3D`, `mergeStaticMeshes3D` HLOD, Dual-Cascade (`cascades: 2`) PCF shadows, 64 `PointLight3D`/`SpotLight3D`s, HDR `Bloom`, 2-pass physical glass, `deformGeometryByImpact3D`, Gerstner ocean helpers, `gc()` & `renderPbrSceneToMp4` | `@holtjs/stage/pbr3d` | Yes |
+| Unified 2D+3D `Entity`/`Component`/`Script`, `engine.createComputeKernel`/`createStorageBuffer`, `ShaderMaterial3D`, `SpotLight`, `Scene.bloom`, `InstancedMeshRenderer` (`gpuInstanceBuffer`), `SkinnedMeshRenderer` + 19-bone humanoid retargeting & sockets, analytical `solveTwoBoneIk3D`, `Animator` (`crossFadeTo`, bone-masked `setLayer`), batched `SpriteRenderer`, 3-mode `UICanvas` & `engine.gc()` | `@holtjs/stage/entity` | Yes |
+| Zero-dependency glTF 2.0 / `.glb` loader (with `normalTexture`, `occlusionTexture`, `skins` skeletal skinning & `KHR_lights_punctual` `spot` lights), encoder & pure-TS PNG codec (`loadGltfIntoScene`) | `@holtjs/stage/gltf` | Yes |
 | 3D `PhysicsWorld3D` (`box` OBB, `sphere`, `capsule`, `heightfield`, `raycast`, `moveAndSlideCapsule`, `RigidBody3D`, `onCollision` impact events, 3×3 `BallSocketJoint3D`) + composable `CharacterMotor3D`, `Ragdoll3D` (`createHumanoidRagdoll3D`), 4-wheel `RaycastVehicle3D` (`bindImpactDeformation`) & `SpringArmCamera3D` | `@holtjs/stage/physics3d` | Yes |
 | Declarative 3D `PrefabRegistry3D`, `.dl` `parsePrefabDataSheet3D`, `ProximityPrompt`, `Seat` occupancy, zero-reset hot-reload, velocity-lookahead `ChunkStreamer3D` (live `invalidateChunk` / `markPositionDirty`) & capability-sandboxed `ModHost3D` | `@holtjs/stage/mod3d` | Yes |
 

@@ -3,7 +3,7 @@ title: 3D PBR, glTF, Physics & Mod-Kernel
 description: Unified 2D/3D Entity-Component-Script scene graph (@holtjs/stage/entity), Dual-Cascade CSM shadows, 64 dynamic PointLight/SpotLights & HDR Bloom (@holtjs/stage/pbr3d), zero-dependency glTF 2.0 & skins skeletal pipeline (@holtjs/stage/gltf), Animator crossfades, bone-masked layers, Two-Bone IK & 11-body Ragdoll3D, 3D PhysicsWorld3D + RaycastVehicle3D impact denting (@holtjs/stage/physics3d), and live-invalidatable ChunkStreamer3D HLOD & sandboxed 3D Prefab Mod-Kernel (@holtjs/stage/mod3d).
 ---
 
-`@holtjs/stage` (`v0.32.0`) ships a zero-dependency 3D rendering, asset, physics, and live agent-editable world-streaming stack that runs identically in browser `navigator.gpu` and headlessly in **Bun** and **Node.js** via native WebGPU (`wgpu-native` Metal / Vulkan / DX12 and Dawn), while adding **`0.0 kB`** to the core 2D root barrel when unused.
+`@holtjs/stage` (`v0.33.0`) ships a zero-dependency 3D rendering, custom WGSL shader & WebGPU `@compute`, glTF 2.0 asset, physics, and live agent-editable world-streaming stack that runs identically in browser `navigator.gpu` and headlessly in **Bun** and **Node.js** via native WebGPU (`wgpu-native` Metal / Vulkan / DX12 and Dawn), while adding **`0.0 kB`** to the core 2D root barrel when unused.
 
 ## Architectural Boundary: Engine Core vs. Composable Framework Kits vs. Game Logic
 
@@ -318,5 +318,100 @@ streamer.update(playerPos, playerVel);
 blockBuildings.set('0:-1', [{ pos: [12, 9, -24], size: [8, 18, 8], color: 0x38bdf8 }]);
 streamer.markPositionDirty(12, -24); // hot-rebuilds ONLY block (0, -1) in place!
 ```
+
+---
+
+## 9. Custom WGSL `ShaderMaterial3D`, PBR `shaderHook`, WebGPU `@compute` & Tangent-Space `normalMap` / `aoMap`
+
+When a 3D scene needs custom holographic shields, GPU-simulated particle/flock swarms, vertex-displaced foliage casting animated CSM shadows, or micro-surface masonry relief without inflating vertex stride:
+
+- **Custom WGSL `ShaderMaterial3D` (`'opaque' | 'alpha' | 'additive'`, `36` uniforms, `5` textures)**: Compiles and caches custom vertex/fragment WGSL shaders directly into Stage's 16-bit HDR 4× MSAA + Bloom render graph while sharing the `256`-byte `meshUboPool` (`customU.params[0..8]`, `stageTime()`, `frame`, `extFrame` 64 punctual lights, and `tex0..tex4`).
+- **PBR Surface & Shadow-Casting Vertex Hooks (`PhysicalMaterial3D.shaderHook`)**: Injects `declarationsWgsl`, `vertexBodyWgsl` (`localPos`, `localNormal`, `uv`), and `fragmentBodyWgsl` (`albedo`, `roughness`, `metalness`, `emissiveRgb`, `alphaOut`, `n`, `ao`) + live `meshU.hookParams` into `PhysicalMaterial3D`, automatically compiling vertex-displaced shadow-map pipelines (`Pass 0A`/`Pass 0B`).
+- **WebGPU `@compute` Kernels & Zero-Copy `StorageBuffer3D` (`engine.createComputeKernel`, `engine.createStorageBuffer`)**: Dispatches WGSL `@compute` workgroups directly into `StorageBuffer3D` and binds `InstancedMeshRenderer.gpuInstanceBuffer` (or `Geometry3D.gpuVertexBuffer`) so tens of thousands of GPU-simulated instances draw straight from VRAM with **0 CPU loops** and **0 per-frame `queue.writeBuffer` transfers**.
+- **Tangent-Space `normalMap`, `aoMap` & Sobel `bakeNormalMapFromHeight3D`**: Reconstructs OpenGL/glTF (`+X = +u`, `+Y = -v`) tangent frames via exact 2×2 UV-Jacobian `dpdx`/`dpdy` inversion in W3C Dawn uniform control flow (0 extra vertex-attribute bytes), applies Lagarde specular occlusion, and auto-wires glTF 2.0 `normalTexture` (`scale`) & `occlusionTexture` (`strength`).
+- **Squeezed WebGPU Hot-Path (`engine.lastRenderStats`)**: Coalesces all draw uniforms into **1 bulk `meshUboPool` upload**, caches per-slot `GPUBindGroup`s (`0` warm allocations), sorts opaque draws by `(pipeline, frontToBackDist2)` for hardware Early-Z rejection, deduplicates VBO/IBO binds, and skips static `InstancedMesh3D` uploads.
+
+```ts
+import {
+  InstancedMeshRenderer,
+  MeshRenderer,
+  PhysicalMaterial3D,
+  ShaderMaterial3D,
+  bakeNormalMapFromHeight3D,
+} from '@holtjs/stage/entity';
+import { createBoxGeometry, createPlaneGeometry, createSphereGeometry } from '@holtjs/stage/pbr3d';
+
+// 1. Procedural Sobel tangent-space normal map + PBR surface hook
+const cobbleNormals = bakeNormalMapFromHeight3D(128, 128, (u, v) => Math.sin(u * Math.PI * 16) * Math.sin(v * Math.PI * 16), 2.4);
+const plaza = scene.createRootEntity('Plaza').addComponent(MeshRenderer);
+plaza.geometry = createPlaneGeometry(32, 32, 2, 2);
+plaza.material = new PhysicalMaterial3D({
+  color: 0x334155,
+  normalMap: cobbleNormals,
+  normalScale: 2.0,
+  roughness: 0.25,
+  uvScale: [8, 8],
+});
+
+// 2. Custom WGSL Holographic Fresnel Shield (ShaderMaterial3D)
+const shield = scene.createRootEntity('HoloShield').addComponent(MeshRenderer);
+shield.geometry = createSphereGeometry(1.8, 32, 24);
+const shieldMat = new ShaderMaterial3D({
+  blendMode: 'additive',
+  cullMode: 'back',
+  fragmentWgsl: /* wgsl */ `
+    @fragment
+    fn fsMain(in: ShaderVsOut) -> @location(0) vec4<f32> {
+      let v = normalize(frame.camPosAndFog.xyz - in.worldPos);
+      let fres = pow(1.0 - abs(dot(normalize(in.worldNormal), v)), 2.6);
+      let scan = smoothstep(0.85, 1.0, sin(in.worldPos.y * 8.0 - stageTime() * 4.0));
+      return vec4<f32>(customU.params[0].rgb * (fres * 1.5 + scan * 0.4), 0.85);
+    }
+  `,
+});
+shieldMat.setUniformColor(0, 0x38bdf8);
+shield.material = shieldMat;
+
+// 3. Zero-copy WebGPU @compute swarm -> InstancedMeshRenderer.gpuInstanceBuffer (0 CPU uploads!)
+const COUNT = 2048;
+const gpuInstances = await engine.createStorageBuffer({ byteLength: COUNT * 80 });
+const simParams = await engine.createStorageBuffer({
+  initialData: new Float32Array([0, COUNT, 0, 0]),
+  uniformUsable: true,
+  vertexUsable: false,
+});
+const swarmKernel = await engine.createComputeKernel({
+  entryPoint: 'csSwarm',
+  bindings: [
+    { binding: 0, kind: 'storage' },
+    { binding: 1, kind: 'uniform' },
+  ],
+  code: /* wgsl */ `
+    struct Inst { c0: vec4<f32>, c1: vec4<f32>, c2: vec4<f32>, c3: vec4<f32>, color: vec4<f32> };
+    @group(0) @binding(0) var<storage, read_write> outInst: array<Inst>;
+    @group(0) @binding(1) var<uniform> sim: vec4<f32>;
+
+    @compute @workgroup_size(64)
+    fn csSwarm(@builtin(global_invocation_id) gid: vec3<u32>) {
+      let i = gid.x;
+      if (f32(i) >= sim.y) { return; }
+      let a = f32(i) * 0.05 + sim.x;
+      outInst[i].c0 = vec4<f32>(0.1, 0.0, 0.0, 0.0);
+      outInst[i].c1 = vec4<f32>(0.0, 0.1, 0.0, 0.0);
+      outInst[i].c2 = vec4<f32>(0.0, 0.0, 0.1, 0.0);
+      outInst[i].c3 = vec4<f32>(cos(a) * 4.0, 1.5 + sin(a * 2.0), sin(a) * 4.0, 1.0);
+      outInst[i].color = vec4<f32>(0.2, 0.9, 1.6, 1.0);
+    }
+  `,
+});
+
+const swarm = scene.createRootEntity('Swarm').addComponent(InstancedMeshRenderer);
+swarm.configure(createBoxGeometry(1, 1, 1), new PhysicalMaterial3D({ unlit: true }), COUNT, COUNT);
+swarm.gpuInstanceBuffer = gpuInstances;
+
+simParams.write(new Float32Array([engine.time.totalTime, COUNT, 0, 0]));
+swarmKernel.dispatch([gpuInstances, simParams], Math.ceil(COUNT / 64));
+```
+
 
 
