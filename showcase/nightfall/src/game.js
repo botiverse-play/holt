@@ -48,7 +48,20 @@ const DROP_THROW = 240; // how far from the survivor a stack dragged out of the 
 const DROP_ARM = 46; // …and is picked up again only after the survivor has been this far away from it
 const PICK_R = 26; // how near the survivor stands to take something from the ground
 const DROP_CELL = { x: 60, y: 50 }; // the room one thing's picture takes on the screen (the widest is 57 px, the tallest 48)
-const DROP_GAP = 30; // nothing is set down closer to another thing than this (world px)
+/**
+ * How far apart two points of the ground are on the screen, in picture-widths (the view is turned by `ISO.yaw` and
+ * tilted by `ISO.pitch`): 1 or more means that two pictures standing there do not overlap.
+ */
+function apart(x1, y1, x2, y2) {
+  const c = Math.cos(ISO.yaw);
+  const s = Math.sin(ISO.yaw);
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const across = (dx * c + dy * s) * ISO.zoom;
+  const down = (-dx * s + dy * c) * Math.sin(ISO.pitch) * ISO.zoom;
+  return Math.max(Math.abs(across) / DROP_CELL.x, Math.abs(down) / DROP_CELL.y);
+}
+
 const HEAVY_TOOL_BONUS = 2; // an axe or a pick in hand hits the dead for this many times its damage, and a guard's plate does not turn it
 const PICK_STEP = 10; // how near he walks to a thing he was told to fetch (what he passes on the way is swept up from PICK_R away)
 const PICK_ARM = 44; // …and how far the hand reaches for something he cannot walk up to (it lies inside a wall or a rock)
@@ -1198,7 +1211,7 @@ export class Nightfall extends Scene {
       }
     }
     // Side by side with what is already lying there, not in a heap.
-    if (this.ground.some((o) => dist(o.x, o.y, x, y) < DROP_GAP)) {
+    if (this.ground.some((o) => apart(o.x, o.y, x, y) < 1)) {
       const spot = this.dropSpot(x, y);
       if (spot) { x = spot[0]; y = spot[1]; }
     }
@@ -2159,7 +2172,7 @@ export class Nightfall extends Scene {
     }
     // Things that fall together are set down side by side, not in a heap: a heap hides all but the one in front, and
     // a click can only take what it can see.
-    if (this.ground.some((o) => dist(o.x, o.y, x, y) < DROP_GAP)) {
+    if (this.ground.some((o) => apart(o.x, o.y, x, y) < 1)) {
       const spot = this.dropSpot(x, y);
       if (spot) {
         x = spot[0];
@@ -2192,7 +2205,7 @@ export class Nightfall extends Scene {
       const wx = x + rx * c - ry * s;
       const wy = y + rx * s + ry * c;
       if (!this.world.isLand(wx, wy) || !this.world.tileOk(Math.floor(wx / TILE), Math.floor(wy / TILE), true)) continue;
-      if (this.ground.some((o) => dist(o.x, o.y, wx, wy) < DROP_GAP)) continue;
+      if (this.ground.some((o) => apart(o.x, o.y, wx, wy) < 1)) continue; // a cell whose picture would cover another thing's
       return [wx, wy];
     }
     return null;

@@ -539,11 +539,22 @@ await step('things that fall together are set down side by side, so that no pict
     for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) least = Math.min(least, Math.max(Math.abs(at[i][0] - at[j][0]) / 57, Math.abs(at[i][1] - at[j][1]) / 48));
     const kinds = [];
     for (const it of drops) { p.order = null; pr.press(it.x, it.y, 5); kinds.push(p.order && p.order.kind === 'item' ? (p.order.item === it ? 'it' : 'other') : 'none'); }
-    return { n: drops.length, least: Math.round(least * 100) / 100, kinds, left: pr.ground().length };
+    // The same for every direction a second thing can fall from the first (the boar's own scatter is one of many).
+    let pile = Infinity;
+    for (let k = 0; k < 12; k++) {
+      g.ground.length = 0;
+      const a = (k * Math.PI) / 6;
+      g.dropItem('raw_meat', 1, h.x + 40, h.y);
+      g.dropItem('hide', 1, h.x + 40 + Math.cos(a) * 20, h.y + Math.sin(a) * 20);
+      const at2 = g.ground.map((it) => { g.cam25.worldToScreen(it.x, it.y, 5, pt); return [pt.x, pt.y]; });
+      pile = Math.min(pile, Math.max(Math.abs(at2[0][0] - at2[1][0]) / 57, Math.abs(at2[0][1] - at2[1][1]) / 48));
+    }
+    g.ground.length = 0;
+    return { n: drops.length, least: Math.round(least * 100) / 100, pile: Math.round(pile * 100) / 100, kinds, left: drops.length };
   });
-  check(r && r.n >= 3 && r.least >= 1 && r.kinds.every((k) => k === 'it') && r.left === r.n,
+  check(r && r.n >= 3 && r.least >= 1 && r.pile >= 1 && r.kinds.every((k) => k === 'it') && r.left === r.n,
     'things that fall together are set down side by side, so that no picture hides another',
-    r ? `the boar dropped ${r.n} things; the closest two pictures are ${r.least} picture-widths apart (1 or more: no overlap); a click on each ordered that one (${r.kinds.join(', ')}), ${r.left} left` : 'no room');
+    r ? `the boar dropped ${r.n} things; the closest two pictures are ${r.least} picture-widths apart (1 or more: no overlap); a click on each ordered that one (${r.kinds.join(', ')}); a second thing falling 20 px from a first, in each of 12 directions: the closest two pictures are ${r.pile} picture-widths apart` : 'no room');
 });
 
 await step('a thing deep inside a wall is set down beside it, and one that cannot be walked up to is taken at arm\'s length', async () => {
