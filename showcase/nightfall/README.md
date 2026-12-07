@@ -47,6 +47,10 @@ Click a companion to make it stay where it stands or follow you again.
 With a fishing rod in hand, a click on the water casts (Space casts too); while the line is out a click or Space
 strikes at a bite, and reels in otherwise.
 Touch: a virtual joystick appears on the left.
+Gamepad: the left stick moves · the right stick moves a pointer · RT clicks and LT right-clicks · A acts like Space ·
+B reels in, cancels placing or closes a chest · X held with LT drops half a stack · LB / RB change the tool in hand ·
+Y crafting panel · D-pad map, crafting list, companions · Start pauses. In a dialog the pointer starts on the first
+button, the D-pad moves it between buttons, A presses one and B goes back.
 
 URL parameters: `?autostart=1` skips the title screen, `?seed=<number>` picks the world,
 `?map=<island|archipelago|mire|highlands|woods>` the map and `?lang=<en|zh>` the language (both can also be
