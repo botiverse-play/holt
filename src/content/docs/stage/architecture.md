@@ -3,7 +3,7 @@ title: Architecture
 description: Complete architecture reference for @holtjs/stage — unified 2D/3D Entity-Component-Script scene graph, O(1) DisorderedArray component pools, 3-mode UICanvas, viewport-singleton TooltipLayer, WebGPU PBR & physical glass pipeline, glTF 2.0 loader, XPBD soft-rope physics, StageKernel input bus, and SurfaceTree barriers.
 ---
 
-`@holtjs/stage` (`v0.34.0`, **36 subpaths**) decouples simulation, scene hierarchy, and input routing from the underlying GPU API so identical scenes execute interactively in browsers (`WebGPU` → `WebGL2` → `Canvas2D`) and headlessly in **Bun** and **Node.js** (`wgpu-native` Metal/Vulkan/DX12 FFI, Dawn, and `@napi-rs/canvas`).
+`@holtjs/stage` (`v0.35.0`, **37 subpaths**) decouples simulation, scene hierarchy, windowing, and input routing from the underlying GPU and OS APIs so identical applications execute interactively in browsers (`WebGPU` → `WebGL2` → `Canvas2D`), natively on desktop/handheld OSes via LÖVE-style subsystem adapters & isomorphic `StageAppHost` (`@holtjs/stage/sdl3` across Web and `Bun`/`Node.js` + `libSDL3` + `wgpu-native`), and headlessly in **Bun** and **Node.js** (`wgpu-native` Metal/Vulkan/DX12 FFI, Dawn, and `@napi-rs/canvas`).
 
 ### Clean 3-Tier Boundary: Engine Core vs. Composable Framework Kits vs. Game Logic
 
@@ -151,3 +151,19 @@ For deformable filaments and implicit manifolds, `@holtjs/stage/sdf3d` provides 
   - Loads nested, flat, or `.dl` `DataSheet` catalogs (`parseLocaleDataSheet`) with BCP-47 fallback chains; composes dynamic sentences via recursive **`$(clause.key)` / `$(verb.${kind}|cap)`** morpheme cross-references (with cycle guards), **`${var}` / `{var}`** pipe transforms (`cap`, `upper`, `lower`, `num`, `pct`), and nestable CLDR **`{count, plural, ...}` / `{flag, select, ...}`** branches.
   - Parses device-aware **`[action:interact]`**, `[key:Shift]`, `[icon:items/log|Wood]`, `[b]`, and `[color:#hex]` into `RichTextSegment`s (`formatRich`, `drawRichTextLine`) coupled directly to `ActionMap` + `StageKernel` (`bindActionPrompts`) so UI prompts switch between keyboard/mouse and controller glyphs automatically.
   - Synchronizes localized fields across mutable `Record`, `Array` (custom `idField`), and `[id, label][]` tuple tables (`bindTable`), projects zero-mutation localized Proxy views over `Object.freeze`d `defineWorldCatalog` tables (`viewTable`), and runs static CI parity checks (`audit()`).
+
+---
+
+## 7. LÖVE-Style Orthogonal Subsystem Adapters & Isomorphic Web / `SDL3` App Host (`@holtjs/stage/sdl3`)
+
+To run both **60/120Hz games** and **zero-Electron GPUI-grade desktop UI applications** from a single codebase without `window` or `SDL_*` branches, `@holtjs/stage/sdl3` (`11.5 kB` gz, `0.0 kB` root `.` impact) separates host integration into six independently swappable adapters (`StageSubsystemAdapters`):
+
+1. **`window` (`WindowSubsystemAdapter`)**: Logical vs. HiDPI pixel dimensions (`getLogicalSize`, `getPixelSize`, `getPixelDensity`), fullscreen, focus, `SDL_CreatePopupWindow` menus/tooltips, and `NativeWindowSurfaceHandle` extraction (`packWgpuSurfaceDescriptor` packing 64-bit `webgpu.h` `wgpu-native` v29+ `WGPUSurfaceSourceMetalLayer` / `WindowsHWND` / `WaylandSurface` / `XlibWindow` descriptors).
+2. **`event` + `ime` (`EventImeSubsystemAdapter`)**: Non-blocking `pollEvents()`, `0%` CPU blocking `waitEvents(timeoutMs)` (`SDL_WaitEventTimeout` / DOM wakeup) + `wake()`, W3C `KeyboardEvent.code` mapping (`translateSdlScancode`), `SDL_EVENT_DROP_FILE` native file drag-and-drop, and **`SDL_SetTextInputArea` CJK IME cursor candidate positioning** (`startTextInput` / `setTextInputArea`, mirrored on the Web via a positioned hidden `<textarea>`).
+3. **`gamepad` (`GamepadBackend`)**: Plugs `SDL_Gamepad` axes, 17 standard buttons, and `SDL_RumbleGamepad` directly into `@holtjs/stage/gamepad` (`createGamepadPlugin`).
+4. **`cursor` (`DesktopCursorSubsystemAdapter`)**: Extends `@holtjs/stage/cursor`'s `CursorHostBackend` with native OS cursor visibility and resize/text cursor shapes (`ew-resize`, `ns-resize`, `text`, `grab`).
+5. **`system` (`SystemSubsystemAdapter`)** & **`audio` (`AudioSubsystemAdapter`)**: System clipboard (`SDL_GetClipboardText` / `navigator.clipboard`), battery/power telemetry (`SDL_GetPowerInfo`), and interleaved `Float32Array` PCM streaming (`SDL_PutAudioStreamData` / WebAudio).
+
+On top of these adapters, `createStageAppHost` exposes **`host.env` (`StagePlatformInfo`)** — normalized `runtime`, `os`, `arch`, `formFactor`, `primaryModifier` (`'meta'` vs `'ctrl'` via `isPrimaryShortcut`), borderless `titlebarSafeInset` (`76 px` left macOS traffic lights / `138 px` right Windows caption buttons), `pixelDensity`, `colorScheme`, and `capabilities` — alongside dual frame scheduling:
+- **`presentMode: 'continuous'`**: 60/120Hz continuous game loop.
+- **`presentMode: 'on-demand'`**: GPUI desktop UI loop sleeping at **`0%` idle CPU/GPU** inside `event.waitEvents()`, waking immediately to full frame rate on user/window input, `host.requestRedraw()`, active `host.retainAnimation()` leases, or `hasActiveAnimations()` spring predicates, while automatically forwarding 3D pointer events into `Scene.dispatchPointerEvent3D`.
