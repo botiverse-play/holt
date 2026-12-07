@@ -17,6 +17,7 @@ export { installFixes } from './bot-fixes.js';
 export { installLevels } from './bot-levels.js';
 export { installNights } from './bot-nights.js';
 export { installMenu } from './bot-menu.js';
+export { installWavebase } from './bot-wavebase.js';
 export { installBag } from './bot-bag.js';
 export { installFeel } from './bot-feel.js';
 
