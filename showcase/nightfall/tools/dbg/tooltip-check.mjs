@@ -8,6 +8,7 @@
 // Usage: bun tools/dbg/tooltip-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
+import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { homedir } from 'node:os';
 
@@ -140,8 +141,12 @@ await step("a pack slot's card sits against the slot, above it", async () => {
   const ok = await shown(page);
   const t = await tip(page);
   const b = t.bounds;
-  check(ok && /Berries ×2/.test(t.alt) && /left-click: use/.test(t.alt) && /Shift\+right-click: drop half/.test(t.alt) && b.y + b.height <= s.top && b.x < s.left + 50 && b.x + b.width > s.left,
-    "a pack slot's card sits against the slot, above it", `slot ${s.i} at (${s.left}, ${s.top}): ${t.alt} — card ${card(b)}`);
+  // The card is a list: the thing on top, then one line for each thing a click does (27 px a line, four lines).
+  const lines = b ? Math.round((b.height - 22 - 40 - 10) / 27) : 0;
+  check(ok && /Berries ×2/.test(t.alt) && /left-click: use/.test(t.alt) && /Shift\+right-click: drop half/.test(t.alt) && b.y + b.height <= s.top && b.x < s.left + 50 && b.x + b.width > s.left && lines === 4,
+    "a pack slot's card sits against the slot, above it, one line per thing a click does", `slot ${s.i} at (${s.left}, ${s.top}): ${t.alt} — card ${card(b)}, ${lines} lines`);
+  fs.mkdirSync('out/dbg', { recursive: true });
+  await page.screenshot({ path: 'out/dbg/tooltip-slot.png', clip: { x: Math.max(0, s.left - 80), y: Math.max(0, s.top - 170), width: 480, height: 240 } });
 });
 
 await step('a click puts the card away at once', async () => {
