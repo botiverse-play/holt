@@ -127,7 +127,7 @@ const EN = {
   'obj.nights3': 'Hold three nights', 'obj.nights3.story': 'Three dawns. Build the camp by day, hold it by night.',
   'obj.nights4': 'Hold four nights', 'obj.nights5': 'Hold five nights',
   'obj.ore': 'Mine 4 ore', 'obj.fish2': 'Catch 2 fish', 'obj.sow3': 'Plant 3 corn',
-  'obj.leader': 'Bring down the leader', 'obj.leader.story': 'It comes with the first night, and the dead near it fight harder.',
+  'obj.leader': 'Bring down the leader', 'obj.leader.story': 'It comes with the second night, and the dead near it fight harder.',
   'toast.objectiveDone': 'Done: {what}',
   // modals
   'title.heading': 'Nightfall',
@@ -349,7 +349,7 @@ const ZH = {
   'obj.nights3': '守住三个夜晚', 'obj.nights3.story': '三个天亮。白天把营地搭起来，晚上守住它。',
   'obj.nights4': '守住四个夜晚', 'obj.nights5': '守住五个夜晚',
   'obj.ore': '采 4 块铁矿', 'obj.fish2': '钓 2 条鱼', 'obj.sow3': '种下 3 棵玉米',
-  'obj.leader': '打倒首领', 'obj.leader.story': '它第一夜就来，跟着它的死者打得更凶。',
+  'obj.leader': '打倒首领', 'obj.leader.story': '它第二夜就来，跟着它的死者打得更凶。',
   'toast.objectiveDone': '完成：{what}',
   'toast.levelUp': '升到 {n} 级：生命更高，打得更疼', 'toast.waveCleared': '守住第 {n} 波：+{xp} 经验', 'toast.hungry': '饿得发慌：吃点东西才能回血',
   'title.heading': '孤岛守夜',

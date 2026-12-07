@@ -4,8 +4,8 @@
 //              open level starts it at once, on that level's map and with that level's first step
 //   chain    — every level's steps can be done in order, the last one wins the level, and the win is remembered
 //   next     — the win dialog leads to the next level (Enter), to staying on (chip) or to the level list (chip)
-//   waves    — a level's nights are counted from its base: the last level's first night is the fifth wave and
-//              brings the leader, whose death is that level's first step
+//   waves    — a level's nights are counted from its base: the last level's first night is the fourth wave, and its
+//              second night is the fifth and brings the leader, whose death is that level's first step
 //   nights   — a level is won after the nights its last step asks for, however late its other steps are done: the
 //              nights already survived count toward that step, and a step whose nights are all survived is done at once
 //   kit      — each level starts with its kit (and nothing else, beyond the seeds every run starts with)
@@ -50,10 +50,10 @@ const shot = async (name) => {
 // that was not meant is caught.
 const LEVELS = [
   { id: 'isle', map: 'island', base: 0, steps: ['campfire', 'shelter', 'shelterUp', 'nights3'], kit: {} },
-  { id: 'coast', map: 'archipelago', base: 1, steps: ['rod', 'fish2', 'tame', 'nights4'], kit: { axe: 1, spear: 1, torch: 1 } },
-  { id: 'crag', map: 'highlands', base: 2, steps: ['ore', 'towerUp', 'upgrade', 'nights4'], kit: { axe: 1, pick: 1, spear: 1, torch: 1, planks: 14, rock: 10, clay: 4, flint: 2, arrows: 10 } },
-  { id: 'mire', map: 'mire', base: 3, steps: ['sow3', 'recruit', 'nights5'], kit: { axe: 1, pick: 1, spear: 1, torch: 1, bow: 1, arrows: 24, farm_plot: 1, meat_cooked: 3 } },
-  { id: 'wood', map: 'woods', base: 4, steps: ['leader', 'nights5'], kit: { axe: 1, pick: 1, spear: 1, torch: 1, bow: 1, arrows: 40, meat_cooked: 4 } },
+  { id: 'coast', map: 'archipelago', base: 0, steps: ['rod', 'fish2', 'tame', 'nights4'], kit: { axe: 1, spear: 1, torch: 1 } },
+  { id: 'crag', map: 'highlands', base: 1, steps: ['ore', 'towerUp', 'upgrade', 'nights4'], kit: { axe: 1, pick: 1, spear: 1, torch: 1, planks: 14, rock: 10, clay: 4, flint: 2, arrows: 10 } },
+  { id: 'mire', map: 'mire', base: 2, steps: ['sow3', 'recruit', 'nights5'], kit: { axe: 1, pick: 1, spear: 1, torch: 1, bow: 1, arrows: 24, farm_plot: 1, meat_cooked: 3 } },
+  { id: 'wood', map: 'woods', base: 3, steps: ['leader', 'nights5'], kit: { axe: 1, pick: 1, spear: 1, torch: 1, bow: 1, arrows: 40, meat_cooked: 4 } },
 ];
 const SAVE_KEY = 'nightfall-v4-save';
 
@@ -227,8 +227,14 @@ await step('a level\'s nights are counted from its base', async () => {
   const before = await page.evaluate(() => { const g = window.__game; g.debug.set('hp', 1e6); return g.debug.wave(); });
   await page.evaluate(() => window.__game.debug.skipTo('night'));
   const night = await page.evaluate(() => { const g = window.__game; return { wave: g.wave, base: g.waveBase, due: g.leaderDue, size: g.debug.wave().size, left: g.waveLeft() }; });
-  check(before.size === 11 && night.wave === 1 && night.base === 4 && night.due === true && night.size === 13 && night.left === 13,
-    'the last level: night 1 is wave 5, with the leader', `${JSON.stringify(before)} ${JSON.stringify(night)}`);
+  check(before.size === 9 && night.wave === 1 && night.base === 3 && night.due === false && night.size === 11 && night.left === 11,
+    'the last level: night 1 is wave 4, and no leader yet', `${JSON.stringify(before)} ${JSON.stringify(night)}`);
+  await page.evaluate(() => { const g = window.__game; g.hurtPlayer = () => {}; g.damageStructure = () => {}; }); // the first night is lived through, not fought
+  await ff(72);
+  await page.evaluate(() => window.__game.debug.skipTo('night'));
+  const second = await page.evaluate(() => { const g = window.__game; return { day: g.day, wave: g.wave, due: g.leaderDue, size: g.debug.wave().size }; });
+  check(second.day === 2 && second.wave === 2 && second.due === true && second.size === 13,
+    'its second night is wave 5, with the leader', JSON.stringify(second));
   await ff(12);
   const lead = await page.evaluate(() => ({ leader: window.__game.debug.leader(), step: window.__game.debug.objective().id }));
   check(!!lead.leader && lead.step === 'leader', 'the leader is out on that night and the step points at it', JSON.stringify(lead));
@@ -317,7 +323,7 @@ await step('the win dialog: next level, stay, level list', async () => {
   await afterNav(() => press(2), 'level=coast');
   const l = await level();
   const started = await page.evaluate(() => window.__game.mode);
-  check(l.id === 'coast' && l.map === 'archipelago' && l.base === 1 && started === 'play', 'the coast is open in the list now, and a click starts it', `${JSON.stringify(l)} mode ${started}`);
+  check(l.id === 'coast' && l.map === 'archipelago' && l.base === 0 && started === 'play', 'the coast is open in the list now, and a click starts it', `${JSON.stringify(l)} mode ${started}`);
 });
 
 await step('the pause dialog leads to the main menu', async () => {
