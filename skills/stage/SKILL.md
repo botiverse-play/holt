@@ -296,3 +296,60 @@ await composeVideoLayers({
    - Gate world input on `!surfaces.isWorldBlocked()` and keep `trackId` static semantic tokens (`'craft.torch'`, `'hud.inventory'`). `buildSceneDigest()` never scrapes `TextObject.text`.
 6. **`StageRenderTarget` owns a default 1:1 transparent `rt.camera` and top-down `rt.readPixels()`**:
    - Call `renderer.renderToTarget(rt, content)` with `camera` omitted for 1:1 offscreen passes (pass `scene.cameras.main` only when you intentionally want world scroll/zoom), and call `rt.readPixels()` for cross-backend `RGBA8` inspection.
+
+## 9. Unified `Entity-Component-Script` Scene Graph, 2D `SpriteRenderer`, Shadows & Blender `.glb` / `.gltf` (`@holtjs/stage/entity` + `@holtjs/stage/gltf`)
+
+Place 2D sprites (`SpriteRenderer`), 3D PBR & refractive glass meshes (`MeshRenderer`), `DirectLight` / `PointLight` with hardware 1024×1024 PCF directional shadows, `Script` behaviors, and Blender-exported `.glb` / `.gltf` models inside a single unified `Entity` hierarchy:
+
+```ts
+import {
+  Camera,
+  DirectLight,
+  MeshRenderer,
+  PhysicalMaterial3D,
+  Script,
+  SpriteRenderer,
+  createEngine,
+} from '@holtjs/stage/entity';
+import { loadGltfIntoScene } from '@holtjs/stage/gltf';
+import { createSphereGeometry } from '@holtjs/stage/pbr3d';
+
+class SpinScript extends Script {
+  override onUpdate(dt: number): void {
+    this.transform.rotateY(dt * 1.2);
+  }
+}
+
+const engine = await createEngine({ width: 1280, height: 720, msaaSamples: 4 });
+const scene = engine.activeScene;
+
+const cam = scene.createRootEntity('Camera');
+cam.transform.setPosition(0, 3.2, 7.5);
+cam.addComponent(Camera).lookAtTarget = [0, 0.8, 0];
+
+const sun = scene.createRootEntity('Sun');
+sun.transform.setPosition(5, 7, 4).lookAt([0, 0, 0]);
+sun.addComponent(DirectLight).castShadow = true; // 1024x1024 PCF shadows on floor, meshes, and sprites
+
+// 1. Load a Blender-exported .glb or .gltf asset (meshes, PBR textures, glass extensions, lights, TRS animations):
+const gltf = await loadGltfIntoScene(scene, './assets/shrine.glb');
+gltf.root.addComponent(SpinScript);
+
+// 2. Add a 2D SpriteRenderer into the exact same 3D Entity scene graph (with HD-2D cylindrical billboard + silhouette shadow):
+const hero = scene.createRootEntity('HeroSprite');
+hero.transform.setPosition(-1.6, 0, 1.4);
+const spr = hero.addComponent(SpriteRenderer);
+spr.texture = { width: 32, height: 32, data: heroRgba8, filter: 'nearest' };
+spr.pivot = [0.5, 0.0]; // bottom-center feet anchor on floor y = 0
+spr.billboard = 'y-axis';
+
+// 3. Add a refractive glass orb next to them:
+const orb = scene.createRootEntity('CrystalOrb');
+orb.transform.setPosition(1.6, 0.9, 0.4);
+const mr = orb.addComponent(MeshRenderer);
+mr.geometry = createSphereGeometry(0.65, 48, 32);
+mr.material = new PhysicalMaterial3D({ color: 0x7dd3fc, transmission: 0.92, ior: 1.42, roughness: 0.05 });
+
+engine.update(1 / 60);
+const rgba = await engine.renderFrameAsync(); // or await engine.renderToMp4({ outputPath: 'out.mp4', durationSec: 4 })
+```

@@ -98,3 +98,19 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.18.0`, 23 subpaths).
 ## `@holtjs/stage/subtitles` (~4.1 kB gz · zero DOM)
 - `segmentSubtitleClauses(text, opts?)`, `computeSubtitleCues(segments, opts?)`, `extractRmsEnvelope(pcm, sampleRate, hopSec?)`, `decodeWavMonoPcm(wavBytes)`, `measureSubtitleUnits(str)`, `mountSubtitleOverlay(scene, cues, opts?)`
 - Types: `SubtitleClause`, `SegmentSubtitleOptions`, `SubtitleInputSegment`, `ComputeSubtitleCuesOptions`, `SubtitleCue`, `RmsEnvelope`, `MountSubtitleOverlayOptions`, `SubtitleOverlayHandle`
+
+## `@holtjs/stage/sdf3d` (`9.5 kB` gz, Browser / Bun / Node)
+- Functions & Constants: `WGSL_SDF3D_STDLIB`, `SDF3D_MAX_ROPE_NODES`, `SDF3D_MAX_ROPE_SEGMENTS`, `evalSdfSphere`, `evalSdfTorusXZ`, `evalSdfDeformedTorusXZ`, `finiteDifferenceSdfSample`, `createXpbdRopeSolver3D`, `createWebGpuSdfRenderer`, `renderSdfSceneToMp4`
+- Types: `ManifoldSdfSample`, `ManifoldSdfEvaluator`, `XpbdRopeSolverOptions`, `XpbdRopeStepInput`, `XpbdRopeTelemetry`, `PackedRopeGpuData`, `XpbdRopeSolver3D`, `WebGpuSdfUniformState`, `CreateWebGpuSdfRendererOptions`, `WebGpuSdfRendererHandle`, `RenderSdfSceneToMp4Options`
+
+## `@holtjs/stage/pbr3d` (`21.9 kB` gz, Browser / Bun / Node)
+- Classes & Functions: `Scene3D`, `Node3D`, `Mesh3D`, `LineSegments3D`, `PerspectiveCamera3D`, `PhysicalMaterial3D`, `createWebGpuPbrRenderer`, `renderPbrSceneToMp4`, `createPlaneGeometry`, `createSphereGeometry`, `createTorusGeometry`, `createTubeGeometry`, `createTorusKnotGeometry`, `createParametricSurfaceGeometry`, `createCapsuleGeometry`, `createBoxGeometry`, `createBraidedRopeGeometry`, `createRopeCoilGeometry`, `deformGeometryByRopeContact`, `createExplorerRig3D`, `createBeaconStakeRig3D`, `computeManifoldBasis3D`
+- Types: `Texture2DData`, `AlphaMode3D`, `PhysicalMaterial3DOptions`, `DirectionalLight3D`, `PointLight3D`, `ShadowMapOptions`, `StudioFloorOptions`, `Geometry3D`, `LineGeometry3D`, `WebGpuPbrRendererHandle`
+
+## `@holtjs/stage/entity` (`22.6 kB` gz, Browser / Bun / Node)
+- Classes & Functions: `Engine`, `createEngine`, `Scene`, `Entity`, `Transform`, `Component`, `Script`, `Camera`, `DirectLight`, `PointLight`, `MeshRenderer`, `LineRenderer`, `SpriteRenderer`, `Animator`, `PhysicalMaterial3D`, `quatIdentity`, `quatNormalize`, `quatMultiply`, `quatSlerp`, `quatFromEulerXYZ`, `quatToEulerXYZ`, `quatFromBasis`, `decomposeMat4TRS`
+- Types: `CreateEngineOptions`, `RenderEntitySceneToMp4Options`, `EngineTime`, `ComponentConstructor`, `SpriteBillboardMode`, `AnimationClip3D`, `AnimationChannel3D`, `AnimationInterpolation`, `AnimationTargetProperty`
+
+## `@holtjs/stage/gltf` (`14.0 kB` gz, Browser / Bun / Node)
+- Functions: `loadGltfIntoScene`, `loadGltfFromBytes`, `loadGltfFile`, `loadGltfUrl`, `instantiateGltf`, `parseGlb`, `encodeGlb`, `isGlbBytes`, `encodePngRgba8`, `decodePngRgba8`, `decodeImageBytesToRgba8`
+- Types: `GltfAsset`, `GltfPrimitiveAsset`, `LoadGltfOptions`, `InstantiateGltfOptions`, `InstantiatedGltfResult`, `ParsedGlbContainer`
