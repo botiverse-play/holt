@@ -5,7 +5,7 @@ description: Build zero-dependency WebGPU/WebGL2/Canvas2D 2D, 2.5D & 3D games, G
 
 # Building 2D/2.5D/3D Games, WebGPU UI & 60 FPS Motion Compositing with `@holtjs/stage`
 
-Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, isomorphic Web + native `SDL3` GPUI desktop app or handheld game, 3D open-world / vehicle / humanoid character sandbox, custom WGSL shader / WebGPU compute simulation, `.dl` branching story / dialogue / quest sequence, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.35.0`, 37 subpaths). For end-to-end programmatic/explainer video production, also load `stage-video`.
+Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, isomorphic Web + native `SDL3` GPUI desktop app or handheld game, 3D open-world / vehicle / humanoid character sandbox, custom WGSL shader / WebGPU compute simulation, `.dl` branching story / dialogue / quest sequence, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.36.0`, 37 subpaths). For end-to-end programmatic/explainer video production, also load `stage-video`.
 
 For the exhaustive exported symbol list across all 37 subpaths, see [references/subpaths.md](references/subpaths.md).
 

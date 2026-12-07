@@ -497,6 +497,62 @@ checkpoints.captureCheckpoint('before_gate_choice');
 runner.choose('key'); // Conversation ends -> smoothly blends back to OrbitControls3D gameplay camera!
 ```
 
+---
+
+## 11. Three.js Procedural Geometries & Constant-Speed 3D Curves, `LODGroup`, glTF `BlendShape` Morphs & `KHR_mesh_quantization` (`v0.36.0`)
+
+`@holtjs/stage` (`v0.36.0`) expands `./pbr3d`, `./entity`, and `./gltf` with full Three.js-parity procedural geometry builders, arc-length parameterized 3D splines, distance-hysteresis `LODGroup` detail switching, glTF 2.0 `BlendShape` morph targets (`targets` & `'weights'` animation tracks), and 16-bit `KHR_mesh_quantization` vertex compression (`0.0 kB` added to the 2D root barrel):
+
+- **Procedural Geometry Suite (`./pbr3d` & `./entity`)**:
+  - `createCylinderGeometry(radiusTop, radiusBottom, height, radialSegments, heightSegments, openEnded, thetaStart, thetaLength)` (analytical frustum slope normals + crisp separate-normal disk caps), `createConeGeometry`, `createRingGeometry`, `createIcosphereGeometry(radius, detail)` (`20 * 4^detail` uniform geodesic faces + seam-unwrapped equirectangular UVs), `createLatheGeometry(points, segments)` (direction-invariant outward CCW normals), and **`createExtrudeSplineGeometry(shape2D, curve, options)`** (sweeping arbitrary concave/convex 2D polygons along singularity-free Rotation-Minimizing Parallel-Transport Bishop frames with `twistRad`, `scaleProfile`, crisp or smooth normals, and ear-clipped planar end caps).
+- **Constant-Speed Arc-Length 3D Curves (`CubicBezierCurve3D`, `CatmullRomCurve3D`)**:
+  - Cached cumulative arc-length LUTs + binary search (`uToT`, `getPointAt(u)`, `getTangentAt(u)`, `getSpacedPoints(divisions)`, `computeFrames(segments, closed)`) guarantee uniform world-space velocity and seamless closed-loop holonomy closure.
+- **Distance-Hysteresis `LODGroup` Component (`./entity`)**:
+  - Switches child `Entity` tiers (`LOD0` -> `LOD1` -> `LOD2` -> optional far cull) automatically against the active 3D camera with a configurable `±hysteresisMargin` deadband (`default = 0.08`, i.e., `±8%`) so cameras hovering near a transition threshold never ping-pong between detail levels.
+- **glTF 2.0 `BlendShape` Morph Targets & `KHR_mesh_quantization` (`./entity` & `./gltf`)**:
+  - `MeshRenderer.setMorphWeight(nameOrIdx, weight)` (dirty-weight memoized, `0` cost on static frames + exact 3D `raycast3D` parity) and `SkinnedMeshRenderer.setMorphWeight(...)` (evaluated in local bind space prior to linear-blend skeletal skinning per glTF 2.0 spec), plus `Animator` `'weights'` keyframe tracks (`STEP`, `LINEAR`, `CUBICSPLINE`).
+  - `loadGltfFromBytes` validates `KHR_mesh_quantization` in `extensionsRequired` and re-normalizes quantized `BYTE`/`SHORT` normals; `encodeMeshToGlb(items, { quantize16Bit: true })` packs `32 B/vtx` down to **`16 B/vtx` (`50.0%` vertex byte savings)** using `SHORT` normalized positions with isotropic dequantization node transforms, `BYTE` normalized normals, and `UNSIGNED_SHORT` normalized UVs.
+
+```ts
+import {
+  CatmullRomCurve3D,
+  LODGroup,
+  MeshRenderer,
+  createConeGeometry,
+  createExtrudeSplineGeometry,
+  createIcosphereGeometry,
+  createLatheGeometry,
+} from '@holtjs/stage/entity';
+import { encodeMeshToGlb, loadGltfIntoScene } from '@holtjs/stage/gltf';
+
+// 1. Extrude a 2D rail cross-section along a closed 3D Catmull-Rom loop (holonomy-closed Bishop frames)
+const railLoop = new CatmullRomCurve3D(
+  [[4, 0, 0], [0, 1.5, 4], [-4, 0, 0], [0, -1.5, -4]],
+  true,
+);
+const railGeom = createExtrudeSplineGeometry(
+  [[-0.18, -0.08], [0.18, -0.08], [0.18, 0.08], [-0.18, 0.08]],
+  railLoop,
+  { tubularSegments: 72, twistRad: Math.PI },
+);
+
+// 2. Attach a ±8% hysteresis LODGroup to an outdoor landmark
+const beacon = scene.createRootEntity('Beacon');
+const lod0 = beacon.createChild('LOD0');
+lod0.addComponent(MeshRenderer).geometry = createIcosphereGeometry(0.9, 3);
+const lod1 = beacon.createChild('LOD1');
+lod1.addComponent(MeshRenderer).geometry = createConeGeometry(0.9, 1.8, 16);
+
+beacon.addComponent(LODGroup).addLevel(18, lod0).addLevel(45, lod1);
+
+// 3. Export a 16-bit KHR_mesh_quantization .glb (-50.0% vertex bytes) & drive BlendShape morphs
+const glbBytes = encodeMeshToGlb([{ name: 'Vase', geometry: createLatheGeometry([[0.2, 0], [0.5, 0.6], [0.3, 1.2]], 36) }], {
+  quantize16Bit: true,
+});
+const loaded = await loadGltfIntoScene(scene, glbBytes);
+```
+
+
 
 
 
