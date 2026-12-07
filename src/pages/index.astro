@@ -11,11 +11,12 @@ const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>HOLT — 2D &amp; 2.5D TypeScript Game &amp; Video Engine</title>
+    <title>HOLT — 2D, 2.5D &amp; 3D TypeScript Game &amp; Video Engine</title>
     <meta
       name="description"
-      content="Holt (@holtjs/stage, @holtjs/craft, @holtjs/live) is an open-source TypeScript 2D & 2.5D game and motion-compositing engine for browsers, Bun, and Node.js — with transparent GPU alpha overlays, CameraDirector focus, FFmpeg 60 FPS video compositing, procedural sprite baking, and spatial voice."
+      content="Holt (@holtjs/stage, @holtjs/craft, @holtjs/live) is an open-source TypeScript 2D, 2.5D & 3D game and motion-compositing engine for browsers (WebGPU, WebGL2, Canvas2D), Bun, and Node.js — unified Entity-Component-Script, PBR & glTF 2.0, Dual-Grid tilemaps, transparent GPU alpha overlays, FFmpeg 60 FPS video compositing, sprite baking, and spatial voice."
     />
+    <link rel="alternate" type="text/plain" href={url('llms.txt')} title="Holt.js LLMs Index (llms.txt)" />
     <link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -112,6 +113,10 @@ const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
               <span class="kp-tree-dot"></span>
               <span>Showcase &amp; Demos</span>
             </a>
+            <a href={url('agents/')} class="kp-tree-link">
+              <span class="kp-tree-dot"></span>
+              <span>Agent Skills &amp; llms.txt</span>
+            </a>
           </div>
 
           <div class="kp-pkg-group">
@@ -122,25 +127,33 @@ const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
               <span class="kp-tree-dot"></span>
               <span>Getting Started</span>
             </a>
-            <a href={url('stage/survival-sandbox/')} class="kp-tree-link">
+            <a href={url('stage/3d-and-gltf/')} class="kp-tree-link">
               <span class="kp-tree-dot"></span>
-              <span>2.5D Survival Worlds</span>
+              <span>3D PBR, glTF &amp; Entity</span>
+            </a>
+            <a href={url('stage/rigs-projection-lighting/')} class="kp-tree-link">
+              <span class="kp-tree-dot"></span>
+              <span>2D &amp; 2.5D Rigs &amp; Lighting</span>
+            </a>
+            <a href={url('stage/tilemaps-and-world/')} class="kp-tree-link">
+              <span class="kp-tree-dot"></span>
+              <span>Tilemaps &amp; World</span>
             </a>
             <a href={url('stage/game-primitives/')} class="kp-tree-link">
               <span class="kp-tree-dot"></span>
-              <span>2D Game Systems</span>
+              <span>Game Systems &amp; ECS</span>
             </a>
             <a href={url('stage/ui-and-surfaces/')} class="kp-tree-link">
               <span class="kp-tree-dot"></span>
-              <span>Canvas UI &amp; Layout</span>
+              <span>UI, Input &amp; Surfaces</span>
+            </a>
+            <a href={url('stage/save-and-i18n/')} class="kp-tree-link">
+              <span class="kp-tree-dot"></span>
+              <span>Saves, Data &amp; I18n</span>
             </a>
             <a href={url('stage/webgpu-and-kernel/')} class="kp-tree-link">
               <span class="kp-tree-dot"></span>
               <span>WebGPU, Input &amp; Video</span>
-            </a>
-            <a href={url('stage/video-workflow/')} class="kp-tree-link">
-              <span class="kp-tree-dot"></span>
-              <span>Video Production Workflow</span>
             </a>
             <a href={url('stage/architecture/')} class="kp-tree-link">
               <span class="kp-tree-dot"></span>
@@ -149,6 +162,20 @@ const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
             <a href={url('stage/tracing/')} class="kp-tree-link">
               <span class="kp-tree-dot"></span>
               <span>Debugging &amp; Snapshots</span>
+            </a>
+          </div>
+
+          <div class="kp-pkg-group">
+            <div class="kp-pkg-title">
+              <span>Guides &amp; Best Practices</span>
+            </div>
+            <a href={url('stage/survival-sandbox/')} class="kp-tree-link">
+              <span class="kp-tree-dot"></span>
+              <span>Building a 2.5D Survival Game</span>
+            </a>
+            <a href={url('stage/video-workflow/')} class="kp-tree-link">
+              <span class="kp-tree-dot"></span>
+              <span>Video Production Workflow</span>
             </a>
           </div>
 
@@ -210,17 +237,18 @@ const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
           <!-- Headline & Primary Actions -->
           <div class="kp-hero-overlay">
             <h1 class="kp-h1-on-green">
-              Open-source <span class="kp-sticker-word kp-sw-yellow">2D</span> &amp;{' '}
-              <span class="kp-sticker-word kp-sw-orange">2.5D</span><br />
+              Open-source <span class="kp-sticker-word kp-sw-yellow">2D</span>,{' '}
+              <span class="kp-sticker-word kp-sw-orange">2.5D</span> &amp;{' '}
+              <span class="kp-sticker-word kp-sw-sky">3D</span><br />
               <span class="kp-sticker-word kp-sw-white">game &amp; video</span><br />
               engine in <span class="kp-sticker-word kp-sw-purple">TypeScript</span>
             </h1>
 
             <p class="kp-desc-on-green">
-              <strong>HOLT</strong> (<strong>@holtjs/stage</strong>) runs the same scene interactively
-              in browsers (WebGPU, WebGL2, Canvas2D) and headlessly in <strong>Bun</strong> &amp;{' '}
-              <strong>Node.js</strong> — with transparent alpha overlays and <strong>FFmpeg</strong>{' '}
-              60 FPS layer compositing.
+              <strong>HOLT</strong> (<strong>@holtjs/stage</strong>) runs unified 2D, 2.5D, and 3D
+              PBR / glTF scenes interactively in browsers (<strong>WebGPU</strong>, WebGL2, Canvas2D)
+              and headlessly in <strong>Bun</strong> &amp; <strong>Node.js</strong> — with
+              transparent alpha overlays and <strong>FFmpeg</strong> 60 FPS layer compositing.
             </p>
 
             <div class="kp-hero-btns">
@@ -457,12 +485,13 @@ juice.<span class="cf">shake</span>(<span class="cn">0.32</span>);
             <article class="kp-card kp-eco-box">
               <h3 style="color:var(--kp-lime-bright);">@holtjs/stage</h3>
               <p>
-                2D &amp; 2.5D game and motion-compositing engine for browsers (WebGPU, WebGL2,
-                Canvas2D), Bun, and Node.js — tilemaps, skeletal rigs, lighting, alpha overlays, and
-                FFmpeg 60 FPS compositing.
+                2D, 2.5D &amp; 3D game and motion-compositing engine for browsers (WebGPU, WebGL2,
+                Canvas2D), Bun, and Node.js — PBR &amp; glTF 2.0, tilemaps, skeletal rigs, lighting,
+                alpha overlays, and FFmpeg 60 FPS compositing.
               </p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <a href={url('stage/')} class="kp-key-slate">Stage Docs →</a>
+                <a href={url('stage/3d-and-gltf/')} class="kp-key-slate">3D &amp; glTF →</a>
                 <a href={url('stage/examples/')} class="kp-key-slate">Showcase →</a>
               </div>
             </article>

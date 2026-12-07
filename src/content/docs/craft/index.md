@@ -3,7 +3,7 @@ title: "@holtjs/craft — 3D & Pixel Asset Baker"
 description: Build-time asset baker turning Three.js scenes, smooth isometric 3D models, and pixel art into packed sprite atlases, normal maps, and tilesets for @holtjs/stage.
 ---
 
-`@holtjs/craft` (`v0.6.1`, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is a build-time asset baker for `@holtjs/stage` with zero required runtime dependencies. It generates single- or multi-page sprite sheets with automatic edge-texel extrusion, normal maps, emissive masks, indexed `PNG8` atlases, and autotile sheets offline so your game runtime stays small and fast.
+`@holtjs/craft` (`v0.7.0`, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is a build-time asset baker for `@holtjs/stage` with zero required runtime dependencies. It generates single- or multi-page sprite sheets with automatic edge-texel extrusion, normal maps, emissive masks, indexed `PNG8` atlases, and autotile sheets offline so your game runtime stays small and fast.
 
 ## Three Baking Workflows
 
@@ -68,23 +68,23 @@ baker.dispose();
 
 ```ts
 import {
-  KRAFTEERS_PRESETS,
+  HD_ISO_PRESETS,
   bakeHdCharacterSheet,
   bakeHdDualGridSheet,
   renderHdPropSheet,
 } from '@holtjs/craft/hd3d';
-import { GRAVEYARD_PRESETS, bakeDirectionalCharacterSheet } from '@holtjs/craft/rig3d';
+import { PIXEL_FANTASY_PRESETS, bakeDirectionalCharacterSheet } from '@holtjs/craft/rig3d';
 
-const explorer = bakeHdCharacterSheet(KRAFTEERS_PRESETS.explorerBody, {
+const explorer = bakeHdCharacterSheet(HD_ISO_PRESETS.explorerBody, {
   cellSize: 96,
   ss: 3,
   dirs: 4,
-  cosmetics: [KRAFTEERS_PRESETS.cosmetics.goldenPickaxe, KRAFTEERS_PRESETS.cosmetics.expeditionTorch],
+  cosmetics: [HD_ISO_PRESETS.cosmetics.goldenPickaxe, HD_ISO_PRESETS.cosmetics.expeditionTorch],
   bakeNormals: true,
 });
-const ballista = renderHdPropSheet(KRAFTEERS_PRESETS.props.ballistaTurret, { resolutionScale: 2.25, ss: 3 });
+const ballista = renderHdPropSheet(HD_ISO_PRESETS.props.ballistaTurret, { resolutionScale: 2.25, ss: 3 });
 const lushTurf = bakeHdDualGridSheet({ id: 'lush_turf', tileSize: 64, baseColor: '#22c55e', accentColor: '#86efac', style: 'grass' });
-const keeperPx = bakeDirectionalCharacterSheet(GRAVEYARD_PRESETS.keeperBody, { dirs: 4 });
+const keeperPx = bakeDirectionalCharacterSheet(PIXEL_FANTASY_PRESETS.keeperBody, { dirs: 4 });
 ```
 
 ---
