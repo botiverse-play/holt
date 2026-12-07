@@ -225,6 +225,7 @@ export class Nightfall extends Scene {
     this.showMap = true;
     this.maskDirty = true;
     this.placing = null;
+    this.placingMade = false; // the thing being placed was made for it (a chest), and is not in the pack
     this.openChest = null;
     this.hover = null;
     this.fullWarnAt = -1e9;
@@ -603,7 +604,7 @@ export class Nightfall extends Scene {
     p.hurtT = 0;
     p.moving = false;
     if (this.openChest) this.closeChest();
-    this.placing = null;
+    this.cancelPlacing();
     const spot = RESPAWN_SPOTS.map(([dx, dy]) => [shelter.x + dx * TILE, shelter.y + dy * TILE])
       .find(([x, y]) => this.world.isLand(x, y) && this.world.isLand(shelter.x + (x - shelter.x) * 0.55, shelter.y + (y - shelter.y) * 0.55));
     if (spot) {
@@ -696,7 +697,7 @@ export class Nightfall extends Scene {
       return;
     }
     if (e.code === 'Escape') {
-      if (this.placing) this.placing = null;
+      if (this.placing) this.cancelPlacing();
       else if (this.openChest) this.closeChest();
       else this.pause();
       return;
@@ -712,7 +713,7 @@ export class Nightfall extends Scene {
     else if (/^Digit[0-9]$/.test(e.code)) this.useSlot(e.code === 'Digit0' ? 9 : Number(e.code.slice(5)) - 1, e.shiftKey);
     else if (e.code === 'Minus') this.useSlot(10, e.shiftKey);
     else if (e.code === 'Equal') this.useSlot(11, e.shiftKey);
-    else if (e.code === 'KeyQ') this.placing = null;
+    else if (e.code === 'KeyQ') this.cancelPlacing();
     else if (e.code === 'KeyC') this.craftCat = (this.craftCat + 1) % RECIPE_CATS.length;
     else if (e.code === 'KeyN') this.showMap = !this.showMap;
     else if (e.code === 'KeyF') this.toggleAllStances();
@@ -776,7 +777,7 @@ export class Nightfall extends Scene {
       return;
     }
     if (p.button === 2) {
-      this.placing = null;
+      this.cancelPlacing();
       if (this.openChest) this.closeChest();
       return;
     }
@@ -792,7 +793,7 @@ export class Nightfall extends Scene {
     // An axe in the hand takes a building piece back down: hold the pointer on it. A short click is left alone, so
     // that clicking a path to walk on it does not pull it up.
     const under = this.structAt[Math.floor(wy / TILE) * GRID + Math.floor(wx / TILE)];
-    const piece = hit ? (hit.kind === 'struct' && hit.s.def.piece ? hit.s : null) : under?.def.piece ? under : null;
+    const piece = hit ? (hit.kind === 'struct' && (hit.s.def.piece || hit.s.id === 'chest') ? hit.s : null) : under && (under.def.piece || under.id === 'chest') ? under : null;
     if (piece && this.handTool()?.kind === 'axe') {
       this.hold = { x, y, fired: false, timer: setTimeout(() => { this.setOrder({ kind: 'struct', s: piece, take: true }); }, PIECES.hold * 1000) };
     }
@@ -1139,7 +1140,7 @@ export class Nightfall extends Scene {
       const s = p.inv[i];
       if (!s || !ITEMS[s.itemId].tool || i === p.hand) continue;
       p.hand = i;
-      this.placing = null;
+      this.cancelPlacing();
       this.sfx.play('pickup');
       return true;
     }
@@ -1165,7 +1166,7 @@ export class Nightfall extends Scene {
     else if (def.armor) this.equipArmor(i);
     else if (def.tool) {
       p.hand = p.hand === i ? -1 : i;
-      this.placing = null;
+      this.cancelPlacing();
       this.sfx.play('pickup');
     } else if (def.place) {
       this.placing = this.placing === slot.itemId ? null : slot.itemId;
@@ -1262,7 +1263,7 @@ export class Nightfall extends Scene {
     if (slot.count <= 0) {
       p.inv[i] = null;
       if (p.hand === i) p.hand = -1;
-      if (this.placing === slot.itemId) this.placing = null;
+      if (this.placing === slot.itemId) this.cancelPlacing();
     }
     this.sfx.play('thunk', { vol: 0.5 });
     return true;
@@ -1379,6 +1380,7 @@ export class Nightfall extends Scene {
     const bag = this.player.bag;
     if (recipe.stationKind && !this.stationKinds().has(recipe.stationKind)) return 'tech';
     if (!bag.hasItems(recipe.inputs)) return 'cost';
+    if (r.places) return ''; // it goes on the ground, not into the pack
     const inv = bag.slots;
     const def = ITEMS[r.id];
     // Slots that become empty once the ingredients are paid for (a stack only frees its slot when it is used up).
@@ -1403,7 +1405,18 @@ export class Nightfall extends Scene {
       this.sfx.play('deny');
       return false;
     }
-    if (!this.recipes.craftInstant(r.id, this.player.bag, this.stationKinds())) return false;
+    if (r.places) {
+      // A chest is never a thing in the pack: making it spends the materials and starts placing it.
+      if (this.placingMade) {
+        this.toast(t('toast.setChestFirst'));
+        this.sfx.play('deny');
+        return false;
+      }
+      for (const { itemId, count } of this.recipes.get(r.id).inputs) this.player.bag.removeItem(itemId, count);
+      this.placing = r.places;
+      this.placingMade = true;
+      this.player.hand = -1;
+    } else if (!this.recipes.craftInstant(r.id, this.player.bag, this.stationKinds())) return false;
     this.syncHand();
     this.sfx.play('craft');
     this.toast(t('toast.crafted', { name: `${ITEMS[r.id].name}${r.out > 1 ? ` ×${r.out}` : ''}` }));
@@ -1467,13 +1480,58 @@ export class Nightfall extends Scene {
     this.structures.push(s);
     this.world.rebuildBlocked(this.structures);
     this.syncNav();
-    this.removeItem(id, 1);
+    if (this.placingMade) this.placingMade = false; // it was made for placing: there is nothing in the pack to take
+    else this.removeItem(id, 1);
     this.placing = null;
     this.sfx.play('build');
     this.puff(s.x, s.y, 4, { life: 0.5, color: 0xe9dcb4, size: 10, alpha: 0.55, grow: 22 });
     this.onEvent('build', id);
     this.gainXp(XP.build);
     return true;
+  }
+
+  /**
+   * Give up placing. A chest that was made for placing is not lost: its materials go back (to the ground when the
+   * pack is full), so that a chest is never a thing to pick up.
+   */
+  cancelPlacing() {
+    if (!this.placing) return;
+    const made = this.placingMade;
+    const r = made ? RECIPES.find((q) => q.places === this.placing) : null;
+    this.placing = null;
+    this.placingMade = false;
+    if (r) {
+      this.give(r.cost);
+      this.toast(t('toast.chestBack'));
+    }
+  }
+
+  /**
+   * An axe takes a chest down: what it held goes back to the pack (to the ground where the pack is full), and the
+   * chest is in hand to set down again. It is not a thing in the pack, so there is nothing to pick up.
+   */
+  takeChest(s) {
+    if (this.placingMade) {
+      this.toast(t('toast.setChestFirst'));
+      this.sfx.play('deny');
+      return;
+    }
+    const p = this.player;
+    if (this.openChest === s) this.closeChest();
+    for (let j = 0; j < s.bag.slots.length; j++) {
+      const slot = s.bag.slots[j];
+      if (!slot) continue;
+      const left = this.addItem(slot.itemId, slot.count, Math.round(slot.durability01 * (ITEMS[slot.itemId].tool?.dur ?? 1)));
+      if (left > 0) this.dropItem(slot.itemId, left, s.x, s.y);
+      s.bag.slots[j] = null; // it is out of the chest: nothing is left for the breaking of it to spill
+    }
+    this.destroyStructure(s, true);
+    this.puff(s.x, s.y, 8, { life: 0.4, color: 0xe9dcb4, size: 8, alpha: 0.5, grow: 18 });
+    this.placing = 'chest';
+    this.placingMade = true;
+    p.hand = -1;
+    this.sfx.play('pickup', { ...this.sight(s.x, s.y) });
+    this.toast(t('toast.chestTaken'));
   }
 
   syncNav() {
@@ -2301,6 +2359,7 @@ export class Nightfall extends Scene {
     if (s.id === 'chest') {
       // Clicking the open chest again closes it. Either way the order ends here, or it would reopen the chest next step.
       p.order = null;
+      if (take && this.handTool()?.kind === 'axe') { this.takeChest(s); return; }
       if (this.openChest === s) { this.closeChest(); return; }
       this.closeChest();
       this.openChest = s;
@@ -3046,6 +3105,11 @@ export class Nightfall extends Scene {
   destroyStructure(s, taken = false) {
     s.dead = true;
     if (this.openChest === s) this.openChest = null;
+    // What a chest held falls where it stood (a chest taken down by its owner is emptied first).
+    if (s.bag) {
+      for (const slot of s.bag.slots) if (slot) this.dropItem(slot.itemId, slot.count, s.x, s.y);
+      if (!taken) this.toast(t('toast.chestSmashed'));
+    }
     if (!taken) {
       this.burst(s.x, s.y, 20, { count: 26, speed: 180, color: 0x8a6a45, color2: 0x5b4634, size: 3.4, life: 0.6, shape: PARTICLE_RECT });
       this.puff(s.x, s.y, 4, { life: 0.6, color: 0xe9dcb4, size: 12, alpha: 0.55, grow: 26 });
@@ -4265,7 +4329,7 @@ export class Nightfall extends Scene {
         const up = s.level > 1 ? ` · ${t('hint.level2')}` : this.countItem(`up_${s.id}`) > 0 ? ` · ${t('hint.upgradeNow', { name: kit })}` : ` · ${t('hint.upgrade', { name: kit })}`;
         return { text: t('hint.ammo', { name: d.name, have: s.ammo, cap: this.towerStat(s, 'cap') }) + up };
       }
-      if (s.id === 'chest') return { text: t('hint.chest', { name: d.name }) };
+      if (s.id === 'chest') return { text: t(this.handTool()?.kind === 'axe' ? 'hint.chestAxe' : 'hint.chest', { name: d.name }) };
       if (d.tech) return { text: t('hint.tech', { name: d.name, hp: Math.ceil(s.hp) }) };
       if (d.piece) return { text: t(this.handTool()?.kind === 'axe' ? 'hint.pieceAxe' : 'hint.piece', { name: d.name, hp: Math.ceil(s.hp) }) };
       return { text: t('hint.hp', { name: d.name, hp: Math.ceil(s.hp) }) };

@@ -133,7 +133,7 @@ export function stepPad(scene, dt) {
     if (hit(PAD.A)) scene.smartAction();
     if (hit(PAD.B)) {
       if (scene.fishing) scene.reelIn();
-      else if (scene.placing) scene.placing = null;
+      else if (scene.placing) scene.cancelPlacing();
       else if (scene.openChest) scene.closeChest();
     }
     if (hit(PAD.Y)) scene.ui.showCraft = !scene.ui.showCraft;

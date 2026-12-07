@@ -80,7 +80,8 @@ const open = async () => {
       placeSpot(itemId) {
         const p = g.player;
         const slot = p.inv.findIndex((s) => s && s.itemId === itemId);
-        if (slot < 0) return null;
+        const placing = g.placing === itemId; // a thing that was made for placing (a chest) is already in hand
+        if (slot < 0 && !placing) return null;
         const ptx = Math.floor(p.x / 40);
         const pty = Math.floor(p.y / 40);
         for (let r = 1; r <= 5; r++) {
@@ -89,8 +90,8 @@ const open = async () => {
               if (Math.max(Math.abs(ox), Math.abs(oy)) !== r || g.whyNot(itemId, ptx + ox, pty + oy)) continue;
               const s = g.debug.screenOf((ptx + ox + 0.5) * 40, (pty + oy + 0.5) * 40, 0);
               if (clear(s) || g.pickAt(s.x, s.y)) continue;
-              const u = g.ui.slots[slot];
-              return { slot: [u.x + 25, u.y + 25], tile: [s.x, s.y] };
+              const u = placing ? null : g.ui.slots[slot];
+              return { slot: u ? [u.x + 25, u.y + 25] : null, tile: [s.x, s.y] };
             }
           }
         }
@@ -239,7 +240,13 @@ const doStep = async (v) => {
   }
   if (o.kind === 'build') {
     for (let i = 0; i < 10 && !(await changed()); i++) {
-      const spot = await page.evaluate((id) => window.__probe.placeSpot(id), o.item);
+      let spot = await page.evaluate((id) => window.__probe.placeSpot(id), o.item);
+      if (!spot && (await page.evaluate((id) => !!window.__game.debug.recipes.find((x) => x.id === id).places, o.item))) {
+        // Made for placing, and not in hand (the making was given up, or it is not the step before): make it again.
+        await stock(o.item);
+        await craftReal(o.item);
+        spot = await page.evaluate((id) => window.__probe.placeSpot(id), o.item);
+      }
       if (!spot) {
         const why = await page.evaluate((id) => {
           const g = window.__game;
@@ -252,7 +259,7 @@ const doStep = async (v) => {
         }, o.item);
         return `nothing to place: ${JSON.stringify(why)}`;
       }
-      await page.mouse.click(spot.slot[0], spot.slot[1]);
+      if (spot.slot) await page.mouse.click(spot.slot[0], spot.slot[1]);
       await page.mouse.click(spot.tile[0], spot.tile[1]);
       await ff(0.2);
     }
