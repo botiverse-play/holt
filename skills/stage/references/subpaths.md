@@ -1,6 +1,6 @@
 # `@holtjs/stage` Subpath API Quick Reference
 
-All symbols verified against `src/*.ts` (`@holtjs/stage@0.18.0`, 23 subpaths).
+All symbols verified against `src/*.ts` (`@holtjs/stage@0.27.0`, 28 subpaths).
 
 ## `@holtjs/stage` (~71.3 kB gz · Core Engine Barrel)
 - **Bootstrap & Lifecycle**: `Stage` / `Stage2D` (namespaces), `AUTO`, `WEBGPU`, `WEBGL`, `CANVAS`, `Scale` (`NONE`, `FIT`, `RESIZE`), `Scenes`, `Game` (`.stepSimOnly()`, `.kernel`, `.anims`), `Scene` (`.update()` simulation + `.preRender()` presentation, `.anims`), `SceneManager`, `ScaleManager` (`.fitToContainer()`), `GameLoop`, `EngineClock`, `LoaderPlugin` (`.atlas()`), `JsonCache`, `GameObjectFactory` (`scene.add.sprite`, `shapeBatch`, `instancedBatch`, `customPass`, `panel`, `blitter`, etc.), `AnimationManager` (`.create()`, `.createFromAtlas()`, `.generateFrameNames()`, `.generateFrameNumbers()`)
@@ -74,6 +74,10 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.18.0`, 23 subpaths).
 ## `@holtjs/stage/surfaces` (~2.2 kB gz · zero DOM)
 - `SURFACE_BAND`, `createSurfaceTree()`, `resolveSurfacePriority`, `surfacePriorityToDomZ`, `computeSurfaceDomZ`
 
+## `@holtjs/stage/tooltip` (~4.6 kB gz · zero DOM)
+- `TooltipLayer` (`.configure()`, `.registerTarget()`, `.setPointer()`, `.clearPointer()`, `.setFocusTarget()`, `.hide()`, `.step()`, `.destroy()`, `.isVisible`, `.currentAlt`, `.bounds`), `mountTooltipLayer(scene, opts?)`, `computeTooltipPlacement(input)`, `wrapTooltipText(rawText, maxContentWidth, measureWidth)`, `createFallbackTextMeasurer(fontSizePx?)`
+- Types: `TooltipRect`, `TooltipPointerSource`, `TooltipQueryContext`, `TooltipCardSpec`, `TooltipInput`, `TooltipVirtualTarget`, `TooltipPlacementInput`, `TooltipPlacementResult`, `TextWidthMeasurer`, `WrappedTooltipLines`, `TooltipSurfaceBarrierChecker`, `TooltipLayerOptions`
+
 ## `@holtjs/stage/trace` (~1.9 kB gz · zero DOM)
 - `buildSceneDigest(scene, opts?)`, `sanitizeTrackToken(token)`
 
@@ -107,9 +111,9 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.18.0`, 23 subpaths).
 - Classes & Functions: `Scene3D`, `Node3D`, `Mesh3D`, `LineSegments3D`, `PerspectiveCamera3D`, `PhysicalMaterial3D`, `createWebGpuPbrRenderer`, `renderPbrSceneToMp4`, `createPlaneGeometry`, `createSphereGeometry`, `createTorusGeometry`, `createTubeGeometry`, `createTorusKnotGeometry`, `createParametricSurfaceGeometry`, `createCapsuleGeometry`, `createBoxGeometry`, `createBraidedRopeGeometry`, `createRopeCoilGeometry`, `deformGeometryByRopeContact`, `createExplorerRig3D`, `createBeaconStakeRig3D`, `computeManifoldBasis3D`
 - Types: `Texture2DData`, `AlphaMode3D`, `PhysicalMaterial3DOptions`, `DirectionalLight3D`, `PointLight3D`, `ShadowMapOptions`, `StudioFloorOptions`, `Geometry3D`, `LineGeometry3D`, `WebGpuPbrRendererHandle`
 
-## `@holtjs/stage/entity` (`22.6 kB` gz, Browser / Bun / Node)
-- Classes & Functions: `Engine`, `createEngine`, `Scene`, `Entity`, `Transform`, `Component`, `Script`, `Camera`, `DirectLight`, `PointLight`, `MeshRenderer`, `LineRenderer`, `SpriteRenderer`, `Animator`, `PhysicalMaterial3D`, `quatIdentity`, `quatNormalize`, `quatMultiply`, `quatSlerp`, `quatFromEulerXYZ`, `quatToEulerXYZ`, `quatFromBasis`, `decomposeMat4TRS`
-- Types: `CreateEngineOptions`, `RenderEntitySceneToMp4Options`, `EngineTime`, `ComponentConstructor`, `SpriteBillboardMode`, `AnimationClip3D`, `AnimationChannel3D`, `AnimationInterpolation`, `AnimationTargetProperty`
+## `@holtjs/stage/entity` (`32.9 kB` gz, Browser / Bun / Node)
+- Classes & Functions: `Engine`, `createEngine`, `Scene`, `Entity` (`.setTooltip()`, `.tooltip`, `.tooltipRadius`), `Transform`, `Component`, `Script`, `DisorderedArray`, `ComponentsManager`, `Camera`, `DirectLight`, `PointLight`, `MeshRenderer`, `LineRenderer`, `SpriteRenderer` (`drawMode: 'simple' | 'sliced' | 'tiled'`, `sliceBorder`, `tileSize`, `batchable`), `UICanvas` (`renderMode: 'screen-overlay' | 'screen-camera' | 'world-space'`, `.setRoot()`, `.markDirty()`, `.hitTest()`, `.dispatchClick()`, `.rasterCount`), `Animator`, `PhysicalMaterial3D`, `quatIdentity`, `quatNormalize`, `quatMultiply`, `quatSlerp`, `quatFromEulerXYZ`, `quatToEulerXYZ`, `quatFromBasis`, `decomposeMat4TRS`
+- Types: `CreateEngineOptions`, `RenderEntitySceneToMp4Options`, `EngineTime`, `ComponentConstructor`, `SpriteBillboardMode`, `SpriteDrawMode`, `SpriteBatchStats`, `UICanvasRenderMode`, `SceneTooltipState`, `AnimationClip3D`, `AnimationChannel3D`, `AnimationInterpolation`, `AnimationTargetProperty`
 
 ## `@holtjs/stage/gltf` (`14.0 kB` gz, Browser / Bun / Node)
 - Functions: `loadGltfIntoScene`, `loadGltfFromBytes`, `loadGltfFile`, `loadGltfUrl`, `instantiateGltf`, `parseGlb`, `encodeGlb`, `isGlbBytes`, `encodePngRgba8`, `decodePngRgba8`, `decodeImageBytesToRgba8`
