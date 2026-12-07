@@ -10,7 +10,7 @@ import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC, CLICK_M
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
 import { generateWorld, mapById, MAPS, BIOME } from './world.js';
-import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW, PALS, TAME_FOOD, RECRUIT_FOOD, FISHING, PIECES, WEATHER } from './data.js';
+import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, DAY_LEN, PHASES, phaseAt, waveSize, waveLevel, mobHp, mobDmg, RIFTS, RIFT_RANGE, SIEGE_EVERY, LEADER_EVERY, LEVEL_CAP, xpForLevel, XP, xpForKill, xpForWave, UPGRADE, SCORCH_DPS, CHILL_SLOW, PALS, TAME_FOOD, RECRUIT_FOOD, FISHING, PIECES, RAFT, SHARK, WEATHER } from './data.js';
 import { t, saveLang, getLang } from './i18n.js';
 import { OBJECTIVES, YIELD, need, counts } from './objectives.js';
 import { LEVELS, levelById, levelIndex } from './levels.js';
@@ -122,7 +122,7 @@ function makePlayer(x, y, bag) {
     bag, get inv() { return this.bag.slots; }, hand: -1, armor: null, // `armor` is the armor slot: what is worn there
     order: null, path: null, pathI: 0, pathKey: '', stuckT: 0,
     swingT: 0, swingDur: 0.4, swingHit: true, swingKind: '', workT: 0, useCd: 0, shotAt: null,
-    hurtT: 0, dead: false, swim: false,
+    hurtT: 0, dead: false, swim: false, raft: false,
   };
 }
 
@@ -245,6 +245,8 @@ export class Nightfall extends Scene {
     this.impacts = []; // flashes where blows landed
     this.kick = { x: 0, y: 0 }; // camera kick, in screen px
     this.hurtFlash = 0;
+    this.sharks = []; // the sharks hunting the swimmer: none until one comes
+    this.sharkCalm = 0; // seconds before the next shark may come
 
     this.world.reveal(this.player.x, this.player.y, 6);
     this.syncNav();
@@ -693,7 +695,7 @@ export class Nightfall extends Scene {
     if (uiPointerMove(this, x, y)) return;
     if (!this.placing) {
       const hit = this.pickAt(x, y);
-      this.hover = hit ? this.describe(hit) : this.castHint(x, y);
+      this.hover = hit ? this.describe(hit) : this.castHint(x, y) ?? this.sailHint(x, y);
     }
   }
 
@@ -738,13 +740,19 @@ export class Nightfall extends Scene {
     if (piece && this.handTool()?.kind === 'axe') {
       this.hold = { x, y, fired: false, timer: setTimeout(() => { this.setOrder({ kind: 'struct', s: piece, take: true }); }, PIECES.hold * 1000) };
     }
+    // With the raft in hand, a click that means crossing water is a crossing, whatever stands on the far shore.
+    if (this.handTool()?.kind === 'raft' && this.sailCrosses(wx, wy)) {
+      this.setOrder({ kind: 'sail', x: wx, y: wy });
+      return;
+    }
     if (!hit) {
       // With the rod in hand, a click on the water is a cast.
       if (!this.world.isLand(wx, wy) && this.handTool()?.kind === 'rod') this.setOrder({ kind: 'fish', x: wx, y: wy });
       else this.setOrder({ kind: 'move', x: wx, y: wy });
       return;
     }
-    if (hit.kind === 'mob') {
+    if (hit.kind === 'shark') this.setOrder({ kind: 'shark', shark: hit.shark });
+    else if (hit.kind === 'mob') {
       // A companion takes orders, it is not attacked; a dog or a castaway is fed when it will take food.
       if (this.zstat.mode[this.zworld.slotOf(hit.entity)] === 4) this.toggleStance(hit.entity);
       else this.setOrder(this.mobOrder(hit.entity));
@@ -801,7 +809,7 @@ export class Nightfall extends Scene {
       this.hoverT = 0;
       if (this.mode === 'play' && !this.modal && !this.placing && !this.ui.hover) {
         const hit = this.pickAt(this.mouse.x, this.mouse.y) ?? this.floorAt(this.mouse.x, this.mouse.y);
-        this.hover = hit ? this.describe(hit) : this.castHint(this.mouse.x, this.mouse.y);
+        this.hover = hit ? this.describe(hit) : this.castHint(this.mouse.x, this.mouse.y) ?? this.sailHint(this.mouse.x, this.mouse.y);
       }
     }
     const settle = Math.exp(-dt * 14);
@@ -843,6 +851,7 @@ export class Nightfall extends Scene {
     this.stepFishing(dt);
     this.stepStructures(dt, now);
     this.stepMobs(dt, now);
+    this.stepSharks(dt);
     this.stepShots(dt);
     if (this.openChest && dist(this.player.x, this.player.y, this.openChest.x, this.openChest.y) > 110) this.closeChest();
   }
@@ -1280,10 +1289,24 @@ export class Nightfall extends Scene {
     if (tx < 1 || ty < 1 || tx >= GRID - 1 || ty >= GRID - 1) return t('toast.tooEdge');
     if (dist(p.x, p.y, (tx + 0.5) * TILE, (ty + 0.5) * TILE) > PLACE_RANGE) return t('toast.tooFar');
     const i = ty * GRID + tx;
-    if (this.world.biome[i] === BIOME.SEA) return t('toast.inWater');
+    const sea = this.world.biome[i] === BIOME.SEA;
+    if (sea !== !!STRUCTURES[id].bridge) return sea ? t('toast.inWater') : t('toast.bridgeOnLand');
     if (this.world.occupied[i]) return t('toast.occupied');
     if (this.structures.some((s) => !s.dead && s.tx === tx && s.ty === ty)) return t('toast.built');
+    if (STRUCTURES[id].bridge && !this.bridgeAnchored(tx, ty)) return t('toast.bridgeNeedsShore');
     return '';
+  }
+
+  /** A bridge section can be built where the water beside it is shore or another section. */
+  bridgeAnchored(tx, ty) {
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const cx = tx + ox;
+      const cy = ty + oy;
+      if (cx < 0 || cy < 0 || cx >= GRID || cy >= GRID) continue;
+      if (this.world.biome[cy * GRID + cx] !== BIOME.SEA) return true;
+      if (this.structures.some((s) => !s.dead && s.def.bridge && s.tx === cx && s.ty === cy)) return true;
+    }
+    return false;
   }
 
   tryPlace(wx, wy) {
@@ -1313,7 +1336,7 @@ export class Nightfall extends Scene {
   syncNav() {
     const free = this.flow.free;
     const allyFree = this.flowAlly.free;
-    const { biome, blocked, doors } = this.world;
+    const { biome, blocked, doors, deck } = this.world;
     const { structAt, roadMask } = this;
     structAt.fill(null);
     roadMask.fill(0);
@@ -1323,9 +1346,10 @@ export class Nightfall extends Scene {
       if (s.def.road) roadMask[s.ty * GRID + s.tx] = 1;
     }
     for (let i = 0; i < free.length; i++) {
+      // The dead keep to the land: a bridge is not for them. The living walk its deck.
       const land = biome[i] !== BIOME.SEA;
       free[i] = land && !blocked[i] ? 1 : 0;
-      allyFree[i] = land && (!blocked[i] || doors[i] === 1) ? 1 : 0;
+      allyFree[i] = (land || deck[i] === 1) && (!blocked[i] || doors[i] === 1) ? 1 : 0;
     }
     this.siege.free.set(free);
     this.siegeAt = -1e9;
@@ -1438,7 +1462,7 @@ export class Nightfall extends Scene {
   /** How fast the survivor moves: slower in the water, quicker on a stone path. */
   moveSpeed() {
     const p = this.player;
-    if (p.swim) return PLAYER_SPEED * SWIM_SPEED;
+    if (p.swim) return PLAYER_SPEED * (p.raft ? RAFT.speed : SWIM_SPEED);
     return this.roadMask[Math.floor(p.y / TILE) * GRID + Math.floor(p.x / TILE)] ? PLAYER_SPEED * PIECES.roadSpeed : PLAYER_SPEED;
   }
 
@@ -1459,6 +1483,13 @@ export class Nightfall extends Scene {
     p.hurtT = Math.max(0, p.hurtT - dt);
     p.useCd = Math.max(0, p.useCd - dt);
     p.swim = !this.world.isLand(p.x, p.y);
+    // With the raft in hand the survivor never swims: stepping into the water launches it, reaching a shore stows it.
+    if (p.swim && !p.raft && this.handTool()?.kind === 'raft') this.launchRaft();
+    else if (p.raft && (!p.swim || this.handTool()?.kind !== 'raft')) {
+      // He has reached a shore, or put the raft away: either way he is on his own feet (or in the water) again.
+      p.raft = false;
+      this.puff(p.x, p.y, 2, { life: 0.5, color: 0xdff4ff, size: 8, alpha: 0.5, grow: 20 });
+    }
 
     // Screen-relative input (keys, stick) → a ground direction through the camera, so W is always "up the screen".
     let ix = 0;
@@ -1530,6 +1561,7 @@ export class Nightfall extends Scene {
       return true;
     }
     if (o.kind === 'fish') return this.runCastOrder(o, dt);
+    if (o.kind === 'sail') return this.runSailOrder(o, dt);
     let tx;
     let ty;
     let tr;
@@ -1553,6 +1585,9 @@ export class Nightfall extends Scene {
         return false;
       }
       tx = this.zpos.x[s]; ty = this.zpos.y[s]; tr = this.zstat.r[s];
+    } else if (o.kind === 'shark') {
+      if (o.shark.gone) { p.order = null; return false; }
+      tx = o.shark.x; ty = o.shark.y; tr = SHARK.r;
     } else {
       if (!this.zworld.alive(o.entity)) { p.order = null; return false; }
       const s = this.zworld.slotOf(o.entity);
@@ -1567,7 +1602,7 @@ export class Nightfall extends Scene {
       p.workT = 0;
       const bx = p.x;
       const by = p.y;
-      this.followPath(tx, ty, dt, away > reach + 34);
+      this.followPath(tx, ty, dt, o.kind === 'shark' || away > reach + 34); // a shark lies in the water: walk round to the bank nearest it
       if (o.kind === 'item') {
         // The feet cannot get nearer (it lies where he cannot stand): the hand takes what is within its reach.
         if (dist(bx, by, p.x, p.y) < this.moveSpeed() * dt * 0.3) {
@@ -1661,7 +1696,7 @@ export class Nightfall extends Scene {
   /** Show where an order was given: a ring on the ground at the thing it is about, which spreads and fades. */
   markOrder(order) {
     if (!order) return; // clearing the order
-    const at = order.kind === 'move' || order.kind === 'fish' ? order
+    const at = order.kind === 'move' || order.kind === 'fish' || order.kind === 'sail' ? order
       : order.kind === 'node' ? order.node
         : order.kind === 'item' ? order.item
           : order.kind === 'struct' ? order.s
@@ -1802,6 +1837,11 @@ export class Nightfall extends Scene {
       if (this.zstat.mode[s] >= 4) continue; // a companion is never hurt by the survivor's own hand
       if (!arcSweepTouches(p.x, p.y, reach, p.face - MELEE_ARC / 2, MELEE_ARC, 1, 49, this.zpos.x[s], this.zpos.y[s], this.zstat.r[s])) continue;
       this.damageMob(s, dmg * this.damageMul(), p.x, p.y, knock, true);
+      hit = true;
+    }
+    for (const sh of this.sharks) {
+      if (sh.state === 'dead' || !arcSweepTouches(p.x, p.y, reach, p.face - MELEE_ARC / 2, MELEE_ARC, 1, 49, sh.x, sh.y, SHARK.r)) continue;
+      this.hitShark(sh, dmg * this.damageMul());
       hit = true;
     }
     if (hit) {
@@ -2248,6 +2288,231 @@ export class Nightfall extends Scene {
       this.die();
     }
   }
+  // =================================================================== the sea
+
+  /** True when going straight from the survivor to (x, y) means crossing open water. */
+  sailCrosses(x, y) {
+    const p = this.player;
+    if (p.raft) return true;
+    const d = dist(p.x, p.y, x, y);
+    if (d < 12) return false;
+    for (let s = 12; s < d; s += 8) if (this.world.isWater(p.x + ((x - p.x) / d) * s, p.y + ((y - p.y) / d) * s)) return true;
+    return false;
+  }
+
+  /** What the pointer says when the raft is in hand and a click there would mean a crossing (null otherwise). */
+  sailHint(sx, sy) {
+    if (this.handTool()?.kind !== 'raft') return null;
+    const g = this.cam25.screenToGround(sx, sy, 0, this.tmp2);
+    return this.sailCrosses(g.x, g.y) ? { text: t('ui.sail') } : null;
+  }
+
+  /** The last dry point before the first water on the straight line from the survivor toward (x, y). Null when there is no water on it. */
+  shoreToward(x, y) {
+    const p = this.player;
+    const d = dist(p.x, p.y, x, y);
+    if (d < 12) return null;
+    let last = [p.x, p.y];
+    for (let s = 8; s < d; s += 4) {
+      const px = p.x + ((x - p.x) / d) * s;
+      const py = p.y + ((y - p.y) / d) * s;
+      if (this.world.isWater(px, py)) return last;
+      last = [px, py];
+    }
+    return null;
+  }
+
+  /**
+   * Cross the water toward (o.x, o.y) with the raft: walk to the water's edge, then go straight across. The raft
+   * grounds on the first shore it touches, which may be an islet on the way, and the order ends there.
+   */
+  runSailOrder(o, dt) {
+    const p = this.player;
+    if (this.handTool()?.kind !== 'raft') {
+      p.order = null;
+      return false;
+    }
+    if (p.swim && !p.raft) {
+      p.order = null;
+      this.say('toast.raftSwim');
+      return false;
+    }
+    if (!o.afloat) {
+      if (o.shore === undefined) o.shore = this.shoreToward(o.x, o.y);
+      if (!o.shore || this.followPath(o.shore[0], o.shore[1], dt, true)) o.afloat = true; // no water on the way, or at its edge
+      return true;
+    }
+    const was = p.raft;
+    const there = this.followPath(o.x, o.y, dt, false);
+    if (there || (was && !p.raft)) p.order = null; // at the mark, or run aground
+    return !there;
+  }
+
+  /** The raft goes into the water under the survivor's feet: one use of its twelve. */
+  launchRaft() {
+    const p = this.player;
+    p.raft = true;
+    this.puff(p.x, p.y, 2, { life: 0.5, color: 0xdff4ff, size: 9, alpha: 0.55, grow: 24 });
+    this.sfx.play('plop', { vol: 0.7 });
+    this.wearTool();
+    if (this.handTool()?.kind !== 'raft') {
+      // That was its last use: it breaks up, and the survivor is swimming.
+      p.raft = false;
+      this.say('toast.raftBroke', 2600);
+    }
+  }
+
+  /** True when (x, y) is so far from anywhere to stand that a shark will come for a swimmer. */
+  deepWater(x, y) {
+    const tx = Math.floor(x / TILE);
+    const ty = Math.floor(y / TILE);
+    const R = SHARK.deep;
+    for (let oy = -R; oy <= R; oy++) {
+      for (let ox = -R; ox <= R; ox++) {
+        const cx = tx + ox;
+        const cy = ty + oy;
+        if (cx < 0 || cy < 0 || cx >= GRID || cy >= GRID) continue;
+        if (this.world.biome[cy * GRID + cx] !== BIOME.SEA || this.world.deck[cy * GRID + cx] === 1) return false;
+      }
+    }
+    return true;
+  }
+
+  /** The open water nearest to a point of land, within reach of the bank (null when there is none that close). */
+  waterNear(x, y) {
+    for (const r of [34, 58]) {
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const wx = x + Math.cos(a) * r;
+        const wy = y + Math.sin(a) * r;
+        if (this.world.isWater(wx, wy)) return [wx, wy];
+      }
+    }
+    return null;
+  }
+
+  /** A shark surfaces out of sight of the bank and starts for the swimmer. */
+  spawnShark() {
+    const p = this.player;
+    for (let i = 0; i < 16; i++) {
+      const a = this.rand() * Math.PI * 2;
+      const x = p.x + Math.cos(a) * SHARK.spawn;
+      const y = p.y + Math.sin(a) * SHARK.spawn;
+      if (x < 80 || y < 80 || x > WORLD - 80 || y > WORLD - 80) continue;
+      if (!this.world.isWater(x, y) || !this.world.isWater((x + p.x) / 2, (y + p.y) / 2)) continue;
+      this.sharks.push({ x, y, cx: x, cy: y, dir: dir8(p.x - x, p.y - y), state: 'hunt', t: 0, bite: SHARK.first, atk: 0, hp: SHARK.hp, hurt: 0, alpha: 0, gone: false });
+      this.say('toast.shark', 2600);
+      this.sfx.play('growl', { vol: 0.9, rate: 0.7 });
+      return true;
+    }
+    return false;
+  }
+
+  /** Move a shark toward (tx, ty) without ever leaving the water. */
+  sharkMove(sh, tx, ty, speed, dt) {
+    const dx = tx - sh.x;
+    const dy = ty - sh.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 1) return;
+    const step = Math.min(d, speed * dt);
+    const nx = sh.x + (dx / d) * step;
+    const ny = sh.y + (dy / d) * step;
+    if (this.world.isWater(nx, ny)) { sh.x = nx; sh.y = ny; }
+    else if (this.world.isWater(nx, sh.y)) sh.x = nx;
+    else if (this.world.isWater(sh.x, ny)) sh.y = ny;
+    sh.dir = dir8(dx, dy);
+  }
+
+  /** A blow lands on a shark: it can be killed from the shore or a bridge. */
+  hitShark(sh, dmg) {
+    sh.hp -= dmg;
+    sh.hurt = 0.25;
+    this.pop(sh.x, sh.y, 20, `-${Math.round(dmg)}`, 0xffffff);
+    this.burst(sh.x, sh.y, 4, { count: 8, speed: 100, up: 120, color: 0xdff4ff, color2: 0xb8324a, size: 2.4, life: 0.4 });
+    this.sfx.play('splat', { vol: 0.7 });
+    if (sh.hp > 0) return;
+    sh.state = 'dead';
+    sh.t = 0;
+    this.say('toast.sharkDead', 2200);
+    this.gainXp(XP.shark);
+    // What it was carrying is washed up on the nearest bank.
+    const at = this.shoreNear(sh.x, sh.y) ?? [sh.x, sh.y];
+    for (const [id, min, max, chance] of SHARK.drops) {
+      if (this.rand() < chance) this.dropItem(id, min + Math.floor(this.rand() * (max - min + 1)), at[0], at[1]);
+    }
+  }
+
+  /**
+   * The sharks: one comes for a swimmer in deep water, bites after a warning and then at intervals, circles where
+   * the swimmer left the water for a few seconds, and goes. A rafter is never bitten.
+   */
+  stepSharks(dt) {
+    const p = this.player;
+    this.sharkCalm = Math.max(0, this.sharkCalm - dt);
+    const prey = p.swim && !p.raft && !p.dead;
+    if (this.sharks.length === 0 && prey && this.sharkCalm <= 0 && this.deepWater(p.x, p.y)) this.spawnShark();
+    for (let i = this.sharks.length - 1; i >= 0; i--) {
+      const sh = this.sharks[i];
+      sh.t += dt;
+      sh.alpha = Math.min(1, sh.alpha + dt * 1.6);
+      sh.hurt = Math.max(0, sh.hurt - dt);
+      sh.atk = Math.max(0, sh.atk - dt);
+      if (sh.state === 'dead') {
+        if (sh.t > 0.9) sh.alpha = Math.max(0, 1 - (sh.t - 0.9) / 0.5);
+        if (sh.t > 1.4) {
+          sh.gone = true;
+          this.sharks.splice(i, 1);
+          this.sharkCalm = SHARK.calm;
+        }
+        continue;
+      }
+      if (sh.state === 'hunt') {
+        if (!prey) {
+          // The swimmer is out of the water: it comes to where they left it, and circles there.
+          sh.state = 'linger';
+          sh.t = 0;
+          const w = this.waterNear(p.x, p.y);
+          sh.cx = w ? w[0] : sh.x;
+          sh.cy = w ? w[1] : sh.y;
+          continue;
+        }
+        const d = dist(sh.x, sh.y, p.x, p.y);
+        if (d > SHARK.reach) this.sharkMove(sh, p.x, p.y, SHARK.speed, dt);
+        else sh.dir = dir8(p.x - sh.x, p.y - sh.y);
+        sh.bite -= dt;
+        if (sh.bite <= 0 && d <= SHARK.reach + 8) {
+          sh.bite = SHARK.every;
+          sh.atk = 0.5;
+          this.hurtPlayer(SHARK.dmg, sh.x, sh.y);
+          this.burst(p.x, p.y, 4, { count: 14, speed: 120, up: 140, color: 0xdff4ff, color2: 0xffffff, size: 2.6, life: 0.5 });
+          this.sfx.play('bite', { vol: 0.9 });
+        }
+      } else if (sh.state === 'linger') {
+        if (prey && this.deepWater(p.x, p.y)) {
+          // The swimmer is back in deep water: it turns on them again, with a moment before the next bite.
+          sh.state = 'hunt';
+          sh.bite = Math.max(sh.bite, 1);
+          continue;
+        }
+        const a = sh.t * 1.3;
+        this.sharkMove(sh, sh.cx + Math.cos(a) * 26, sh.cy + Math.sin(a) * 26, SHARK.speed * 0.35, dt);
+        if (sh.t > SHARK.linger) {
+          sh.state = 'leave';
+          sh.t = 0;
+          this.say('toast.sharkGone', 2000);
+        }
+      } else {
+        this.sharkMove(sh, sh.x + (sh.x - p.x), sh.y + (sh.y - p.y), SHARK.speed * 0.8, dt); // away from the survivor
+        if (sh.t > SHARK.leave - 1) sh.alpha = Math.max(0, SHARK.leave - sh.t);
+        if (sh.t > SHARK.leave || dist(sh.x, sh.y, p.x, p.y) > 520) {
+          sh.gone = true;
+          this.sharks.splice(i, 1);
+          this.sharkCalm = SHARK.calm;
+        }
+      }
+    }
+  }
+
   // =================================================================== fishing
 
   /** What the pointer says when it is over open water with the rod in hand (null otherwise). */
@@ -3391,6 +3656,22 @@ export class Nightfall extends Scene {
           gy = (zpos.y[prey] - y) / pd;
         }
       }
+      if (chase && def.undead && !def.ghost && !p.dead && this.world.deck[Math.floor(p.y / TILE) * GRID + Math.floor(p.x / TILE)] === 1) {
+        // The survivor is out on a bridge, which the dead cannot cross: they tear at the section nearest to them.
+        let best = null;
+        let bd = 200;
+        for (const b of this.structures) {
+          if (b.dead || !b.def.bridge) continue;
+          const dd = dist(x, y, b.x, b.y);
+          if (dd < bd) { bd = dd; best = b; }
+        }
+        if (best) {
+          chase = false;
+          gx = (best.x - x) / (bd || 1);
+          gy = (best.y - y) / (bd || 1);
+          if (this.touchDist(x, y, best) <= r + 2) speed = 0;
+        }
+      }
       if (def.archer && zstat.mode[s] === 0) {
         // An archer keeps its distance: it closes in until the survivor is in range, then stands and shoots.
         chase = false;
@@ -3475,8 +3756,9 @@ export class Nightfall extends Scene {
         t.x += (vx + zvel.kx[s]) * dt;
         t.y += (vy + zvel.ky[s]) * dt;
       }
-      // Animals that do not swim stay out of the water.
-      if (!def.undead && !def.swimmer && !this.world.isLand(t.x, t.y)) {
+      // The dead keep to the land itself: they do not follow a swimmer into the water, and a bridge is not for them.
+      // Animals that do not swim stay out of the water; the living walk the bridges.
+      if (def.undead ? !this.world.isGround(t.x, t.y) : !def.swimmer && !this.world.isLand(t.x, t.y)) {
         t.x = x;
         t.y = y;
       }
@@ -3549,7 +3831,7 @@ export class Nightfall extends Scene {
         // Whatever the dead touch, they break: the walls and chests in their way, and the fires and fields they walk
         // over, whether they came to besiege the camp or to hunt the survivor. A trap is stepped on, not smashed: it
         // is spent by what it catches.
-        if (b.def.trap || b.def.floor || this.touchDist(t.x, t.y, b) > r + 3) continue;
+        if (b.def.trap || (b.def.floor && !b.def.bridge) || this.touchDist(t.x, t.y, b) > r + 3) continue;
         zstat.cd[s] = 1.1;
         zstat.atk[s] = 0.45;
         this.damageStructure(b, zstat.dmg[s] * dmgMul);
@@ -3612,6 +3894,7 @@ export class Nightfall extends Scene {
       const def = MOBS[zstat.kind[s]];
       test(zpos.x[s], zpos.y[s], `chars/${this.actorOf(def, zstat.mode[s])}/walk/d0/f0`, { kind: 'mob', entity: zworld.entityAt(s) }, 4, CHAR_SCALE * (def.scale ?? 1));
     }
+    for (const sh of this.sharks) if (sh.state !== 'dead') test(sh.x, sh.y, 'chars/shark/walk/d0/f0', { kind: 'shark', shark: sh }, 10, SHARK.scale);
     for (const it of this.ground) test(it.x, it.y, ITEMS[it.id].icon, { kind: 'item', item: it }, 8);
     for (const s of this.structures) if (!s.dead && !s.def.floor) test(s.x, s.y, this.pickFrame(s), { kind: 'struct', s }); // a floor lies flat: it is not clicked like a building
     const g = this.cam25.screenToGround(sx, sy, 0, pt);
@@ -3689,6 +3972,7 @@ export class Nightfall extends Scene {
   /** A short line for the HUD about a thing. */
   /** A short line for the HUD about a thing. */
   describe(hit) {
+    if (hit.kind === 'shark') return hit.shark.gone ? null : { text: t('hint.shark'), hostile: true };
     if (hit.kind === 'mob') {
       if (!this.zworld.alive(hit.entity)) return null;
       const s = this.zworld.slotOf(hit.entity);

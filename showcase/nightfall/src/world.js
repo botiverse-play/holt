@@ -268,20 +268,37 @@ export function generateWorld(seed, mapId = 'island') {
 
   const blocked = new Uint8Array(tiles); // solid nodes and structures
   const doors = new Uint8Array(tiles); // the doors among them: the living walk through, the dead do not
+  const deck = new Uint8Array(tiles); // the sea tiles a bridge stands on: walked on like land
   const explored = new Uint8Array(tiles);
   const world = {
-    seed, map, rand, biome, elev, nodes, spawn, shore, animalSpawns, castaways, tilemap, blocked, doors, explored, occupied,
+    seed, map, rand, biome, elev, nodes, spawn, shore, animalSpawns, castaways, tilemap, blocked, doors, deck, explored, occupied,
     biomeAt(x, y) {
       const tx = Math.floor(x / TILE);
       const ty = Math.floor(y / TILE);
       return tx < 0 || ty < 0 || tx >= GRID || ty >= GRID ? BIOME.SEA : biome[ty * GRID + tx];
     },
-    isLand(x, y) { return this.biomeAt(x, y) !== BIOME.SEA; },
+    /** Somewhere to stand: the land, and the sea where a bridge has been built. */
+    isLand(x, y) {
+      const tx = Math.floor(x / TILE);
+      const ty = Math.floor(y / TILE);
+      if (tx < 0 || ty < 0 || tx >= GRID || ty >= GRID) return false;
+      const i = ty * GRID + tx;
+      return biome[i] !== BIOME.SEA || deck[i] === 1;
+    },
+    /** Open water: where one swims, sails and is bitten. */
+    isWater(x, y) { return !this.isLand(x, y); },
+    /** The land itself, without the bridges: where the dead may stand. */
+    isGround(x, y) {
+      const tx = Math.floor(x / TILE);
+      const ty = Math.floor(y / TILE);
+      if (tx < 0 || ty < 0 || tx >= GRID || ty >= GRID) return false;
+      return biome[ty * GRID + tx] !== BIOME.SEA;
+    },
     /** Tile predicate for the engine's pathfinding: land with nothing solid on it. A door counts as open for the living. */
     tileOk(tx, ty, doorsOk = false) {
       if (tx < 0 || ty < 0 || tx >= GRID || ty >= GRID) return false;
       const i = ty * GRID + tx;
-      return biome[i] !== BIOME.SEA && (!blocked[i] || (doorsOk && doors[i] === 1));
+      return (biome[i] !== BIOME.SEA || deck[i] === 1) && (!blocked[i] || (doorsOk && doors[i] === 1));
     },
     reveal(x, y, radius = 5) {
       const cx = Math.floor(x / TILE);
@@ -296,8 +313,11 @@ export function generateWorld(seed, mapId = 'island') {
     rebuildBlocked(structures) {
       blocked.fill(0);
       doors.fill(0);
+      deck.fill(0);
       for (const n of nodes) if (!n.gone && n.def.solid) blocked[n.ty * GRID + n.tx] = 1;
       for (const b of structures) {
+        if (b.dead) continue;
+        if (b.def.bridge) deck[b.ty * GRID + b.tx] = 1;
         if (!b.def.solid) continue;
         blocked[b.ty * GRID + b.tx] = 1;
         if (b.def.door) doors[b.ty * GRID + b.tx] = 1;

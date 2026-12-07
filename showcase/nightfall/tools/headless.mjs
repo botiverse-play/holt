@@ -1,7 +1,7 @@
 // Renders the showcase clip with @holtjs/stage/headless, deterministic 60 fps, no browser: the Canvas2D renderer, or
 // native Headless WebGPU under Bun. Every frame is one headless tick of the real game scene, encoded to JPEG and piped
 // into ffmpeg.
-// Usage: node tools/headless.mjs [out.webm] [--seconds 30] [--fps 60] [--dry] [--mp4] [--scenario fishing|look|siege|weather|pieces|fixes|levels|nights|menu|bag|feel|wavebase] [--digest]
+// Usage: node tools/headless.mjs [out.webm] [--seconds 30] [--fps 60] [--dry] [--mp4] [--scenario fishing|look|siege|weather|pieces|fixes|levels|nights|menu|bag|feel|wavebase|sea] [--digest]
 //        [--query '?lang=en']   (the page's query string; the levels showcase starts from the title, so it wants one without autostart)
 //        [--renderer auto|canvas|webgpu]
 // It also runs under Bun (`bun tools/headless.mjs …`). The default is `auto`: native Headless WebGPU where the machine
@@ -49,7 +49,7 @@ const mod = await import(pathToFileURL(bundleFile).href);
 
 const { stage, scene } = await mod.bootHeadless({ atlasPaths: ['atlas.webp', 'atlas-1.webp'].map((f) => path.join(root, 'assets', f)), fps, renderer, query });
 const gpu = stage.backend !== 'canvas2d';
-const bots = { fishing: mod.installFishing, look: mod.installLook, siege: mod.installSiege, weather: mod.installWeather, pieces: mod.installPieces, fixes: mod.installFixes, levels: mod.installLevels, nights: mod.installNights, menu: mod.installMenu, bag: mod.installBag, feel: mod.installFeel, wavebase: mod.installWavebase };
+const bots = { fishing: mod.installFishing, look: mod.installLook, siege: mod.installSiege, weather: mod.installWeather, pieces: mod.installPieces, fixes: mod.installFixes, levels: mod.installLevels, nights: mod.installNights, menu: mod.installMenu, bag: mod.installBag, feel: mod.installFeel, wavebase: mod.installWavebase, sea: mod.installSea };
 const bot = (bots[scenario] ?? mod.installBot)(scene, fps, () => stage.step(1));
 const info = () => ({
   ...scene.constructor.name && { scene: scene.constructor.name },
