@@ -1,7 +1,7 @@
 // Characters: the survivor (the player) and the three kinds of undead.
 // All of them are built on the jointed rig in char-kit.js; a pose is a plain table of joint angles (see REST there).
 import { THREE, TAU, at, ball, box, cap, cyl, gait, group, handAnchor, humanoid, boot, mat, rag, ring, spike, apply } from './char-kit.js';
-import { axe, axeIron, bow, pick, pickIron, rod, spear, torch } from './tools.js';
+import { axe, axeIron, bow, paddle, pick, pickIron, rod, spear, torch } from './tools.js';
 
 // ───────────────────────────── survivor ─────────────────────────────
 
@@ -866,6 +866,8 @@ const HELD = [
   // while standing, walking and casting (`clips`), it carries the tip's position (`tip`), and it lives on the second
   // atlas page so that the first keeps its layout.
   { name: 'rod', kind: 'rod', build: rod, scale: 0.85, page: 1, loose: true, tip: true, clips: ['idle', 'walk', 'attack'] },
+  // The paddle is carried to the shore and while rafting: it is never swung, so it has no work or attack frames.
+  { name: 'paddle', kind: 'raft', build: paddle, scale: 0.85, page: 1, loose: true, clips: ['idle', 'walk'] },
 ]);
 
 /**

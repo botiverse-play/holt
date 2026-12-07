@@ -568,11 +568,20 @@ await step('the three kinds are lit at night, and the help page explains them', 
   await page.evaluate(() => { const g = window.__game; g.debug.skipTo('day'); g.debug.modal('help'); });
   await page.waitForTimeout(300);
   const lines = await page.evaluate(() => { const g = window.__game; return g.modal.root.list[1].list.filter((c) => c.text !== undefined).map((c) => c.text); });
-  const box = await page.evaluate(() => { const g = window.__game; const bg = g.modal.root.list[1].list[0]; const xs = g.modal.root.list[1].list.filter((c) => c.text !== undefined).map((c) => c.x); return { w: bg.width ?? bg.w ?? 0, min: Math.min(...xs), max: Math.max(...xs) }; });
+  const box = await page.evaluate(() => {
+    const g = window.__game;
+    const box = g.modal.root.list[1];
+    const bg = box.list[0];
+    const rows = box.list.filter((c) => c.text !== undefined).map((c) => ({ l: box.x + c.x - c.width * c.originX, r: box.x + c.x - c.width * c.originX + c.width, t: box.y + c.y - c.height * c.originY, b: box.y + c.y - c.height * c.originY + c.height }));
+    const span = (k, f) => Math[f](...rows.map((r) => r[k]));
+    return { w: bg.width ?? bg.w ?? 0, x: box.x, y: box.y, left: span('l', 'min'), right: span('r', 'max'), top: span('t', 'min'), bottom: span('b', 'max') };
+  });
+  // every line inside the dialog, the dialog inside the screen
+  const fits = box.left >= box.x + 16 && box.right <= box.x + box.w - 16 && box.y >= 0 && box.top >= 0 && box.bottom <= 720;
   await page.screenshot({ path: 'out/dbg/kinds-3-help.png' });
-  check(lights === 2 && /Guards shrug off light blows.*Wraiths walk through walls/.test(lines.join(' ')) && box.min >= 250 && box.max <= 1030,
+  check(lights === 2 && /Guards shrug off light blows.*Wraiths walk through walls/.test(lines.join(' ')) && fits,
     'the three kinds are lit at night, and the help page explains them',
-    `${lights} glows on the mender and the wraith (see out/dbg/kinds-2-night.png); the help page has ${lines.length} lines, the last: "${lines[lines.length - 1]}"`);
+    `${lights} glows on the mender and the wraith (see out/dbg/kinds-2-night.png); the help page has ${lines.length} lines in a ${box.w}-wide dialog at y=${Math.round(box.y)} (text from x=${Math.round(box.left)} to ${Math.round(box.right)}, y=${Math.round(box.top)} to ${Math.round(box.bottom)}), the last: "${lines[lines.length - 1]}"`);
 });
 
 await browser.close();

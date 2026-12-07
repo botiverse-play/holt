@@ -50,6 +50,8 @@ export const ITEMS = {
   spear: { name: 'spear', icon: 'items/spear', stack: 1, tool: { kind: 'weapon', speed: 0.42, dur: 60, dmg: 20, sprite: 'tools/spear' } },
   bow: { name: 'bow', icon: 'items/bow', stack: 1, tool: { kind: 'bow', speed: 0.8, dur: 80, dmg: 16, sprite: 'tools/bow', ammo: 'arrows', range: 420 } },
   rod: { name: 'rod', icon: 'items/rod', stack: 1, tool: { kind: 'rod', speed: 0.55, dur: 80, dmg: 5, sprite: 'tools/rod' } },
+  // With the raft in hand the survivor never swims: the paddle is what is seen of it.
+  raft: { name: 'raft', icon: 'items/raft', stack: 1, tool: { kind: 'raft', speed: 0.6, dur: 12, dmg: 4, sprite: 'tools/paddle' } },
   fish: { name: 'fish', icon: 'items/fish', stack: 20, food: { hunger: 8, hp: 0 }, cook: 'fish_cooked' },
   fish_cooked: { name: 'fish_cooked', icon: 'items/fish_cooked', stack: 20, food: { hunger: 26, hp: 8 } },
   torch: { name: 'torch', icon: 'items/torch', stack: 1, tool: { kind: 'light', speed: 0.45, dur: 60, dmg: 4, sprite: 'tools/torch', light: 200 } },
@@ -65,6 +67,7 @@ export const ITEMS = {
   door: { name: 'door', icon: 'struct/door_x', stack: 1, place: 'door' },
   floor: { name: 'floor', icon: 'struct/floor', stack: 1, place: 'floor' },
   path: { name: 'path', icon: 'struct/path', stack: 1, place: 'path' },
+  bridge: { name: 'bridge', icon: 'struct/bridge', stack: 1, place: 'bridge' },
   tower_arrow: { name: 'tower_arrow', icon: 'struct/tower_arrow', stack: 1, place: 'tower_arrow' },
   tower_poison: { name: 'tower_poison', icon: 'struct/tower_poison', stack: 1, place: 'tower_poison' },
   tower_fire: { name: 'tower_fire', icon: 'struct/tower_fire', stack: 1, place: 'tower_fire' },
@@ -94,6 +97,7 @@ export const RECIPES = [
   { id: 'spear', out: 1, cost: { twigs: 2, flint: 1, grass: 2 }, tech: 0, cat: 'tool' },
   { id: 'bow', out: 1, cost: { twigs: 3, rope: 1 }, tech: 0, cat: 'tool' },
   { id: 'rod', out: 1, cost: { twigs: 3, rope: 1, flint: 1 }, tech: 0, cat: 'tool' },
+  { id: 'raft', out: 1, cost: { log: 4, rope: 2 }, tech: 0, cat: 'tool' },
   { id: 'rope', out: 1, cost: { grass: 3 }, tech: 0, cat: 'tool' },
   { id: 'axe_iron', out: 1, cost: { twigs: 2, ore: 2, rope: 1 }, tech: 2, cat: 'tool' },
   { id: 'pick_iron', out: 1, cost: { twigs: 2, ore: 2, rope: 1 }, tech: 2, cat: 'tool' },
@@ -112,6 +116,7 @@ export const RECIPES = [
   { id: 'path', out: 1, cost: { rock: 1 }, tech: 0, cat: 'build' },
   { id: 'door', out: 1, cost: { planks: 2, rope: 1 }, tech: 1, cat: 'build' },
   { id: 'floor', out: 1, cost: { planks: 1 }, tech: 1, cat: 'build' },
+  { id: 'bridge', out: 1, cost: { planks: 2 }, tech: 1, cat: 'build' },
   { id: 'arrows', out: 2, cost: { twigs: 1, flint: 1 }, tech: 1, cat: 'fight' },
   { id: 'tower_arrow', out: 1, cost: { planks: 4, rock: 4, flint: 2, arrows: 4 }, tech: 1, cat: 'fight' },
   { id: 'trap', out: 1, cost: { planks: 2, flint: 1, rope: 1 }, tech: 1, cat: 'fight' },
@@ -168,6 +173,16 @@ export const FISHING = { range: 150, wait: [2.5, 6.5], window: 0.9, cast: 0.42 }
  * `roadSpeed` times as fast as bare ground.
  */
 export const PIECES = { hold: 0.45, doorRange: 34, roadSpeed: 1.2 };
+/**
+ * Crossing the sea. A raft carries the survivor over open water at `speed` times walking speed. A shark comes for a
+ * swimmer who is `deep` tiles from anywhere to stand; it appears `spawn` px away, bites `first` seconds after it
+ * appears and then every `every` seconds for `dmg`, lingers `linger` seconds where the swimmer left the water (where
+ * it can be killed from the shore or a bridge), and swims off for `leave` seconds. `calm` seconds pass before the
+ * next one. It never bites a rafter, and it is slower than a raft (0.9 of walking speed) and faster than
+ * a swimmer (0.55).
+ */
+export const RAFT = { speed: 0.9 };
+export const SHARK = { deep: 3, spawn: 240, speed: 150, reach: 30, first: 2.5, every: 2, dmg: 14, linger: 4, leave: 5, calm: 20, hp: 50, r: 13, scale: 1.25, drops: [['raw_meat', 2, 3, 1]] };
 /** A creature alight from a fire tower loses this much health a second. */
 export const SCORCH_DPS = 6;
 /** A creature chilled by an ice tower moves at this share of its speed. */
@@ -179,7 +194,8 @@ export const CHILL_SLOW = 0.5;
  * alight / slows it.
  * `sprite` has four flame frames (`#0`–`#3`) when `fire` is set, and `spriteOut` is the unlit state.
  * A `farm` plot holds one crop (`s.crop = { t }`, seconds grown). A `shelter` is where the survivor wakes after a fall.
- * A `piece` (wall, fence, door, floor, path) can be taken back down with an axe.
+ * A `piece` (wall, fence, door, floor, path, bridge) can be taken back down with an axe. A `bridge` stands on
+ * water: the living walk across it, the dead do not.
  */
 export const STRUCTURES = {
   campfire: { name: 'campfire', sprite: 'struct/campfire', spriteOut: 'struct/campfire_out', r: 13, hp: 30, solid: false, fuel: 100, light: 240, fire: true },
@@ -194,6 +210,7 @@ export const STRUCTURES = {
   door: { name: 'door', sprite: 'struct/door', r: 12, hp: 120, solid: true, piece: true, door: true },
   floor: { name: 'floor', sprite: 'struct/floor', r: 16, hp: 40, solid: false, piece: true, floor: true },
   path: { name: 'path', sprite: 'struct/path', r: 16, hp: 60, solid: false, piece: true, floor: true, road: true },
+  bridge: { name: 'bridge', sprite: 'struct/bridge', r: 16, hp: 60, solid: false, piece: true, floor: true, bridge: true },
   tower_arrow: { name: 'tower_arrow', sprite: 'struct/tower_arrow', sprite2: 'struct/tower_arrow2', r: 14, hp: 120, solid: true, range: 270, cd: 0.7, dmg: 12, ammo: 'arrows', cap: 40, light: 120, muzzle: 92 },
   tower_poison: { name: 'tower_poison', sprite: 'struct/tower_poison', sprite2: 'struct/tower_poison2', r: 14, hp: 120, solid: true, range: 280, cd: 0.8, dmg: 6, poison: 5, ammo: 'arrows', cap: 40, light: 120, muzzle: 92 },
   ballista: { name: 'ballista', sprite: 'struct/ballista', sprite2: 'struct/ballista2', r: 18, hp: 150, solid: true, range: 330, cd: 1.6, dmg: 12, volley: 3, ammo: 'arrows', cap: 60, light: 110, muzzle: 40 },
@@ -315,6 +332,6 @@ export const LEVEL_CAP = 30;
 /** Experience needed to go from `level` to the next one. */
 export const xpForLevel = (level) => 40 + 25 * (level - 1);
 /** What each thing is worth in experience: a kill (scaled by the creature's level), and the other deeds. */
-export const XP = { zombie: 12, zombie_runner: 10, zombie_brute: 40, zombie_archer: 16, zombie_leader: 150, zombie_guard: 30, zombie_healer: 24, zombie_ghost: 18, dog: 10, boar: 18, crocodile: 28, craft: 3, build: 5, step: 10, tame: 20, recruit: 30, fish: 8 };
+export const XP = { zombie: 12, zombie_runner: 10, zombie_brute: 40, zombie_archer: 16, zombie_leader: 150, zombie_guard: 30, zombie_healer: 24, zombie_ghost: 18, dog: 10, boar: 18, crocodile: 28, shark: 30, craft: 3, build: 5, step: 10, tame: 20, recruit: 30, fish: 8 };
 export const xpForKill = (sprite, level) => Math.round((XP[sprite] ?? 0) * (1 + 0.2 * (Math.max(1, level) - 1)));
 export const xpForWave = (wave) => 30 + 10 * wave;

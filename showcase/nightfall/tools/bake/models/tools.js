@@ -1,8 +1,10 @@
 // Tools held in the hand: built upright along +Y with the grip at the origin and the head at the top.
 // The blade / pick points along local +X, which `face` turns to screen right. `items.js` reuses the builders.
 import * as THREE from 'three';
-import { C, at, box, cone, cyl, prism, torus, flame, face, stick } from './env-kit.js';
+import { C, at, box, cone, cyl, log, prism, torus, flame, face, stick } from './env-kit.js';
 import { group } from '../kit.js';
+
+const HALF_PI = Math.PI / 2;
 
 function handle(y0, y1, r = 1.9, color = C.woodLight) {
   return at(cyl(r, r * 1.1, y1 - y0, color, { seg: 7 }), 0, (y0 + y1) / 2, 0);
@@ -145,6 +147,34 @@ export function rod() {
   return g;
 }
 
+/**
+ * Paddle: a shaft with a T-grip and a broad blade whose flat faces local +X, like an axe head's edge.
+ */
+export function paddle() {
+  const g = new THREE.Group();
+  g.add(handle(-11, 19, 1.7, C.woodLight));
+  g.add(at(cyl(1.7, 1.7, 7.4, C.woodDark, { seg: 6 }), 0, -11, 0, 0, 0, HALF_PI)); // T-grip
+  const blade = [[-3.6, 17], [3.6, 17], [5.4, 27], [4, 36], [-4, 36], [-5.4, 27]];
+  g.add(at(prism(blade, 2.6, C.wood, { warp: (x, y, z) => [x, y, z * (1 - 0.55 * Math.abs(x) / 5.4)] }), 0, 0, 0, 0, HALF_PI, 0));
+  g.add(lashing(17.4, 4.8));
+  return g;
+}
+
+/**
+ * A raft of five lashed logs lying along Z, with two cross beams. It floats low: the logs' tops are about level with
+ * the water, so that the survivor standing at the origin has their feet on the deck.
+ */
+export function raft() {
+  const g = new THREE.Group();
+  const tones = [C.bark, C.barkDark, C.bark, C.barkDark, C.bark];
+  for (let i = 0; i < 5; i++) g.add(at(log(3.7, i % 2 ? 49 : 46, tones[i]), (i - 2) * 7.6, -1.2, i % 2 ? 1 : -1, HALF_PI, 0, 0));
+  for (const z of [-15, 15]) {
+    g.add(at(box(40, 2.4, 3.2, C.woodDark), 0, 3.6, z));
+    for (let i = 0; i < 5; i++) g.add(at(box(4.6, 3.2, 4.4, C.rope), (i - 2) * 7.6, 3.9, z));
+  }
+  return g;
+}
+
 const def = (name, build, page) => ({ name, build, ...(page ? { page } : {}) });
 
 export const tools = [
@@ -156,4 +186,5 @@ export const tools = [
   def('tools/pick_iron', () => face(pickIron())),
   def('tools/bow', () => face(bow())),
   def('tools/rod', () => face(rod()), 1),
+  def('tools/paddle', () => face(paddle()), 1),
 ];

@@ -1,6 +1,7 @@
 // Buildings. Origin = footprint centre on the ground; sizes are world px.
 import * as THREE from 'three';
 import { C, TAU, at, ball, blob, box, cone, cyl, rng, flame, log, prism, beam, bar, logBetween, frameBox } from './env-kit.js';
+import { raft } from './tools.js';
 
 const HALF_PI = Math.PI / 2;
 
@@ -280,6 +281,21 @@ function woodFloor() {
   g.add(at(box(40, 1.2, 40, C.woodDeep), 0, 0.6, 0));
   const tones = [C.wood, C.woodLight, C.wood, C.woodDark, C.woodLight];
   for (let i = 0; i < 5; i++) g.add(at(box(40, 1, 7, tones[i]), 0, 1.7, -16 + i * 8));
+  return g;
+}
+
+/** A section of bridge: planks on four piles, level with the shore. */
+function bridge() {
+  const g = new THREE.Group();
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      g.add(at(cyl(2.7, 3, 9, C.barkDark, { seg: 7 }), sx * 17, 1.5, sz * 17));
+      g.add(at(cyl(3.3, 3.3, 2, C.rope, { seg: 7 }), sx * 17, 4.6, sz * 17));
+    }
+  }
+  g.add(at(box(39, 1.2, 39, C.woodDeep), 0, 0.6, 0));
+  const tones = [C.wood, C.woodLight, C.wood, C.woodDark, C.woodLight, C.wood];
+  for (let i = 0; i < 6; i++) g.add(at(box(5.8, 1.5, 40, tones[i]), -16.7 + i * 6.68, 1.9, 0));
   return g;
 }
 
@@ -600,6 +616,8 @@ export const struct = [
   def('struct/door_z_open', () => at(gate(true), 0, 0, 0, 0, -HALF_PI, 0), PAGE1),
   def('struct/floor', woodFloor, PAGE1),
   def('struct/path', stonePath, PAGE1),
+  def('struct/bridge', bridge, PAGE1),
+  def('struct/raft', raft, PAGE1),
   def('struct/tower_arrow', () => tower({ kind: 'arrow' })),
   def('struct/tower_arrow2', () => tower({ kind: 'arrow', level: 2 })),
   def('struct/tower_poison', () => tower({ kind: 'poison' })),

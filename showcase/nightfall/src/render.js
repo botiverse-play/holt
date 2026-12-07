@@ -5,8 +5,8 @@ import { BlendModes, FilterMode, TintModes } from '@holtjs/stage';
 import { Camera25D, mountStage25D } from '@holtjs/stage/projection';
 import { bakeDualGridTileset, mountChunkedTilemap } from '@holtjs/stage/tilemap';
 import { DayNightCycle, Lighting2DSystem, lerpRgb } from '@holtjs/stage/lighting';
-import { ISO, TILE, GRID, VIEW_W, VIEW_H, CHAR_SCALE, MELEE_ARC, CLICK_MARK } from './config.js';
-import { ITEMS, STRUCTURES, MOBS, CROP, DAY_LEN, mobHp, FISHING, WEATHER } from './data.js';
+import { ISO, TILE, GRID, VIEW_W, VIEW_H, CHAR_SCALE, MELEE_ARC, CLICK_MARK, ITEM_HOVER } from './config.js';
+import { ITEMS, STRUCTURES, MOBS, CROP, DAY_LEN, mobHp, FISHING, WEATHER, SHARK } from './data.js';
 import { BIOME } from './world.js';
 import { registerAtlas } from './atlas.js';
 
@@ -273,6 +273,11 @@ function drawMinimap(scene) {
     }
   }
   for (const s of scene.structures) {
+    if (s.dead || !s.def.bridge) continue;
+    ctx.fillStyle = '#c89256';
+    ctx.fillRect(px(s.x / TILE, s.y / TILE) - 2, py(s.x / TILE, s.y / TILE) - 1.5, 4, 3);
+  }
+  for (const s of scene.structures) {
     if (s.dead || s.def.floor) continue;
     ctx.fillStyle = s.def.fire ? '#ffb347' : '#f4ead2';
     ctx.fillRect(px(s.x / TILE, s.y / TILE) - 1.5, py(s.x / TILE, s.y / TILE) - 1.5, 3, 3);
@@ -397,7 +402,7 @@ export function drawWorld(scene, now, dt) {
 
   // dropped items hover a little
   for (const it of scene.ground) {
-    put(ITEMS[it.id].icon, it.x, it.y, 5 + Math.sin(now * 0.004 + it.bob) * 2);
+    put(ITEMS[it.id].icon, it.x, it.y, ITEM_HOVER + Math.sin(now * 0.004 + it.bob) * 2);
     shadow(it.x, it.y, 7);
   }
 
@@ -487,6 +492,7 @@ export function drawWorld(scene, now, dt) {
   const p = scene.player;
   const hero = scene.hero;
   const tool = scene.heroTool;
+  if (p.raft) put('struct/raft', p.x, p.y, 0, -6); // the raft is under the feet, and under the survivor in the draw order
   cam.worldToScreen(p.x, p.y, 0, pt);
   const hz = Math.round(pt.depth * 100);
   const bob = p.swim && !p.dead ? Math.sin(now * 0.005) * 1.6 : 0; // the swimmer rides the swell
@@ -498,6 +504,8 @@ export function drawWorld(scene, now, dt) {
   if (p.dead) {
     clip = 'die';
     opts = { cameraYaw: ISO.yaw, repeat: 0 };
+  } else if (p.raft) {
+    clip = 'idle'; // standing on the raft, paddle in hand
   } else if (p.swim) {
     clip = 'swim';
   } else if (p.swingT > 0) {
@@ -587,6 +595,28 @@ export function drawWorld(scene, now, dt) {
   // particles, projected one by one
   const gfx = scene.fx;
   gfx.clear();
+  // sharks: the fin and the back, and the head when it rises to bite
+  for (const sh of scene.sharks) {
+    let clip = 'walk';
+    let f = Math.floor(now / 125) % 4;
+    if (sh.state === 'dead') {
+      clip = 'die';
+      f = Math.min(3, Math.floor(sh.t / 0.175));
+    } else if (sh.atk > 0) {
+      clip = 'attack';
+      f = Math.min(3, Math.floor((0.5 - sh.atk) / 0.125));
+    } else if (sh.state !== 'hunt') {
+      clip = 'idle';
+      f = Math.floor(now / 400) % 2;
+    }
+    const img = put(`chars/shark/${clip}/d${sh.dir}/f${f}`, sh.x, sh.y, 0, 0, sh.alpha, sh.hurt > 0 ? 0xff9a8a : null, SHARK.scale);
+    if (img && sh.state !== 'dead') {
+      const u = (now * 0.001 + sh.x * 0.01) % 1;
+      const r = (12 + u * 14) * ISO.zoom;
+      gfx.lineStyle(1.5, 0xffffff, (1 - u) * 0.45 * sh.alpha).strokeEllipse(pt.x, pt.y + 2, r * 2, r);
+    }
+  }
+
   // where the last order was given: a ring on the ground that spreads and fades
   const mark = scene.clickMark;
   if (mark) {

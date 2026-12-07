@@ -58,6 +58,19 @@ await open('lang=en');
 await page.evaluate(() => { try { localStorage.clear(); } catch { /* storage unavailable */ } });
 await open('lang=en');
 
+// Where the lines of How to play lie: their extent, the dialog's, and where its way back ends.
+const measureHelp = () => page.evaluate(() => {
+  const g = window.__game;
+  const box = g.modal.root.list[1];
+  const bg = box.list[0];
+  const rows = box.list.filter((c) => c.text !== undefined).map((c) => ({ l: box.x + c.x - c.width * c.originX, r: box.x + c.x - c.width * c.originX + c.width, t: box.y + c.y - c.height * c.originY, b: box.y + c.y - c.height * c.originY + c.height }));
+  const span = (k, f) => Math[f](...rows.map((r) => r[k]));
+  const back = g.modal.buttons[0];
+  return { boxW: bg.width ?? bg.w ?? 0, boxX: box.x, boxY: box.y, left: span('l', 'min'), right: span('r', 'max'), top: span('t', 'min'), bottom: span('b', 'max'), back: back.y + back.h, lines: rows.length };
+});
+// Every line inside the dialog, and the dialog, with its way back, inside the screen.
+const helpFits = (fit) => fit.left >= fit.boxX + 16 && fit.right <= fit.boxX + fit.boxW - 16 && fit.top >= 0 && fit.bottom <= 720 && fit.back <= 720 && fit.boxY >= 0;
+
 // ---- 1. the help page from the title screen
 await step('the title screen has a Help button that opens How to play, and Back returns', async () => {
   const t0 = await modal();
@@ -65,13 +78,32 @@ await step('the title screen has a Help button that opens How to play, and Back 
   const h = await modal();
   await page.waitForTimeout(250);
   await page.screenshot({ path: 'out/dbg/settings-1-help.png' });
-  // every line must fit inside the dialog
-  const widest = await page.evaluate(() => { const g = window.__game; const box = g.modal.root.list[1]; const bg = box.list[0]; const xs = box.list.filter((c) => c.text !== undefined).map((c) => c.x); return { boxW: bg.width ?? bg.w ?? 0, min: Math.min(...xs), max: Math.max(...xs), lines: box.list.filter((c) => c.text !== undefined).length }; });
+  // every line must fit inside the dialog, and the dialog, with its way back, inside the screen
+  const fit = await measureHelp();
+  const fits = helpFits(fit);
   await click(await BACK());
   const t1 = await modal();
-  check(t0?.kind === 'title' && h?.kind === 'help' && h.back === 'title' && h.texts[0] === 'How to play' && h.texts.length >= 11 && h.texts.some((x) => /touch screen, hold the slot/.test(x)) && widest.min >= 250 && widest.max <= 1030 && t1?.kind === 'title',
+  check(t0?.kind === 'title' && h?.kind === 'help' && h.back === 'title' && h.texts[0] === 'How to play' && h.texts.length >= 11 && /touch screen, hold the slot/.test(h.texts.join(' ')) && fits && t1?.kind === 'title',
     'the title screen has a Help button that opens How to play, and Back returns',
-    `title → ${h?.kind} ("${h?.texts[0]}", ${h.texts.length - 1} lines, text centres from x=${Math.round(widest.min)} to ${Math.round(widest.max)} in a ${widest.boxW}-wide dialog) → ${t1?.kind}`);
+    `title → ${h?.kind} ("${h?.texts[0]}", ${h.texts.length - 1} lines, text from x=${Math.round(fit.left)} to ${Math.round(fit.right)} in a ${fit.boxW}-wide dialog that starts at y=${Math.round(fit.boxY)}; the lines run from y=${Math.round(fit.top)} to ${Math.round(fit.bottom)} and Back ends at y=${Math.round(fit.back)}) → ${t1?.kind}`);
+});
+
+// ---- 1b. the same page in Chinese
+await step('How to play fits the screen in Chinese too', async () => {
+  await open('lang=zh');
+  const z0 = await modal();
+  await click(await HELP_CHIP());
+  const h = await modal();
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: 'out/dbg/settings-1-help-zh.png' });
+  const fit = await measureHelp();
+  const fits = helpFits(fit);
+  await click(await BACK());
+  const z1 = await modal();
+  await open('lang=en'); // the steps that follow read the English page
+  check(z0?.kind === 'title' && h?.kind === 'help' && h.texts[0] === '玩法说明' && /触屏/.test(h.texts.join(' ')) && fits && z1?.kind === 'title',
+    'How to play fits the screen in Chinese too',
+    `${z0?.kind} → ${h?.kind} ("${h?.texts[0]}", ${h.texts.length - 1} lines, text from x=${Math.round(fit.left)} to ${Math.round(fit.right)} in a ${fit.boxW}-wide dialog that starts at y=${Math.round(fit.boxY)}; the lines run from y=${Math.round(fit.top)} to ${Math.round(fit.bottom)} and Back ends at y=${Math.round(fit.back)}) → ${z1?.kind}`);
 });
 
 // ---- 2. the settings page from the pause menu

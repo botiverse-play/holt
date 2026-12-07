@@ -1,6 +1,7 @@
 // Animals: wild dog, boar, crocodile. Quadrupeds on a small jointed rig (body, head, jaw, tail, four legs).
 // The front is +Z; the legs hang from the body and swing about X (negative = forward); poses are plain tables.
 import { THREE, TAU, at, ball, box, cone, cyl, group, limb, mat, ring, spike } from './char-kit.js';
+import { prism } from './env-kit.js';
 
 const EYE = 0x1c1410;
 const HALF_PI = Math.PI / 2;
@@ -254,14 +255,101 @@ function poseCroc(rig, clip, phase, f) {
   else if (clip === 'die') poseQuad(rig, CROC_DIE[f]);
 }
 
+// ───────────────────────────── shark ─────────────────────────────
+
+// A shark is cut at the waterline (`clipY: 0`): what shows is the dark back, the dorsal fin and the upper lobe of the
+// tail, and the whole head when it rises to bite. The slate is dark enough to read against pale water.
+const SLATE = 0x4d5d70, SLATE_D = 0x34424f, BELLY_W = 0xeef1f0, GUM = 0x9a2f33, TOOTH_W = 0xfaf7e8, EYE_S = 0x10161c;
+const SHARK_Y = -1.5; // the trunk's centre sits this far under the surface
+
+/** A fin: an outline given as [z, y] pairs, thin across the body. */
+const fin = (pts, thick, color) => at(prism(pts, thick, color), 0, 0, 0, 0, -HALF_PI, 0);
+
+function buildShark() {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  body.add(ball(7.4, SLATE, { sx: 0.92, sy: 0.9, sz: 3.2, seg: 18 })); // trunk
+  body.add(at(ball(6.2, SLATE_D, { sx: 0.7, sy: 0.5, sz: 3.0 }), 0, 3.6, -1)); // darker ridge along the back
+  body.add(at(ball(6.6, BELLY_W, { sx: 0.86, sy: 0.6, sz: 3.0 }), 0, -3, 0.5)); // belly
+  body.add(at(fin([[7, 0], [0.5, 14], [-6, 12.5], [-4.5, 0]], 2, SLATE_D), 0, 5.2, -2)); // dorsal fin
+  body.add(at(fin([[2.5, 0], [0, 5], [-2.6, 4.4], [-2, 0]], 1.4, SLATE_D), 0, 4.2, -15)); // second dorsal fin
+  for (const s of [1, -1]) {
+    const pect = cone(3.6, 13, SLATE_D, { seg: 4 });
+    pect.scale.set(0.3, 1, 1);
+    body.add(at(pect, s * 8.5, -2.5, 9, 0, 0, -s * 1.75)); // pectoral fins, flat and swept out
+  }
+  const head = new THREE.Group();
+  head.position.set(0, 0, 20);
+  body.add(head);
+  const snout = cone(6.4, 15, SLATE, { seg: 10 });
+  snout.scale.set(1.1, 1, 0.62);
+  head.add(at(snout, 0, 0.4, 5.5, HALF_PI, 0, 0));
+  head.add(ball(5.8, SLATE, { sy: 0.85 }));
+  head.add(at(ball(5.2, BELLY_W, { sx: 0.95, sy: 0.6 }), 0, -2.4, 0.5));
+  for (const s of [1, -1]) {
+    head.add(at(ball(1.1, EYE_S), s * 4.4, 0.9, 3.2));
+    for (let z = 3; z <= 11; z += 2) head.add(at(spike(0.7, 2.2, TOOTH_W), s * (4.3 - (z - 3) * 0.3), -2.3 + (z - 3) * 0.08, z, Math.PI, 0, 0));
+  }
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -2.6, -1);
+  const under = cone(4.6, 12, BELLY_W, { seg: 8 });
+  under.scale.set(1.05, 1, 0.5);
+  jaw.add(at(under, 0, -0.6, 6, HALF_PI, 0, 0));
+  jaw.add(at(ball(4.2, GUM, { sx: 1, sy: 0.35, sz: 1.6 }), 0, 0.9, 5));
+  for (const s of [1, -1]) for (let z = 2; z <= 10; z += 2) jaw.add(at(spike(0.65, 2, TOOTH_W), s * (3.1 - (z - 2) * 0.22), 0.9, z));
+  head.add(jaw);
+  const tail = new THREE.Group();
+  tail.position.set(0, 0, -21);
+  body.add(tail);
+  // The stalk stays above the surface all the way to the tail fin, so the fin never floats free of the body.
+  tail.add(at(cone(4.8, 13, SLATE, { seg: 8 }), 0, 1.6, -5.5, -HALF_PI, 0, 0));
+  tail.add(at(fin([[2.5, 0], [-6.5, 11.5], [-11.5, 12.5], [-7.5, 3], [-10.5, -7], [-7.5, -8], [-1, -1.5]], 2.2, SLATE_D), 0, 1.2, -8)); // tail fin, swept back
+  return { root, rig: { root, body, head, tail, jaw } };
+}
+
+const SHARK_IDLE = [{ tail: [0, 0.22] }, { tail: [0, -0.22] }];
+// The tail sweeps from side to side and the body swings a little against it.
+function sharkSwim(phase) {
+  const a = phase * TAU;
+  return { body: [0, 0, 0, 0, -0.1 * Math.sin(a), 0.05 * Math.sin(a)], tail: [0, 0.6 * Math.sin(a - 0.9)] };
+}
+// Rises with the jaws opening, lunges, snaps, settles.
+const SHARK_ATTACK = [
+  { body: [0, 3, -2, -0.22, 0, 0], head: [-0.2, 0, 0], jaw: [0.45], tail: [0, 0.5] },
+  { body: [0, 6.5, 5, -0.42, 0, 0], head: [-0.25, 0, 0], jaw: [0.9], tail: [0, -0.5] },
+  { body: [0, 4, 9, -0.1, 0, 0], head: [0.05, 0, 0], jaw: [0], tail: [0, 0.3] },
+  { body: [0, 0, 4, 0, 0, 0], head: [0, 0, 0], jaw: [0.15], tail: [0, 0] },
+];
+// Rolls onto its back and goes under.
+const SHARK_DIE = [
+  { body: [0, 1, 0, 0, 0, 0.6], jaw: [0.4], tail: [0, 0.4] },
+  { body: [0, 2.5, 0, 0, 0, 1.9], jaw: [0.6], tail: [0, -0.3] },
+  { body: [0, 1, 0, 0, 0, 3.0], jaw: [0.7], tail: [0, 0.2] },
+  { body: [0, -8, 0, 0, 0, Math.PI], jaw: [0.7], tail: [0, 0] },
+];
+
+function poseShark(rig, clip, phase, f) {
+  const b = clip === 'idle' ? SHARK_IDLE[f] : clip === 'walk' ? sharkSwim(phase) : clip === 'attack' ? SHARK_ATTACK[f] : SHARK_DIE[f];
+  const bd = b.body ?? [0, 0, 0, 0, 0, 0];
+  rig.body.position.set(bd[0], SHARK_Y + bd[1], bd[2]);
+  rig.body.rotation.set(bd[3], bd[4], bd[5]);
+  const h = b.head ?? [0, 0, 0];
+  rig.head.rotation.set(h[0], h[1], h[2]);
+  rig.tail.rotation.set(0, (b.tail ?? [0, 0])[1], 0);
+  rig.jaw.rotation.x = (b.jaw ?? [0])[0];
+}
+
 // ───────────────────────────── definitions ─────────────────────────────
 
 const CLIPS = { idle: { frames: 2 }, walk: { frames: 4 }, attack: { frames: 4 }, die: { frames: 4, loop: false } };
+const SHARK_CLIPS = { idle: { frames: 2, clipY: 0 }, walk: { frames: 4, clipY: 0 }, attack: { frames: 4, clipY: 0 }, die: { frames: 4, clipY: 0, loop: false } };
 
 export const animals = [
   { name: 'chars/dog', build: buildDog, dirs: 8, motion: 12, clips: CLIPS, pose: poseDog },
   { name: 'chars/boar', build: buildBoar, dirs: 8, motion: 14, clips: CLIPS, pose: poseBoar },
   { name: 'chars/crocodile', build: buildCroc, dirs: 8, motion: 16, clips: CLIPS, pose: poseCroc },
+  { name: 'chars/shark', build: buildShark, dirs: 8, motion: 16, page: 1, clips: SHARK_CLIPS, pose: poseShark },
   // The companion: second atlas page (see `chars/villager`).
   { name: 'chars/dog_ally', build: buildDogAlly, dirs: 8, motion: 12, page: 1, clips: CLIPS, pose: poseDog },
 ];
