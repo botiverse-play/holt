@@ -637,6 +637,86 @@ engine.renderToTarget(portalRt, portalCam);
 await engine.renderFrameAsync();
 ```
 
+## 13. 3D Binaural Spatial Audio (ITD/ILD, Doppler & Raycast Wall Occlusion), `OrthographicCamera3D` & Flipbook Sub-UV Particles (`v0.38.0`)
+
+`@holtjs/stage` (`v0.38.0`) adds zero-DOM 3D binaural spatial audio mixing, first-class orthographic 3D camera projection across the full HDR/SSAO/picking render graph, and zero-extra-VBO-stride sprite-sheet flipbook animation on `ParticleSystem3D` (`0.0 kB` added to the `65.8 kB` gz 2D root barrel):
+
+- **3D Binaural Spatial Audio (`computeSpatialAudio3D`, `SpatialAudioMixer3D`, `AudioListener3D`, `AudioSource3D`, `Scene.mixSpatialAudio3D`, `encodeStereoWavPcm16`)**:
+  - Evaluates Woodworth spherical-head Interaural Time Difference (`ITD`) ear delays, head-shadowed constant-power stereo panning (`ILD`) with near-field spread softening, W3C `'inverse' | 'linear' | 'exponential'` distance attenuation, directional emitter cones, radial velocity Doppler pitch ratios (`SPEED_OF_SOUND_3D = 343.3` m/s), and 2-pole (`12 dB/oct`) wall-occlusion + atmospheric absorption low-pass filtering (`20 kHz → 520 Hz`).
+  - `AudioListener3D` and `AudioSource3D` automatically track world-space velocity across `Scene.update(dt)`, while `scene.mixSpatialAudio3D(frameCount, sampleRate)` raycasts 3D obstacle `MeshRenderer`s (or custom `PhysicsWorld3D.raycast` probes) and streams click-free interleaved stereo `Float32Array` frames (`[L0, R0, ...]`) via 4-point cubic-Hermite Doppler resampling — ready for `@holtjs/stage/sdl3` `queueAudio`, Web Audio `AudioWorklet`, or deterministic headless WAV/MP4 soundtracks.
+- **First-Class 3D Orthographic Projection (`OrthographicCamera3D`, `Camera.projectionMode = 'perspective' | 'orthographic'`, `Camera.orthoSize`)**:
+  - Switches seamlessly between `'perspective'` and `'orthographic'` across `mat4OrthoZO`, studio grid background ray-marching, parallel PBR specular/refraction view vectors, orthographic-aware 12-tap world-space `SSAO`, exact parallel-ray `screenToRay3D` & `scene.pick3D`, and damped `OrbitControls3D` wheel `orthoSize` zoom + world-unit panning.
+- **Sprite-Sheet Flipbook Sub-UV Particles (`ParticleSystem3D.tilesX` / `tilesY`, `flipbookCycles`, `frameOverLifetime`, `createFlipbookParticleTexture3D`)**:
+  - Packs per-particle integer frame indices (`0 .. tilesX * tilesY - 1`) into the unused `instCol0.w` slot of the hardware instance matrix buffer (`vsParticleInstanced` with sub-texel atlas bleed protection), animating 16+ frame explosion/smoke sprite sheets across thousands of particles in **1 WebGPU instanced draw call**.
+
+```ts
+import {
+  AudioListener3D,
+  AudioSource3D,
+  Camera,
+  OrbitControls3D,
+  ParticleSystem3D,
+  createEngine,
+  createFlipbookParticleTexture3D,
+  encodeStereoWavPcm16,
+} from '@holtjs/stage/entity';
+import { buildStepStoneFoley, renderFoley } from '@holtjs/stage/audio';
+
+const engine = await createEngine({ width: 1280, height: 720, msaaSamples: 4 });
+const scene = engine.activeScene;
+
+// 1. Isometric Orthographic Camera + Damped Ortho Zoom/Pan Controls
+const camEnt = scene.createRootEntity('IsoOrthoCam');
+camEnt.transform.setPosition(-8, 8, 10);
+const cam = camEnt.addComponent(Camera);
+cam.projectionMode = 'orthographic';
+cam.orthoSize = 4.5;
+cam.lookAtTarget = [0, 0.8, 0];
+const controls = new OrbitControls3D({ camera: cam, target: [0, 0.8, 0] });
+
+// 2. 4x4 (16-Frame) Flipbook Sub-UV Explosion Plume (1 instanced GPU draw call)
+const plume = scene.createRootEntity('ForgePlume').addComponent(ParticleSystem3D);
+plume.configure({
+  maxParticles: 256,
+  texture: createFlipbookParticleTexture3D(48, 4, 4),
+  tilesX: 4,
+  tilesY: 4,
+  emissionRate: 60,
+  blendMode: 'additive',
+});
+
+// 3. 3D Binaural Spatial Audio with Automatic Velocity Doppler & Raycast Wall Occlusion
+const head = scene.createRootEntity('Listener');
+head.addComponent(AudioListener3D);
+
+const drone = scene.createRootEntity('SirenEmitter');
+drone.transform.setPosition(-6, 1.4, -4);
+const src = drone.addComponent(AudioSource3D);
+src.loop = true;
+src.play(renderFoley(buildStepStoneFoley(0), 44100));
+
+scene.update(1 / 60);
+controls.update(1 / 60);
+const stereoPcm = scene.mixSpatialAudio3D(1024, 44100); // auto-raycasts scene walls!
+const wavBytes = encodeStereoWavPcm16(stereoPcm, 44100);
+```
+
+## 14. Head-to-Head Engine Matrix: `@holtjs/stage` (`v0.38.0`) vs. Three.js vs. Galacean / Oasis Engine (`v1.6.14`)
+
+`@holtjs/stage` combines Galacean-style unified `Entity-Component-Script` ergonomics (`O(1)` `DisorderedArray` component pools) with Three.js-grade procedural geometry, custom WGSL shaders, WebGPU compute, and post-processing — while maintaining strict subpath isolation (`0.0 kB` 3D cost for 2D games) and zero-browser native/headless parity:
+
+| Capability / Architecture Axis | `@holtjs/stage` (`v0.38.0`) | Three.js (`r17x`) | Galacean / Oasis Engine (`v1.6.14`) |
+| --- | --- | --- | --- |
+| **Runtime Dependencies & 2D/3D Bundle Isolation** | **`0` dependencies**, 37 tree-shaken subpaths: 2D root `.` is **`65.8 kB` gz** (`0.0 kB` 3D bloat); `./pbr3d` `50.7 kB` gz; `./entity` `86.0 kB` gz | `0` core dependencies; monolithic `three` core (`~170+ kB` gz) + `three/addons/*` | Multi-package `@galacean/engine*` monorepo (`gl-matrix` / loader / physics packages) |
+| **Primary GPU Backend & Per-Frame UBO Hot-Path** | **Native WebGPU-first** (`16-bit HDR 4× MSAA`), **1 bulk `256 B`-strided `meshUboPool` `writeBuffer`** (`<= 3` total UBO writes for `500+` meshes), per-slot `GPUBindGroup` cache, `(pipeline, dist²)` Early-Z sort | WebGL2 + `WebGPURenderer` (TSL node compiler & per-object uniform groups) | WebGL1 / WebGL2 (`GLRenderer` per-shader `gl.uniform*` upload state machine) |
+| **Custom WGSL Shaders & GPU `@compute`** | **`ShaderMaterial3D`** (`36` uniforms, `5` textures), **`PhysicalMaterial3D.shaderHook`** (inherits Dual-Cascade CSM + 64 lights + IBL), **`createComputeKernel3D`** + zero-copy `gpuInstanceBuffer` / `gpuVertexBuffer` | `ShaderMaterial` (GLSL) / `NodeMaterial` (TSL) + WebGPU compute nodes | Custom GLSL `Shader.create`; no WebGPU `@compute` or storage buffers in `v1.6.14` |
+| **Physical Glass, `.hdr` IBL & Screen-Space Post-FX** | **2-pass Snell + Beer-Lambert + quarter-res depth-guarded frosted glass**, zero-dep `.hdr` (`RGBE`) **5-mip `rgba16float` GGX IBL**, zero-MRT 12-tap world-space **`SSAO`**, `Bloom`, `ColorGrading`, `Vignette`, `FXAA`, custom WGSL `PostProcessPass3D`, zero-copy **`RenderTarget3D`** | `MeshPhysicalMaterial` transmission + `RGBELoader` + `PMREMGenerator` + `EffectComposer` / post-processing nodes | PBR IBLbaker `.hdr`/`.ktx` + `Bloom` / `Tonemapping` post-process; single-pass alpha glass |
+| **Cameras, Picking, Controls & Cinematic Rigs** | **`PerspectiveCamera3D` & `OrthographicCamera3D`**, exact triangle/skinned/morphed **`Raycaster3D`** (`Script.onPointer*` bubbling + `UICanvas` barrier), damped **`OrbitControls3D`**, **`CameraDirector3D`** (OTS dialogue, spline dollies, `2.39:1` letterbox) | `PerspectiveCamera` / `OrthographicCamera`, `Raycaster`, `OrbitControls` (addon); external camera-rig libs | `Camera` (`isOrthographic`), `OrbitControl` (`@galacean/engine-toolkit`), physics-collider picking |
+| **glTF 2.0, Skinning, Morphs, Quantization & IK** | Zero-dep `.gltf`/`.glb` parser + encoder (`encodeMeshToGlb` `{ quantize16Bit: true }` **50% RAM savings**), `KHR_mesh_quantization`, `skins`, `BlendShape` morphs, **`Animator` crossfade & bone-masked layers**, **19-bone humanoid retargeting**, **`solveTwoBoneIk3D`** | `GLTFLoader` / `GLTFExporter` + `AnimationMixer` crossfade + `CCDIKSolver` (addon) | `GLTFResource` (`skins`, `BlendShape`, `Animator` layers/crossfade, quantized attributes); no built-in retargeting/IK |
+| **Built-In 3D Physics, Vehicles, Ragdolls & Mod HLOD** | Zero-WASM **`PhysicsWorld3D`** (`OBB`, `sphere`, `capsule`, `heightfield`), `CharacterMotor3D`, **4-wheel `RaycastVehicle3D` + chassis impact denting**, 11-body **`Ragdoll3D`**, `LODGroup`, **`ChunkStreamer3D` live HLOD**, sandboxed `.dl` **`ModHost3D`** | External (`Rapier` / `Ammo.js` / `Cannon-es`); built-in `LOD` | `@galacean/engine-physics-physx` (WASM PhysX) / `physics-lite` |
+| **3D Spatial Audio, Native Desktop (`SDL3`) & Headless Video** | Zero-DOM **Woodworth binaural ITD/ILD + velocity Doppler + raycast wall-occlusion LPF** (`Scene.mixSpatialAudio3D`), isomorphic **`@holtjs/stage/sdl3`** (`'on-demand'` `0%` idle GPUI desktop + CJK IME), zero-browser **60 FPS MP4/WAV export** | Web Audio `PositionalAudio` (browser DOM only; no raycast wall-occlusion or native `SDL3` host) | Browser Web Audio wrapper; no native `SDL3` desktop host or headless Node/Bun MP4 pipeline |
+
+
 
 
 
