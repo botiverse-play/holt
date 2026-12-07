@@ -609,6 +609,42 @@ await step('the three kinds are lit at night, and the help page explains them', 
     `${lights} glows on the mender and the wraith (see out/dbg/kinds-2-night.png); the help page has ${lines.length} lines in a ${box.w}-wide dialog at y=${Math.round(box.y)} (text from x=${Math.round(box.left)} to ${Math.round(box.right)}, y=${Math.round(box.top)} to ${Math.round(box.bottom)}), the last: "${lines[lines.length - 1]}"`);
 });
 
+// ---- a node's hint names the tool only while it is not in hand
+await step("a tree's and a boulder's hints name the tool only while it is not in hand", async () => {
+  await open();
+  const out = [];
+  let ok = true;
+  for (const [tool, verb] of [['axe', 'chop'], ['pick', 'mine']]) {
+    const at = await page.evaluate((tool) => {
+      const g = window.__game;
+      const pt = {};
+      for (const n of g.nodes) {
+        if (n.gone || n.empty || n.def.decor || n.def.tool !== tool) continue;
+        g.cam25.worldToScreen(n.x, n.y, 0, pt);
+        const x = pt.x;
+        const y = pt.y - 20;
+        if (!window.__probe.clickable(x, y) || g.pickAt(x, y)?.node !== n) continue;
+        return { x, y, name: n.def.name };
+      }
+      return null;
+    }, tool);
+    if (!at) { ok = false; out.push(`no ${tool} node within reach`); continue; }
+    await page.mouse.move(at.x, at.y);
+    await page.waitForTimeout(150);
+    const before = await page.evaluate(() => window.__probe.hover());
+    await page.evaluate((item) => { const g = window.__game; g.debug.give(item, 1); g.useSlot(g.player.inv.findIndex((s) => s && s.itemId === item)); }, tool);
+    await page.mouse.move(at.x + 40, at.y + 40);
+    await page.waitForTimeout(80);
+    await page.mouse.move(at.x, at.y);
+    await page.waitForTimeout(150);
+    const after = await page.evaluate(() => window.__probe.hover());
+    const need = tool === 'axe' ? '(needs an axe)' : '(needs a pick)';
+    ok = ok && before === `${at.name} · click to ${verb} ${need}` && after === `${at.name} · click to ${verb}`;
+    out.push(`${at.name}: "${before}" → "${after}"`);
+  }
+  check(ok, "a tree's and a boulder's hints name the tool only while it is not in hand", out.join('; '));
+});
+
 await browser.close();
 if (problems.length) console.log('page errors:', problems.join(' | '));
 const ok = results.every(Boolean) && !problems.length;
