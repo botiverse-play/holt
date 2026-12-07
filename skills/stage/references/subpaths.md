@@ -1,6 +1,6 @@
 # `@holtjs/stage` Subpath API Quick Reference
 
-All symbols verified against `src/*.ts` (`@holtjs/stage@0.28.0`, 30 subpaths).
+All symbols verified against `src/*.ts` (`@holtjs/stage@0.29.0`, 31 subpaths).
 
 ## `@holtjs/stage` (~71.3 kB gz · Core Engine Barrel)
 - **Bootstrap & Lifecycle**: `Stage` / `Stage2D` (namespaces), `AUTO`, `WEBGPU`, `WEBGL`, `CANVAS`, `Scale` (`NONE`, `FIT`, `RESIZE`), `Scenes`, `Game` (`.stepSimOnly()`, `.kernel`, `.anims`), `Scene` (`.update()` simulation + `.preRender()` presentation, `.anims`), `SceneManager`, `ScaleManager` (`.fitToContainer()`), `GameLoop`, `EngineClock`, `LoaderPlugin` (`.atlas()`), `JsonCache`, `GameObjectFactory` (`scene.add.sprite`, `shapeBatch`, `instancedBatch`, `customPass`, `panel`, `blitter`, etc.), `AnimationManager` (`.create()`, `.createFromAtlas()`, `.generateFrameNames()`, `.generateFrameNumbers()`)
@@ -82,9 +82,13 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.28.0`, 30 subpaths).
 - `GAMEPAD_BUTTON` (`A`/`SOUTH`..`GUIDE`/`HOME`), `createGamepadPlugin(opts?)`, `createBrowserGamepadBackend(nav?)`, `createMockGamepadBackend()`, `applyRadialDeadzone(x, y, deadzone?, maxZone?)`, `normalizeTriggerValue(btn, deadzone?, pressThreshold?)`, `findNextSpatialFocus(origin, dx, dy, candidates, opts?)`, `formatGamepadButtonPrompt(btn, profile?, style?)`
 - Types: `GamepadPlugin`, `GamepadPluginOptions`, `GamepadBackend`, `MockGamepadBackend`, `RawGamepadSnapshot`, `GamepadRumbleOptions`, `GamepadDeviceInfo`, `GamepadVirtualCursorState`, `RadialStickVector`, `SpatialFocusCandidate`, `SpatialFocusMatch`
 
-## `@holtjs/stage/cursor` (~4.1 kB gz · zero DOM)
-- `CursorLayer`, `mountCursorLayer(scene, opts?)` (`scene.cursor`, `scene.enableCursor(opts)`), `createBrowserCursorHostBackend(canvas, win?)`, `createHeadlessCursorHostBackend()`, plus `DisplayObject.setCursor(shape)` and `FlexNodeSpec.cursor`
+## `@holtjs/stage/cursor` (~4.7 kB gz · zero DOM)
+- `CursorLayer`, `mountCursorLayer(scene, opts?)` (`scene.cursor`, `scene.enableCursor(opts)`), `createBrowserCursorHostBackend(canvas, win?)`, `createHeadlessCursorHostBackend()`, plus `DisplayObject.setCursor(shape)`, `CursorLayer.hoveredBounds`, `showHoverRing` (`default = true`), and `FlexNodeSpec.cursor`
 - Types: `CursorShape` (`'default' | 'pointer' | 'crosshair' | 'grab' | 'grabbing' | 'not-allowed' | 'hidden'`), `CursorSkinSpec`, `CursorLayerOptions`, `CursorHostBackend`, `HeadlessCursorHostBackend`, `CursorFocusRect`
+
+## `@holtjs/stage/interaction` (~5.5 kB gz · zero DOM)
+- `InteractionLayer`, `mountInteractionLayer(scene, opts?)` (`scene.interactions`, `scene.enableInteractions(opts)`), `mixRgbColor(a, b, t)`, `resolveButtonVisualTarget(node, target?)`, `resolveNodeLocalBox(node, target?)`, plus `DisplayObject.setButton(spec)`, `DisplayObject.setDisabled(bool)`, `DisplayObject.refreshButtonBase()`, `DisplayObject.interactionState`, and `FlexNodeSpec.states` / `MountedFlexUi.stateOf(id)`
+- Types: `InteractionState` (`'normal' | 'hover' | 'pressed' | 'disabled'`), `ButtonInteractionSpec`, `InteractionVisualStyle`, `InteractionEventContext`, `InteractionLayerOptions`, `VirtualButtonTarget`, `InteractionRect`, `InteractionPointerSource`
 
 ## `@holtjs/stage/trace` (~1.9 kB gz · zero DOM)
 - `buildSceneDigest(scene, opts?)`, `sanitizeTrackToken(token)`
