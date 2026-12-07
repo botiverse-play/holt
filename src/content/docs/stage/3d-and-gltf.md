@@ -413,5 +413,90 @@ simParams.write(new Float32Array([engine.time.totalTime, COUNT, 0, 0]));
 swarmKernel.dispatch([gpuInstances, simParams], Math.ceil(COUNT / 64));
 ```
 
+---
+
+## 10. Cinematic `CameraDirector3D`, `OrbitControls3D`, 3D `Raycaster3D` (`Script.onPointer*`) & Composable `@holtjs/stage/story`
+
+`@holtjs/stage/entity` exposes clean, zero-backdoor public extension contracts (`scene.getActiveCamera`, `captureCameraPose3D`, `onBeforeUpdate` / `onAfterUpdate`, `onEvent` / `emitEvent`, `registerStateAdapter`, and `Scene.letterbox`) so camera rigs, interactive 3D picking, and standalone story/quest kits compose cleanly without touching private engine fields:
+
+- **Exact 3D Raycasting & `Script` Pointer Bubbling (`scene.pick3D`, `scene.dispatchPointerEvent3D`, `screenToRay3D`, `raycastMesh3D`)**:
+  - Performs O(1) AABB slab early-out + Möller–Trumbore triangle picking across `MeshRenderer` (supporting non-uniform scale), `InstancedMeshRenderer` (`instanceIndex`), and deformed `SkinnedMeshRenderer` with interpolated surface normals and UVs.
+  - Enforces `'screen-overlay'` `UICanvas` HUD panels/buttons as an input barrier first, then bubbles `onPointerEnter`, `onPointerLeave`, `onPointerMove`, `onPointerDown`, `onPointerUp`, and `onClick` (`event.stopPropagation()`) across `Script` components.
+- **Zero-DOM Damped `OrbitControls3D` & Engine-Level `CameraDirector3D`**:
+  - `OrbitControls3D`: Frame-rate-independent damped spherical orbit, screen-plane pan, wheel dolly, polar/azimuth/distance clamps, and `focusOn`.
+  - `CameraDirector3D`: Priority-arbiter virtual camera rigs (`defineShot`), one-call shot-reverse-shot Over-The-Shoulder dialogue framing (`CameraDirector3D.overTheShoulder` with rule-of-thirds screen composition and `2.39:1` anamorphic `scene.letterbox` cinema bars), `C1` 3D Catmull-Rom spline dolly rails (`evalCatmullRom3D`), quadratic `addTrauma` camera shake, and zero-jump `blendTo` / `releaseToGameplay` handoffs with live gameplay cameras.
+- **Standalone `.dl` Branching Story, Quest & World-Checkpoint Kit (`@holtjs/stage/story`)**:
+  - Built 100% strictly on public Stage extension APIs (`0.0 kB` root barrel impact).
+  - `parseStoryDataSheet` + `StoryRunner`: Compiles `.dl` `DataSheet` story scripts (`vars`, `quests`, `nodes`) with a zero-`eval` boolean/comparison condition parser (`trust >= 3 && quest.gate.stage == 'calibrate' && !alarm`), `{var}` text interpolation, inline `@{word:cue}` word-level stage directions synchronized with prosodic `SubtitleCue`s (`./subtitles`), and automatic `CameraDirector3D` shot cuts/blends/releases.
+  - `QuestJournal` + `StoryCheckpointManager`: Multi-stage quest objective state machine and named checkpoints (`captureCheckpoint` / `rollbackToCheckpoint`, exportable via CRC-32 `./save` codecs) that atomically rewind story flags, dialogue cursors, quest progress, tracked 3D `Entity` transforms, and `Scene` state adapters.
+
+```ts
+import {
+  Camera,
+  CameraDirector3D,
+  OrbitControls3D,
+  Script,
+  createEngine,
+  type PointerEvent3D,
+} from '@holtjs/stage/entity';
+import {
+  StoryCheckpointManager,
+  StoryRunner,
+  parseStoryDataSheet,
+} from '@holtjs/stage/story';
+
+const engine = await createEngine({ width: 1280, height: 720 });
+const scene = engine.activeScene;
+
+// 1. Gameplay camera + zero-DOM damped OrbitControls3D (priority 0)
+const gameCam = scene.createRootEntity('GameplayCam').addComponent(Camera);
+const orbit = new OrbitControls3D({ camera: gameCam, target: [0, 1.2, 0], distance: 6.0 });
+
+// 2. 3D Pointer interaction script (bubbled via scene.dispatchPointerEvent3D)
+class BeaconSwitch extends Script {
+  override onClick(ev: PointerEvent3D) {
+    console.log('Clicked 3D mesh at', ev.hit?.point, 'distance=', ev.hit?.distance);
+    ev.stopPropagation();
+  }
+}
+
+// 3. Engine-level CameraDirector3D (priority 100) + Over-The-Shoulder dialogue shots
+const captain = scene.createRootEntity('Captain');
+captain.transform.setPosition(-1.0, 0, -0.8);
+const pilot = scene.createRootEntity('Pilot');
+pilot.transform.setPosition(1.0, 0, 0.8);
+
+const director = new CameraDirector3D({ scene });
+director.defineShot(CameraDirector3D.overTheShoulder('ots_captain', captain, pilot, { shoulder: 'right' }));
+director.defineShot(CameraDirector3D.overTheShoulder('ots_pilot', pilot, captain, { shoulder: 'left' }));
+
+// 4. Standalone .dl DataSheet StoryRunner + World Checkpoint Rollback
+const graph = parseStoryDataSheet(`
+id: reef_gate
+startNode: intro
+vars:
+  playerName: Aria
+  trust: 3
+nodes:
+  - id: intro
+    speaker: "Captain Vance"
+    shot: ots_captain
+    text: "Hold position, {playerName} — @{conduit:pulse}verify the beacon first."
+    choices:
+      - id: key
+        text: "Transmit Patrol Key"
+        when: "trust >= 3"
+        next: END
+`);
+
+const runner = new StoryRunner({ graph, scene, cameraDirector: director });
+const checkpoints = new StoryCheckpointManager({ runner, scene }).trackEntity('pilot', pilot);
+
+runner.start(); // Blends into 'ots_captain' + 2.39:1 cinema letterbox
+checkpoints.captureCheckpoint('before_gate_choice');
+runner.choose('key'); // Conversation ends -> smoothly blends back to OrbitControls3D gameplay camera!
+```
+
+
 
 
