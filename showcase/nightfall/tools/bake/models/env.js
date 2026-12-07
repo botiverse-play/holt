@@ -6,6 +6,56 @@ const DOUBLE = THREE.DoubleSide;
 const UP = new THREE.Vector3(0, 1, 0);
 const VIEW = new THREE.Vector3(-0.61, 0.5, 0.61); // toward the camera
 
+// ───────────────────────── damage ─────────────────────────
+// A thing that is worked on shows every blow: `hurt` says how many it has taken (0 = whole). A hurt frame is the
+// same model with parts of it gone, built from the same random numbers, so the frames of one variant line up.
+
+/** Pale cut in a trunk on the side that faces the camera; wider and deeper with every blow. */
+function wound(g, cx, y, r, hurt, color = C.woodPale) {
+  const n = Math.hypot(VIEW.x, VIEW.z);
+  const dx = VIEW.x / n;
+  const dz = VIEW.z / n;
+  const k = 0.72 + hurt * 0.06;
+  const off = (0.3 + hurt * 0.05) * r;
+  const h = 3 + hurt * 2.6;
+  g.add(at(cyl(r * k, r * k, h, color, { seg: 10 }), cx + dx * off, y, dz * off));
+  g.add(at(cyl(r * k * 0.6, r * k * 0.6, h * 0.62, C.wood, { seg: 8 }), cx + dx * (off + r * 0.2), y - h * 0.08, dz * (off + r * 0.2)));
+}
+
+/** What has fallen at the foot of a thing: flat bits scattered round the base, mostly on the side that faces the camera. */
+function litter(g, rand, n, colors, { r0 = 12, r1 = 26, size = 3 } = {}) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.atan2(VIEW.z, VIEW.x) + (rand() - 0.5) * 2.6;
+    const d = r0 + rand() * (r1 - r0);
+    g.add(at(sblob(size * (0.7 + rand() * 0.6), colors[i % colors.length], { seed: 91 + i * 7, bump: 0.3, sy: 0.38 }), Math.cos(a) * d, 1, Math.sin(a) * d));
+  }
+}
+
+/** Dark cracks across the face of a rock: zig-zags of thin sticks on the side that faces the camera. */
+function cracks(g, c, n, seed, color = 0x34323a) {
+  const rand = rng(seed);
+  const u = new THREE.Vector3(VIEW.z, 0, -VIEW.x).normalize(); // along the face
+  const v = new THREE.Vector3().crossVectors(VIEW, u).normalize(); // up the face
+  for (let i = 0; i < n; i++) {
+    const p = VIEW.clone().addScaledVector(u, (rand() - 0.5) * 1.3).addScaledVector(v, (rand() - 0.25) * 0.9).normalize();
+    const pts = [];
+    for (let k = 0; k < 3; k++) {
+      pts.push([c.x + p.x * c.r * 1.05, c.y + p.y * c.r * 0.9, c.z + p.z * c.r * 1.05]);
+      p.addScaledVector(u, (rand() - 0.5) * 0.7).addScaledVector(v, -0.15 - rand() * 0.25).normalize();
+    }
+    g.add(stick(pts, 1.5, 0.7, color));
+  }
+}
+
+/** A thing about to come down leans a little further with every blow. */
+function leaned(g, hurt, per) {
+  if (!hurt) return g;
+  const out = new THREE.Group();
+  out.add(g);
+  out.rotation.z = -per * hurt;
+  return out;
+}
+
 // ───────────────────────── trees ─────────────────────────
 
 /** Buttress roots around the foot of a trunk. */
@@ -18,7 +68,7 @@ function roots(g, rand, n, r0, len, color) {
 }
 
 /** Broadleaf: fat trunk, a canopy of rounded clumps in three tones. `spread` scales the crown width. */
-function broadleaf(seed, { height = 118, spread = 1, tone = [C.leaf, C.leafLight, C.leafDark], twin = false } = {}) {
+function broadleaf(seed, { height = 118, spread = 1, tone = [C.leaf, C.leafLight, C.leafDark], twin = false, hurt = 0 } = {}) {
   const rand = rng(seed);
   const g = new THREE.Group();
   const th = height * 0.58;
@@ -43,17 +93,28 @@ function broadleaf(seed, { height = 118, spread = 1, tone = [C.leaf, C.leafLight
     g.add(stick([[lean * 0.9, th * 0.78, 0], [(lean + k.x) / 2, (th + k.y) / 2 - 4, k.z / 2], [k.x * 0.9, k.y - 4, k.z * 0.9]], 4.6, 2.6, C.bark));
   }
   if (twin) g.add(stick([[2, th * 0.55, 0], [10, th * 0.8, 3], [15, cy - 6, 4]], 5, 3, C.bark));
-  clumps.forEach((k, i) => g.add(at(sblob(k.r, k.c, { seed: seed * 17 + i, bump: 0.2, sy: 0.84 }), k.x, k.y, k.z)));
-  return g;
+  // Every blow takes some of the crown: two clumps of the ring, then the rest of the ring, then the top.
+  const shrink = [1, 0.95, 0.88, 0.8][hurt];
+  clumps.forEach((k, i) => {
+    const gone = hurt > 0 && (i <= 6 ? i > 6 - hurt * 2 : i > 9 - Math.max(0, hurt - 1));
+    if (!gone) g.add(at(sblob(k.r * shrink, k.c, { seed: seed * 17 + i, bump: 0.2, sy: 0.84 }), k.x, k.y, k.z));
+  });
+  if (hurt) {
+    wound(g, lean * 0.34, th * 0.3, 10.7, hurt);
+    litter(g, rand, hurt * 3, [tone[0], tone[2]]);
+  }
+  return leaned(g, hurt, 0.028);
 }
 
 /** Conifer: stacked tiers with jagged skirts, dark at the foot and lighter at the tip. */
-function conifer(seed, { height = 108, r = 33, tiers = 4 } = {}) {
+function conifer(seed, { height = 108, r = 33, tiers = 4, hurt = 0 } = {}) {
   const g = new THREE.Group();
   g.add(at(cyl(4.8, 7, 22, C.barkDark, { seg: 8 }), 0, 11, 0));
   const y0 = 15, topH = 26;
   const step = (height - y0 - topH) / (tiers - 1);
-  for (let i = 0; i < tiers; i++) {
+  const keep = Math.max(1, tiers - hurt); // every blow takes the top tier
+  let top = 0;
+  for (let i = 0; i < keep; i++) {
     const t = i / (tiers - 1);
     const rr = r * (1 - 0.62 * t);
     const h = topH + (1 - t) * 9;
@@ -62,12 +123,18 @@ function conifer(seed, { height = 108, r = 33, tiers = 4 } = {}) {
     tier.position.y = y0 + i * step + h / 2;
     tier.rotation.y = i * 0.45 + seed;
     g.add(tier);
+    top = y0 + i * step + h;
   }
-  return g;
+  if (hurt) {
+    g.add(at(cyl(1.4, 3, 6, C.woodPale, { seg: 6 }), 0, top + 2, 0)); // where the top was: a snapped stub
+    wound(g, 0, 8, 6.2, hurt);
+    litter(g, rng(seed * 13 + 5), hurt * 3, [C.pine, C.pineDark], { r0: 8, r1: 22, size: 2.6 });
+  }
+  return leaned(g, hurt, 0.03);
 }
 
 /** Dead tree: bare grey trunk and a few broken limbs. */
-function deadTree(seed, { height = 96 } = {}) {
+function deadTree(seed, { height = 96, hurt = 0 } = {}) {
   const rand = rng(seed);
   const g = new THREE.Group();
   const path = [[0, 0, 0], [2, 22, 1], [-2, 46, 0], [1, height * 0.72, -2], [4, height, -3]];
@@ -80,16 +147,21 @@ function deadTree(seed, { height = 96 } = {}) {
     [[1, height * 0.72, -2], [-6, height * 0.84, 5], [-8, height * 0.95, 8]],
   ];
   limbs.forEach((pts, i) => {
+    if (hurt && i >= 2) return; // the two upper limbs go with the first blow
     g.add(stick(pts, 4.2 - i * 0.45, 1.9, i % 2 ? C.barkGreyDark : C.barkGrey));
     // a twig off each limb
     const m = pts[1];
     g.add(stick([m, [m[0] + (i % 2 ? -5 : 5), m[1] + 7, m[2] + 3], [m[0] + (i % 2 ? -7 : 7), m[1] + 13, m[2] + 5]], 1.7, 1.2, C.barkGreyDark));
   });
-  return g;
+  if (hurt) {
+    wound(g, 2, 22, 8.5, hurt);
+    litter(g, rand, 3, [C.barkGreyDark, C.barkGrey], { r0: 8, r1: 20, size: 2.4 });
+  }
+  return leaned(g, hurt, 0.05);
 }
 
 /** Beach palm: curved ringed trunk, a full crown of drooping fronds, coconuts. */
-function palm(seed, { height = 112, curve = 1 } = {}) {
+function palm(seed, { height = 112, curve = 1, hurt = 0 } = {}) {
   const rand = rng(seed);
   const g = new THREE.Group();
   const top = [15 * curve, height - 24, -2];
@@ -105,23 +177,34 @@ function palm(seed, { height = 112, curve = 1 } = {}) {
   g.add(at(sblob(6.5, C.palmTrunk, { seed, bump: 0.1 }), ...top));
   const crown = new THREE.Group();
   crown.position.set(...top);
+  // Every frond is made, so that the random numbers are the same as for a whole palm; a blow takes two of the
+  // drooping outer ones, then the rest of them, then some of the middle ones.
+  const fronds = [];
   const ring = (n, rise, len, width, droop, offset) => {
     for (let i = 0; i < n; i++) {
       const f = frond(len * (0.85 + rand() * 0.3), width, i % 2 ? C.palm : C.palmLight, { droop: droop * (0.8 + rand() * 0.4), fold: 0.3 });
       f.rotation.set(-(rise + rand() * 0.2), (i / n) * TAU + offset + rand() * 0.3, 0, 'YXZ');
-      crown.add(f);
+      fronds.push({ f, i, n });
     }
   };
   ring(6, 0.05, 52, 18, 0.62, 0);
   ring(5, 0.6, 46, 16, 0.55, 0.5);
   ring(2, 1.15, 30, 12, 0.3, 1.1);
+  for (const { f, i, n } of fronds) {
+    const keep = n === 6 ? i < 6 - hurt * 2 : n === 5 ? i < 5 - Math.max(0, hurt - 1) : true;
+    if (keep) crown.add(f);
+  }
   // coconuts hang under the crown, three of them on the side that faces the camera
   for (let i = 0; i < 4; i++) {
     const a = i < 3 ? 1.9 + i * 0.85 : 5.2;
-    crown.add(at(ball(5.3, i % 2 ? 0x6e4526 : 0x80552e, { seg: 10 }), Math.cos(a) * 5.6, -6.5 - (i % 2), Math.sin(a) * 5.6));
+    if (i < 4 - hurt) crown.add(at(ball(5.3, i % 2 ? 0x6e4526 : 0x80552e, { seg: 10 }), Math.cos(a) * 5.6, -6.5 - (i % 2), Math.sin(a) * 5.6));
   }
   g.add(crown);
-  return g;
+  if (hurt) {
+    wound(g, 2.7 * curve, 30, 5.8, hurt);
+    litter(g, rng(seed * 3 + 1), hurt * 2, [C.palm, C.palmDark], { r0: 10, r1: 24, size: 2.8 });
+  }
+  return leaned(g, hurt, 0.025);
 }
 
 /** Tree stump with pale rings on the cut face, root flares and a patch of moss. */
@@ -146,7 +229,7 @@ function stump(seed, { sprout = false } = {}) {
 
 // ───────────────────────── rocks ─────────────────────────
 
-function boulder(variant) {
+function boulder(variant, hurt = 0) {
   const g = new THREE.Group();
   if (variant === 0) {
     g.add(at(blob(23, C.stone, { seed: 3, bump: 0.2, sy: 0.82, flat: true }), -2, 16, 0));
@@ -163,11 +246,18 @@ function boulder(variant) {
     g.add(at(blob(7.5, C.stoneLight, { seed: 25, bump: 0.25, sy: 0.8, flat: true }), 16, 6, 11));
     g.add(at(sblob(6, 0x7fa650, { seed: 27, bump: 0.3, sy: 0.45 }), -1, 30.5, 4));
   }
+  if (hurt) {
+    // Every blow cracks the face and knocks a little off: the stone is smaller, and chips lie round it.
+    const main = [{ x: -2, y: 16, z: 0, r: 23 }, { x: -8, y: 14, z: -2, r: 19 }, { x: 2, y: 15, z: -2, r: 19 }][variant];
+    cracks(g, main, hurt * 2, 40 + variant);
+    litter(g, rng(70 + variant), hurt * 3, [C.stoneDark, C.stoneLight], { r0: 20, r1: 34, size: 3.2 });
+    g.scale.setScalar([1, 0.93, 0.84][hurt]);
+  }
   return g;
 }
 
 /** Dark rock studded with rusty-orange ore on the side that faces the camera. */
-function oreRock(seed) {
+function oreRock(seed, hurt = 0) {
   const rand = rng(seed);
   const g = new THREE.Group();
   g.add(at(blob(22, C.slate, { seed, bump: 0.24, sy: 0.8, flat: true }), -2, 15, 0));
@@ -175,11 +265,17 @@ function oreRock(seed) {
   const cols = [C.ore, C.oreLight, C.ore, C.oreDark];
   for (let i = 0; i < 9; i++) {
     const d = new THREE.Vector3(VIEW.x + (rand() - 0.5) * 1.5, VIEW.y + (rand() - 0.5) * 1.1, VIEW.z + (rand() - 0.5) * 1.5).normalize();
+    const chipped = hurt > 0 && (i === 3 || i >= 7); // some of the ore has been knocked off
     const onSmall = i >= 6;
     const r = onSmall ? 3.4 : 4.4 + rand() * 2.4;
     const p = d.clone().multiplyScalar((onSmall ? 11.5 : 21) * 0.97);
     p.y *= 0.8;
-    g.add(at(blob(r, cols[i % 4], { seed: seed * 7 + i, bump: 0.3, detail: 0, flat: true }), p.x + (onSmall ? 18 : -2), p.y + (onSmall ? 8 : 15), p.z + (onSmall ? 8 : 0)));
+    if (!chipped) g.add(at(blob(r, cols[i % 4], { seed: seed * 7 + i, bump: 0.3, detail: 0, flat: true }), p.x + (onSmall ? 18 : -2), p.y + (onSmall ? 8 : 15), p.z + (onSmall ? 8 : 0)));
+  }
+  if (hurt) {
+    cracks(g, { x: -2, y: 15, z: 0, r: 22 }, 3, 50 + seed);
+    litter(g, rng(seed + 9), 3, [C.slateDark, C.ore], { r0: 20, r1: 34, size: 3 });
+    g.scale.setScalar(0.88);
   }
   return g;
 }
@@ -375,26 +471,31 @@ function cornPlant(stage) {
 
 // ───────────────────────── exports ─────────────────────────
 
-const def = (name, build) => ({ name, build });
+const def = (name, build, page = 0) => ({ name, build, page });
 
 export const env = [
-  def('env/tree_a#0', () => broadleaf(1, { height: 118, spread: 1 })),
-  def('env/tree_a#1', () => broadleaf(4, { height: 128, spread: 0.9, tone: [C.leafB, C.leafBLight, C.leafBDark] })),
-  def('env/tree_a#2', () => broadleaf(9, { height: 112, spread: 1.14, twin: true })),
-  def('env/tree_b#0', () => conifer(0.3, { height: 108, r: 33, tiers: 4 })),
-  def('env/tree_b#1', () => conifer(1.1, { height: 124, r: 30, tiers: 5 })),
-  def('env/tree_b#2', () => conifer(2.3, { height: 98, r: 36, tiers: 3 })),
-  def('env/tree_dead#0', () => deadTree(3, { height: 96 })),
-  def('env/tree_dead#1', () => deadTree(8, { height: 84 })),
-  def('env/palm#0', () => palm(7, { height: 114, curve: 1 })),
-  def('env/palm#1', () => palm(12, { height: 104, curve: -0.7 })),
+  // Trees and rocks, and the frames that show how far each one has been worked on (`#0.h1` = one blow taken). The
+  // hurt frames are packed on the second page, which has room for them.
+  ...[
+    ['tree_a', 0, (h) => broadleaf(1, { height: 118, spread: 1, hurt: h })],
+    ['tree_a', 1, (h) => broadleaf(4, { height: 128, spread: 0.9, tone: [C.leafB, C.leafBLight, C.leafBDark], hurt: h })],
+    ['tree_a', 2, (h) => broadleaf(9, { height: 112, spread: 1.14, twin: true, hurt: h })],
+    ['tree_b', 0, (h) => conifer(0.3, { height: 108, r: 33, tiers: 4, hurt: h })],
+    ['tree_b', 1, (h) => conifer(1.1, { height: 124, r: 30, tiers: 5, hurt: h })],
+    ['tree_b', 2, (h) => conifer(2.3, { height: 98, r: 36, tiers: 3, hurt: h })],
+  ].flatMap(([name, v, build]) => [def(`env/${name}#${v}`, () => build(0)), ...[1, 2, 3].map((h) => def(`env/${name}#${v}.h${h}`, () => build(h), 1))]),
+  ...[[0, 3, 96], [1, 8, 84]].flatMap(([v, seed, height]) => [
+    def(`env/tree_dead#${v}`, () => deadTree(seed, { height })),
+    def(`env/tree_dead#${v}.h1`, () => deadTree(seed, { height, hurt: 1 }), 1),
+  ]),
+  ...[[0, 7, 114, 1], [1, 12, 104, -0.7]].flatMap(([v, seed, height, curve]) => [
+    def(`env/palm#${v}`, () => palm(seed, { height, curve })),
+    ...[1, 2, 3].map((h) => def(`env/palm#${v}.h${h}`, () => palm(seed, { height, curve, hurt: h }), 1)),
+  ]),
   def('env/stump#0', () => stump(2)),
   def('env/stump#1', () => stump(6, { sprout: true })),
-  def('env/boulder#0', () => boulder(0)),
-  def('env/boulder#1', () => boulder(1)),
-  def('env/boulder#2', () => boulder(2)),
-  def('env/ore#0', () => oreRock(4)),
-  def('env/ore#1', () => oreRock(15)),
+  ...[0, 1, 2].flatMap((v) => [def(`env/boulder#${v}`, () => boulder(v)), ...[1, 2].map((h) => def(`env/boulder#${v}.h${h}`, () => boulder(v, h), 1))]),
+  ...[[0, 4], [1, 15]].flatMap(([v, seed]) => [def(`env/ore#${v}`, () => oreRock(seed)), def(`env/ore#${v}.h1`, () => oreRock(seed, 1), 1)]),
   def('env/flint#0', () => flint(1)),
   def('env/flint#1', () => flint(5)),
   def('env/clay#0', () => clayPit(3)),
