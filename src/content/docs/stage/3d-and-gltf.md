@@ -1,9 +1,9 @@
 ---
 title: 3D PBR, glTF, Physics & Mod-Kernel
-description: Unified 2D/3D Entity-Component-Script scene graph (@holtjs/stage/entity), hardware InstancedMeshRenderer & frustum culling, zero-dependency glTF 2.0 & skins skeletal pipeline (@holtjs/stage/gltf), 3D PhysicsWorld3D + RaycastVehicle3D + SpringArmCamera3D (@holtjs/stage/physics3d), sandboxed 3D Prefab Mod-Kernel (@holtjs/stage/mod3d), 4-pass HDR WebGPU PBR & glass/ocean refraction (@holtjs/stage/pbr3d), and WGSL 3D SDF & XPBD soft-rope physics (@holtjs/stage/sdf3d).
+description: Unified 2D/3D Entity-Component-Script scene graph (@holtjs/stage/entity), Dual-Cascade CSM shadows, 64 dynamic PointLight/SpotLights & HDR Bloom (@holtjs/stage/pbr3d), zero-dependency glTF 2.0 & skins skeletal pipeline (@holtjs/stage/gltf), Animator crossfades, bone-masked layers, Two-Bone IK & 11-body Ragdoll3D, 3D PhysicsWorld3D + RaycastVehicle3D impact denting (@holtjs/stage/physics3d), and live-invalidatable ChunkStreamer3D HLOD & sandboxed 3D Prefab Mod-Kernel (@holtjs/stage/mod3d).
 ---
 
-`@holtjs/stage` (`v0.31.0`) ships a zero-dependency 3D rendering, asset, physics, and composable mod-prefab stack that runs identically in browser `navigator.gpu` and headlessly in **Bun** and **Node.js** via native WebGPU (`wgpu-native` Metal / Vulkan / DX12 and Dawn), while adding **`0.0 kB`** to the core 2D root barrel when unused.
+`@holtjs/stage` (`v0.32.0`) ships a zero-dependency 3D rendering, asset, physics, and live agent-editable world-streaming stack that runs identically in browser `navigator.gpu` and headlessly in **Bun** and **Node.js** via native WebGPU (`wgpu-native` Metal / Vulkan / DX12 and Dawn), while adding **`0.0 kB`** to the core 2D root barrel when unused.
 
 ## Architectural Boundary: Engine Core vs. Composable Framework Kits vs. Game Logic
 
@@ -11,9 +11,9 @@ description: Unified 2D/3D Entity-Component-Script scene graph (@holtjs/stage/en
 
 | Tier | Subpaths & Primitives | Responsibility |
 |---|---|---|
-| **1. Engine Core** | `./pbr3d`, `./entity`, `./gltf`, `./physics3d` (`PhysicsWorld3D`, `PhysicsCollider3D`, `RigidBody3D`) | Pure math, WGSL pipelines, WebGPU `[0, 1]`-Z 6-plane frustum culling, hardware `InstancedMeshRenderer` (retaining off-screen shadow casters), texel-snapped PCF shadows, glTF `skins` `SkinnedMeshRenderer` + 19-bone `retargetHumanoidClip` + sockets, `raycast` / `overlapSphere` / crease-safe `moveAndSlideCapsule`, impulse dynamics, and `engine.gc()` GPU VRAM reclamation. Zero knowledge of vehicles, oceans, or game genres. |
-| **2. Composable Framework Kits** | `./physics3d` (`CharacterMotor3D`, `RaycastVehicle3D`, `SpringArmCamera3D`), `./pbr3d` (`evalGerstnerOcean3D`, `updateGerstnerOceanGeometry`), `./mod3d` (`PrefabRegistry3D`, `ModHost3D`) | Thin, tree-shakeable, replaceable kits built strictly on Tier 1 primitives: capsule locomotion, 4-wheel raycast suspension vehicles (`rollInfluence` anti-roll + rear handbrake slip), wall-pull-in orbit cameras, analytical Gerstner ocean surface/buoyancy helpers, and `.dl` `DataSheet` 3D prefabs (`ProximityPrompt`, `Seat`, zero-reset hot-reload, capability-sandboxed `ModHost3D`). |
-| **3. Game Business Logic** | User application code | Enter/exit vehicle state machines, traffic/pedestrian AI, inventory/missions, combat rules, minimaps, and world chunk streaming policies. |
+| **1. Engine Core** | `./pbr3d`, `./entity`, `./gltf`, `./physics3d` (`PhysicsWorld3D`, `PhysicsCollider3D`, `RigidBody3D`, `BallSocketJoint3D`) | Pure math, WGSL pipelines, WebGPU `[0, 1]`-Z 6-plane frustum culling, hardware `InstancedMeshRenderer` & `mergeStaticMeshes3D` single-draw HLOD merging, Dual-Cascade (`cascades: 2`) 3-axis texel-snapped PCF shadows, 64 dynamic `PointLight` + cone `SpotLight`s + half-res HDR `Bloom`, glTF `skins` `SkinnedMeshRenderer` + `Animator` crossfade/masked layers + analytical `solveTwoBoneIk3D` + 19-bone `retargetHumanoidClip` & sockets, `raycast` / `overlapSphere` / crease-safe `moveAndSlideCapsule`, `RigidBody3D` + deduplicated `onCollision` impact events, 3×3 `BallSocketJoint3D`, non-destructive `deformGeometryByImpact3D`, and `engine.gc()` GPU VRAM reclamation. |
+| **2. Composable Framework Kits** | `./physics3d` (`CharacterMotor3D`, `Ragdoll3D`, `RaycastVehicle3D`, `SpringArmCamera3D`), `./pbr3d` (`evalGerstnerOcean3D`, `updateGerstnerOceanGeometry`), `./mod3d` (`ChunkStreamer3D`, `PrefabRegistry3D`, `ModHost3D`) | Thin, tree-shakeable, replaceable kits built strictly on Tier 1 primitives: capsule locomotion, 11-body / 10-joint humanoid `Ragdoll3D` (`createHumanoidRagdoll3D`), 4-wheel raycast suspension vehicles (`rollInfluence` anti-roll, rear handbrake slip & `bindImpactDeformation` chassis denting), wall-pull-in orbit cameras, analytical Gerstner ocean surface/buoyancy helpers, velocity-lookahead `ChunkStreamer3D` (with live single-chunk `invalidateChunk` / `markPositionDirty` hot-rebuilds), and `.dl` `DataSheet` 3D prefabs (`ProximityPrompt`, `Seat`, zero-reset hot-reload, capability-sandboxed `ModHost3D`). |
+| **3. Game Business Logic** | User application & Mod code | Enter/exit vehicle state machines, weapon/combat mods, traffic/pedestrian AI, inventory/missions, minimaps, and genre gameplay rules. |
 
 ---
 
@@ -170,50 +170,70 @@ const ropeMeshGeometry = createBraidedRopeGeometry(rope.positions, { radius: 0.0
 
 ---
 
-## 5. Hardware `InstancedMeshRenderer`, Frustum Culling, Texel-Snapped Shadows, Ocean & `engine.gc()`
+## 5. Dual-Cascade Shadows, 64 Dynamic Lights, HDR `Bloom`, `InstancedMeshRenderer` & `engine.gc()`
 
-For large outdoor worlds and urban blocks, `@holtjs/stage/pbr3d` and `@holtjs/stage/entity` eliminate draw-call bottlenecks and moving-camera shadow shimmer:
+For large outdoor worlds, nighttime city boulevards, and urban blocks, `@holtjs/stage/pbr3d` and `@holtjs/stage/entity` eliminate draw-call bottlenecks, shadow swimming, and punctual light caps:
 
-- **WebGPU `[0, 1]`-Z 6-Plane Frustum Culling & Off-Screen Shadow Preservation (`extractFrustumPlanes3D`, `testSphereFrustum3D`, `engine.lastRenderStats`)**: Culls off-camera meshes and per-instance bounding spheres against WebGPU's `0 <= z <= w` clip space while packing off-camera shadow casters into the tail `[camVis..totalPacked)` of the instance VBO so tall towers behind the camera still cast directional shadows onto the street ahead.
-- **Hardware `InstancedMeshRenderer` (`allocate`, `configure`, `setTRSAt`, `setMatrixAt`, `setColorAt`)**: Draws hundreds or thousands of buildings, trees, bollards, or lane markings with per-instance RGB tint multipliers in a single `drawIndexed(indexCount, instanceCount)` call across both shadow and main PBR passes.
-- **Texel-Snapped Camera-Following Shadows & Sun Sky (`scene.shadows`, `scene.sky`)**: `snapToTexels: true` (`default`) + `focusTarget` quantizes the orthographic shadow camera center to exact `2 * frustumSize / 1024` shadow-texel steps (`0.0` sub-texel shadow swimming during smooth camera follow), while `scene.sky = { sunGlow: 1.0 }` adds a directional solar disk and horizon Mie glow.
-- **Gerstner Ocean Surface & CPU Buoyancy (`evalGerstnerOcean3D`, `updateGerstnerOceanGeometry`, `createOceanMaterial3D`)**: Evaluates multi-swell trochoidal waves and analytical normals for both transmissive/refractive GPU ocean surfaces and deterministic CPU boat/swimmer buoyancy queries.
-- **Deterministic GPU VRAM Garbage Collection (`engine.gc(maxIdleFrames)`)**: Reclaims GPU vertex/index/instance buffers and textures belonging to destroyed entities or unmounted mods via `WeakRef` + frame-stamp tracking.
-
----
-
-## 6. glTF 2.0 `skins` Skeletal Skinning, 19-Bone Humanoid Retargeting & Sockets
-
-`@holtjs/stage/gltf` and `@holtjs/stage/entity` natively support rigged characters and cross-rig animation sharing:
-
-- **`SkinnedMeshRenderer` & `.glb` `skins`**: `loadGltfIntoScene` parses `JOINTS_0`, `WEIGHTS_0`, and `gltf.skins` (`inverseBindMatrices`, `joints`, `skeleton`), evaluates 4-weight linear-blend skinning `inv(meshWorld) * jointWorld[j] * IBM[j]` with dirty-pose skipping (zero vertex math on static poses), and automatically re-binds cloned `SkinnedMeshRenderer` joints onto cloned skeletons during `entity.clone()`.
-- **19-Bone Humanoid Auto-Detection, Retargeting & Sockets (`detectHumanoidBoneMap`, `retargetHumanoidClip`, `attachToHumanoidSocket`)**: Recognizes standard humanoid joints (`hips`, `spine`, `chest`, `neck`, `head`, shoulders, arms, hands, legs, feet) across common DCC, VRM, and mocap naming conventions, scales hip root-motion stride proportionally (`targetHipsHeight / sourceHipsHeight`), strips non-hip bone translations to preserve target limb lengths, compensates rest bind-pose rotations, and attaches tools/props directly to named bone sockets (`'hand_r'`, `'head'`, `'chest'`).
+- **Dual-Cascade Directional Shadow Maps (`cascades: 1 | 2`, `cascadeSplitRatio`)**: Renders both a tight near-field `1024×1024` orthographic cascade (`Pass 0A`) for crisp character/vehicle contact shadows and a wide far-field `1024×1024` cascade (`Pass 0B` `shadowColorFarTex`) for distant city skylines. All 3 light-space axes `(u, v, w)` snap to exact `2 * frustumSize / 1024` shadow-texel steps (`0.0` sub-texel swimming under moving cameras), blending smoothly across the cascade seam via `smoothstep` 9-tap PCF.
+- **64 Dynamic Punctual Lights (`PointLight` + Cone `SpotLight`, `MAX_PUNCTUAL_LIGHTS_3D = 64`) & Half-Res Soft-Knee HDR `Bloom` (`scene.bloom`)**:
+  - Packs up to 64 active omnidirectional `PointLight`s (neon storefronts, brake lights, explosions) and directional cone `SpotLight`s (car headlight beams, streetlamps, flashlights — `direction`, `innerConeAngle`, `outerConeAngle`, also auto-instantiated from glTF `KHR_lights_punctual` `'spot'`) into an auxiliary `extFrameUbo` uniform buffer.
+  - `scene.bloom = { enabled: true, threshold: 0.9, knee: 0.45, intensity: 0.48, radius: 1.8 }` runs 3 half-resolution (`width/2 × height/2`) soft-knee luminance prefilter and separable 9-tap Gaussian blur passes prior to ACES Filmic sRGB tone-mapping.
+- **WebGPU `[0, 1]`-Z 6-Plane Frustum Culling & Hardware `InstancedMeshRenderer`**: Culls off-camera meshes and per-instance bounding spheres while packing off-camera shadow casters into the tail `[camVis..totalPacked)` of the instance VBO so tall towers behind the camera still cast shadows onto the street ahead.
+- **Gerstner Ocean Surface &Deterministic GPU VRAM `engine.gc(maxIdleFrames)`**: Evaluates multi-swell trochoidal waves (`evalGerstnerOcean3D`, `updateGerstnerOceanGeometry`, `createOceanMaterial3D`) and reclaims idle GPU buffers/textures via `WeakRef` + frame-stamp tracking.
 
 ---
 
-## 7. 3D Physics Core, `CharacterMotor3D`, 4-Wheel `RaycastVehicle3D` & `SpringArmCamera3D` (`@holtjs/stage/physics3d`)
+## 6. glTF 2.0 `skins`, `Animator` Crossfade & Masked Layers, Analytical Two-Bone IK & Humanoid Retargeting
 
-`@holtjs/stage/physics3d` (`9.9 kB` gzip, zero DOM) pairs a Tier 1 collision/dynamics solver with Tier 2 locomotion, vehicle, and chase-camera kits:
+`@holtjs/stage/gltf` and `@holtjs/stage/entity` natively support full multi-layer character animation and runtime procedural IK:
 
-- **Tier 1 `PhysicsWorld3D`**: Supports `box` (axis-aligned & arbitrary quaternion OBB), `sphere`, `capsule`, and bilinear `heightfield` (`createGridHeightfieldShape3D`) colliders, `raycast`, `overlapSphere`, multi-plane crease-safe `moveAndSlideCapsule` (`maxSlopeDeg`, `stepOffset` curb auto-stepping, `groundSnap`), and sequential-impulse `RigidBody3D` dynamics.
-- **Tier 2 `CharacterMotor3D`, `RaycastVehicle3D` & `SpringArmCamera3D`**:
-  - `CharacterMotor3D`: Walkable slopes, street-curb auto-stepping, acute wall-crease sliding, coyote-time jump, and smooth heading alignment.
-  - `RaycastVehicle3D`: 4-wheel unilateral spring-damper raycast suspension using continuous rigid-body velocity damping (`-dot(vWheel - vSupport, normal)` — eliminating discontinuous curb/prop damping spikes), axle anti-roll sway bars, lowered `rollInfluence` lateral force height preventing high-speed rollover, speed-attenuated steering, `handbrakeSlipMultiplier` rear drift slip, and automatic visual wheel spin/steer `Entity` sync.
-  - `SpringArmCamera3D`: Casts a collision probe from target pivot to camera eye — pulling in immediately on building/wall occlusion (`0` wall clipping) and relaxing smoothly when clear.
+- **`SkinnedMeshRenderer` & `.glb` `skins`**: `loadGltfIntoScene` parses `JOINTS_0`, `WEIGHTS_0`, and `gltf.skins` (`inverseBindMatrices`, `joints`, `skeleton`), evaluates 4-weight linear-blend skinning with dirty-pose skipping, and automatically re-binds cloned `SkinnedMeshRenderer` joints onto cloned skeletons during `entity.clone()`.
+- **Clip Crossfading & Bone-Masked Multi-Layer Animation (`Animator.crossFadeTo`, `setLayer`, `crossFadeLayer`)**: Blends locomotion transitions smoothly via shortest-arc `quatSlerp` (`anim.crossFadeTo('run', 0.25)`) and overlays independent upper-body aiming, waving, or recoil clips onto specific bone subtrees (`anim.setLayer(1, { clipName: 'aimUpper', maskSubtree: spineBone, weight: 1.0 })`) without disturbing lower-body stride phase.
+- **Orientation-Agnostic Analytical Two-Bone IK (`solveTwoBoneIk3D`)**: Solves exact law-of-cosines root/mid joint world and local rotations (`solveTwoBoneIk3D(upperArm, lowerArm, hand, targetWorldPos, poleWorldPos)`) for foot-on-stair planting and two-handed steering-wheel / foregrip alignment across any rig bind-pose bone axis (`+X`, `-Y`, `+Y`, `+Z`).
+- **19-Bone Humanoid Auto-Detection, Retargeting & Sockets (`detectHumanoidBoneMap`, `retargetHumanoidClip`, `attachToHumanoidSocket`)**: Recognizes standard humanoid joints across DCC, VRM, and mocap naming conventions, scales hip stride proportionally without stretching limbs, and attaches props directly to named bone sockets (`'hand_r'`, `'head'`, `'chest'`).
+
+---
+
+## 7. 3D Physics Core, Joints, 11-Body `Ragdoll3D`, Impact Events & Vehicle Chassis Denting (`@holtjs/stage/physics3d`)
+
+`@holtjs/stage/physics3d` (`22.6 kB` gzip, zero DOM) pairs a Tier 1 collision/joint/dynamics solver with Tier 2 locomotion, ragdoll, vehicle, and chase-camera kits:
+
+- **Tier 1 `PhysicsWorld3D`, `onCollision` Contact Events & `BallSocketJoint3D`**:
+  - Supports `box` (axis-aligned & arbitrary quaternion OBB), `sphere`, `capsule`, and bilinear `heightfield` colliders, `raycast`, `overlapSphere`, multi-plane crease-safe `moveAndSlideCapsule` (`maxSlopeDeg`, `stepOffset`, `groundSnap`), and sequential-impulse `RigidBody3D` dynamics.
+  - Emits deduplicated per-pair `CollisionContactEvent3D` callbacks (`world.onCollision`, `body.onCollision` -> `worldPoint`, `worldNormal`, `impulse`, `relativeSpeed`) above `minCollisionEventSpeed`.
+  - Solves analytical `3×3` coupled translational + rotational `BallSocketJoint3D` constraints (`world.addJoint`) with anatomical swing-cone limits (`maxConeAngleRad`) and `collideConnected: false` adjacent-limb filtering.
+- **Tier 2 `CharacterMotor3D`, Articulated Humanoid `Ragdoll3D`, `RaycastVehicle3D` (`bindImpactDeformation`) & `SpringArmCamera3D`**:
+  - `createHumanoidRagdoll3D({ world, rootEntity })`: Auto-builds an **11-body / 10-joint** articulated humanoid ragdoll directly from any `detectHumanoidBoneMap` rig — transitioning seamlessly from animated gameplay on impact (`ragdoll.activate({ initialVelocity, hitImpulse, hitWorldPoint })`), writing simulated poses back to the hierarchical skeleton (`ragdoll.syncToSkeleton()`), and recovering back to upright gameplay (`ragdoll.deactivate({ snapRootToPelvisXZ: true })`).
+  - `RaycastVehicle3D` + `bindImpactDeformation`: 4-wheel raycast suspension with continuous rigid-body velocity damping, axle anti-roll sway bars, `rollInfluence` anti-roll, `handbrakeSlipMultiplier` rear drift, and non-destructive chassis mesh denting (`vehicle.bindImpactDeformation(carRoot, { radius: 1.2, maxDisplacement: 0.35 })` + `resetDeformedGeometry3D` repair, leaving physics OBB colliders 100% intact).
+  - `SpringArmCamera3D`: Collision-probed orbit chase camera with instant occlusion pull-in and smooth exponential recovery.
 
 ```ts
-import { Camera, createEngine } from '@holtjs/stage/entity';
-import { CharacterMotor3D, PhysicsWorld3D, RaycastVehicle3D, SpringArmCamera3D } from '@holtjs/stage/physics3d';
+import { Camera, MeshRenderer, PhysicalMaterial3D, SpotLight, createEngine } from '@holtjs/stage/entity';
+import { createSphereGeometry, resetDeformedGeometry3D } from '@holtjs/stage/pbr3d';
+import {
+  CharacterMotor3D, PhysicsWorld3D, RaycastVehicle3D, SpringArmCamera3D, createHumanoidRagdoll3D,
+} from '@holtjs/stage/physics3d';
 
 const engine = await createEngine({ width: 1280, height: 720 });
 const scene = engine.activeScene;
-const world = new PhysicsWorld3D();
+scene.bloom = { enabled: true, threshold: 0.9, intensity: 0.46, radius: 1.8 };
+scene.shadows = { enabled: true, cascades: 2, frustumSize: 22, cascadeSplitRatio: 3.8, snapToTexels: true };
+
+const world = new PhysicsWorld3D({ substeps: 3, solverIterations: 8 });
 world.addCollider({ id: 'asphalt', shape: { kind: 'box', halfExtents: [200, 0.5, 200] }, position: [0, -0.5, 0] });
 
-const hero = scene.createRootEntity('Hero');
-const motor = new CharacterMotor3D({ world, entity: hero, position: [-3, 0.1, 0], stepOffset: 0.35 });
-
 const carRoot = scene.createRootEntity('Roadster');
+const bodyMr = carRoot.createChild('Shell').addComponent(MeshRenderer);
+bodyMr.geometry = createSphereGeometry(1.0, 24, 16);
+bodyMr.material = new PhysicalMaterial3D({ color: 0xe11d48, roughness: 0.22, metalness: 0.6 });
+
+const beamL = carRoot.createChild('HeadlightL').addComponent(SpotLight);
+beamL.color = 0xfff3b0;
+beamL.intensity = 140;
+beamL.range = 36;
+beamL.direction = [0, -0.25, -0.97];
+beamL.outerConeAngle = 0.45;
+
 const vehicle = new RaycastVehicle3D({
   world,
   position: [0, 0.9, 0],
@@ -221,6 +241,8 @@ const vehicle = new RaycastVehicle3D({
   rollInfluence: 0.18,
   handbrakeSlipMultiplier: 0.2,
 });
+// Automatically dent chassis visual vertices on high-speed collisions (repair anytime via resetDeformedGeometry3D):
+vehicle.bindImpactDeformation(carRoot, { minImpactSpeed: 3.0, radius: 1.2, maxDisplacement: 0.36 });
 vehicle.setControls({ throttle: 0.85, steer: -0.15, handbrake: false });
 
 const camEnt = scene.createRootEntity('ChaseCam');
@@ -234,8 +256,6 @@ const springCam = new SpringArmCamera3D({
   ignoreBody: vehicle.body,
 });
 
-// Fixed-step simulation tick:
-motor.step(1 / 60, [0, -1]);
 vehicle.updateSuspensionAndTires(1 / 60);
 world.step(1 / 60);
 springCam.step(1 / 60);
@@ -243,10 +263,60 @@ springCam.step(1 / 60);
 
 ---
 
-## 8. Composable 3D Prefab DataSheets, Prompts, Seats & Sandboxed `ModHost3D` (`@holtjs/stage/mod3d`)
+## 8. Live Dynamic Agent World-Building: `ChunkStreamer3D` Hot-Invalidation, Static HLOD & Sandboxed `ModHost3D` (`@holtjs/stage/mod3d`)
 
-`@holtjs/stage/mod3d` (`18.4 kB` gzip, zero DOM) brings declarative `.dl` `DataSheet` prefabs and capability-sandboxed live mods to 3D worlds:
+Traditional offline-editor 3D engines bake static HLOD clusters, lightmaps, and navmeshes ahead of time — meaning adding a new building or interactive vehicle requires an offline re-import, rebake, and level reload. `@holtjs/stage/mod3d` (`21.6 kB` gzip, zero DOM) is designed from first principles for **live runtime world-building by AI Agents, players, and hot-mounted mods**:
 
+- **Velocity-Lookahead `ChunkStreamer3D` + Static HLOD Merger (`mergeStaticMeshes3D`) + Single-Chunk Live Hot-Rebuild (`invalidateChunk` / `markPositionDirty`)**:
+  - Streams full-detail interactive entities & physics colliders in `'active'` near chunks while merging distant city blocks into single-draw-call `'hlod'` static meshes (`mergeStaticMeshes3D`), pre-promoting chunks ahead of fast-moving vehicles via velocity-capsule lookahead and preventing boundary thrashing via `unloadMargin` hysteresis.
+  - When an AI Agent or runtime editor spawns or modifies a `.glb` model or `.dl` prefab at `(x, z)`, calling **`streamer.markPositionDirty(x, z)`** (or `streamer.invalidateChunk(cx, cz)`) hot-rebuilds **only that single resident active or HLOD chunk** in place and reclaims old GPU buffers (`engine.gc()`) — zero full-world rebake, zero frame-loop interruption.
 - **Declarative `.dl` `DataSheet` Prefabs & Zero-Reset Hot-Reload (`PrefabRegistry3D`, `parsePrefabDataSheet3D`)**: Assemble multi-part 3D vehicles, buildings, and interactive props (`parts`, `colliders`, `prompts`, `seats`, `sockets`) in diff-friendly `.dl` sheets. Re-registering a spec hot-rebuilds live instances in-place without resetting world transforms or ejecting seated occupants.
 - **Capability-Sandboxed `ModHost3D` (`defineMod3D`, `mountMod`, `unmountMod`)**: Enforces explicit permissions (`'prefabs' | 'entities' | 'physics' | 'prompts' | 'storage'`), isolates `mod:<id>` state persistence (`exportModStorage` / `importModStorage`), routes `ProximityPrompt` triggers (`occupySeat` / `vacateSeat`), and guarantees deterministic LIFO cleanup of all mod entities, physics colliders, seats, prompts, and idle GPU buffers (`engine.gc(0)`) on `unmountMod()`.
+
+```ts
+import { Entity, MeshRenderer, PhysicalMaterial3D } from '@holtjs/stage/entity';
+import { ChunkStreamer3D, mergeStaticMeshes3D } from '@holtjs/stage/mod3d';
+import { createBoxGeometry } from '@holtjs/stage/pbr3d';
+
+const blockBuildings = new Map<string, Array<{ pos: [number, number, number]; size: [number, number, number]; color: number }>>();
+
+const streamer = new ChunkStreamer3D({
+  scene,
+  engine,
+  physicsWorld: world,
+  chunkSize: 48,
+  activeRadius: 64,
+  hlodRadius: 192,
+  unloadMargin: 14,
+  lookaheadSec: 1.0,
+  loadActiveChunk(coord) {
+    const root = new Entity(`Active_${coord.key}`);
+    for (const b of blockBuildings.get(coord.key) ?? []) {
+      const ent = root.createChild('Building');
+      ent.transform.setPosition(...b.pos);
+      const mr = ent.addComponent(MeshRenderer);
+      mr.geometry = createBoxGeometry(...b.size);
+      mr.material = new PhysicalMaterial3D({ color: b.color, roughness: 0.5 });
+    }
+    return { root };
+  },
+  loadHlodChunk(coord) {
+    const root = new Entity(`Hlod_${coord.key}`);
+    const list = blockBuildings.get(coord.key) ?? [];
+    if (list.length > 0) {
+      root.addComponent(MeshRenderer).geometry = mergeStaticMeshes3D(
+        list.map((b) => ({ geometry: createBoxGeometry(...b.size), position: b.pos, color: b.color })),
+      );
+    }
+    return { root };
+  },
+});
+
+streamer.update(playerPos, playerVel);
+
+// Live AI Agent hot-injects a new landmark into block (0, -1) while the world is running:
+blockBuildings.set('0:-1', [{ pos: [12, 9, -24], size: [8, 18, 8], color: 0x38bdf8 }]);
+streamer.markPositionDirty(12, -24); // hot-rebuilds ONLY block (0, -1) in place!
+```
+
 
