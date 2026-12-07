@@ -1,6 +1,6 @@
 # `@holtjs/stage` Subpath API Quick Reference
 
-All symbols verified against `src/*.ts` (`@holtjs/stage@0.27.1`, 28 subpaths).
+All symbols verified against `src/*.ts` (`@holtjs/stage@0.28.0`, 30 subpaths).
 
 ## `@holtjs/stage` (~71.3 kB gz · Core Engine Barrel)
 - **Bootstrap & Lifecycle**: `Stage` / `Stage2D` (namespaces), `AUTO`, `WEBGPU`, `WEBGL`, `CANVAS`, `Scale` (`NONE`, `FIT`, `RESIZE`), `Scenes`, `Game` (`.stepSimOnly()`, `.kernel`, `.anims`), `Scene` (`.update()` simulation + `.preRender()` presentation, `.anims`), `SceneManager`, `ScaleManager` (`.fitToContainer()`), `GameLoop`, `EngineClock`, `LoaderPlugin` (`.atlas()`), `JsonCache`, `GameObjectFactory` (`scene.add.sprite`, `shapeBatch`, `instancedBatch`, `customPass`, `panel`, `blitter`, etc.), `AnimationManager` (`.create()`, `.createFromAtlas()`, `.generateFrameNames()`, `.generateFrameNumbers()`)
@@ -61,8 +61,8 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.27.1`, 28 subpaths).
 - Binary Delta Save (`HWLD`): `captureWorldDelta(...)`, `applyWorldDelta(...)`, `encodeWorldDeltaBytes(snapshot)`, `decodeWorldDeltaBytes(bytes)`
 - Types: `ItemDef`, `ItemStack`, `RecipeDef`, `WorkstationJob`, `WorkstationSnapshot`, `WorldEntityRecord`, `TileCellDelta`, `WorldDeltaSnapshot`
 
-## `@holtjs/stage/flex` (~4.2 kB gz · zero DOM)
-- `resolvePadding(p)`, `computeFlexLayout(container, items)`, `computeWrapLayout(container, items)`, `flattenFlexTree(root, bounds, opts?)`, `mountFlexUi(scene, spec, opts?)` (auto-normalizes physical `InputPlugin` `'pointerdown'` coordinates under `Camera.configureHiDpi`)
+## `@holtjs/stage/flex` (~2.3 kB gz · zero DOM)
+- `resolvePadding(p)`, `computeFlexLayout(container, items)`, `computeWrapLayout(container, items)`
 
 ## `@holtjs/stage/tween` (~1.4 kB gz · zero DOM)
 - `TweenManager`: `.to(opts)` (`.add(opts)` alias), `.spring(opts)`, `.step(deltaMs)`, `.clear()`, `.stats()`
@@ -74,9 +74,17 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.27.1`, 28 subpaths).
 ## `@holtjs/stage/surfaces` (~2.2 kB gz · zero DOM)
 - `SURFACE_BAND`, `createSurfaceTree()`, `resolveSurfacePriority`, `surfacePriorityToDomZ`, `computeSurfaceDomZ`
 
-## `@holtjs/stage/tooltip` (~4.6 kB gz · zero DOM)
-- `TooltipLayer` (`.configure()`, `.registerTarget()`, `.setPointer()`, `.clearPointer()`, `.setFocusTarget()`, `.hide()`, `.step()`, `.destroy()`, `.isVisible`, `.currentAlt`, `.bounds`), `mountTooltipLayer(scene, opts?)`, `computeTooltipPlacement(input)`, `wrapTooltipText(rawText, maxContentWidth, measureWidth)`, `createFallbackTextMeasurer(fontSizePx?)`
-- Types: `TooltipRect`, `TooltipPointerSource`, `TooltipQueryContext`, `TooltipCardSpec`, `TooltipInput`, `TooltipVirtualTarget`, `TooltipPlacementInput`, `TooltipPlacementResult`, `TextWidthMeasurer`, `WrappedTooltipLines`, `TooltipSurfaceBarrierChecker`, `TooltipLayerOptions`
+## `@holtjs/stage/tooltip` (~5.0 kB gz · zero DOM)
+- `TooltipLayer`, `mountTooltipLayer(scene, opts?)`, `computeTooltipPlacement(input)`, `wrapTooltipText(text, maxWidth, measurer?)`, `createFallbackTextMeasurer(fontSizePx?)`
+- Options & Types: `TooltipLayerOptions` (`delayMs`, `focusDelayMs`, `maxStepDeltaMs`, `maxWidth`, `margin`, `offsetX`, `offsetY`, `surfaces`), `TooltipCardSpec`, `TooltipInput`, `TooltipVirtualTarget`, `TooltipPlacementInput`, `TooltipPlacementResult`, `TooltipQueryContext`
+
+## `@holtjs/stage/gamepad` (~5.1 kB gz · zero DOM)
+- `GAMEPAD_BUTTON` (`A`/`SOUTH`..`GUIDE`/`HOME`), `createGamepadPlugin(opts?)`, `createBrowserGamepadBackend(nav?)`, `createMockGamepadBackend()`, `applyRadialDeadzone(x, y, deadzone?, maxZone?)`, `normalizeTriggerValue(btn, deadzone?, pressThreshold?)`, `findNextSpatialFocus(origin, dx, dy, candidates, opts?)`, `formatGamepadButtonPrompt(btn, profile?, style?)`
+- Types: `GamepadPlugin`, `GamepadPluginOptions`, `GamepadBackend`, `MockGamepadBackend`, `RawGamepadSnapshot`, `GamepadRumbleOptions`, `GamepadDeviceInfo`, `GamepadVirtualCursorState`, `RadialStickVector`, `SpatialFocusCandidate`, `SpatialFocusMatch`
+
+## `@holtjs/stage/cursor` (~4.1 kB gz · zero DOM)
+- `CursorLayer`, `mountCursorLayer(scene, opts?)` (`scene.cursor`, `scene.enableCursor(opts)`), `createBrowserCursorHostBackend(canvas, win?)`, `createHeadlessCursorHostBackend()`, plus `DisplayObject.setCursor(shape)` and `FlexNodeSpec.cursor`
+- Types: `CursorShape` (`'default' | 'pointer' | 'crosshair' | 'grab' | 'grabbing' | 'not-allowed' | 'hidden'`), `CursorSkinSpec`, `CursorLayerOptions`, `CursorHostBackend`, `HeadlessCursorHostBackend`, `CursorFocusRect`
 
 ## `@holtjs/stage/trace` (~1.9 kB gz · zero DOM)
 - `buildSceneDigest(scene, opts?)`, `sanitizeTrackToken(token)`
@@ -111,9 +119,9 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.27.1`, 28 subpaths).
 - Classes & Functions: `Scene3D`, `Node3D`, `Mesh3D`, `LineSegments3D`, `PerspectiveCamera3D`, `PhysicalMaterial3D`, `createWebGpuPbrRenderer`, `renderPbrSceneToMp4`, `createPlaneGeometry`, `createSphereGeometry`, `createTorusGeometry`, `createTubeGeometry`, `createTorusKnotGeometry`, `createParametricSurfaceGeometry`, `createCapsuleGeometry`, `createBoxGeometry`, `createBraidedRopeGeometry`, `createRopeCoilGeometry`, `deformGeometryByRopeContact`, `createExplorerRig3D`, `createBeaconStakeRig3D`, `computeManifoldBasis3D`
 - Types: `Texture2DData`, `AlphaMode3D`, `PhysicalMaterial3DOptions`, `DirectionalLight3D`, `PointLight3D`, `ShadowMapOptions`, `StudioFloorOptions`, `Geometry3D`, `LineGeometry3D`, `WebGpuPbrRendererHandle`
 
-## `@holtjs/stage/entity` (`32.9 kB` gz, Browser / Bun / Node)
-- Classes & Functions: `Engine`, `createEngine`, `Scene`, `Entity` (`.setTooltip()`, `.tooltip`, `.tooltipRadius`), `Transform`, `Component`, `Script`, `DisorderedArray`, `ComponentsManager`, `Camera`, `DirectLight`, `PointLight`, `MeshRenderer`, `LineRenderer`, `SpriteRenderer` (`drawMode: 'simple' | 'sliced' | 'tiled'`, `sliceBorder`, `tileSize`, `batchable`), `UICanvas` (`renderMode: 'screen-overlay' | 'screen-camera' | 'world-space'`, `.setRoot()`, `.markDirty()`, `.hitTest()`, `.dispatchClick()`, `.rasterCount`), `Animator`, `PhysicalMaterial3D`, `quatIdentity`, `quatNormalize`, `quatMultiply`, `quatSlerp`, `quatFromEulerXYZ`, `quatToEulerXYZ`, `quatFromBasis`, `decomposeMat4TRS`
-- Types: `CreateEngineOptions`, `RenderEntitySceneToMp4Options`, `EngineTime`, `ComponentConstructor`, `SpriteBillboardMode`, `SpriteDrawMode`, `SpriteBatchStats`, `UICanvasRenderMode`, `SceneTooltipState`, `AnimationClip3D`, `AnimationChannel3D`, `AnimationInterpolation`, `AnimationTargetProperty`
+## `@holtjs/stage/entity` (`22.6 kB` gz, Browser / Bun / Node)
+- Classes & Functions: `Engine`, `createEngine`, `Scene`, `Entity`, `Transform`, `Component`, `Script`, `Camera`, `DirectLight`, `PointLight`, `MeshRenderer`, `LineRenderer`, `SpriteRenderer`, `Animator`, `PhysicalMaterial3D`, `quatIdentity`, `quatNormalize`, `quatMultiply`, `quatSlerp`, `quatFromEulerXYZ`, `quatToEulerXYZ`, `quatFromBasis`, `decomposeMat4TRS`
+- Types: `CreateEngineOptions`, `RenderEntitySceneToMp4Options`, `EngineTime`, `ComponentConstructor`, `SpriteBillboardMode`, `AnimationClip3D`, `AnimationChannel3D`, `AnimationInterpolation`, `AnimationTargetProperty`
 
 ## `@holtjs/stage/gltf` (`14.0 kB` gz, Browser / Bun / Node)
 - Functions: `loadGltfIntoScene`, `loadGltfFromBytes`, `loadGltfFile`, `loadGltfUrl`, `instantiateGltf`, `parseGlb`, `encodeGlb`, `isGlbBytes`, `encodePngRgba8`, `decodePngRgba8`, `decodeImageBytesToRgba8`

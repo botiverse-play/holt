@@ -1,6 +1,24 @@
-# Stage 1 SOP: Creative Brief & Full Continuous Prose Script (`script.md`)
+# Gate 1 & Gate 2 SOP: Evidence Boundary Package, Continuous Prose (`script.md`) & 5-Column Beat Table
 
-Never open a storyboard table or write scene code until a **complete, continuous spoken narration script (`script.md`)** has been written, read aloud end-to-end, and approved.
+Never open a storyboard table or write scene code until **(1) the Primary-Source Evidence Boundary Package (`evidence-package.md`)** is locked and **(2) a complete, continuous spoken narration script (`script.md`)** has been written, audited by a zero-context primary-source subagent, and mapped 1:1 into a 5-column beat table.
+
+---
+
+## 0. Gate 1 — Primary-Source Evidence Boundary Package (`evidence-package.md`)
+
+Before drafting narration for any research, technical, benchmark, or historical topic, compile and review:
+
+```markdown
+## Evidence Boundary Package
+- **Target Audience & Core Question**: [One concrete question viewers genuinely wonder about]
+- **Evidence-Bounded One-Sentence Answer**: [Calibrated strictly to what the primary source proves]
+- **Primary Sources**: [Full citation / DOI / commit SHA / official specification link]
+- **Design & Quantitative Results**: [Subjects/system, comparison groups, horizon, exact signed numbers & units]
+- **Claim Boundaries, Counterexamples & Caveats**: [What cannot be generalized; conflicting findings; nearby numbers from secondary analyses that must NOT be mixed]
+- **Authentic Visual Inventory**: [Exact paper figure/table/page crops vs. verified-data schematics vs. deterministic 3D geometry]
+```
+
+Do **not** begin writing `script.md` until claim boundaries and caveats are verified against primary sources.
 
 ---
 
@@ -86,6 +104,20 @@ Immediately after writing `script.md` (and before voiceover synthesis):
    - **Numbers & Scale**: Exact page counts, file/line counts, dates, percentages, and benchmark metrics verified from raw files or official manifests.
    - **Attribution & History**: Exact inventors vs. subsequent contributors, institutions, and chronological order.
    - **Scope & Qualification**: Exact theorem statement proved vs. unformalized companion claims, build/CI metadata vs. packaging automation notes, and peer-review / independent-verification status.
-3. **Block Production Until `0` Factual Discrepancies Remain**:
+   - Block Production Until `0` Factual Discrepancies Remain:
    - Require a structured `[PASS]` / `[FIX NEEDED]` table citing primary-source URLs or file lines.
    - Patch every `[FIX NEEDED]` item in `script.md` and `storyboard.md` before synthesizing audio or rendering frames.
+
+---
+
+## 6. Step 1E — 1:1 Five-Column Production Beat Table (`storyboard.md`)
+
+Once `script.md` passes both the `1.0x` read-aloud check and the zero-context primary-source fact-check gate, expand it into a **5-column production beat table**:
+
+| Time / Budget | Narration & Subtitle (`1:1` with `script.md`) | Visual & Eye-Guidance Motion | BGM | SFX |
+|---|---|---|---|---|
+| `0.0–3.4s` (`3.4s`) | `<Exact sentence 1 from script.md>` | `<Primary subject + exact focal highlight at @{anchor}; zero subtitle repetition>` | `Ambient stem enter (-18 dB)` | `Subtle tick on highlight` |
+| `3.4–11.8s` (`8.4s`) | `<Exact sentence 2..3 from script.md>` | `<Shared-baseline A vs B; A stays on screen while cyan focus shifts to B>` | `Hold (ducked)` | `—` |
+
+- **Verbatim Column Rule**: Reading the `Narration & Subtitle` column top-to-bottom **MUST** equal `script.md` 1:1 with zero omitted words or ad-hoc rewrites.
+- **No Fixed-Interval Cutting**: Cut or shift focal highlights when the spoken referent changes (`@{anchor}`), never on mechanical N-second timers, and reserve `>= 1.0–2.0s` reading hold after final quantitative comparisons land.

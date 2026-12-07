@@ -5,11 +5,11 @@ description: Build zero-dependency WebGPU/WebGL2/Canvas2D 2D & 2.5D games, GPU S
 
 # Building 2D/2.5D Games, WebGPU UI & 60 FPS Motion Compositing with `@holtjs/stage`
 
-Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.27.1`, 28 subpaths). For end-to-end programmatic/explainer video production (storyboarding, Manim/MathJax equation layers, waveform-aligned single-row subtitles, and QA gates), also load `stage-video`.
+Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.28.0`, 30 subpaths). For end-to-end programmatic/explainer video production (storyboarding, Manim/MathJax equation layers, waveform-aligned single-row subtitles, and QA gates), also load `stage-video`.
 
-For the exhaustive exported symbol list across all 28 subpaths, see [references/subpaths.md](references/subpaths.md).
+For the exhaustive exported symbol list across all 30 subpaths, see [references/subpaths.md](references/subpaths.md).
 
-## 1. Install & Choose from the 28 Subpaths
+## 1. Install & Choose from the 30 Subpaths
 
 ```bash
 pnpm add @holtjs/stage
@@ -34,6 +34,8 @@ pnpm add @holtjs/stage
 | Multi-touch joystick & 4/8-way D-pad math | `@holtjs/stage/joystick` | Math helpers: Yes |
 | Input barrier & DOM `z-index` tree (`createSurfaceTree`, `SURFACE_BAND`) | `@holtjs/stage/surfaces` | Yes |
 | Viewport-singleton `TooltipLayer`, edge-flipping `computeTooltipPlacement` & CJK/Latin `wrapTooltipText` | `@holtjs/stage/tooltip` | Yes |
+| Engine-level `GamepadPlugin` (W3C/`SDL_Gamepad` backends, hotplug, unplug auto-release, radial deadzone, triggers, rumble, virtual pointer, D-pad `findNextSpatialFocus`) | `@holtjs/stage/gamepad` | Yes |
+| Unified custom game cursor & virtual pointer `CursorLayer` (`mountCursorLayer`, `scene.cursor`, OS cursor auto-hide/restore, vector shapes & atlas `defineSkin`) | `@holtjs/stage/cursor` | Yes |
 | Zero-PII scene diagnostics (`buildSceneDigest`) | `@holtjs/stage/trace` | Yes |
 | O(N) CSR spatial hash grid & crowd separation | `@holtjs/stage/spatial` | Yes |
 | Swept circles, melee arcs, obstacle push-out, knockback | `@holtjs/stage/hit` | Yes |

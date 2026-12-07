@@ -77,6 +77,33 @@ const autosavePlugin: StagePlugin = {
 game.kernel.use(autosavePlugin);
 ```
 
+### Engine Gamepad, Virtual Pointer & Seamless Active-Device Switching (`@holtjs/stage/gamepad`)
+
+`createGamepadPlugin()` bridges standard W3C and `SDL_Gamepad` controllers into `game.kernel.actions`, automatically switching `game.kernel.activeInputDevice` (`'keyboard-mouse' | 'gamepad' | 'touch'`) and controller glyph family (`'xbox' | 'playstation' | 'nintendo' | 'steam-deck'`) with `6 px` anti-jitter mouse hysteresis, radial deadzones, unplug auto-release, dual-motor `rumble()`, HiDPI virtual pointer (`RT`/`LT`/drag/modifiers), and D-pad spatial focus:
+
+```ts
+import { createGamepadPlugin } from '@holtjs/stage/gamepad';
+
+const pad = game.kernel.use(
+  createGamepadPlugin({
+    deadzone: 0.22,
+    surfaces,
+    focusCandidates: () => (modalOpen ? activeModalButtons : []),
+  }),
+);
+
+game.kernel.actions
+  .bind('moveLeft', ['KeyA', 'ArrowLeft', 'PadLeftStickLeft'])
+  .bind('moveRight', ['KeyD', 'ArrowRight', 'PadLeftStickRight'])
+  .bind('moveUp', ['KeyW', 'ArrowUp', 'PadLeftStickUp'])
+  .bind('moveDown', ['KeyS', 'ArrowDown', 'PadLeftStickDown'])
+  .bind('attack', ['Space', 'PadA']);
+
+// Inside Scene.update(): continuous unit-clamped 2D movement + live device-aware button prompts
+const move = game.kernel.actions.vector('moveLeft', 'moveRight', 'moveUp', 'moveDown');
+const attackHint = game.kernel.actions.promptFor('attack'); // 'Space' | 'A' | 'Cross' | 'B'
+```
+
 ### Automating Input by `trackId` (`createInputTimeline`)
 
 Instead of hardcoding pixel coordinates in automated playtests or recorded trailers, `createInputTimeline()` looks up live node bounds by `trackId`, moves an optional rendered cursor (`showCursor: true`), and dispatches pointer and keyboard events through the input bus:
