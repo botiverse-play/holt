@@ -177,7 +177,8 @@ export function playBot(g) {
   const slotOf = (id) => p.inv.findIndex((s) => s && s.itemId === id);
   const ownsTool = (kind) => p.inv.some((s) => s && ITEMS[s.itemId].tool?.kind === kind);
   const hold = (slot) => { if (slot >= 0 && p.hand !== slot) g.useSlot(slot); };
-  const meleeSlot = () => p.inv.findIndex((s) => s && ITEMS[s.itemId].tool?.kind === 'weapon');
+  // The freshest blade in the pack: when a worn one has been replaced, the new one is the one to hold.
+  const meleeSlot = () => p.inv.reduce((best, s, i) => (s && ITEMS[s.itemId].tool?.kind === 'weapon' && (best < 0 || s.durability01 > p.inv[best].durability01) ? i : best), -1);
   const bowSlot = () => (g.countItem('arrows') > 0 ? p.inv.findIndex((s) => s && ITEMS[s.itemId].tool?.kind === 'bow') : -1);
   // The bow at range, a blade at hand; bare hands when there is neither.
   const holdWeapon = (d = 0) => {
@@ -613,8 +614,14 @@ export function playBot(g) {
     if (o.kind === 'wave' || (o.kind === 'kill' && (o.mob === 'animal' ? nearestAnimal() : nearestOf(o.mob)) < 0)) {
       const fed = FOOD.reduce((n, id) => n + g.countItem(id), 0);
       const raw = RAW.reduce((n, id) => n + g.countItem(id), 0);
+      // A blade that is nearly worn through is replaced before the night, and the quiver is filled: a player
+      // would not wait for the spear to be gone, or go into the night with no arrows for the bow.
+      const blade = p.inv[meleeSlot()];
+      const worn = !!blade && blade.durability01 < 0.4;
+      const quiver = ownsTool('bow') ? g.countItem('arrows') : 99;
       let ready = '';
-      if (!meleeSlot() && ensure('spear', 1)) ready = 'spear';
+      if ((!blade || worn) && ensure('spear', worn ? 2 : 1)) ready = 'spear';
+      else if (quiver < 12 && ensure('arrows', 12)) ready = 'arrows';
       else if (fed < 6 && eatFromWorld()) ready = 'forage';
       else if (fed < 6 && raw > 0 && cook('meat_cooked')) ready = 'cook';
       else if (fed < 3 && ensure('raw_meat', 1)) ready = 'hunt';
