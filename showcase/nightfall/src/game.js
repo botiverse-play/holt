@@ -4265,7 +4265,8 @@ export class Nightfall extends Scene {
     const n = hit.node;
     const d = n.def;
     let text = t('hint.work', { name: d.name, verb: d.verb });
-    if (d.tool) text += t(d.tool === 'axe' ? 'hint.needAxe' : 'hint.needPick');
+    // The tool is named only while it is not in hand: with the axe in hand the line is just what a click does.
+    if (d.tool && this.handTool()?.kind !== d.tool) text += t(d.tool === 'axe' ? 'hint.needAxe' : 'hint.needPick');
     return { text };
   }
   sight(x, y) {

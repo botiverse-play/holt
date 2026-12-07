@@ -43,6 +43,12 @@ const open = async (dpr) => {
     for (const n of g.nodes) if (Math.hypot(n.x - g.player.x, n.y - g.player.y) < 340) g.removeNode(n);
     for (let s = g.zworld.count - 1; s >= 0; s--) if (g.zstat.mode[s] < 4) g.killMob(s, true);
     g.hurtPlayer = () => {};
+    // The layer's dwell timer takes the frame's whole delta, so one long frame (a hitch, a busy machine) makes the
+    // 200 ms elapse at once and the card appears the moment the pointer arrives. The probe feeds the timer at most
+    // 33 ms a frame: "within the dwell" is then counted in frames, and the timing checks do not hang on the load.
+    const layer = g.tooltips;
+    const step = layer.step.bind(layer);
+    layer.step = (dt) => step(Math.min(dt, 33));
     const pt = {};
     window.__probe = {
       /** A thing on the ground where the screen is at (sx, sy). */
