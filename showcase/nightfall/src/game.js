@@ -6,7 +6,7 @@ import { resolveCircleObstacles, resolveCircleAabb, arcSweepTouches, circleOverl
 import { FlowFieldGrid, findGridPath } from '@holtjs/stage/nav';
 import { ParticlePool, JuiceController, PARTICLE_SPARKLE, PARTICLE_RECT, PARTICLE_BUBBLE, FADE_PUNCH } from '@holtjs/stage/particles';
 import { buildStepGrassFoley, buildStepSandFoley, buildStepStoneFoley } from '@holtjs/stage/audio';
-import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC, CLICK_MARK, ITEM_HOVER, ITEM_PAD } from './config.js';
+import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, ISO, CHAR_SCALE, MELEE_ARC, CLICK_MARK, ITEM_HOVER, ITEM_PAD } from './config.js';
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
 import { generateWorld, mapById, MAPS, BIOME } from './world.js';
@@ -16,7 +16,8 @@ import { OBJECTIVES, YIELD, need, counts } from './objectives.js';
 import { LEVELS, levelById, levelIndex } from './levels.js';
 import { dist, clamp } from './util.js';
 import { initRender, drawWorld } from './render.js';
-import { initUi, updateUi, uiPointerDown, uiPointerMove, showBanner, showToast, openModal, closeModal, refreshTexts, BACK_KINDS } from './ui.js';
+import { atlasPages } from './atlas.js';
+import { initUi, updateUi, uiPointerDown, uiPointerMove, uiMenuTap, showBanner, showToast, openModal, closeModal, refreshTexts, BACK_KINDS, SLOT } from './ui.js';
 
 
 const PLAYER_R = 9;
@@ -43,8 +44,13 @@ const STICK_LEFT = { left: 0, top: 0.25, right: 0.55, bottom: 0.8 };
 const STICK_RIGHT = { left: 0.45, top: 0.25, right: 1, bottom: 0.8 };
 const SWIM_SPEED = 0.55; // swimming is this much slower than walking
 const DROP_DIST = 36; // a dropped stack lands this far from the survivor
+const DROP_THROW = 240; // how far from the survivor a stack dragged out of the pack can be put down
 const DROP_ARM = 46; // …and is picked up again only after the survivor has been this far away from it
 const PICK_R = 26; // how near the survivor stands to take something from the ground
+const DROP_CELL = { x: 60, y: 50 }; // the room one thing's picture takes on the screen (the widest is 57 px, the tallest 48)
+const DROP_GAP = 30; // nothing is set down closer to another thing than this (world px)
+const HEAVY_TOOL_BONUS = 2; // an axe or a pick in hand hits the dead for this many times its damage, and a guard's plate does not turn it
+const PICK_STEP = 10; // how near he walks to a thing he was told to fetch (what he passes on the way is swept up from PICK_R away)
 const PICK_ARM = 44; // …and how far the hand reaches for something he cannot walk up to (it lies inside a wall or a rock)
 const STEP_MAX = 4; // a body never moves further than this in one go, so that nothing is skipped over
 const FENCE_HALF = 7; // half the thickness of a fence's post and rails
@@ -147,6 +153,8 @@ export class Nightfall extends Scene {
     this.settings = { ...DEFAULT_SETTINGS };
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* storage unavailable */ }
     this.hold = null; // a finger resting on a pack slot (see uiPointerDown)
+    this.press = null; // a pointer pressed on a pack slot: it acts when lifted (a click uses the slot, a drag out of it drops it)
+    this.slotMenu = null; // the menu a finger held on a pack slot opens over it
     this.clickMark = null; // where the last order was given: { x, y, t } (see markOrder)
     this.world = generateWorld(this.seed, this.mapId);
     this.rand = this.world.rand;
@@ -247,6 +255,7 @@ export class Nightfall extends Scene {
     this.hurtFlash = 0;
     this.sharks = []; // the sharks hunting the swimmer: none until one comes
     this.sharkCalm = 0; // seconds before the next shark may come
+    this.dropMasks = new Map(); // the pixels of each kind of thing on the ground, for telling which one a click is on
 
     this.world.reveal(this.player.x, this.player.y, 6);
     this.syncNav();
@@ -691,6 +700,14 @@ export class Nightfall extends Scene {
     this.hover = null;
     // A finger that slides off the slot it was holding is no longer holding it.
     if (this.hold && !this.hold.fired && Math.hypot(x - this.hold.x, y - this.hold.y) > 14) this.endHold();
+    if (this.press) {
+      this.press.x = x;
+      this.press.y = y;
+      if (!this.press.moved && Math.hypot(x - this.press.x0, y - this.press.y0) > 10) {
+        this.press.moved = true; // out of the slot: the stack is being dragged
+        this.endHold();
+      }
+    }
     if (this.mode !== 'play' || this.modal) return;
     if (uiPointerMove(this, x, y)) return;
     if (!this.placing) {
@@ -711,8 +728,12 @@ export class Nightfall extends Scene {
       return;
     }
     if (this.mode !== 'play') return;
+    const menu = this.slotMenu;
+    this.slotMenu = null;
+    if (menu && uiMenuTap(this, menu, x, y)) return; // a tap on the menu over a pack slot; any other tap only closes it
     this.endHold();
-    if (uiPointerDown(this, x, y, p.button === 0, p.event?.pointerType === 'touch')) return; // a right-click on the hotbar drops the stack
+    this.press = null;
+    if (uiPointerDown(this, x, y, p.button === 0, p.event?.pointerType === 'touch', !!p.event?.shiftKey)) return; // a right-click on the hotbar drops the stack
     if (this.fishing) {
       // While the line is out, a click is for the rod: it strikes at a bite, and reels in otherwise.
       if (p.button === 2) this.reelIn();
@@ -778,11 +799,25 @@ export class Nightfall extends Scene {
     this.hold = null;
   }
 
-  /** A finger lifted: a slot that was held has dropped its stack, a slot that was tapped is used. */
+  /**
+   * A pointer lifted: a slot that was clicked is used; one that was dragged out of the pack is put down where it was
+   * let go (unless that is over the HUD, which puts it back). A finger that was held has opened the menu over its slot.
+   */
   onPointerUp() {
     const hold = this.hold;
-    if (!hold) return;
+    const press = this.press;
     this.endHold();
+    this.press = null;
+    if (press) {
+      if (hold?.fired) return;
+      if (!press.moved) press.r.onClick?.(this, press.x0, press.y0, false);
+      else if (!uiPointerMove(this, press.x, press.y)) {
+        const g = this.cam25.screenToGround(press.x, press.y, 0, this.tmp2);
+        this.dropSlot(press.i, Infinity, [g.x, g.y]);
+      }
+      return;
+    }
+    if (!hold) return;
     if (!hold.fired) hold.r?.onClick?.(this, hold.x, hold.y, false);
   }
 
@@ -1137,28 +1172,82 @@ export class Nightfall extends Scene {
    * It is not destroyed, and it is not picked straight back up: it waits there until the survivor has walked away
    * from it and come back (or clicks it).
    */
-  dropSlot(i) {
+  /**
+   * Put `n` of what is in pack slot `i` on the ground: all of it by default, `'half'` for half (rounded up), a number
+   * for that many. It lands at `at` when a point is given and that is open ground within throwing distance, otherwise
+   * in front of the survivor.
+   */
+  dropSlot(i, n = Infinity, at = null) {
     const p = this.player;
     const slot = p.inv[i];
     if (!slot) return false;
-    // It lands in front of the survivor when that is open ground he can see (a point behind him on screen would
-    // be hidden by his body), otherwise in the next direction round that has ground, otherwise at his feet.
-    let x = p.x;
-    let y = p.y;
-    for (let k = 0; k < 8; k++) {
-      const a = p.face + (k % 2 ? (k + 1) / 2 : -k / 2) * (Math.PI / 4);
-      if (Math.sin(a) < -0.2) continue;
-      const tx = p.x + Math.cos(a) * DROP_DIST;
-      const ty = p.y + Math.sin(a) * DROP_DIST;
-      if (this.world.isLand(tx, ty)) { x = tx; y = ty; break; }
+    const take = n === 'half' ? Math.ceil(slot.count / 2) : Math.min(slot.count, n);
+    if (take <= 0) return false;
+    const thrown = at ? this.throwPoint(at) : null;
+    let x = thrown ? thrown[0] : p.x;
+    let y = thrown ? thrown[1] : p.y;
+    if (!thrown) {
+      // It lands in front of the survivor when that is open ground he can see (a point behind him on screen would
+      // be hidden by his body), otherwise in the next direction round that has ground, otherwise at his feet.
+      for (let k = 0; k < 8; k++) {
+        const a = p.face + (k % 2 ? (k + 1) / 2 : -k / 2) * (Math.PI / 4);
+        if (Math.sin(a) < -0.2) continue;
+        const tx = p.x + Math.cos(a) * DROP_DIST;
+        const ty = p.y + Math.sin(a) * DROP_DIST;
+        if (this.world.isLand(tx, ty)) { x = tx; y = ty; break; }
+      }
+    }
+    // Side by side with what is already lying there, not in a heap.
+    if (this.ground.some((o) => dist(o.x, o.y, x, y) < DROP_GAP)) {
+      const spot = this.dropSpot(x, y);
+      if (spot) { x = spot[0]; y = spot[1]; }
     }
     const tool = ITEMS[slot.itemId].tool;
-    this.ground.push({ id: slot.itemId, n: slot.count, x, y, bob: this.rand() * 6, gone: false, dropped: true, dur01: tool ? slot.durability01 : undefined });
-    p.inv[i] = null;
-    if (p.hand === i) p.hand = -1;
-    if (this.placing === slot.itemId) this.placing = null;
+    this.ground.push({ id: slot.itemId, n: take, x, y, bob: this.rand() * 6, gone: false, dropped: true, dur01: tool ? slot.durability01 : undefined });
+    slot.count -= take;
+    if (slot.count <= 0) {
+      p.inv[i] = null;
+      if (p.hand === i) p.hand = -1;
+      if (this.placing === slot.itemId) this.placing = null;
+    }
     this.sfx.play('thunk', { vol: 0.5 });
     return true;
+  }
+
+  /** Where a stack let go at the point `at` lands: there when that is open ground within throwing distance, else as
+   *  far along the way as it can get. Null when that is not ground either. */
+  throwPoint(at) {
+    const p = this.player;
+    const d = dist(p.x, p.y, at[0], at[1]);
+    const k = d > DROP_THROW ? DROP_THROW / d : 1;
+    const x = p.x + (at[0] - p.x) * k;
+    const y = p.y + (at[1] - p.y) * k;
+    return this.world.isLand(x, y) ? [x, y] : null;
+  }
+
+  /** Where a stack dragged out of the pack would be put down if it were let go now (null when it would not be). */
+  dropTarget() {
+    const press = this.press;
+    if (!press?.moved || this.hold?.fired || uiPointerMove(this, press.x, press.y)) return null;
+    const g = this.cam25.screenToGround(press.x, press.y, 0, this.tmp2);
+    return this.throwPoint([g.x, g.y]);
+  }
+
+  /** The first time a pack slot is pressed: say what can be done with it (once). */
+  packHint() {
+    if (this.settings.packHint) return;
+    this.setSetting('packHint', true);
+    this.toast(t('toast.packHint'), 7000);
+  }
+
+  /** A finger held on a pack slot: a menu over it — drop one, half or all. */
+  openSlotMenu(i) {
+    const s = this.ui.slots[i];
+    if (!s || !this.player.inv[i]) return;
+    const w = 112;
+    const rowH = 30;
+    const h = rowH * 3 + 14;
+    this.slotMenu = { i, x: clamp(s.x + SLOT / 2 - w / 2, 8, VIEW_W - w - 8), y: Math.max(8, s.y - h - 10), w, h, rowH, rows: ['one', 'half', 'all'] };
   }
 
   eat(i) {
@@ -1593,10 +1682,10 @@ export class Nightfall extends Scene {
       const s = this.zworld.slotOf(o.entity);
       tx = this.zpos.x[s]; ty = this.zpos.y[s]; tr = this.zstat.r[s];
     }
-    // With a bow in hand a creature is shot at from afar: walk only until it is in range. A thing on the ground is
-    // taken at the distance the hand takes it at (PICK_R): the walk stops where the taking does.
+    // With a bow in hand a creature is shot at from afar: walk only until it is in range. A thing on the ground that
+    // was clicked is walked right up to; what he passes on the way is swept up from PICK_R away.
     const bow = o.kind === 'mob' ? this.handTool() : null;
-    const reach = bow?.kind === 'bow' ? bow.range : o.kind === 'item' ? PICK_R : tr + p.r + (o.kind === 'mob' ? MELEE_REACH - 20 : REACH);
+    const reach = bow?.kind === 'bow' ? bow.range : o.kind === 'item' ? PICK_STEP : tr + p.r + (o.kind === 'mob' ? MELEE_REACH - 20 : REACH);
     const away = dist(p.x, p.y, tx, ty);
     if (away > reach) {
       p.workT = 0;
@@ -1629,7 +1718,9 @@ export class Nightfall extends Scene {
     else if (o.kind === 'recruit') { p.order = null; this.recruit(o.entity); }
     else if (bow?.kind === 'bow') this.tryShoot(o.entity);
     else {
-      if (!this.handTool() || this.handTool().kind !== 'weapon') this.equipFor('weapon');
+      // What is in hand is used as it is when it can fight (a weapon, or a heavy tool); anything else gives way to a weapon.
+      const inHand = this.handTool()?.kind;
+      if (inHand !== 'weapon' && inHand !== 'axe' && inHand !== 'pick') this.equipFor('weapon');
       this.trySwing();
     }
     return false;
@@ -1829,6 +1920,8 @@ export class Nightfall extends Scene {
   applySwing() {
     const p = this.player;
     const tool = this.handTool();
+    // An axe or a pick is a heavy tool: against the dead it hits for double, and a guard's plate does not turn it.
+    const heavy = tool?.kind === 'axe' || tool?.kind === 'pick';
     const dmg = tool ? tool.dmg : 4;
     const reach = MELEE_REACH + (tool?.kind === 'weapon' ? 16 : 0);
     const knock = tool?.kind === 'weapon' ? 320 : 220;
@@ -1836,7 +1929,8 @@ export class Nightfall extends Scene {
     for (let s = this.zworld.count - 1; s >= 0; s--) {
       if (this.zstat.mode[s] >= 4) continue; // a companion is never hurt by the survivor's own hand
       if (!arcSweepTouches(p.x, p.y, reach, p.face - MELEE_ARC / 2, MELEE_ARC, 1, 49, this.zpos.x[s], this.zpos.y[s], this.zstat.r[s])) continue;
-      this.damageMob(s, dmg * this.damageMul(), p.x, p.y, knock, true);
+      const undead = MOBS[this.zstat.kind[s]].undead;
+      this.damageMob(s, dmg * this.damageMul() * (heavy && undead ? HEAVY_TOOL_BONUS : 1), p.x, p.y, knock, true, heavy);
       hit = true;
     }
     for (const sh of this.sharks) {
@@ -2063,7 +2157,45 @@ export class Nightfall extends Scene {
         y = clamp(y, best[1] * TILE + 6, (best[1] + 1) * TILE - 6);
       }
     }
+    // Things that fall together are set down side by side, not in a heap: a heap hides all but the one in front, and
+    // a click can only take what it can see.
+    if (this.ground.some((o) => dist(o.x, o.y, x, y) < DROP_GAP)) {
+      const spot = this.dropSpot(x, y);
+      if (spot) {
+        x = spot[0];
+        y = spot[1];
+      }
+    }
     this.ground.push({ id, n, x, y, bob: this.rand() * 6, gone: false });
+  }
+
+  /**
+   * A free place for one more thing beside (x, y): the nearest cell of a honeycomb laid out on the screen (the view
+   * is turned 45°, so a cell is not a square on the ground) that is on open ground and clear of everything else lying
+   * there. Null when there is none close by.
+   */
+  dropSpot(x, y) {
+    const c = Math.cos(ISO.yaw);
+    const s = Math.sin(ISO.yaw);
+    const cells = [];
+    for (let j = -2; j <= 2; j++) {
+      for (let i = -2; i <= 2; i++) {
+        const sx = (i + (j & 1 ? 0.5 : 0)) * DROP_CELL.x;
+        const sy = j * DROP_CELL.y;
+        cells.push([sx, sy, Math.hypot(sx, sy)]);
+      }
+    }
+    cells.sort((a, b) => a[2] - b[2]);
+    for (const [sx, sy] of cells) {
+      const rx = sx / ISO.zoom;
+      const ry = sy / (Math.sin(ISO.pitch) * ISO.zoom);
+      const wx = x + rx * c - ry * s;
+      const wy = y + rx * s + ry * c;
+      if (!this.world.isLand(wx, wy) || !this.world.tileOk(Math.floor(wx / TILE), Math.floor(wy / TILE), true)) continue;
+      if (this.ground.some((o) => dist(o.x, o.y, wx, wy) < DROP_GAP)) continue;
+      return [wx, wy];
+    }
+    return null;
   }
 
   /**
@@ -2076,6 +2208,8 @@ export class Nightfall extends Scene {
       const it = this.ground[i];
       if (only && it !== only) continue;
       const d = dist(p.x, p.y, it.x, it.y);
+      // The thing he was told to fetch is left for the order, which walks him right up to it.
+      if (!only && p.order?.kind === 'item' && p.order.item === it && d > PICK_STEP) continue;
       if (it.dropped) {
         if (d > DROP_ARM) it.dropped = false;
         else continue;
@@ -2971,11 +3105,12 @@ export class Nightfall extends Scene {
     }
     return best;
   }
-  damageMob(s, dmg, fromX, fromY, knock, byPlayer = false) {
+  damageMob(s, dmg, fromX, fromY, knock, byPlayer = false, heavy = false) {
     const st = this.zstat;
     if (st.mode[s] >= 4) return; // companions are not targets: `hurtCompanion` is how they take a blow
     const def = MOBS[st.kind[s]];
-    if (def.armor) {
+    const turned = def.armor && !heavy; // a heavy blow (an axe or a pick in the survivor's hand) goes through plate
+    if (turned) {
       // Plate turns a light blow: the blow loses `armor` of its damage, never all of it, and it barely moves the wearer.
       dmg = Math.max(1, dmg - def.armor);
       knock *= 0.4;
@@ -2999,7 +3134,7 @@ export class Nightfall extends Scene {
       this.particles.spawn({ x, y, z: 22, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 40 + this.rand() * 80, gravityZ: 200, life: 0.25, color: 0xfff2c0, size: 2.2, shape: PARTICLE_SPARKLE, fade: FADE_PUNCH });
     }
     this.impact(x, y, 20);
-    if (def.armor) this.sfx.play('clang', { ...this.sight(x, y), gapMs: 120 });
+    if (turned) this.sfx.play('clang', { ...this.sight(x, y), gapMs: 120 });
     this.pop(x, y, 34, String(Math.round(dmg)), byPlayer ? 0xffffff : 0xffe08a, dmg >= 18);
     // A wounded animal fights back, and its pack with it.
     if (!def.undead && st.mode[s] !== 0) {
@@ -3873,12 +4008,65 @@ export class Nightfall extends Scene {
    * What is under a screen point: the candidate nearest to the camera whose sprite box contains it.
    * Boxes come from the atlas frames, so what you can click is exactly what you can see.
    */
+  /** The opaque shape of a thing's picture, read once from the atlas (null where the pixels cannot be read). */
+  dropMask(id) {
+    let m = this.dropMasks.get(id);
+    if (m === undefined) {
+      m = null;
+      try {
+        const f = this.atlas.frames[ITEMS[id].icon];
+        const pages = atlasPages();
+        const page = Array.isArray(pages) ? pages[f.page ?? 0] : pages;
+        m = { w: f.w, h: f.h, ax: f.ax, ay: f.ay, data: page.getContext('2d').getImageData(f.x, f.y, f.w, f.h).data };
+      } catch { /* no pixels to read: the box round the picture stands in for it */ }
+      this.dropMasks.set(id, m);
+    }
+    return m;
+  }
+
+  /**
+   * The thing on the ground that a click at (sx, sy) lands on, or null. Things on the ground are clicked apart from
+   * everything else, by their own pictures: where pictures overlap, the one drawn in front is the one that is there;
+   * where the click is beside every picture, the one it is nearest the middle of (within ITEM_PAD of it).
+   */
+  pickDrop(sx, sy) {
+    const pt = this.tmp2;
+    const k = this.atlas.scale / ISO.zoom; // atlas pixels per screen pixel (see `put` in the renderer)
+    let drawn = null;
+    let drawnDepth = -Infinity;
+    let near = null;
+    let nearD = Infinity;
+    for (const it of this.ground) {
+      const f = this.spriteSize(ITEMS[it.id].icon);
+      if (!f) continue;
+      this.cam25.worldToScreen(it.x, it.y, ITEM_HOVER, pt);
+      const dx = sx - pt.x;
+      const dy = sy - pt.y;
+      const hw = (f.w * ISO.zoom) / 2 + ITEM_PAD; // half the picture's width on screen, and the pad round it
+      const hh = (f.h * ISO.zoom) / 2 + ITEM_PAD;
+      if (Math.abs(dx) > hw || Math.abs(dy) > hh) continue;
+      const m = this.dropMask(it.id);
+      const lx = Math.floor(dx * k + (m ? m.ax : 0));
+      const ly = Math.floor(dy * k + (m ? m.ay : 0));
+      if (m && lx >= 0 && ly >= 0 && lx < m.w && ly < m.h && m.data[(ly * m.w + lx) * 4 + 3] > 32) {
+        if (pt.depth > drawnDepth) {
+          drawnDepth = pt.depth;
+          drawn = it;
+        }
+      } else {
+        const d = Math.hypot(dx / hw, dy / hh);
+        if (d < nearD) {
+          nearD = d;
+          near = it;
+        }
+      }
+    }
+    return drawn ?? near;
+  }
+
   pickAt(sx, sy) {
     let best = null;
     let bestDepth = -Infinity;
-    let bestItem = null; // of the things on the ground, the one whose picture the pointer is nearest the middle of
-    let itemInside = Infinity;
-    let itemDepth = -Infinity;
     const pt = this.tmp2;
     const test = (x, y, name, hit, pad = 4, scale = 1) => {
       const f = this.spriteSize(name);
@@ -3892,30 +4080,14 @@ export class Nightfall extends Scene {
         best = hit;
       }
     };
-    // A thing on the ground hovers a little and is drawn about its middle (see `put` in the renderer), so its box is
-    // the picture itself. Things lying close together overlap, and the padded box of the one in front would take
-    // every click: the click goes to the picture the pointer is nearest the middle of (0 at the middle, 1 at its edge).
-    const testItem = (it) => {
-      const f = this.spriteSize(ITEMS[it.id].icon);
-      if (!f) return;
-      this.cam25.worldToScreen(it.x, it.y, ITEM_HOVER, pt);
-      const dx = (sx - pt.x) / (f.w / 2);
-      const dy = (sy - pt.y) / (f.h / 2);
-      if (Math.abs(sx - pt.x) > f.w / 2 + ITEM_PAD || Math.abs(sy - pt.y) > f.h / 2 + ITEM_PAD) return;
-      const inside = Math.hypot(dx, dy);
-      if (inside < itemInside) {
-        itemInside = inside;
-        bestItem = { kind: 'item', item: it };
-        itemDepth = pt.depth;
-      }
-    };
+    const drop = this.pickDrop(sx, sy);
+    const dropDepth = drop ? this.cam25.worldToScreen(drop.x, drop.y, 0, pt).depth : -Infinity;
     const { zworld, zpos, zstat } = this;
     for (let s = 0; s < zworld.count; s++) {
       const def = MOBS[zstat.kind[s]];
       test(zpos.x[s], zpos.y[s], `chars/${this.actorOf(def, zstat.mode[s])}/walk/d0/f0`, { kind: 'mob', entity: zworld.entityAt(s) }, 4, CHAR_SCALE * (def.scale ?? 1));
     }
     for (const sh of this.sharks) if (sh.state !== 'dead') test(sh.x, sh.y, 'chars/shark/walk/d0/f0', { kind: 'shark', shark: sh }, 10, SHARK.scale);
-    for (const it of this.ground) testItem(it);
     for (const s of this.structures) if (!s.dead && !s.def.floor) test(s.x, s.y, this.pickFrame(s), { kind: 'struct', s }); // a floor lies flat: it is not clicked like a building
     const g = this.cam25.screenToGround(sx, sy, 0, pt);
     const tx = Math.floor(g.x / TILE);
@@ -3932,7 +4104,7 @@ export class Nightfall extends Scene {
         for (const n of bucket) if (!n.gone && !n.empty && !n.def.decor) test(n.x, n.y, this.nodeFrame(n), { kind: 'node', node: n });
       }
     }
-    return bestItem && itemDepth >= bestDepth ? bestItem : best;
+    return drop && dropDepth >= bestDepth ? { kind: 'item', item: drop } : best;
   }
 
   /** Atlas frame name of a node in its current state. */
@@ -4006,7 +4178,7 @@ export class Nightfall extends Scene {
       const trait = def.armor ? t('hint.armor', { n: def.armor }) : def.healer ? t('hint.healer') : def.ghost ? t('hint.ghost') : '';
       return { text: `${t(bow ? 'hint.shoot' : 'hint.attack', { name: def.name })}${trait}${lvl > 1 ? ` · ${t('ui.level')} ${lvl}` : ''}`, hostile: def.undead || this.zstat.mode[s] === 0 || this.zstat.mode[s] === 3 };
     }
-    if (hit.kind === 'item') return { text: t('hint.pickup', { name: ITEMS[hit.item.id].name, n: hit.item.n }) };
+    if (hit.kind === 'item') return { text: t('hint.pickup', { name: ITEMS[hit.item.id].name, n: hit.item.n }), item: hit.item };
     if (hit.kind === 'struct') {
       const s = hit.s;
       const d = s.def;
