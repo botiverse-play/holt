@@ -246,3 +246,66 @@ game.kernel.reloadCatalog(
   }),
 );
 ```
+
+---
+
+## 6. Versioned Save Envelopes, Content ID Migrations & Compositional Localization (`@holtjs/stage/save` & `@holtjs/stage/i18n`)
+
+Wrap world snapshots and player progress in `defineSaveCodec()` + `createSaveSlotStore()` for human-readable `.dl` `DataSheet` or compact `STGB` binary saves with CRC-32 verification, O(header) slot summaries, `v1 -> vN` schema migrations, renamed/retired item ID remapping (`remapWorldDeltaIds`), and `.bak` crash recovery — and pair content tables with `createI18n()` for `$(clause)` morpheme reuse, device-aware `[action:...]` prompts, and declarative field translation:
+
+```ts
+import { createSaveSlotStore, defineSaveCodec, remapWorldDeltaIds } from '@holtjs/stage/save';
+import { createI18n } from '@holtjs/stage/i18n';
+
+// 1. Versioned savegame codec with v1->v2 migration & content ID alias remapping
+const saveCodec = defineSaveCodec({
+  gameId: 'island-sandbox',
+  currentVersion: 2,
+  exactFloats: true,
+  idAliases: {
+    item: { meat: 'rotten_meat', deprecated_token: null },
+    entityKind: { science_station: 'workbench' },
+  },
+  migrations: {
+    1: (v1: any) => ({ ...v1, weather: 'clear' }),
+  },
+  normalize: (save, remapper) => ({
+    ...save,
+    world: remapWorldDeltaIds(save.world, remapper),
+  }),
+  summarize: (save) => ({ map: save.map, day: save.world.dayCount }),
+});
+
+const slots = createSaveSlotStore({ codec: saveCodec, maxBackups: 2 });
+slots.save('autosave', { map: 'crag', weather: 'rain', world: restored });
+const slotPreview = slots.inspect('autosave'); // O(header) CRC-verified { map: 'crag', day: 1 }
+
+// 2. Compositional $(clause) localization + live data-table field translation
+const i18n = createI18n({
+  defaultLocale: 'en',
+  catalogs: {
+    en: `
+      item.spear : "Spear"
+      item.twigs : "Twigs"
+      node.pine : "Pine"
+      verb.pine : "chop"
+      hint.harvest : "$(node.\${kind}) · Press [action:chop] to $(verb.\${kind}){needAxe, select, true { (needs $(item.spear))} other {}}"
+    `,
+    zh: `
+      item.spear : "木矛"
+      item.twigs : "树枝"
+      node.pine : "松树"
+      verb.pine : "砍伐"
+      hint.harvest : "$(node.\${kind}) · 按 [action:chop] $(verb.\${kind}){needAxe, select, true {（需要$(item.spear)）} other {}}"
+    `,
+  },
+});
+i18n.bindActionPrompts(game.kernel.actions, game.kernel);
+
+// Non-destructive localized view over Object.freeze'd WorldCatalog items:
+const localizedItems = i18n.viewTable(catalogV1.items, {
+  kind: 'array',
+  idField: 'id',
+  fields: { name: 'item.{id}' },
+});
+```
