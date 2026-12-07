@@ -3,7 +3,7 @@ title: Architecture
 description: Complete architecture reference for @holtjs/stage — unified 2D/3D Entity-Component-Script scene graph, O(1) DisorderedArray component pools, 3-mode UICanvas, viewport-singleton TooltipLayer, WebGPU PBR & physical glass pipeline, glTF 2.0 loader, XPBD soft-rope physics, StageKernel input bus, and SurfaceTree barriers.
 ---
 
-`@holtjs/stage` (`v0.27.0`) decouples simulation, scene hierarchy, and input routing from the underlying GPU API so identical scenes execute interactively in browsers (`WebGPU` → `WebGL2` → `Canvas2D`) and headlessly in **Bun** and **Node.js** (`wgpu-native` Metal/Vulkan/DX12 FFI, Dawn, and `@napi-rs/canvas`).
+`@holtjs/stage` (`v0.27.1`) decouples simulation, scene hierarchy, and input routing from the underlying GPU API so identical scenes execute interactively in browsers (`WebGPU` → `WebGL2` → `Canvas2D`) and headlessly in **Bun** and **Node.js** (`wgpu-native` Metal/Vulkan/DX12 FFI, Dawn, and `@napi-rs/canvas`).
 
 ## 1. Frame Lifecycle: Deterministic Simulation vs. Presentation
 
@@ -121,4 +121,5 @@ For deformable filaments and implicit manifolds, `@holtjs/stage/sdf3d` provides 
 - **Viewport-Singleton Engine `TooltipLayer` (`@holtjs/stage/tooltip` & `scene.tooltips`)**:
   - **Base-Node Ergonomics**: Any 2D `DisplayObject` (`obj.setTooltip(...)`), declarative `mountFlexUi` node (`FlexNodeSpec.tooltip`), or 3D `Entity` (`entity.setTooltip(...)`) declares its hover/focus card (`string`, `{ title, text, maxWidth, anchor, makeCustom }`, or dynamic callback) directly on the node without manual z-index or hover-timer management.
   - **Dwell, Anti-Flicker & Edge Flipping**: Enforces a deterministic `200 ms` dwell timer before appearing, `0 ms` instant dismissal on leave/click/deactivation/modal `SurfaceTree` barrier, zero-flicker multi-target sweeps, bottom-right pointer or target-rect anchoring with right/bottom viewport edge flipping (`computeTooltipPlacement`), font-measured mixed CJK & Latin word wrap (`wrapTooltipText`), and unified mouse + gamepad virtual cursor + discrete `setFocusTarget` navigation.
+  - **HiDPI (`Camera.configureHiDpi`) Logical Coordinate Normalization**: Automatically divides physical `InputPlugin` canvas coordinates by `camera.dpr`, projects both `scrollFactor = 0` HUD widgets and `scrollFactor = 1` scrolled world targets into logical viewport space (`matrixForScrollFactor(...) / dpr`), and resolves edge-flipping boundaries against `scale.logicalWidth / logicalHeight` alongside `mountFlexUi` click normalization and `buildSceneDigest()` `dpr` auto-inheritance.
 - **Privacy-Safe Observability (`@holtjs/stage/trace`)**: `buildSceneDigest()` snapshots active bounds, semantic `trackId`s, open tooltip cards (`role: "tooltip"`, `alt`, and `overlays.tooltipVisible`), camera viewports, and renderer counters without scraping user-entered text. See [Debugging & Snapshots](../tracing/) and [Getting Started → Modular Imports](../#modular-imports).

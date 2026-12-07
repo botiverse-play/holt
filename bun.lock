@@ -6,7 +6,7 @@
       "name": "holt-docs",
       "dependencies": {
         "@astrojs/starlight": "^0.43.2",
-        "@holtjs/stage": "^0.27.0",
+        "@holtjs/stage": "^0.27.1",
         "astro": "^7.4.14",
       },
     },
@@ -106,7 +106,7 @@
 
     "@expressive-code/plugin-text-markers": ["@expressive-code/plugin-text-markers@0.44.4", "", { "dependencies": { "@expressive-code/core": "0.44.4" } }, "sha512-cfjqsNh4oYikxFeylXKhZ0BxvrwIIztu+g5JFFObYMO3YTmHwv66DrHCh91wTgTGz0q4+Tj/iTIYkngqCpX0Cg=="],
 
-    "@holtjs/stage": ["@holtjs/stage@0.27.0", "", {}, "sha512-W5fa1t9W2jTHAtGOfO12Ndk1JfE+6R8ult9eYm5fpQEcICg2T4ctd3miPLX6o8qPmbSBki6RGyNeuJSmmoM1cg=="],
+    "@holtjs/stage": ["@holtjs/stage@0.27.1", "", {}, "sha512-0i79+kPCrDArbpWRRr4pqGXWW6XU2LnfsMhXjZdge2zFX3ST9XKxEgJgezzn8dWj4YUDh2oydgBX8yfjdA6zqQ=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 
