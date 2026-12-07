@@ -1,206 +1,118 @@
 ---
 name: stage-video
-description: Complete 7-stage programmatic & AI agent video production SOP using @holtjs/stage, mandatory independent primary-source fact-checking subagent gate, single-source <Display | spoken> & @{word} semantic anchors, two-tier timestamp alignment, pre-baked math layers, quantitative shot-duration budgets, timeline-preserving xfade transitions, automated cut/layout lint gates, and immutable archival.
-version: 2.2.0
+description: Four-gate programmatic & AI agent video production SOP using @holtjs/stage and @holtjs/video — Gate 1 primary-source evidence boundary package, Gate 2 1:1 continuous prose script + zero-context fact-check subagent + 5-column beat table, Gate 3 opening + hardest-segment vertical slice probe with zero-redundancy 4-role typography & shared-baseline comparison layout, and Gate 4 broadcast QA + non-destructive multi-track Jianying Pro / FCPXML NLE project export & edit-decisions eye-guidance ledger.
+version: 3.0.0
 ---
 
-# Programmatic & Agent Video Production SOP (`stage-video`)
+# Programmatic & Agent Video Production SOP (`stage-video` v3.0)
 
-Use this skill whenever planning, scripting, storyboarding, editing, or rendering an explainer video, technical demo, product showcase, or multi-track motion-composited video with `@holtjs/stage` (`>= v0.20.0`).
+Use this skill whenever planning, researching, scripting, storyboarding, rendering, or exporting an explainer video, scientific/technical short, product showcase, or multi-track motion-composited video with `@holtjs/stage` (`>= v0.28.0`) and `@holtjs/video` (`>= v0.6.0`).
 
 `MUST` marks non-negotiable production gates; `SHOULD` marks default engineering practices.
 
 ---
 
-## Companion Reference Modules
+## Companion Reference Modules & Templates
 
-Load the relevant reference module before executing that phase:
+Load the relevant reference module before executing that gate:
 
-- **[`references/script-and-narrative-sop.md`](./references/script-and-narrative-sop.md)** — **Stage 1**: Creative brief, **full continuous prose script (`script.md`) before storyboard**, `1.0x` conversational prose rules, baseline-before-twist ordering, bridge-first chapter transitions, and counterfactual proofs.
-- **[`references/timing-and-pacing.md`](./references/timing-and-pacing.md)** — **Stage 2**: Quantitative shot, B-roll, callout, and equation hold-duration formulas (`computeShotTimingBudget`, `validateShotTimings`), `1.0x` word-count budgets, staggered reveals, and `computeSceneEnvelope` enter/hold/exit curves.
-- **[`references/transitions-and-audio.md`](./references/transitions-and-audio.md)** — **Stage 3 & 4**: Scene transition grammar (`hard cut`, `fade`, `smoothleft`, `fadeblack`), timeline-preserving FFmpeg `xfade` math (`preserveCutTimings: true`), J-cut/L-cut audio lead-in, instrumental music selection, and scene-adaptive sidechain ducking.
-- **[`references/math-and-subtitles.md`](./references/math-and-subtitles.md)** — **Stage 5**: Pre-baked symbolic equation proofs (`manim -t --format=webm`) & zero-TeXLive static equations (`mathjax-full` → `3×` RGBA PNG), plus broadcast single-row boxless subtitles (`@holtjs/stage/subtitles`).
-- **[`references/qa-and-archival.md`](./references/qa-and-archival.md)** — **Stage 6 & 7**: Mandatory `2 fps` source B-roll window strip sanitization, pre-encode `renderStoryboard()` checks, post-mux transition & `volumedetect` checks, 6-dimension review scorecard, and immutable versioned directories (`raw/` + `v1/`, `v2/`, `v3/`).
+- **[`references/script-and-narrative-sop.md`](./references/script-and-narrative-sop.md)** — **Gate 1 & Gate 2**: Primary-source Evidence Boundary Package (`evidence-package.md`), full continuous prose script (`script.md`) before any table, zero-context adversarial fact-checking subagent gate, and 1:1 5-column beat table (`Time | Narration & Subtitle | Visual & Motion | BGM | SFX`).
+- **[`references/visual-comparison-and-frame-contract.md`](./references/visual-comparison-and-frame-contract.md)** — **Visual Hierarchy & Empirical Integrity**: On-screen text ≠ subtitle repeater, ban on self-describing meta-captions, 4-role typography assignment, shared-baseline persistent comparisons, discrete observed-timepoint plotting, and [`assets/template_config.json`](./assets/template_config.json) series frame contract.
+- **[`references/timing-and-pacing.md`](./references/timing-and-pacing.md)** — **Quantitative Pacing**: Shot, B-roll, callout, and equation hold-duration budgets (`computeShotTimingBudget`, `validateShotTimings`), `1.0x` word-count math, staggered `@{anchor}` reveals, and `computeSceneEnvelope` enter/hold/exit curves.
+- **[`references/transitions-and-audio.md`](./references/transitions-and-audio.md)** — **Transitions & Stems**: Intentional transition grammar (`hard cut`, `fade`, `smoothleft`, `fadeblack`), timeline-preserving FFmpeg `xfade` (`preserveCutTimings: true`), independent Voiceover / BGM / SFX stems, and sidechain ducking.
+- **[`references/math-and-subtitles.md`](./references/math-and-subtitles.md)** — **Equations & Subtitles**: Pre-baked symbolic proofs (`manim -t --format=webm`), `3×` Computer Modern TeX plates (`mathjax-full` + `@resvg/resvg-js`), and single-row boxless subtitles (`@holtjs/stage/subtitles`).
+- **[`references/qa-and-archival.md`](./references/qa-and-archival.md)** & **[`references/edit-decisions-template.md`](./references/edit-decisions-template.md)** — **Gate 3 & Gate 4**: Opening + hardest-segment vertical slice probe, `auditVideoCuts`, `validateStageLayout`, post-encode loudness/sync QA, non-destructive multi-track NLE export (`exportJianyingDraft` / `exportFcpxml`), `edit-decisions.md` eye-guidance ledger, and immutable `v1/..vN/` archival.
 
 ---
 
-## Core Architecture: The 4-Layer Composable Stack
+## Core Architecture: 4-Layer Composable Stack + Non-Destructive NLE Handoff
 
-Never force a 2D/2.5D runtime to reinvent an NLE timeline or a full TeX engine. Keep each responsibility in a purpose-built layer and merge deterministically at `60 FPS` via `composeVideoLayers()`:
+Keep each responsibility in a purpose-built deterministic layer so the pipeline outputs **both** a broadcast-ready `60 FPS` master `.mp4` **and** a fully editable multi-track NLE project (`draft_content.json` / `.fcpxml`):
 
 | Layer | Responsibility | Tooling | Output Artifact |
 |---|---|---|---|
-| **0. Base Visuals (`cuts`)** | Physical hooks, lab footage, cinematic AI clips, or full-frame procedural worlds | External `.mp4` B-roll (sanitized & cropped) or full-frame Stage blueprint scenes, joined via timeline-preserving `xfade` | `.mp4` / `.png` cuts |
-| **1. Mathematical Proofs & Equations** | Symbolic algebra morphing (`TransformMatchingTex`), calligraphy (`Write`), coordinate geometry, or static TeX plates | **Manim** (`manim -qh --fps 60 -t --format=webm`) for animated proofs; **`mathjax-full`** + **`@resvg/resvg-js`** for Computer Modern `3×` RGBA PNG plates | Transparent `.webm` (`yuva420p`) or `.png` |
-| **2. Live Motion, Spotlight & Subtitles** | 60 FPS simulations, staggered callouts, `CameraDirector.spotlight()`, `computeSceneEnvelope()`, and waveform-aligned single-row subtitles | `@holtjs/stage` (`./headless`, `./kernel`, `./subtitles`) with `transparent: true` + `encodeVideo({ alpha: true })` | Straight-alpha `overlay.webm` (`yuva420p`) |
-| **3. NLE Assembly, Transitions & Audio Mix** | Scale/crop cuts, apply `xfade` transitions without timeline drift, composite alpha overlays, sample-accurate `adelay` voiceover, and `sidechaincompress` BGM ducking | `composeVideoLayers()` (`@holtjs/stage/headless` → single-pass `ffmpeg`) | `1280×720` or `1920×1080` `60 FPS` H.264 `.mp4` |
+| **0. Base Visuals (`cuts`)** | Documentary plates, verified source figures, 3D PBR/SDF geometry (`@holtjs/stage/pbr3d`, `./sdf3d`), or sanitized footage | `@holtjs/stage/pbr3d`, `./sdf3d`, or sanitized `.mp4`/`.png` cuts joined via `preserveCutTimings: true` `xfade` | `.mp4` / `.png` base tracks |
+| **1. Equations & Data Plates** | Symbolic algebra morphing, coordinate geometry, or static Computer Modern TeX plates | **Manim** (`--format=webm -t`) or **`mathjax-full`** + **`@resvg/resvg-js`** `3×` straight-alpha PNGs | Transparent `.webm` / `.png` |
+| **2. Live Motion & Eye Guidance** | 60 FPS staggered callouts, cyan comparison highlights, `CameraDirector.spotlight()`, and `<= 19u` single-row subtitles | `@holtjs/stage` (`./headless`, `./kernel`, `./subtitles`) straight-alpha overlay + structured text metadata | `overlay.webm` + native NLE text tracks |
+| **3. Master Mix & Multi-Track NLE Export** | Single-pass `composeVideoLayers()` master `.mp4` **plus** non-destructive multi-track timeline export (editable titles/subtitles/numbers/DOIs + independent VO/BGM/SFX stems) | `composeVideoLayers()` (`@holtjs/stage/headless`) + `exportJianyingDraft()` / `exportFcpxml()` (`@holtjs/video/nle`) | `60 FPS` `.mp4` + Jianying Draft / `.fcpxml` |
 
 ---
 
-## Mandatory 7-Stage End-to-End Production SOP
+## The Four Explicit Sign-Off Gates (End-to-End SOP)
 
 ```text
-[Stage 1: Creative Brief + Full Continuous Prose Script (script.md)]
-       ↓
-[Stage 1.5: Independent Primary-Source Fact-Check Subagent Gate] ──► HARD GATE 1 (0 Factual Issues + Human Sign-Off)
-       ↓
-[Stage 2: Beat Breakdown + Quantitative Shot Timing Budget (storyboard.md)]
-       ↓
-[Stage 3: Intentional Transition Plan (fade / smoothleft / fadeblack / J-cut)]
-       ↓
-[Stage 4: 1.0x Voiceover Master Clock + RMS Breath-Valley Single-Row Subtitles]
-       ↓
-[Stage 5: Pre-Bake Math Layers + 2 FPS Source B-Roll Strip Sanitization]
-       ↓
-[Stage 6: 60 FPS Stage Choreography (Enter → Hold → Exit) + composeVideoLayers()]
-       ↓
-[Stage 7: Contact-Sheet + Loudness QA + Multi-Lens Scorecard + Immutable vN/ Archive]
-```
-
-### Stage 1 — Full Continuous Prose Script First (`script.md` — HARD GATE 1)
-
-1. **Write `script.md` as Continuous Spoken Paragraphs BEFORE Any Storyboard Table**:
-   - You **MUST NOT** start by writing chopped `<br>` table cells. Slicing copy into a table first hides broken sentence-to-sentence logic and object-switching inversions.
-   - Author the entire narration from opening hook to closing line as natural, continuous paragraphs grouped only by Act headings (`script.md`), and present the complete prose script for human review/read-through first.
-2. **Everyday Baseline Before Counter-Intuitive Twist**:
-   - Never introduce the anomalous target object, jump back to an everyday comparison object, and jump forward again (e.g., *opening a flashlight, suddenly talking about throwing a tennis ball, then returning to the flashlight*).
-   - Establish the familiar physical baseline **first** (*throwing a ball forward on a moving train adds train speed*), and **then** pivot cleanly into the counter-intuitive twist (*replace the ball with a flashlight beam — does light speed add too?*).
-3. **Natural `1.0x` Conversational Cadence**:
-   - Write for **`speed: 1.00`** natural human delivery (`~4.0` CJK characters/sec or `140–155` English WPM).
-   - **Never artificially slow TTS below `1.0x`** (`0.85x–0.90x` drags vocal prosody). Create comprehension room through clear sentence scaffolding, explicit visual post-holds (`0.8s–2.0s`), and scene transitions.
-4. **Bridge-First Chapter Transitions, Counterfactual Proof & Axiom Clarity**:
-   - Open every new act with an everyday bridge from the previous puzzle before introducing technical terms or historical names.
-   - Include a concrete **counterfactual scene** demonstrating what observable paradox would occur if the law failed, and state explicitly what is a foundational **postulate/axiom** vs. a derived theorem.
-5. **Mandatory Independent Fact-Check Subagent Gate (`Stage 1.5` — Zero Self-Check Bias)**:
-   - Immediately after drafting or revising `script.md` — and **strictly BEFORE** synthesizing voiceover or encoding video — you **MUST** spawn a **separate, isolated Fact-Checking Subagent** (fresh context, read-only, zero authorship bias).
-   - The fact-checking subagent **MUST** verify every claim in `script.md` (dates, researcher/author attributions, theorem scope vs. proof scope, repository commits/PR automation notes, line/page counts, and historical milestones) directly against **primary sources** (original papers, source code trees, commit diffs, official manifests) rather than secondary news or blog summaries.
-   - Any claim marked `[FIX NEEDED]` **MUST** be corrected in `script.md` before proceeding to Stage 2.
-
-Details & templates: [`references/script-and-narrative-sop.md`](./references/script-and-narrative-sop.md).
-
----
-
-### Stage 2 — Beat Breakdown & Quantitative Shot-Duration Budgets (`storyboard.md`)
-
-Once `script.md` reads smoothly end-to-end, map each single idea to one shot (`One-Idea-Per-Shot Rule`) and size every shot using `computeShotTimingBudget()` / `validateShotTimings()` (`@holtjs/stage/subtitles`):
-
-| Shot / Visual Kind (`ShotVisualKind`) | Hard Minimum Floor | Target Sweet Spot | Static Ceiling | Sizing Formula |
-|---|---|---|---|---|
-| **`b-roll`** (clean cutaway) | **`>= 3.0 s`** | **`4.0 – 6.5 s`** | **`<= 8.0 s`** | `< 3.0 s` feels like a strobe glitch; `> 8.0 s` static footage requires a second angle or slow camera pan/zoom. |
-| **`b-roll-callout`** (footage + label/formula) | **`>= 3.5 s`** | **`4.5 – 7.5 s`** | **`<= 10.0 s`** | `max(3.5s, 1.0s + 1.8s × steps + 1.0s)` with `>= 0.85 s` post-speech hold. |
-| **`diagram`** (full-frame Stage simulation) | **`>= 4.5 s`** | **`6.0 – 12.0 s`** | **`<= 16.0 s`** | `1.0 s` eye-locate + `2.2 s × steps` + `1.2 s` hold. |
-| **`equation-derivation`** (multi-step proof) | **`>= 6.0 s`** | **`9.0 – 16.0 s`** | Stagger every `2.8–3.5 s` | **`1.0 s` locate + `2.8 s × steps` + `2.0 s` mandatory static final hold** after the final equation lands. |
-| **Single-row subtitle cue** | **`>= 0.83 s` (`50f`)** | **`1.2 – 2.8 s`** | **`<= 4.5 s`** | Strictly `1` row, `<= 15` CJK units (`<= 42` Latin chars), zero opaque box. |
-
-Details & programmatic budget checks: [`references/timing-and-pacing.md`](./references/timing-and-pacing.md).
-
----
-
-### Stage 3 — Intentional Scene Transition Grammar (`xfade` + Overlay Envelopes)
-
-Every boundary between `cuts[i]` and `cuts[i + 1]` **MUST** specify an intentional transition matching its visual/narrative relationship:
-
-| Boundary Relationship | Transition Specification | Duration | Overlay Rule |
-|---|---|---|---|
-| Same environment / matched action & brightness | `transition: null` (clean cut) or `{ type: 'fade', durationSec: 0.25 }` | `0s` or `0.25s` | Keep shared HUD mounted across cut; animate local callout only. |
-| B-roll ↔ `full-stage` dark blueprint, or palette shift | `transition: { type: 'fade', durationSec: 0.45 }` | **`0.40 – 0.55 s`** | Fade outgoing Stage cards out via `computeSceneEnvelope(..., { exitSec: 0.30 })` before cut. |
-| Sequential step progression / side-by-side timeline | `transition: { type: 'smoothleft', durationSec: 0.45 }` | **`0.40 – 0.50 s`** | Stagger incoming labels `6–8` frames after slide settles. |
-| Major Act / Chapter boundary | `transition: { type: 'fadeblack', durationSec: 0.65 }` | **`0.60 – 0.80 s`** | Pair with `>= 0.60 s` silent narration breath so the chapter resets cleanly. |
-
-`composeVideoLayers()` defaults to `preserveCutTimings: true`: each outgoing cut's read/pad tail is automatically extended by `transition.durationSec` (`tpad=stop_mode=clone` fallback at EOF), so adding `xfade` transitions **never shortens total video duration or shifts downstream voiceover/subtitle timestamps**.
-
-Details: [`references/transitions-and-audio.md`](./references/transitions-and-audio.md).
-
----
-
-### Stage 4 — Single-Source `<Display | spoken>` Script, Two-Tier Timestamp Sync & `@word` Anchors
-
-1. **Single Source of Truth (`parseAnnotatedScript`) — Never Maintain Separate Subtitle vs. TTS Strings**:
-   - **Never** pass abbreviated clauses to subtitles while feeding longer unedited sentences to TTS; diverging text guarantees cumulative subtitle-to-voiceover drift.
-   - Author one unified script using `<Display | spoken>` dual tokens (e.g., `<repo/math | repo math>`, `<465 | four hundred sixty-five>`) and inline semantic anchors (`@{reveal!}`, `@{focus}key phrase@{/focus}`). `parseAnnotatedScript()` emits `speechText` for synthesis and `subtitleInputText` for single-row segmentation from the exact same token stream.
-2. **Two-Tier Millisecond Timestamp Synchronization (`evidenceWords`)**:
-   - Synthesize full paragraphs in one breath at **`speed: 1.00`** so vocal prosody stays natural (never chop paragraphs into isolated 3-word TTS calls).
-   - **Tier 1 (Native Synthesizer Timestamps — Zero Extra Pass)**: When the speech synthesis endpoint natively returns per-word or per-clause timestamps alongside audio, pass them directly as `evidenceWords` to `computeSubtitleCues()` / `resolveScriptAnchors()`.
-   - **Tier 2 (Forced-Alignment Word Timestamps — Raw-Audio Fallback)**: When the synthesis endpoint returns raw audio bytes only (or for recorded human speech), run a lightweight word-timestamp transcription pass to populate `evidenceWords` (falling back to zero-dependency RMS voiced-energy alignment when offline).
-3. **Bind Visual Choreography to Spoken Words (`resolveScriptAnchors`)**:
-   - Drive spotlights, arrows, and callout reveals via `anchors.sec('id')` and `anchors.envelope('focus', t)` instead of brittle hardcoded seconds (`localT > 8.5`), so script edits automatically reflow every animation.
-   - Balanced paired quotes/brackets (`“...”`, `「...」`, `（...）`) are preserved intact across `segmentSubtitleClauses()`.
-
----
-
-### Stage 5 — Restrained Math Layers & Automated Cut/Flash Sanitization
-
-1. **Formula Restraint & Genuine TeX Plates**:
-   - **Keep narrative hook, documentary verification, and closing perspective acts formula-free.** Place equations **only** at the 2–4 pivotal conceptual steps where compact notation sharpens visual intuition; express everything else through physical metaphors and moving geometry.
-   - Pre-bake animated derivations with Manim (`manim render -qh --fps 60 -t --format=webm`) or static Computer Modern TeX plates with `mathjax-full` + `@resvg/resvg-js` (`3×` straight-alpha PNGs). Never write raw ASCII math (`sqrt(1 - v^2/c^2)`) on screen.
-2. **Automated Cut/Flash Sanitization (`auditVideoCuts` + `renderVideoContactSheet`)**:
-   - Run `await auditVideoCuts(cuts, { throwOnError: true })` (`@holtjs/stage/headless`) to scan every external trim window (including `xfade` tail handles) at `32×32` `rgb24` and mechanically block hidden jump cuts or sub-second flash montages.
-   - Use `await renderVideoContactSheet(path, { aroundPhrase, transcriptWords })` to inspect candidate footage with an external metadata gutter *below* each frame cell (never occluding in-frame bottom captions).
-
-Details: [`references/math-and-subtitles.md`](./references/math-and-subtitles.md) and [`references/qa-and-archival.md`](./references/qa-and-archival.md).
-
----
-
-### Stage 6 — 60 FPS Stage Choreography & Single-Pass `composeVideoLayers()`
-
-```ts
-import { Scene } from '@holtjs/stage';
-import { createCameraDirector } from '@holtjs/stage/kernel';
-import {
-  composeVideoLayers,
-  computeSceneEnvelope,
-  computeShotTimingBudget,
-  computeSubtitleCuesFromAudioFiles,
-  createHeadlessStageAsync,
-  mountSubtitleOverlay,
-  validateShotTimings,
-} from '@holtjs/stage/headless';
-
-// 1. Validate shot durations against cognitive floors before encoding
-const warnings = validateShotTimings([
-  { id: 1, kind: 'b-roll', durationSec: 6.2, audioDurationSec: 5.3 },
-  { id: 2, kind: 'equation-derivation', steps: 3, durationSec: 12.0, audioDurationSec: 9.2 },
-]);
-if (warnings.length > 0) throw new Error(warnings.map((w) => w.message).join('\n'));
-
-// 2. Render 60 FPS straight-alpha Stage overlay (every card uses computeSceneEnvelope enter -> hold -> exit)
-const director = createCameraDirector();
-const stage = await createHeadlessStageAsync({
-  renderer: 'auto',
-  width: 1280,
-  height: 720,
-  fps: 60,
-  transparent: true,
-  plugins: [director],
-  scene: OverlayScene,
-});
-await stage.encodeVideo({ outputPath: 'v1/vo/overlay.webm', frames: totalFrames, alpha: true });
-stage.destroy();
-
-// 3. Single-pass 60 FPS H.264 composite with timeline-preserving xfade transitions & ducked BGM
-await composeVideoLayers({
-  outputPath: 'v1/final-v1.mp4',
-  width: 1280,
-  height: 720,
-  fps: 60,
-  totalDurationSec,
-  cuts: [
-    { path: 'raw/train.mp4', startSec: 0, durationSec: 6.2, transition: { type: 'fade', durationSec: 0.45 } },
-    { path: 'v1/math/bg_blueprint.png', durationSec: 12.0, transition: { type: 'fadeblack', durationSec: 0.65 } },
-    { path: 'raw/lab.mp4', startSec: 14, durationSec: 5.8, zoom: 1.34, cropY: 0 },
-  ],
-  overlays: [{ path: 'v1/vo/overlay.webm', startSec: 0 }],
-  voiceoverSegments,
-  bgmPath: 'raw/ambient-music.mp3',
-  bgmVolume: 0.22,
-  ducking: true,
-});
+[GATE 1: Research & Primary-Source Evidence Boundary Package (evidence-package.md)]
+   ──► STOP & ALIGN: Verified claim bounds, counterexamples, source figures & caveats approved
+        ↓
+[GATE 2: 1:1 Continuous Prose Script (script.md) + Zero-Context Fact-Check + 5-Col Beat Table]
+   ──► STOP & ALIGN: 0 primary-source discrepancies, natural 1.0x read-through & 5-col table approved
+        ↓
+[GATE 3: Vertical Slice Probe ("Opening + Hardest Segment" With Audio) → Full Shot Rollout]
+   ──► VERIFY AT TARGET SCALE: Spoken word == first eye landing + shared-baseline comparison clarity
+        ↓
+[GATE 4: Broadcast QA + Master MP4 + Non-Destructive Multi-Track NLE Export + edit-decisions.md]
+   ──► DELIVER & ARCHIVE: Immutable vN/ folder + editable Jianying Pro / FCPXML project + 3x3 ledger
 ```
 
 ---
 
-### Stage 7 — Visual/Acoustic QA, Scorecard & Immutable Per-Version Archival
+### Gate 1 — Research & Primary-Source Evidence Boundary Package (`evidence-package.md`)
 
-1. **Programmatic Layout & Storyboard QA (`validateStageLayout` + `renderStoryboard`)**: Run `validateStageLayout(stage, { frames, throwOnError: true })` (zero-raster `fastForward` check catching viewport overflow, subtitle safe-zone intrusion, HUD badge overlap, and sibling `TextObject` collisions in milliseconds), then inspect `renderStoryboard(stage, { frames, columns: 3, tileScale: 0.5, labels: false })`.
-2. **Post-Mux Composite & Transition QA**: Inspect `tile=3x3` frames sampled from the final `.mp4` (including transition windows) + run `ffprobe` (`r_frame_rate=60/1`) + `ffmpeg -af volumedetect` (`mean_volume` `-26` to `-20 dB`, `max_volume` `-6` to `-1 dB`, zero `0.0 dB` clipping).
-3. **Immutable Versioned Directories**: Keep shared source files in `raw/`, and create a **brand-new folder (`v1/`, `v2/`, `v3/`, ...)** for every iteration (`script.md`, `storyboard.md`, `vo/`, `math/`, `qa/`, `build.ts`, `output-vN.mp4`). **Never overwrite or delete** any prior version's artifacts.
+1. **Never Draft Narration Before Locking Evidence Boundaries**:
+   - For any scientific, technical, benchmark, or historical topic, you **MUST** inspect primary sources first (original papers, DOIs, repository source trees/commits, official specifications) and assemble a concise **Evidence Boundary Package** before writing `script.md`:
+     - **Core Question & One-Sentence Takeaway**: Framed as a concrete question the audience genuinely wants answered, paired with an answer whose strength strictly matches what the evidence proves.
+     - **Primary Sources & Study/Proof Design**: Full bibliographic or commit identifiers, methodology (exact theorem proved vs. conjecture context, sample size, comparison groups, observation horizon, or benchmark conditions).
+     - **Claim Boundaries, Counterexamples & Limitations**: Explicitly state what the evidence **does not** prove (e.g., laboratory vs. real-world scope, single-configuration bounds, unresolved dimensions, or conflicting findings). Never fabricate strawman "media myths" to dramatize a correction.
+     - **Authentic Visual Asset Inventory**: Exact figure/table/page numbers or deterministic 3D geometry needed, distinguishing authentic documentary crops from newly authored explanatory schematics.
+2. **Explicit Hand-Off Checkpoint**:
+   - Present the Evidence Boundary Package for human alignment when scope or thesis choices remain open; proceed to Gate 2 once the claim boundary is locked.
+
+---
+
+### Gate 2 — 1:1 Continuous Prose Script, Zero-Context Audit & 5-Column Beat Table
+
+1. **Continuous Spoken Prose First (`script.md` at `1.0x` Natural Cadence)**:
+   - Write unbroken conversational paragraphs (`~4.0–4.4` CJK chars/sec or `140–155` English WPM at **`speed: 1.00`** — never slow TTS below `1.0x`).
+   - **Everyday Baseline Before Counter-Intuitive Twist**: Establish the familiar everyday reference case *first*, then pivot cleanly to the anomalous target phenomenon (zero `B → A → B` context inversions).
+   - **Single-Source `<Display | spoken>` & `@{anchor}` Tokens**: Keep subtitle text and TTS synthesis text unified in one token stream (`parseAnnotatedScript`) so subtitles never drift from voiceover, and never silently substitute a fallback voice (`verifyVoiceAudioGate` acoustic `F0` pitch guard).
+2. **Mandatory Zero-Context Fact-Check Subagent Gate (Zero Authorship Bias)**:
+   - Immediately after drafting or materially editing `script.md` — and **strictly before** full voiceover synthesis — spawn a fresh, isolated read-only subagent with zero drafting context to verify every date, name, number, unit, and scope qualifier against primary sources (`fact-ledger.json`, `verifyFactLedger`). Block until `0` `[FIX NEEDED]` items remain.
+3. **1:1 Five-Column Production Beat Table (`storyboard.md`)**:
+   - Map the approved `script.md` into a **5-column beat table**:
+     `Time / Budget | Narration & Subtitle | Visual & Eye-Guidance Motion | BGM | SFX`
+   - **1:1 Verbatim Invariant**: Reading the `Narration & Subtitle` column top-to-bottom **MUST** reproduce `script.md` word-for-word with zero paraphrasing or dropped clauses.
+   - Size every shot quantitatively via `computeShotTimingBudget()` / `validateShotTimings()` (`b-roll >= 3.0s`, `b-roll-callout >= 3.5s`, `diagram >= 4.5s`, `equation-derivation >= 6.0s` with `>= 2.0s` final hold; single-row subtitles `<= 19` CJK units).
+
+Details: [`references/script-and-narrative-sop.md`](./references/script-and-narrative-sop.md) and [`references/timing-and-pacing.md`](./references/timing-and-pacing.md).
+
+---
+
+### Gate 3 — Vertical Slice Probe ("Opening + Hardest Segment") & Visual Comparison Contract
+
+1. **Render "Opening + Hardest Conceptual Segment" With Sound BEFORE Full Rollout**:
+   - Do **not** render all 15–20 shots blind. First synthesize and render **only the Opening Hook and the single hardest-to-explain conceptual shot/sequence** at target resolution, and inspect it at real desktop & mobile viewing size with audio on.
+   - Confirm three probe criteria before scaling out to the full episode:
+     1. **Audio-Visual Landing Lock**: At every `@{anchor}`, the exact noun or metric spoken in the voiceover coincides with the viewer's first visual focal point.
+     2. **One-Pass Comparison Recall**: After watching once without pausing, a viewer can state *what was compared against what*, on what unit/horizon, and which direction won.
+     3. **Exact Geometry Fidelity**: Any topological, physical, or mathematical invariant (`requiresExactGeometry: true`) uses deterministic `@holtjs/stage/pbr3d`, `./sdf3d`, or `./entity` rendering — never generative AI video diffusion that clips or hallucinates geometry.
+2. **Enforce the Four Visual & Empirical Integrity Rules**:
+   - **On-Screen Text ≠ Subtitle Repeater**: Delete any central sentence that repeats the subtitle; forbid self-describing meta-labels like `"Original journal page"`. Keep only short labels, units, aligned numbers, and DOIs.
+   - **4-Role Typography**: Sans-serif for opening question & subtitles; Serif for concise observational subheads; Tabular numerals (`tabular-nums`) for compared numbers & units; Monospace for DOIs/SHAs/codes.
+   - **Shared-Baseline Persistent Comparison**: When Group B enters, keep Group A on screen at identical scale and baseline (shifting only the focal highlight / `dimAt`). Show both raw values + units with reading hold **before** drawing the connecting bracket and difference value.
+   - **Observed Points Only**: Plot only measured timepoints on timelines — never invent unmeasured intermediate slopes or synthesize fake radiographs/empirical plots. Use `template_config.json` ([`assets/template_config.json`](./assets/template_config.json)) to lock series header/footer bands while designing the central content stage freely per episode.
+
+Details: [`references/visual-comparison-and-frame-contract.md`](./references/visual-comparison-and-frame-contract.md).
+
+---
+
+### Gate 4 — Broadcast QA, Non-Destructive Multi-Track NLE Export & `edit-decisions.md`
+
+1. **Automated Pre- & Post-Encode QA Gates**:
+   - Run `auditVideoCuts(cuts, { throwOnError: true })` (zero hidden jump cuts or flash frames), `validateStageLayout(stage, { frames, throwOnError: true })` (zero viewport overflow, subtitle safe-zone intrusion, or text collision), and `runPostEncodeVideoQa()` (`<= 0.25s` A/V sync drift, `volumedetect` mean `-26..-19 dBFS` & peak `-6..-1 dBFS` with zero `0.0 dBFS` clipping, plus `2×` visual inspection of `contact-sheet.png`).
+2. **Non-Destructive Multi-Track NLE Project Export (`@holtjs/video/nle`)**:
+   - Alongside the finished H.264 `.mp4`, export a general scene-to-timeline editable NLE package via **`exportJianyingDraft()`** (Mac Jianying Pro `draft_content.json` + `draft_meta_info.json` + `Resources/`, verified by `inspectJianyingDraft()`) and/or **`exportFcpxml()`** (Final Cut Pro / DaVinci Resolve / Premiere `.fcpxml` v1.10):
+     - **Native Editable Text Tracks**: Episode title, single-row subtitles, quantitative comparison callouts, and source citations/DOIs are emitted as native editable NLE text segments (never flattened irreversibly into background bitmaps).
+     - **Decoupled Visual & Stem Tracks**: Background plates/cuts, transparent straight-alpha motion overlays (`overlay.webm` / `.mov`), voiceover clips, ducked/ambient BGM, and foley SFX sit on independent timeline tracks with microsecond-exact placement so human editors can fine-tune the final 5% without re-rendering from scratch.
+3. **Immutable `vN/` Archival & `edit-decisions.md` Eye-Guidance Ledger**:
+   - Store shared raw assets in `raw/`, content-addressed media in `cas/`, and every iteration in a brand-new `v1/`, `v2/`, `v3/` directory (**never overwrite or delete prior versions**).
+   - Record a `3×3` approved keyframe sheet + [`edit-decisions.md`](./references/edit-decisions-template.md) capturing *how each beat guided viewer attention* and *how to transfer that judgment to future episodes without cloning the layout*.
