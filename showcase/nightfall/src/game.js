@@ -137,6 +137,9 @@ function fitCanvas(canvas) {
   }
 }
 
+/** A thing that can be worked on: standing, or the stump of a tree (which the axe clears). */
+const workable = (n) => !n.gone && !n.def.decor && (!n.empty || n.def.empty === 'stump');
+
 function makePlayer(x, y, bag) {
   return {
     x, y, r: PLAYER_R, face: 0, dir: 2, moving: false, stride: 0, stepT: 0,
@@ -1771,7 +1774,7 @@ export class Nightfall extends Scene {
     let tr;
     if (o.kind === 'node') {
       const n = o.node;
-      if (n.gone || n.empty || n.def.decor) { p.order = null; return false; }
+      if (!workable(n)) { p.order = null; return false; }
       tx = n.x; ty = n.y; tr = n.r;
     } else if (o.kind === 'struct') {
       if (o.s.dead) { p.order = null; return false; }
@@ -1983,7 +1986,7 @@ export class Nightfall extends Scene {
     // Already at work on a node within reach: Space keeps at it, as a second click on the same rock would. Without
     // this, a blade of grass nearer than the rock would take the order and the swing on the rock would start over.
     const o = p.order;
-    if (o && o.kind === 'node' && !o.node.gone && !o.node.empty && dist(p.x, p.y, o.node.x, o.node.y) <= o.node.r + p.r + REACH) return;
+    if (o && o.kind === 'node' && workable(o.node) && dist(p.x, p.y, o.node.x, o.node.y) <= o.node.r + p.r + REACH) return;
     let best = null;
     let bestD = REACH + p.r + 16;
     const consider = (order, x, y, r) => {
@@ -1998,7 +2001,7 @@ export class Nightfall extends Scene {
       for (let ox = -1; ox <= 1; ox++) {
         const bucket = this.buckets[(ty + oy) * GRID + tx + ox];
         if (!bucket) continue;
-        for (const n of bucket) if (!n.gone && !n.empty && !n.def.decor) consider({ kind: 'node', node: n }, n.x, n.y, n.r);
+        for (const n of bucket) if (workable(n)) consider({ kind: 'node', node: n }, n.x, n.y, n.r);
       }
     }
     if (best) this.setOrder(best);
@@ -2125,6 +2128,10 @@ export class Nightfall extends Scene {
   workNode(node, dt) {
     const p = this.player;
     const def = node.def;
+    if (node.empty) {
+      this.workStump(node, dt);
+      return;
+    }
     if (def.pick) {
       // Hand-picked plants: one swing per pick. The swing starts on the click and the plant comes away on the frame
       // the hand closes on it, not before the hand has moved.
@@ -2150,22 +2157,56 @@ export class Nightfall extends Scene {
       p.order = null;
       return;
     }
+    if (this.swingTool(tool, def.tool, dt)) this.strikeNode(node);
+    if (p.workT > 0) return;
+    p.workT = 0;
+  }
+
+  /** Start a swing with `tool` if none is under way; true on the frame the blow lands. */
+  swingTool(tool, kind, dt) {
+    const p = this.player;
     if (p.workT <= 0) {
       p.workT = tool.speed;
       p.swingDur = tool.speed;
       p.swingT = tool.speed;
       p.swingHit = false;
-      p.swingKind = def.tool;
+      p.swingKind = kind;
     }
     p.workT -= dt;
     // The blow lands on the frame where the tool comes down, not when the clip has ended: the hold, the shake and
     // the sparks arrive with the picture.
     if (!p.swingHit && p.workT <= tool.speed * (1 - WORK_IMPACT)) {
       p.swingHit = true;
-      this.strikeNode(node);
+      return true;
     }
-    if (p.workT > 0) return;
-    p.workT = 0;
+    return false;
+  }
+
+  /** A stump goes with one blow of the axe; without an axe it stays. */
+  workStump(node, dt) {
+    const p = this.player;
+    const tool = this.equipFor('axe');
+    if (!tool) {
+      this.toast(t('toast.needTool', { tool: t('tool.axe') }));
+      this.sfx.play('deny');
+      p.order = null;
+      return;
+    }
+    if (!this.swingTool(tool, 'axe', dt)) {
+      if (p.workT > 0) return;
+      p.workT = 0;
+      return;
+    }
+    node.shakeAt = this.clock.simTimeMs;
+    this.sfx.play('chop', { ...this.sight(node.x, node.y) });
+    this.juice.hitstop(26, this.clock.simTimeMs, 70);
+    this.juice.shake(0.16);
+    this.kickDir(p.face, 2.5);
+    this.impact(node.x, node.y, 12);
+    this.burst(node.x, node.y, 8, { count: 12, speed: 110, color: 0x8a6a45, color2: 0x5b4634, size: 2.8, life: 0.5, shape: PARTICLE_RECT });
+    this.wearTool();
+    this.removeNode(node); // the ground it stood on is free, and nothing grows back there
+    p.order = null;
   }
 
   /** One blow of a tool on a node: the frame holds, the camera shakes and kicks, the node wobbles, chips fly. */
@@ -2222,6 +2263,7 @@ export class Nightfall extends Scene {
 
   removeNode(node) {
     node.gone = true;
+    node.empty = false; // nothing is left to grow back
     this.world.occupied[node.ty * GRID + node.tx] = 0;
     if (node.def.solid) {
       this.world.rebuildBlocked(this.structures);
@@ -4223,7 +4265,7 @@ export class Nightfall extends Scene {
         if (!bucket) continue;
         // Only what can still be worked is clickable: a cut plant, a picked bush, a stump and plain scenery are
         // not targets, so a click on one goes to whatever is behind it, or to the ground.
-        for (const n of bucket) if (!n.gone && !n.empty && !n.def.decor) test(n.x, n.y, this.nodeFrame(n), { kind: 'node', node: n });
+        for (const n of bucket) if (workable(n)) test(n.x, n.y, this.nodeFrame(n), { kind: 'node', node: n });
       }
     }
     if (!(drop && dropDepth >= bestDepth)) return best;
@@ -4246,7 +4288,11 @@ export class Nightfall extends Scene {
   /** Atlas frame name of a node in its current state. */
   nodeFrame(n) {
     const sprite = n.empty ? n.def.empty ?? n.def.sprite : n.def.sprite;
-    return `env/${sprite}#${n.variant % (this.atlas.variants[sprite] ?? 1)}`;
+    const base = `env/${sprite}#${n.variant % (this.atlas.variants[sprite] ?? 1)}`;
+    // A thing that has taken blows shows it: one frame per blow, while it stands.
+    const hurt = !n.empty && n.def.hp > 1 ? n.def.hp - (n.hp ?? n.def.hp) : 0;
+    const frame = `${base}.h${hurt}`;
+    return hurt > 0 && this.atlas.frames[frame] ? frame : base;
   }
 
   /** Atlas frame name of a structure in its current state. */
@@ -4336,6 +4382,7 @@ export class Nightfall extends Scene {
     }
     const n = hit.node;
     const d = n.def;
+    if (n.empty) return { text: t(this.handTool()?.kind === 'axe' ? 'hint.stumpAxe' : 'hint.stump') };
     let text = t('hint.work', { name: d.name, verb: d.verb });
     // The tool is named only while it is not in hand: with the axe in hand the line is just what a click does.
     if (d.tool && this.handTool()?.kind !== d.tool) text += t(d.tool === 'axe' ? 'hint.needAxe' : 'hint.needPick');
