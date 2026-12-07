@@ -170,12 +170,69 @@ export function tipHover(scene, hit) {
   });
 }
 
+/**
+ * The card a pack slot's tooltip shows: the thing and how many, then one line for each thing a click does, the key
+ * on the left and what it does on the right. Built anew each time the tooltip opens, and destroyed with it.
+ */
+function makeSlotCard(scene, slot, rows) {
+  const item = ITEMS[slot.itemId];
+  const box = scene.add.container(0, 0);
+  const PAD = 12;
+  const ICON = 36;
+  const ROW = 27;
+  const text = (x, y, value, size, color = TXT) => scene.make.text(x, y, value, {
+    fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color, resolution: scene.dpr, strokeThickness: 0,
+  });
+  const title = text(0, 0, `${item.name} ×${slot.count}`, 17, '#ffe9a8');
+  const keys = rows.map(([key]) => text(0, 0, key, 12, OUT_CSS));
+  const acts = rows.map(([, act]) => text(0, 0, act, 14));
+  const capW = Math.max(...keys.map((k) => k.width)) + 16; // every key cap is as wide as the widest key
+  const headW = ICON + 10 + title.width;
+  const w = Math.ceil(PAD + Math.max(headW, capW + 12 + Math.max(...acts.map((a) => a.width))) + PAD);
+  const headH = ICON + 4;
+  const h = PAD + headH + 10 + rows.length * ROW + PAD - 5;
+  box.width = w;
+  box.height = h;
+  const bg = scene.make.panel(0, 0, w, h, { fillColor: OUT, fillAlpha: 1, borderColor: 0x6b5a48, borderAlpha: 1, borderWidth: 2, radius: 10 });
+  bg.setOrigin(0, 0);
+  const line = scene.make.graphics();
+  line.fillStyle(0x6b5a48, 1).fillRect(PAD, PAD + headH + 4, w - PAD * 2, 1);
+  box.add([bg, line]);
+  const frame = scene.atlas.frames[item.icon];
+  if (frame) {
+    const icon = scene.make.image(PAD + ICON / 2, PAD + ICON / 2, 'atlas');
+    icon.setFrame(item.icon).setScale(Math.min(1, ICON / Math.max(frame.w, frame.h)));
+    box.add(icon);
+  }
+  title.setPosition(PAD + ICON + 10, PAD + (ICON - title.height) / 2);
+  box.add(title);
+  rows.forEach((_, r) => {
+    const y = PAD + headH + 10 + r * ROW;
+    const cap = scene.make.panel(PAD, y, capW, 21, { fillColor: 0xffe9a8, fillAlpha: 1, borderColor: OUT, borderAlpha: 1, borderWidth: 1, radius: 6 });
+    cap.setOrigin(0, 0);
+    keys[r].setPosition(PAD + (capW - keys[r].width) / 2, y + (21 - keys[r].height) / 2);
+    acts[r].setPosition(PAD + capW + 12, y + (21 - acts[r].height) / 2);
+    box.add([cap, keys[r], acts[r]]);
+  });
+  return box;
+}
+
 /** What a pack slot holds and what can be done with it. */
 function slotTip(scene, i) {
   const slot = scene.player.inv[i];
   if (!slot) return null;
-  const text = t(scene.pad?.active ? 'tip.slotPad' : 'tip.slot', { name: ITEMS[slot.itemId].name, n: slot.count });
-  return { text, anchor: 'target', maxWidth: 460 };
+  const pad = scene.pad?.active;
+  const rows = [
+    [t(pad ? 'tip.key.rt' : 'tip.key.left'), t('tip.act.use')],
+    [t(pad ? 'tip.key.lt' : 'tip.key.right'), t('tip.act.drop')],
+    [t(pad ? 'tip.key.xlt' : 'tip.key.shiftRight'), t('tip.act.half')],
+    [t('tip.key.drag'), t('tip.act.drag')],
+  ];
+  return {
+    alt: t(pad ? 'tip.slotPad' : 'tip.slot', { name: ITEMS[slot.itemId].name, n: slot.count }),
+    anchor: 'target',
+    makeCustom: () => makeSlotCard(scene, slot, rows),
+  };
 }
 
 export function initUi(scene) {
