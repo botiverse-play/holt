@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.34.9",
-  "description": "Official Astro + Starlight documentation, interactive WebGL2 showcase, and AI Agent skills for Holt.js (@holtjs/*) — holt.js.org",
+  "description": "Official Astro + Starlight documentation, interactive WebGPU showcase, and AI Agent skills for Holt.js (@holtjs/*) — holt.js.org",
   "license": "Apache-2.0",
   "scripts": {
     "build:demos": "node scripts/build-demos.mjs",
