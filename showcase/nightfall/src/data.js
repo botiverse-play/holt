@@ -103,7 +103,8 @@ export const RECIPES = [
   { id: 'pick_iron', out: 1, cost: { twigs: 2, ore: 2, rope: 1 }, tech: 2, cat: 'tool' },
   { id: 'campfire', out: 1, cost: { log: 2, grass: 3 }, tech: 0, cat: 'survival' },
   { id: 'shelter', out: 1, cost: { grass: 6, twigs: 4, log: 2 }, tech: 0, cat: 'survival' },
-  { id: 'chest', out: 1, cost: { log: 3, twigs: 2 }, tech: 0, cat: 'survival' },
+  // `places`: making it starts placing it. A chest is always a container standing on the ground, never a thing in the pack.
+  { id: 'chest', out: 1, cost: { log: 3, twigs: 2 }, tech: 0, cat: 'survival', places: 'chest' },
   { id: 'farm_plot', out: 1, cost: { grass: 2, twigs: 2 }, tech: 0, cat: 'survival' },
   { id: 'hide_armor', out: 1, cost: { hide: 3, rope: 1 }, tech: 0, cat: 'survival' },
   { id: 'bag', out: 1, cost: { hide: 2, rope: 1 }, tech: 0, cat: 'survival' },
