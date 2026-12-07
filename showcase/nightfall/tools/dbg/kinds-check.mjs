@@ -259,6 +259,31 @@ await step('a spear thrust does six less to a guard than to a zombie, and the hi
     `spear ${spear} × ${mul}: zombie −${z.lost}, guard −${g.lost}; hints "${z.hint}" / "${g.hint}"`);
 });
 
+// ---- 2b. a heavy tool in hand
+await step('an axe in hand is kept for the blow, hits the dead for double and goes through a guard\'s plate; a boar takes the plain blow', async () => {
+  await give('axe', 1);
+  const slot = await page.evaluate(() => { const g = window.__game; const u = g.ui.slots[g.player.inv.findIndex((s) => s && s.itemId === 'axe')]; return [u.x + 25, u.y + 25]; });
+  await page.mouse.click(slot[0], slot[1]); // take the axe in hand (the spear from the step before is still in the pack)
+  await ff(0.3);
+  const tool = await page.evaluate(() => { const t = window.__game.handTool(); return { kind: t?.kind ?? null, dmg: t?.dmg ?? 0 }; });
+  const mul = await page.evaluate(() => window.__game.damageMul());
+  const out = [];
+  for (const name of ['zombie', 'zombie_guard', 'boar']) {
+    await clearMobs();
+    await safe();
+    const i = await spawnFree(name, 46);
+    const clicked = await clickMob(i);
+    const hit = await untilHurt(i);
+    const inHand = await page.evaluate(() => window.__game.handTool()?.kind ?? null);
+    out.push({ name, clicked, lost: hit.lost, inHand });
+  }
+  const [z, g, b] = out;
+  check(tool.kind === 'axe' && out.every((o) => o.clicked && o.inHand === 'axe')
+    && Math.abs(z.lost - 2 * tool.dmg * mul) < 0.01 && Math.abs(g.lost - 2 * tool.dmg * mul) < 0.01 && Math.abs(b.lost - tool.dmg * mul) < 0.01,
+    'an axe in hand is kept for the blow, hits the dead for double and goes through a guard\'s plate; a boar takes the plain blow',
+    `axe ${tool.dmg} × ${mul}, spear in the pack: zombie −${z.lost}, guard −${g.lost} (plate 6 does not turn it), boar −${b.lost}; in hand after each blow: ${out.map((o) => o.inHand).join(', ')}`);
+});
+
 // ---- 3. the guard's plate: towers
 await step('an arrow tower does six to a guard where it does twelve to a zombie, and moves the guard half as far', async () => {
   await clearMobs();

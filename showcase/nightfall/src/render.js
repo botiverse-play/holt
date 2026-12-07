@@ -624,6 +624,18 @@ export function drawWorld(scene, now, dt) {
     cam.worldToScreen(mark.x, mark.y, 0, scene.pt2);
     gfx.lineStyle(3 - 1.5 * k, 0xfff2c0, 0.9 * (1 - k)).strokeEllipse(scene.pt2.x, scene.pt2.y, 16 + 34 * k, 8 + 17 * k);
   }
+  // where a stack dragged out of the pack would be put down
+  const target = scene.dropTarget();
+  if (target) {
+    cam.worldToScreen(target[0], target[1], 0, scene.pt2);
+    gfx.lineStyle(2.5, 0x8ff06a, 0.9).strokeEllipse(scene.pt2.x, scene.pt2.y, 40, 20);
+  }
+  // the thing on the ground under the pointer: a ring round it, so that it is plain which one a click will take
+  const over = scene.hover?.item;
+  if (over && !over.gone) {
+    cam.worldToScreen(over.x, over.y, 0, scene.pt2);
+    gfx.lineStyle(2, 0xfff2c0, 0.85).strokeEllipse(scene.pt2.x, scene.pt2.y, 46, 23);
+  }
   // The leader's rally: a ring round the leader, a small one under each of the dead it rouses.
   for (let s = 0; s < zworld.count; s++) {
     const def = MOBS[zstat.kind[s]];

@@ -27,6 +27,11 @@ export function setAtlasCanvas(canvas) {
   atlasCanvas = canvas;
 }
 
+/** The decoded atlas pages (canvases), for reading the pixels of a frame. */
+export function atlasPages() {
+  return atlasCanvas;
+}
+
 /**
  * Playback rates (frames per second) and frame events for the character clips, keyed `<character>/<clip>`.
  * Clip names, directions and frame counts are read from the atlas itself by the engine; only timing lives here.

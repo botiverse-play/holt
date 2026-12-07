@@ -27,7 +27,7 @@ const LOCKED = 0xa9a394;
 const DONE = 0xa9d68a;
 const ORANGE = 0xe8963a;
 const INV = 12;
-const SLOT = 50;
+export const SLOT = 50; // a pack slot's side
 const GAP = 6;
 const BAR_W = INV * SLOT + (INV - 1) * GAP + 18;
 const BAR_X = Math.round((VIEW_W - BAR_W) / 2);
@@ -243,7 +243,7 @@ export function initUi(scene) {
     const count = mkText(scene, x + SLOT - 4, y + SLOT - 17, '', 12, { origin: [1, 0], depth: 1021 });
     if (i >= INV) ui.row2Bgs.push(bg);
     ui.slots.push({ x, y, count, icon });
-    region({ x, y, w: SLOT, h: SLOT, active: i < INV ? undefined : () => scene.player.inv.length > INV, onClick: (s, _x, _y, shift) => s.useSlot(i, shift), onRightClick: (s) => s.dropSlot(i) });
+    region({ x, y, w: SLOT, h: SLOT, slot: i, active: i < INV ? undefined : () => scene.player.inv.length > INV, onClick: (s, _x, _y, shift) => s.useSlot(i, shift), onRightClick: (s, _x, _y, shift) => s.dropSlot(i, shift ? 'half' : Infinity) });
   }
   // The armor slot: armor worn here does not take a pack slot. Click it to take the armor off.
   mkPanel(scene, ARMOR_X, ARMOR_Y, SLOT, SLOT, { fill: YELLOW_DARK, radius: 9, borderWidth: 2, glint: 0.12, depth: 1001 });
@@ -307,6 +307,11 @@ export function initUi(scene) {
 
   // --- floating lines
   ui.info = mkText(scene, VIEW_W / 2, INFO_Y, '', 14, { origin: [0.5, 0], depth: 1030 });
+  // The menu a finger held on a pack slot opens over it, and the stack dragged out of the pack.
+  ui.menuPanel = mkPanel(scene, 0, 0, 112, 104, { radius: 10, depth: 1035 }).setVisible(false);
+  ui.menuRows = [0, 1, 2].map(() => mkText(scene, 0, 0, '', 14, { origin: [0.5, 0.5], depth: 1036 }).setVisible(false));
+  ui.dragIcon = mkIcon(scene, 0, 0, 1040);
+  ui.dragCount = mkText(scene, 0, 0, '', 12, { origin: [1, 0], depth: 1041 });
   ui.toastText = mkText(scene, VIEW_W / 2, TOAST_Y, '', 15, { origin: [0.5, 0], depth: 1031 }).setAlpha(0);
   ui.bannerTitle = mkText(scene, VIEW_W / 2, 118, '', 34, { origin: [0.5, 0], strokeWidth: 6, depth: 1032 }).setAlpha(0);
   ui.bannerSub = mkText(scene, VIEW_W / 2, 162, '', 15, { origin: [0.5, 0], depth: 1032 }).setAlpha(0);
@@ -428,11 +433,16 @@ export function updateUi(scene, now) {
     if (!slot) {
       setText(s.count, '');
       s.icon.setVisible(false);
+      s.count.setAlpha(1);
       continue;
     }
     const def = ITEMS[slot.itemId];
     setIcon(scene, s.icon, def.icon, s.x + SLOT / 2, s.y + SLOT / 2 - 2, SLOT - 8);
     setText(s.count, slot.count > 1 ? String(slot.count) : '');
+    // A stack dragged out of its slot is shown where it is being dragged to, and left faint in the slot.
+    const away = !!scene.press?.moved && scene.press.i === i;
+    s.icon.setAlpha(away ? 0.3 : 1);
+    s.count.setAlpha(away ? 0.3 : 1);
     if (def.tool) {
       const ratio = Math.max(0, slot.durability01);
       g.fillStyle(0x3a2a1e, 0.9).fillRect(s.x + 6, s.y + SLOT - 7, SLOT - 12, 3);
@@ -446,6 +456,26 @@ export function updateUi(scene, now) {
     g.fillStyle(0x3a2a1e, 0.9).fillRect(ARMOR_X + 6, ARMOR_Y + SLOT - 7, SLOT - 12, 3);
     g.fillStyle(left > 0.5 ? 0x9be05a : left > 0.25 ? 0xffd24a : 0xff5a3c, 1).fillRect(ARMOR_X + 6, ARMOR_Y + SLOT - 7, (SLOT - 12) * left, 3);
   } else ui.armorIcon.setVisible(false);
+  // the menu a finger held on a pack slot opens over it: drop one, half or all
+  const menu = scene.slotMenu && p.inv[scene.slotMenu.i] ? scene.slotMenu : null;
+  ui.menuPanel.setVisible(!!menu);
+  ui.menuRows.forEach((tx, k) => {
+    tx.setVisible(!!menu);
+    if (!menu) return;
+    tx.setPosition(menu.x + menu.w / 2, menu.y + 7 + k * menu.rowH + menu.rowH / 2);
+    setText(tx, t(`menu.drop${menu.rows[k][0].toUpperCase()}${menu.rows[k].slice(1)}`));
+  });
+  // a stack dragged out of the pack follows the pointer
+  const drag = scene.press?.moved && p.inv[scene.press.i] ? scene.press : null;
+  if (drag) {
+    const dragged = p.inv[drag.i];
+    setIcon(scene, ui.dragIcon, ITEMS[dragged.itemId].icon, drag.x, drag.y, SLOT - 4);
+    ui.dragCount.setPosition(drag.x + 20, drag.y + 8);
+    setText(ui.dragCount, dragged.count > 1 ? String(dragged.count) : '');
+  } else {
+    ui.dragIcon.setVisible(false);
+    setText(ui.dragCount, '');
+  }
   if (p.hand >= 0) g.lineStyle(4, 0xffffff, 1).strokeRoundedRect(ui.slots[p.hand].x - 1, ui.slots[p.hand].y - 1, SLOT + 2, SLOT + 2, 9);
   if (view?.slot && pulse) {
     const i = p.inv.findIndex((s) => s && s.itemId === view.slot);
@@ -505,6 +535,10 @@ export function updateUi(scene, now) {
     const gnd = scene.cam25.screenToGround(scene.mouse.x, scene.mouse.y, 0, scene.tmp2);
     const why = scene.whyNot(scene.placing, Math.floor(gnd.x / 40), Math.floor(gnd.y / 40));
     info = why || t('ui.place', { name: STRUCTURES[scene.placing].name });
+  } else if (ui.hover?.slot !== undefined && p.inv[ui.hover.slot]) {
+    // What a pack slot holds and what can be done with it.
+    const slot = p.inv[ui.hover.slot];
+    info = t('tip.slot', { name: ITEMS[slot.itemId].name, n: slot.count });
   } else if (scene.hover && !ui.hover) {
     info = scene.hover.text;
   }
@@ -550,29 +584,47 @@ export function updateUi(scene, now) {
 
 // ======================================================================= pointer
 
-export function uiPointerDown(scene, x, y, left, touch = false) {
+/** A tap while the menu over a pack slot is open: on a row it does what the row says, anywhere else it only closes the menu. */
+export function uiMenuTap(scene, menu, x, y) {
+  const row = Math.floor((y - menu.y - 7) / menu.rowH);
+  if (x >= menu.x && x <= menu.x + menu.w && row >= 0 && row < menu.rows.length) {
+    const which = menu.rows[row];
+    scene.dropSlot(menu.i, which === 'one' ? 1 : which === 'half' ? 'half' : Infinity);
+    return true;
+  }
+  return false;
+}
+
+export function uiPointerDown(scene, x, y, left, touch = false, shift = false) {
   const regions = scene.ui.regions;
   for (let i = regions.length - 1; i >= 0; i--) {
     const r = regions[i];
     if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) continue;
     if (r.active && !r.active()) continue;
-    // A right-click only counts on a region that has a right-click action (the hotbar: drop the stack); anywhere
-    // else it falls through to the world, where it cancels placing or closes the chest.
+    // A right-click only counts on a region that has a right-click action (the hotbar: drop the stack, or half of it
+    // with Shift); anywhere else it falls through to the world, where it cancels placing or closes the chest.
     if (!left) {
       if (!r.onRightClick) return false;
-      r.onRightClick(scene, x, y, false);
+      if (r.slot !== undefined) scene.packHint();
+      r.onRightClick(scene, x, y, shift);
       return true;
     }
-    if (touch && r.onRightClick) {
-      // A finger has no right button: holding the slot drops the stack, a tap uses it (the game decides on release).
-      scene.hold = { r, x, y, fired: false, timer: setTimeout(() => {
-        if (scene.hold?.r !== r) return;
-        scene.hold.fired = true;
-        r.onRightClick(scene, x, y, false);
-      }, HOLD_MS) };
+    if (r.slot !== undefined && scene.player.inv[r.slot]) {
+      // A slot acts when the pointer is lifted: a click uses what is in it, a drag out of it puts it down on the
+      // ground (see onPointerUp).
+      scene.press = { r, i: r.slot, x0: x, y0: y, x, y, moved: false };
+      scene.packHint();
+      if (touch) {
+        // A finger has no right button: holding the slot opens a menu over it.
+        scene.hold = { r, x, y, fired: false, timer: setTimeout(() => {
+          if (scene.hold?.r !== r || scene.press?.moved) return;
+          scene.hold.fired = true;
+          scene.openSlotMenu(r.slot);
+        }, HOLD_MS) };
+      }
       return true;
     }
-    r.onClick?.(scene, x, y, false);
+    r.onClick?.(scene, x, y, shift);
     return true;
   }
   return false;
@@ -776,7 +828,7 @@ function modalContent(scene, kind) {
     let best = null;
     for (const cols of [2, 3]) {
       const colW = (w - 2 * pad - (cols - 1) * gutter) / cols;
-      const paras = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map((i) => wrapLine(t(`help.${i}`), colW - 6));
+      const paras = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map((i) => wrapLine(t(`help.${i}`), colW - 6));
       const split = splitParas(paras, cols);
       const per = Math.max(...split.map((c) => c.reduce((sum, p) => sum + p.length, 0)));
       const gap = Math.min(26, Math.floor(room / per));
@@ -818,6 +870,8 @@ function modalContent(scene, kind) {
  * `extra` is what a confirmation says and does: { lines, act }.
  */
 export function openModal(scene, kind, back = null, quiet = false, extra = null) {
+  scene.slotMenu = null;
+  scene.press = null;
   if (extra) scene.confirm = extra;
   closeModal(scene);
   const content = modalContent(scene, kind);

@@ -200,25 +200,87 @@ await step('Clear and restart wipes the save and starts a new run', async () => 
     'Clear and restart wipes the save and starts a new run', `save before: ${before}; after: save ${after.save}, axe in the pack ${after.axe}, url "${after.url}"`);
 });
 
-// ---- 7. touch: hold a slot to drop, tap to use
-await step('a finger held on a pack slot drops the stack, a tap uses it', async () => {
+// ---- 7. the pack: what a slot says, and the ways to put something down
+await step('a pack slot says what it holds and what can be done with it; right-click drops all, Shift+right-click half, a drag out puts it down where it is let go', async () => {
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.debug.give('flint', 5); g.debug.give('log', 4); g.debug.give('berries', 2);
+    window.__hints = 0; // how many times the pack hint is shown
+    const toast = g.toast.bind(g);
+    g.toast = (text, ms) => { if (/^Pack:/.test(String(text))) window.__hints++; return toast(text, ms); };
+  });
+  const at = await page.evaluate(() => { const g = window.__game; const of = (id) => { const u = g.ui.slots[g.player.inv.findIndex((s) => s && s.itemId === id)]; return [u.x + 25, u.y + 25]; }; return { flint: of('flint'), log: of('log'), berries: of('berries') }; });
+  // the pointer over the slot: the info line says what it is and what can be done with it
+  await page.mouse.move(at.flint[0], at.flint[1]);
+  await page.waitForTimeout(200);
+  const tip = await page.evaluate(() => window.__game.ui.info._t ?? window.__game.ui.info.text ?? '');
+  // right-click: all of it, in front of the survivor; and the first press on a slot says what the pack can do
+  await page.mouse.click(at.flint[0], at.flint[1], { button: 'right' });
+  await page.waitForTimeout(150);
+  const all = await page.evaluate(() => { const g = window.__game; const it = g.ground.find((i) => i.id === 'flint'); return { left: g.countItem('flint'), ground: it ? it.n : 0, toast: g.lastToast ?? '' }; });
+  // Shift+right-click: half of it (rounded up)
+  await page.keyboard.down('Shift');
+  await page.mouse.click(at.log[0], at.log[1], { button: 'right' });
+  await page.keyboard.up('Shift');
+  await page.waitForTimeout(150);
+  const half = await page.evaluate(() => { const g = window.__game; const it = g.ground.find((i) => i.id === 'log'); return { left: g.countItem('log'), ground: it ? it.n : 0, hints: window.__hints }; });
+  // a click still uses the slot
+  await page.mouse.click(at.berries[0], at.berries[1]);
+  await page.waitForTimeout(150);
+  const used = await page.evaluate(() => window.__game.countItem('berries'));
+  // drag the berries out of the pack and let go over the ground: they lie where they were let go
+  await page.evaluate(() => { window.__game.ground.length = 0; });
+  const to = [at.berries[0], at.berries[1] - 230];
+  await page.mouse.move(at.berries[0], at.berries[1]);
+  await page.mouse.down();
+  await page.mouse.move(at.berries[0] + 8, at.berries[1] - 40);
+  await page.mouse.move(to[0], to[1]);
+  await page.waitForTimeout(120);
+  const dragging = await page.evaluate(() => ({ moved: !!window.__game.press?.moved, target: !!window.__game.dropTarget(), berries: window.__game.countItem('berries') }));
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  const dragged = await page.evaluate(([x, y]) => { const g = window.__game; const it = g.ground.find((i) => i.id === 'berries'); if (!it) return { left: g.countItem('berries'), d: -1 }; const e = g.cam25.screenToGround(x, y, 0, g.tmp2); return { left: g.countItem('berries'), d: Math.round(Math.hypot(it.x - e.x, it.y - e.y)), n: it.n }; }, to);
+  check(/Flint ×5/.test(tip) && /left-click: use/.test(tip) && /right-click: drop/.test(tip) && /Shift\+right-click: drop half/.test(tip) && /drag it out/.test(tip)
+    && all.left === 0 && all.ground === 5 && /Pack: left-click/.test(all.toast)
+    && half.left === 2 && half.ground === 2 && half.hints === 1
+    && used === 1 && dragging.moved && dragging.target && dragging.berries === 1 && dragged.left === 0 && dragged.n === 1 && dragged.d <= 2,
+    'a pack slot says what it holds and what can be done with it; right-click drops all, Shift+right-click half, a drag out puts it down where it is let go',
+    `over the slot: "${tip}"; right-click: ${all.left} flint left, ${all.ground} on the ground, and the first press said "${all.toast.slice(0, 60)}…"; Shift+right-click on the logs: ${half.left} left, ${half.ground} on the ground, the hint shown ${half.hints} time in all; a click on the berries ate one (${used} left); dragged out: ${dragging.berries} in the pack while dragging, a target ring on the ground: ${dragging.target}, then ${dragged.left} in the pack and the stack ${dragged.d} px from where it was let go`);
+});
+
+// ---- 7b. touch: hold a slot for the menu, tap to use
+await step('a finger held on a pack slot opens a menu (drop one, half or all), a tap uses it', async () => {
   await page.evaluate(() => { const g = window.__game; g.debug.give('twigs', 3); g.debug.give('berries', 2); });
   const at = await page.evaluate(() => { const g = window.__game; const of = (id) => { const u = g.ui.slots[g.player.inv.findIndex((s) => s && s.itemId === id)]; return [u.x + 25, u.y + 25]; }; return { twigs: of('twigs'), berries: of('berries') }; });
   const touch = (type, p, target) => page.evaluate(([t, x, y, el]) => {
     const ev = new PointerEvent(t, { pointerType: 'touch', pointerId: 7, clientX: x, clientY: y, bubbles: true, buttons: t === 'pointerup' ? 0 : 1 });
     (el === 'window' ? window : window.__game.game.canvas).dispatchEvent(ev);
   }, [type, p[0], p[1], target]);
+  const row = (m, k) => [m.x + m.w / 2, m.y + 7 + k * m.rowH + m.rowH / 2];
   await touch('pointerdown', at.twigs, 'canvas');
   await page.waitForTimeout(750);
+  const menu = await page.evaluate(() => { const g = window.__game; const m = g.slotMenu; return m ? { x: m.x, y: m.y, w: m.w, rowH: m.rowH, rows: g.ui.menuRows.map((r) => r._t), twigs: g.countItem('twigs') } : null; });
   await touch('pointerup', at.twigs, 'window');
-  const held = await page.evaluate(() => { const g = window.__game; const it = g.ground.find((i) => i.id === 'twigs'); return { twigs: g.countItem('twigs'), ground: it ? `${it.id}x${it.n}` : 'nothing', dropped: !!it?.dropped }; });
+  const held = await page.evaluate(() => ({ twigs: window.__game.countItem('twigs'), menu: !!window.__game.slotMenu }));
+  await touch('pointerdown', row(menu, 2), 'canvas'); // Drop all
+  await touch('pointerup', row(menu, 2), 'window');
+  const all = await page.evaluate(() => { const g = window.__game; const it = g.ground.find((i) => i.id === 'twigs'); return { twigs: g.countItem('twigs'), ground: it ? `twigsx${it.n}` : 'nothing', dropped: !!it?.dropped, menu: !!g.slotMenu }; });
+  await touch('pointerdown', at.berries, 'canvas');
+  await page.waitForTimeout(750);
+  const menu2 = await page.evaluate(() => { const m = window.__game.slotMenu; return m ? { x: m.x, y: m.y, w: m.w, rowH: m.rowH } : null; });
+  await touch('pointerup', at.berries, 'window');
+  await touch('pointerdown', row(menu2, 0), 'canvas'); // Drop one
+  await touch('pointerup', row(menu2, 0), 'window');
+  const one = await page.evaluate(() => { const g = window.__game; const it = g.ground.find((i) => i.id === 'berries'); return { berries: g.countItem('berries'), ground: it ? `berriesx${it.n}` : 'nothing' }; });
   await touch('pointerdown', at.berries, 'canvas');
   await page.waitForTimeout(80);
   await touch('pointerup', at.berries, 'window');
-  const tapped = await page.evaluate(() => ({ berries: window.__game.countItem('berries'), toast: window.__game.lastToast }));
-  check(held.twigs === 0 && held.ground === 'twigsx3' && held.dropped && tapped.berries === 1, // a tap eats one
-    'a finger held on a pack slot drops the stack, a tap uses it',
-    `held 0.75 s: twigs in the pack ${held.twigs}, on the ground ${held.ground} (not picked straight back up: ${held.dropped}); tapped: berries left ${tapped.berries}`);
+  const tapped = await page.evaluate(() => ({ berries: window.__game.countItem('berries'), menu: !!window.__game.slotMenu }));
+  check(menu && menu.rows.join('|') === 'Drop one|Drop half|Drop all' && menu.twigs === 3 && held.twigs === 3 && held.menu
+    && all.twigs === 0 && all.ground === 'twigsx3' && all.dropped && !all.menu
+    && one.berries === 1 && one.ground === 'berriesx1' && tapped.berries === 0 && !tapped.menu, // a tap eats the last one
+    'a finger held on a pack slot opens a menu (drop one, half or all), a tap uses it',
+    `held 0.75 s: the menu "${menu?.rows.join(' / ')}" over the slot, ${held.twigs} twigs still in the pack; Drop all: ${all.twigs} in the pack, ${all.ground} on the ground (not picked straight back up: ${all.dropped}); Drop one on the berries: ${one.berries} in the pack, ${one.ground} on the ground; tapped: ${tapped.berries} left`);
 });
 
 // ---- 8. vibration

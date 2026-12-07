@@ -476,39 +476,74 @@ await step('meat dropped where the survivor stood when he killed the boar is tak
     r ? `the boar fell ${r.near.map((d) => d.toFixed(0)).join('/')} px from him and dropped ${r.dropped} things; ${r.kinds.length} clicked, each giving the order "${[...new Set(r.kinds)].join('","')}", ${r.swept} swept up on the way; ${r.left} left on the ground, ${r.meat} raw meat and ${r.hide} hide in the pack` : 'no room');
 });
 
-await step('two things lying close together: a click takes the one it is on, not the one in front', async () => {
+await step('a heap of things on the ground is clicked by what is drawn there, and the one clicked is walked up to', async () => {
   await open();
   const r = await page.evaluate(() => {
     const pr = window.__probe;
     const g = window.__game;
     const p = g.player;
     const h = pr.here();
-    const back = { id: 'raw_meat', n: 1, x: h.x + 57, y: h.y - 1, bob: 0, gone: false };
-    const front = { id: 'hide', n: 1, x: h.x + 35, y: h.y + 10, bob: 0, gone: false };
-    g.ground.push(back, front);
-    // A thing on the ground is drawn about the point it hovers at, 5 px up: a click there is a click on the middle
-    // of its picture. The two lie 22 px apart in the world and their pictures overlap on the screen.
-    const named = (it) => {
+    const mk = (id, x, y) => ({ id, n: 1, x, y, bob: 0, gone: false });
+    const name = (o) => (o === back ? 'back' : o === front ? 'front' : o === far ? 'far' : o === near ? 'near' : o === mid ? 'mid' : '?');
+    const named = (x, y, z) => {
       p.order = null;
-      pr.press(it.x, it.y, 5);
-      return p.order && p.order.kind === 'item' ? (p.order.item === back ? 'back' : p.order.item === front ? 'front' : 'other') : null;
+      pr.press(x, y, z);
+      return p.order && p.order.kind === 'item' ? name(p.order.item) : p.order ? p.order.kind : 'none';
     };
-    const out = { onBack: named(back), onFront: named(front) };
-    // And the back one is fetched when it is the one that was clicked, though the other is swept up on the way.
-    p.order = null;
-    g.ground.length = 0;
+    // Two things 22 px apart in the world: their pictures overlap on the screen.
+    const back = mk('raw_meat', h.x + 57, h.y - 1);
+    const front = mk('hide', h.x + 35, h.y + 10);
     g.ground.push(back, front);
-    pr.press(back.x, back.y, 5);
+    const out = { onBack: named(back.x, back.y, 5), onFront: named(front.x, front.y, 5) };
+    // Three in a heap, as a boar's used to fall: the upper part of the near one is drawn over the far one, whose
+    // middle is nearer that spot. What is drawn there is what the click takes.
+    const far = mk('raw_meat', h.x + 57, h.y - 1);
+    const near = mk('raw_meat', h.x + 35, h.y + 10);
+    const mid = mk('raw_meat', h.x + 47, h.y + 9);
+    g.ground.length = 0;
+    g.ground.push(far, near, mid);
+    out.nearTop = named(near.x, near.y, 15);
+    // The one clicked is walked right up to: he is not stopped by the sweep at 26 px.
+    g.ground.length = 0;
+    p.order = null;
+    const one = mk('raw_meat', h.x + 100, h.y);
+    g.ground.push(one);
+    pr.press(one.x, one.y, 5);
+    let stood = null;
+    let frames = 0;
     window.__ff = true;
-    try { g.debug.ff(3); } finally { window.__ff = false; }
-    out.left = pr.ground().length;
-    out.meat = pr.count('raw_meat');
-    out.hide = pr.count('hide');
+    try { while (!one.gone && frames < 300) { g.debug.ff(1 / 60); frames++; if (!one.gone) stood = pr.dist(one.x, one.y); } } finally { window.__ff = false; }
+    out.stood = stood === null ? -1 : Math.round(stood * 10) / 10;
+    out.taken = one.gone;
     return out;
   });
-  check(r && r.onBack === 'back' && r.onFront === 'front' && r.left === 0 && r.meat === 1 && r.hide === 1,
-    'two things lying close together: a click takes the one it is on, not the one in front',
-    r ? `a click on the back one orders "${r.onBack}", on the front one "${r.onFront}"; after a click on the back one and 3 s both are in the pack (${r.meat} meat, ${r.hide} hide, ${r.left} left on the ground)` : 'no room');
+  check(r && r.onBack === 'back' && r.onFront === 'front' && r.nearTop === 'near' && r.taken && r.stood >= 0 && r.stood <= 12,
+    'a heap of things on the ground is clicked by what is drawn there, and the one clicked is walked up to',
+    r ? `two 22 px apart: a click on the back one orders "${r.onBack}", on the front one "${r.onFront}"; in a heap of three, a click on the upper part of the near one (drawn over the far one, whose middle is nearer that spot) orders "${r.nearTop}"; a thing clicked from 100 px was taken when he stood ${r.stood} px from it` : 'no room');
+});
+
+await step('things that fall together are set down side by side, so that no picture hides another', async () => {
+  await open();
+  const r = await page.evaluate(() => {
+    const pr = window.__probe;
+    const g = window.__game;
+    const p = g.player;
+    const h = pr.here();
+    const boar = pr.spawn('boar', h.x + 46, h.y + 4, 1, 1);
+    g.damageMob(boar, 100, h.x, h.y, 0, true);
+    const drops = g.ground.slice();
+    const pt = { x: 0, y: 0, depth: 0, scale: 1 };
+    const at = drops.map((it) => { g.cam25.worldToScreen(it.x, it.y, 5, pt); return [pt.x, pt.y]; });
+    // The widest picture is 57 px and the tallest 48: two pictures do not overlap when they are that far apart on one axis.
+    let least = Infinity;
+    for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) least = Math.min(least, Math.max(Math.abs(at[i][0] - at[j][0]) / 57, Math.abs(at[i][1] - at[j][1]) / 48));
+    const kinds = [];
+    for (const it of drops) { p.order = null; pr.press(it.x, it.y, 5); kinds.push(p.order && p.order.kind === 'item' ? (p.order.item === it ? 'it' : 'other') : 'none'); }
+    return { n: drops.length, least: Math.round(least * 100) / 100, kinds, left: pr.ground().length };
+  });
+  check(r && r.n >= 3 && r.least >= 1 && r.kinds.every((k) => k === 'it') && r.left === r.n,
+    'things that fall together are set down side by side, so that no picture hides another',
+    r ? `the boar dropped ${r.n} things; the closest two pictures are ${r.least} picture-widths apart (1 or more: no overlap); a click on each ordered that one (${r.kinds.join(', ')}), ${r.left} left` : 'no room');
 });
 
 await step('a thing deep inside a wall is set down beside it, and one that cannot be walked up to is taken at arm\'s length', async () => {
@@ -571,14 +606,19 @@ await step('a full bag says so, and a stack put down waits until the survivor ha
     window.__ff = true;
     try { g.debug.ff(1); } finally { window.__ff = false; }
     const away = !!pr.ground().find((x) => x.id === 'axe'); // still there, 100 px off: not swept up from afar
-    pr.walk(2.5, 0, 60);
+    // …and is swept up again when he walks back over it (wherever it was set down: things are not heaped).
+    for (let i = 0; i < 120 && pr.dist(put.x, put.y) > 8; i++) {
+      const at = pr.here();
+      const d = pr.dist(put.x, put.y) || 1;
+      pr.walk(((put.x - at.x) / d) * 2.5, ((put.y - at.y) / d) * 2.5, 1);
+    }
     window.__ff = true;
-    try { g.debug.ff(1); } finally { window.__ff = false; }
+    try { g.debug.ff(0.5); } finally { window.__ff = false; }
     return { full, stays, away, back: !pr.ground().find((x) => x.id === 'axe'), axes: pr.count('axe'), put: !!put, d: pr.dist(put.x, put.y) };
   });
   check(r && r.full.left === 1 && r.full.said && r.full.meat === 0 && r.put && r.stays && r.away && r.back && r.axes === 12,
     'a full bag says so, and a stack put down waits until the survivor has walked away',
-    r ? `with twelve axes in the pack the meat stayed on the ground (${r.full.left} there) and the game said so: ${r.full.said}; an axe put down stayed while he stood by it: ${r.stays}, still lay there ${r.d.toFixed(0)} px off when he had walked away: ${r.away}, and was taken again when he walked back over it: ${r.back} (${r.axes} axes in the pack)` : 'no room');
+    r ? `with twelve axes in the pack the meat stayed on the ground (${r.full.left} there) and the game said so: ${r.full.said}; an axe put down stayed while he stood by it: ${r.stays}, still lay there when he had walked 100 px away: ${r.away}, and was taken again when he walked back over it: ${r.back} (${r.axes} axes in the pack)` : 'no room');
 });
 
 const failed = results.filter((ok) => !ok).length;
