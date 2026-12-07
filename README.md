@@ -9,7 +9,7 @@
 Official public documentation hub, interactive WebGPU showcase, and AI Agent Skills repository for the **Holt.js (`@holtjs/*`)** ecosystem.
 
 - **Website**: https://holt.js.org (GitHub Pages: https://botiverse-play.github.io/holt/)
-- **Machine-Readable Index**: [public/llms.txt](public/llms.txt)
+- **Machine-Readable LLM Indexes & Raw Markdown**: `https://holt.js.org/llms.txt` · `https://holt.js.org/llms-full.txt` · `https://holt.js.org/llms-small.txt` (plus `<route>.md` on every doc page)
 - **AI Agent Skills (`npx skills add botiverse-play/holt`)**: [skills/stage/SKILL.md](skills/stage/SKILL.md) · [skills/stage-video/SKILL.md](skills/stage-video/SKILL.md)
 
 ## Published Packages
@@ -17,9 +17,9 @@ Official public documentation hub, interactive WebGPU showcase, and AI Agent Ski
 | Package | Version | Runtime Deps | Description |
 |---|---:|:---:|---|
 | [`@holtjs/stage`](https://www.npmjs.com/package/@holtjs/stage) | `0.30.0` | `0` | Tracing-first 2D / 2.5D / 3D WebGPU / WebGL2 / Canvas2D game, UI & programmable 60 FPS headless video engine (33 tree-shakeable subpaths across Browser, Bun, and Node.js: unified `Entity` hierarchy & Blender `.glb`/`.gltf` loader, dual-pass refractive `pbr3d` with PCF shadows, XPBD `sdf3d`, zero-DOM 3-mode `UICanvas` & `TooltipLayer`, `SDL3`-ready `GamepadPlugin`, `StageKernel` active input device switching, custom `CursorLayer` with unified mouse/gamepad hover rings, declarative `hover / pressed / disabled` `InteractionLayer`, structured `DataSheet` & versioned CRC-32 `SaveCodec` (`./save`), compositional `$(clause)` localization & data-table field translation (`./i18n`), `mountFlexUi`, deterministic coroutines, `SoaWorld` ECS, `Rig2D`, Dual-Grid `ChunkedTilemap`, `Camera25D` & 2D normal-map lighting, word-anchored `subtitles`, and headless FFmpeg rawvideo pipe) |
-| [`@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) | `0.6.1` | `0` | Zero-dependency Three.js 2:1 isometric mesh/rig/GLB baker (`./three`, optional `three` peer + `bakeEquipment` 3D Z-holdout layering + `handBasisSocket` 8-tuple projected basis + tight silhouette crop + GPU normal & emissive atlases), pure-CPU smooth HD 3D baker (`./hd3d`), procedural pixel-art (`./pixel`), 9-socket rig baker (`./rig3d`), Dual-Grid/Blob autotiler (`./tilemap`), multi-page & `PNG8` atlas packer (`./atlas`), and AI visual contact-sheet inspector (`./inspect`) |
+| [`@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) | `0.7.0` | `0` | Zero-dependency Three.js 2:1 isometric mesh/rig/GLB baker (`./three`, optional `three` peer + `bakeEquipment` 3D Z-holdout layering + `handBasisSocket` 8-tuple projected basis + tight silhouette crop + GPU normal & emissive atlases), pure-CPU smooth HD 3D baker (`./hd3d`, `HD_ISO_PRESETS`), procedural pixel-art (`./pixel`), 9-socket rig baker (`./rig3d`, `PIXEL_FANTASY_PRESETS`), Dual-Grid/Blob autotiler (`./tilemap`), multi-page & `PNG8` atlas packer (`./atlas`), and AI visual contact-sheet inspector (`./inspect`) |
 | [`@holtjs/video`](https://www.npmjs.com/package/@holtjs/video) | `0.6.0` | `0` | Content-addressed programmable video production pipeline, voice acoustic `F0` & cognitive-load gates, deterministic TTS/subtitle DAG, nonlinear Web NLE Studio, post-encode broadcast QA, and multi-track Mac Jianying Pro (`draft_content.json`) & `FCPXML v1.10` exporter (`./nle`) |
-| [`@holtjs/live`](https://www.npmjs.com/package/@holtjs/live) | `0.1.3` | `0` | Browser voice rooms (`/client`), web/desktop dictation (`/dictation`, `/dictation-worklet`), server voice permits (`/server`), anti-howling (`/howl`), camera effects (`/camera-fx`), and realtime provider bridges |
+| [`@holtjs/live`](https://www.npmjs.com/package/@holtjs/live) | `0.6.0` | `0` | Browser voice rooms (`/client`), web/desktop dictation (`/dictation`, `/dictation-worklet`), server voice permits (`/server`), anti-howling (`/howl`), camera effects (`/camera-fx`), and realtime provider bridges |
 
 ## Local Development
 

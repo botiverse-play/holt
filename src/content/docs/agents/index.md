@@ -1,6 +1,6 @@
 ---
 title: Agent Skills & llms.txt
-description: Install the @holtjs/stage and stage-video Agent Skills and access machine-readable API reference files.
+description: Install the @holtjs/stage and stage-video Agent Skills and access auto-generated llms.txt indexes and per-page raw Markdown endpoints.
 ---
 
 Install the open-source Holt Agent Skills (`stage` and `stage-video`) from this repository:
@@ -22,14 +22,19 @@ The same files are also bundled inside the installed npm package under `node_mod
 - `node_modules/@holtjs/stage/skills/stage/references/subpaths.md`
 - `node_modules/@holtjs/stage/llms.txt`
 
-## Machine-Readable Index Files
+## Machine-Readable `llms.txt` & Per-Page Raw Markdown
 
-- **Site Index**: <a href="../llms.txt"><code>llms.txt</code></a>
-- **Stage Engine Skill**: <a href="../stage/SKILL.md"><code>stage/SKILL.md</code></a>
-- **Stage Video Production Skill**: <a href="../stage-video/SKILL.md"><code>stage-video/SKILL.md</code></a>
-- **Video SOP — Prose Script & Narrative**: <a href="../stage-video/references/script-and-narrative-sop.md"><code>stage-video/references/script-and-narrative-sop.md</code></a>
-- **Video SOP — Shot Timing & Pacing Math**: <a href="../stage-video/references/timing-and-pacing.md"><code>stage-video/references/timing-and-pacing.md</code></a>
-- **Video SOP — Transitions & Audio**: <a href="../stage-video/references/transitions-and-audio.md"><code>stage-video/references/transitions-and-audio.md</code></a>
-- **Video SOP — Math Layers & Subtitles**: <a href="../stage-video/references/math-and-subtitles.md"><code>stage-video/references/math-and-subtitles.md</code></a>
-- **Video SOP — 2 FPS QA & Archival**: <a href="../stage-video/references/qa-and-archival.md"><code>stage-video/references/qa-and-archival.md</code></a>
-- **Stage API Reference**: <a href="../stage/subpaths.md"><code>stage/subpaths.md</code></a>
+Every documentation route on `holt.js.org` is built natively for AI agents as well as human readers:
+
+- **Structured LLM Entrypoint**: <a href="/llms.txt"><code>/llms.txt</code></a> (auto-generated at build time from the full documentation collection)
+- **Complete Single-File Corpus**: <a href="/llms-full.txt"><code>/llms-full.txt</code></a> (all documentation pages concatenated into clean Markdown)
+- **Compact Context Corpus**: <a href="/llms-small.txt"><code>/llms-small.txt</code></a> (minified documentation corpus for smaller context windows)
+- **Per-Page Raw `.md` Endpoints**: Append `.md` to any doc path (for example, <a href="/stage.md"><code>/stage.md</code></a>, <a href="/stage/3d-and-gltf.md"><code>/stage/3d-and-gltf.md</code></a>, <a href="/stage/save-and-i18n.md"><code>/stage/save-and-i18n.md</code></a>, or <a href="/craft.md"><code>/craft.md</code></a>) or follow each page's `<link rel="alternate" type="text/markdown">` header tag to fetch zero-HTML Markdown directly.
+- **Stage Engine Skill**: <a href="/stage/SKILL.md"><code>/stage/SKILL.md</code></a>
+- **Stage API Reference**: <a href="/stage/subpaths.md"><code>/stage/subpaths.md</code></a>
+- **Stage Video Production Skill**: <a href="/stage-video/SKILL.md"><code>/stage-video/SKILL.md</code></a>
+  - <a href="/stage-video/references/script-and-narrative-sop.md"><code>script-and-narrative-sop.md</code></a>
+  - <a href="/stage-video/references/timing-and-pacing.md"><code>timing-and-pacing.md</code></a>
+  - <a href="/stage-video/references/transitions-and-audio.md"><code>transitions-and-audio.md</code></a>
+  - <a href="/stage-video/references/math-and-subtitles.md"><code>math-and-subtitles.md</code></a>
+  - <a href="/stage-video/references/qa-and-archival.md"><code>qa-and-archival.md</code></a>

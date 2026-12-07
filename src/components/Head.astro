@@ -1,0 +1,16 @@
+---
+const { head, entry } = Astro.locals.starlightRoute;
+const rawBase = import.meta.env.BASE_URL;
+const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+const cleanId = entry?.id?.replace(/^\/+|\/+$/g, '');
+const rawMdHref = cleanId ? `${base}${cleanId}.md` : null;
+const llmsHref = `${base}llms.txt`;
+---
+
+{head.map(({ tag: Tag, attrs, content }) => (
+  <Tag {...attrs} set:html={content} />
+))}
+{rawMdHref && (
+  <link rel="alternate" type="text/markdown" href={rawMdHref} title={`${entry.data.title} (Raw Markdown)`} />
+)}
+<link rel="alternate" type="text/plain" href={llmsHref} title="Holt.js LLMs Index (llms.txt)" />
