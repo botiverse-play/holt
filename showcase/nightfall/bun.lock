@@ -5,7 +5,7 @@
     "": {
       "name": "nightfall-v4",
       "dependencies": {
-        "@holtjs/stage": "^0.20.0",
+        "@holtjs/stage": "^0.27.1",
       },
       "devDependencies": {
         "@holtjs/craft": "^0.6.1",
@@ -71,7 +71,7 @@
 
     "@holtjs/craft": ["@holtjs/craft@0.6.1", "", { "peerDependencies": { "three": ">=0.160.0" }, "optionalPeers": ["three"] }, "sha512-EPkpTqzp2k0gom/NDKpIlbX2w/7v8XBOIgESfKnNBlxFexIJmxrrOflAI8MxmR3jpKnjUG0zdRvDuitPlGgIhQ=="],
 
-    "@holtjs/stage": ["@holtjs/stage@0.20.0", "", {}, "sha512-z5wIK9+KsIgXxPHY8DyxIZsWoeW1kRdviW2sC+uEDst+p64WjDDp/VbdRLI7yo+CRYchYq2BPYYxBFn8L7vAQA=="],
+    "@holtjs/stage": ["@holtjs/stage@0.27.1", "", {}, "sha512-0i79+kPCrDArbpWRRr4pqGXWW6XU2LnfsMhXjZdge2zFX3ST9XKxEgJgezzn8dWj4YUDh2oydgBX8yfjdA6zqQ=="],
 
     "@napi-rs/canvas": ["@napi-rs/canvas@1.2.1", "", { "optionalDependencies": { "@napi-rs/canvas-android-arm64": "1.2.1", "@napi-rs/canvas-darwin-arm64": "1.2.1", "@napi-rs/canvas-darwin-x64": "1.2.1", "@napi-rs/canvas-linux-arm-gnueabihf": "1.2.1", "@napi-rs/canvas-linux-arm64-gnu": "1.2.1", "@napi-rs/canvas-linux-arm64-musl": "1.2.1", "@napi-rs/canvas-linux-riscv64-gnu": "1.2.1", "@napi-rs/canvas-linux-x64-gnu": "1.2.1", "@napi-rs/canvas-linux-x64-musl": "1.2.1", "@napi-rs/canvas-win32-arm64-msvc": "1.2.1", "@napi-rs/canvas-win32-x64-msvc": "1.2.1" } }, "sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA=="],
 

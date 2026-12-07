@@ -44,6 +44,9 @@ creature shoots it and Space looses at the nearest one hunting you · right clic
 the stack on the ground · `1`–`9`, `0`, `-`, `=` inventory slots ·
 `C` cycles crafting categories · `F` all companions follow / stay · `N` map · `M` mute · `Esc` pause · `Shift+R` clear the save.
 Click a companion to make it stay where it stands or follow you again.
+Resting the pointer on a thing, a creature or a pack slot brings up a tooltip beside it: what it is and what a click
+does. It comes after a fifth of a second, goes at once when the pointer leaves, and flips to the other side at the
+screen's edge. The line above the pack is left for fishing and placing.
 With a fishing rod in hand, a click on the water casts (Space casts too); while the line is out a click or Space
 strikes at a bite, and reels in otherwise.
 Touch: a virtual joystick appears on the left.

@@ -7,6 +7,7 @@ import { t, getLang } from './i18n.js';
 import { MAPS } from './world.js';
 import { LEVELS, levelById } from './levels.js';
 import { padSnap } from './pad.js';
+import { mountTooltipLayer } from '@holtjs/stage/tooltip';
 
 // The dictionary lookup, under another name: openModal makes a helper of its own for drawing text and calls it `t`.
 const word = t;
@@ -135,11 +136,60 @@ function drawObjectiveMarker(scene, g, now) {
   ui.markerText.setPosition(cx - dx * 28, cy - dy * 28);
 }
 
+// ---- tooltips: what the pointer is over
+const tipIds = new WeakMap();
+let tipSeq = 0;
+
+/** A key that stays the same for as long as the thing under the pointer does: moving to another thing starts the dwell again. */
+function tipKey(hit) {
+  if (!hit) return 'water'; // the pointer is over water with a rod or a raft in hand
+  if (hit.kind === 'mob') return `mob:${hit.entity}`;
+  const obj = hit.shark ?? hit.s ?? hit.node ?? hit.item;
+  let id = tipIds.get(obj);
+  if (id === undefined) tipIds.set(obj, (id = ++tipSeq));
+  return `thing:${id}`;
+}
+
+/**
+ * The tooltip for what the pointer is over in the world. One virtual target at a time: it is replaced when the thing
+ * under the pointer changes, so each thing gets its own dwell, and dropped when there is nothing to say.
+ */
+export function tipHover(scene, hit) {
+  const ui = scene.ui;
+  const key = scene.hover ? tipKey(hit) : null;
+  if (key === ui.tipKey) return;
+  ui.tipOff?.();
+  ui.tipOff = null;
+  ui.tipKey = key;
+  if (!key) return;
+  ui.tipOff = ui.tips.registerTarget({
+    id: 'nightfall.hover',
+    bounds: () => scene.hover?.box ?? null,
+    tooltip: () => scene.hover?.text ?? null,
+    enabled: () => scene.mode === 'play' && !scene.modal && !scene.placing && !scene.fishing,
+  });
+}
+
+/** What a pack slot holds and what can be done with it. */
+function slotTip(scene, i) {
+  const slot = scene.player.inv[i];
+  if (!slot) return null;
+  const text = t(scene.pad?.active ? 'tip.slotPad' : 'tip.slot', { name: ITEMS[slot.itemId].name, n: slot.count });
+  return { text, anchor: 'target', maxWidth: 460 };
+}
+
 export function initUi(scene) {
-  const ui = { regions: [], slots: [], rows: [], tabs: [], chestSlots: [], chestParts: [], statics: [], hover: null, showCraft: true };
+  const ui = { regions: [], slots: [], rows: [], tabs: [], chestSlots: [], chestParts: [], statics: [], hover: null, showCraft: true, tipKey: null, tipSlot: -1 };
   scene.ui = ui;
   scene.hudRoot = scene.add.container(0, 0).setScrollFactor(0).setDepth(1000);
   scene.craftCat = 0;
+  // What the pointer is over is said by a tooltip: the engine's own layer, in the game's colours.
+  ui.tips = mountTooltipLayer(scene, {
+    maxWidth: 360,
+    panelStyle: { fillColor: OUT, fillAlpha: 0.94, borderColor: 0x6b5a48, borderAlpha: 1, borderWidth: 2, radius: 9 },
+    textStyle: { fontFamily: FONT, fontSize: '15px', color: TXT, lineSpacing: 4 },
+    titleStyle: { fontFamily: FONT, fontSize: '15px', color: '#ffe066' },
+  });
   const region = (r) => {
     ui.regions.push(r);
     return r;
@@ -535,22 +585,33 @@ export function updateUi(scene, now) {
     });
   }
 
-  // info line: what the pointer is over, or how to place
+  // info line: fishing and placing only. What the pointer is over is a tooltip, next to the pointer.
   let info = '';
   if (scene.fishing) info = scene.fishing.state === 'bite' ? t('ui.bite') : t('ui.fishing');
   else if (scene.placing) {
     const gnd = scene.cam25.screenToGround(scene.mouse.x, scene.mouse.y, 0, scene.tmp2);
     const why = scene.whyNot(scene.placing, Math.floor(gnd.x / 40), Math.floor(gnd.y / 40));
     info = why || t('ui.place', { name: STRUCTURES[scene.placing].name });
-  } else if (ui.hover?.slot !== undefined && p.inv[ui.hover.slot]) {
-    // What a pack slot holds and what can be done with it.
-    const slot = p.inv[ui.hover.slot];
-    info = t(scene.pad?.active ? 'tip.slotPad' : 'tip.slot', { name: ITEMS[slot.itemId].name, n: slot.count });
-  } else if (scene.hover && !ui.hover) {
-    info = scene.hover.text;
   }
   setText(ui.info, info);
-  ui.info.setColor(scene.fishing?.state === 'bite' ? '#ffe066' : scene.hover?.hostile && !scene.placing ? '#ffb4a0' : TXT);
+  ui.info.setColor(scene.fishing?.state === 'bite' ? '#ffe066' : TXT);
+
+  // A pack slot under the pointer: the tooltip sits against the slot.
+  const over = ui.hover?.slot !== undefined && p.inv[ui.hover.slot] ? ui.hover.slot : -1;
+  if (over !== ui.tipSlot) {
+    ui.tipSlotOff?.();
+    ui.tipSlotOff = null;
+    ui.tipSlot = over;
+    if (over >= 0) {
+      const s = ui.slots[over];
+      ui.tipSlotOff = ui.tips.registerTarget({
+        id: 'nightfall.slot',
+        bounds: () => ({ x: s.x, y: s.y, width: SLOT, height: SLOT }),
+        tooltip: () => slotTip(scene, over),
+        enabled: () => !scene.modal && scene.ui.hover?.slot === over && !!scene.player.inv[over],
+      });
+    }
+  }
 
   // damage numbers: pop up from the blow, drift, fade
   for (let i = 0; i < ui.pops.length; i++) {

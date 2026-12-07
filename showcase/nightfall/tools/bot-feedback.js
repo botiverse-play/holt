@@ -39,7 +39,10 @@ export function installFeedback(g, fps, advance) {
     return i >= 0;
   };
   const slotOf = (id) => p.inv.findIndex((x) => x && x.itemId === id);
-  const hoverSlot = (i) => { g.ui.hover = i >= 0 ? g.ui.regions.find((r) => r.slot === i) ?? null : null; };
+  const pt = {};
+  /** The pointer at a place on the screen, in game pixels: the game's own pointer handling, tooltip and all. */
+  const point = (x, y) => g.onPointerMove({ x: x * g.dpr, y: y * g.dpr, event: { pointerType: 'mouse' } });
+  const hoverSlot = (i) => { if (i < 0) point(640, 180); else { const s = g.ui.slots[i]; point(s.x + 25, s.y + 25); } };
   const pack = () => p.inv.filter(Boolean).map((s) => `${s.itemId}x${s.count}`).join(' ');
   const ground = () => g.ground.map((i) => `${i.id}x${i.n}`).join(' ');
   let boar = -1;
@@ -76,7 +79,8 @@ export function installFeedback(g, fps, advance) {
       const it = queue[k];
       if (!it || it.gone) continue;
       if (once(`ring${k}`, t, 3.0 + k * 1.5)) {
-        g.hover = g.describe({ kind: 'item', item: it });
+        g.cam25.worldToScreen(it.x, it.y, 5, pt);
+        point(pt.x, pt.y);
         mark(`the pointer over ${it.id}: the ring is round that one`);
       }
       if (once(`click${k}`, t, 3.6 + k * 1.5)) {
@@ -85,7 +89,7 @@ export function installFeedback(g, fps, advance) {
       }
     }
     if (once('picked', t, 9.4)) {
-      g.hover = null;
+      point(640, 180);
       mark(`all picked: pack ${pack()}; on the ground ${ground() || 'nothing'}`);
     }
     if (once('dead', t, 9.8)) {
