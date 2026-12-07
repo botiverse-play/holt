@@ -3,7 +3,15 @@ title: Architecture
 description: Complete architecture reference for @holtjs/stage — unified 2D/3D Entity-Component-Script scene graph, O(1) DisorderedArray component pools, 3-mode UICanvas, viewport-singleton TooltipLayer, WebGPU PBR & physical glass pipeline, glTF 2.0 loader, XPBD soft-rope physics, StageKernel input bus, and SurfaceTree barriers.
 ---
 
-`@holtjs/stage` (`v0.30.0`) decouples simulation, scene hierarchy, and input routing from the underlying GPU API so identical scenes execute interactively in browsers (`WebGPU` → `WebGL2` → `Canvas2D`) and headlessly in **Bun** and **Node.js** (`wgpu-native` Metal/Vulkan/DX12 FFI, Dawn, and `@napi-rs/canvas`).
+`@holtjs/stage` (`v0.31.0`, **35 subpaths**) decouples simulation, scene hierarchy, and input routing from the underlying GPU API so identical scenes execute interactively in browsers (`WebGPU` → `WebGL2` → `Canvas2D`) and headlessly in **Bun** and **Node.js** (`wgpu-native` Metal/Vulkan/DX12 FFI, Dawn, and `@napi-rs/canvas`).
+
+### Clean 3-Tier Boundary: Engine Core vs. Composable Framework Kits vs. Game Logic
+
+To keep the core engine genre-agnostic and `0.0 kB` lean when unused, `@holtjs/stage` enforces a strict 3-tier boundary:
+
+1. **Tier 1 — Engine Core (`./pbr3d`, `./entity`, `./gltf`, `./physics3d` core, `./webgpu`, `./ecs`)**: Pure spatial math, GPU pipelines, WebGPU `[0, 1]`-Z 6-plane frustum culling, hardware-instanced `InstancedMesh3D` / `InstancedMeshRenderer` (retaining off-screen shadow casters in `Pass 0`), texel-snapped camera-following PCF shadows, glTF 2.0 `skins` linear-blend `SkinnedMeshRenderer` & 19-bone humanoid retargeting, `PhysicsWorld3D` (`raycast`, `overlapSphere`, multi-plane crease-safe `moveAndSlideCapsule`, sequential-impulse `RigidBody3D`), and `engine.gc()` VRAM reclamation — zero knowledge of vehicles, oceans, or game genres.
+2. **Tier 2 — Composable Framework Kits (`./physics3d` kits, `./pbr3d` Gerstner ocean helpers, `./mod3d`, `./world`)**: Thin, tree-shakeable, replaceable building blocks built strictly on Tier 1 public primitives — `CharacterMotor3D`, 4-wheel `RaycastVehicle3D` (continuous rigid-body velocity suspension damping, axle sway bars, `rollInfluence` anti-roll, `handbrakeSlipMultiplier` rear drift), collision-aware `SpringArmCamera3D`, `evalGerstnerOcean3D` / `updateGerstnerOceanGeometry`, and `.dl` `DataSheet`-driven `PrefabRegistry3D` + capability-sandboxed `ModHost3D`.
+3. **Tier 3 — Game Business Logic**: Enter/exit state machines, traffic/NPC AI, combat/missions, UI flows, and world streaming policies live 100% in application code.
 
 ## 1. Frame Lifecycle: Deterministic Simulation vs. Presentation
 

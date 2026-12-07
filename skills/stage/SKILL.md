@@ -1,15 +1,15 @@
 ---
 name: stage
-description: Build zero-dependency WebGPU/WebGL2/Canvas2D 2D & 2.5D games, GPU SDF UIs, StageKernel plugins, survival sandboxes, and zero-browser 60 FPS programmable videos/images with @holtjs/stage (RendererWebGpu, StageKernel, InputTimeline, Rig2D cutout skeletons, Dual-Grid ChunkedTilemap, Camera25D projection, DayNightCycle & 2D normal-map lighting, WorldDeltaSave, PanelObject, Flex/Wrap layout, damped springs, SurfaceTree barriers, SoaWorld ECS, SpatialHashGrid, FlowFieldGrid/A* nav, deterministic hit/knockback, ParticlePool/JuiceController, procedural audio DSP, headless 60 FPS recorder, and zero-PII buildSceneDigest tracing).
+description: Build zero-dependency WebGPU/WebGL2/Canvas2D 2D, 2.5D & 3D games, GPU SDF UIs, 3D open-world physics/vehicles & sandboxed 3D Mod Prefabs, StageKernel plugins, survival sandboxes, and zero-browser 60 FPS programmable videos/images with @holtjs/stage.
 ---
 
-# Building 2D/2.5D Games, WebGPU UI & 60 FPS Motion Compositing with `@holtjs/stage`
+# Building 2D/2.5D/3D Games, WebGPU UI & 60 FPS Motion Compositing with `@holtjs/stage`
 
-Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.30.0`, 33 subpaths). For end-to-end programmatic/explainer video production (storyboarding, Manim/MathJax equation layers, waveform-aligned single-row subtitles, and QA gates), also load `stage-video`.
+Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, 3D open-world / vehicle / humanoid character sandbox, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.31.0`, 35 subpaths). For end-to-end programmatic/explainer video production, also load `stage-video`.
 
-For the exhaustive exported symbol list across all 33 subpaths, see [references/subpaths.md](references/subpaths.md).
+For the exhaustive exported symbol list across all 35 subpaths, see [references/subpaths.md](references/subpaths.md).
 
-## 1. Install & Choose from the 33 Subpaths
+## 1. Install & Choose from the 35 Subpaths
 
 ```bash
 pnpm add @holtjs/stage
@@ -48,9 +48,11 @@ pnpm add @holtjs/stage
 | Dense TypedArray `SoaWorld` ECS, depth sort, 2.5D `DepthBand`s | `@holtjs/stage/ecs` | Yes |
 | Single-row prosodic subtitle splitter, RMS waveform breath-valley aligner & boxless `mountSubtitleOverlay` | `@holtjs/stage/subtitles` | Yes |
 | WebGPU 3D SDF ray-marcher & XPBD soft-rope solver (`createXpbdRopeSolver3D`) | `@holtjs/stage/sdf3d` | Yes |
-| Declarative 3D PBR, 2-pass physical glass, hardware PCF shadows & `renderPbrSceneToMp4` | `@holtjs/stage/pbr3d` | Yes |
-| Unified 2D+3D `Entity`/`Component`/`Script`, O(1) `DisorderedArray` pools, batched `SpriteRenderer` (`simple`/`sliced`/`tiled`), 3-mode `UICanvas` & 3D entity tooltips | `@holtjs/stage/entity` | Yes |
-| Zero-dependency glTF 2.0 / `.glb` loader, encoder & pure-TS PNG codec (`loadGltfIntoScene`) | `@holtjs/stage/gltf` | Yes |
+| Declarative 3D PBR, `InstancedMesh3D`, 6-plane frustum culling, texel-snapped PCF shadows, 2-pass physical glass, sun sky, Gerstner ocean helpers, `gc()` & `renderPbrSceneToMp4` | `@holtjs/stage/pbr3d` | Yes |
+| Unified 2D+3D `Entity`/`Component`/`Script`, O(1) `DisorderedArray` pools, `InstancedMeshRenderer`, `SkinnedMeshRenderer` + 19-bone humanoid retargeting & sockets, batched `SpriteRenderer`, 3-mode `UICanvas`, `engine.gc()` & 3D entity tooltips | `@holtjs/stage/entity` | Yes |
+| Zero-dependency glTF 2.0 / `.glb` loader (with `skins` skeletal skinning), encoder & pure-TS PNG codec (`loadGltfIntoScene`) | `@holtjs/stage/gltf` | Yes |
+| 3D `PhysicsWorld3D` (`box` OBB, `sphere`, `capsule`, `heightfield`, `raycast`, `moveAndSlideCapsule`, impulse `RigidBody3D`) + composable `CharacterMotor3D`, 4-wheel `RaycastVehicle3D` & `SpringArmCamera3D` | `@holtjs/stage/physics3d` | Yes |
+| Declarative 3D `PrefabRegistry3D`, `.dl` `parsePrefabDataSheet3D`, `ProximityPrompt`, `Seat` occupancy, zero-reset hot-reload & capability-sandboxed `ModHost3D` | `@holtjs/stage/mod3d` | Yes |
 
 ## 2. WebGPU-First + HiDPI Camera Bootstrap
 
@@ -362,4 +364,58 @@ mr.material = new PhysicalMaterial3D({ color: 0x7dd3fc, transmission: 0.92, ior:
 
 engine.update(1 / 60);
 const rgba = await engine.renderFrameAsync(); // or await engine.renderToMp4({ outputPath: 'out.mp4', durationSec: 4 })
+```
+
+## 10. 3D Open-World Architecture: Engine Core vs. Composable Framework Kits (`physics3d` + `mod3d` + `InstancedMeshRenderer` + `SkinnedMeshRenderer`)
+
+Respect the strict 3-tier boundary when building 3D open-world games:
+1. **Engine Core (`pbr3d`, `entity`, `gltf`, `physics3d` Tier 1)**: Pure math, GPU pipelines, WebGPU `[0, 1]`-Z 6-plane frustum culling, `InstancedMeshRenderer` (batching hundreds of buildings/trees in 1 draw call while retaining off-screen shadow casters), texel-snapped camera-following directional shadows (`scene.shadows = { snapToTexels: true, focusTarget }`), glTF `skins` `SkinnedMeshRenderer` + 19-bone `retargetHumanoidClip` + `attachToHumanoidSocket`, `PhysicsWorld3D` (`raycast`, `overlapSphere`, crease-safe `moveAndSlideCapsule`, `RigidBody3D`), and `engine.gc()` VRAM reclamation.
+2. **Composable Framework Kits (`physics3d` Tier 2, `pbr3d` ocean helpers, `mod3d`)**: Replaceable building blocks built strictly on Tier 1 primitives — `CharacterMotor3D`, 4-wheel `RaycastVehicle3D` (`rollInfluence` anti-roll + `handbrakeSlipMultiplier` rear drift), collision-aware `SpringArmCamera3D`, `evalGerstnerOcean3D` / `updateGerstnerOceanGeometry`, and `.dl` `DataSheet`-driven `PrefabRegistry3D` + capability-sandboxed `ModHost3D`.
+3. **Game Business Logic**: Enter/exit state machines, traffic/NPC AI, inventory/missions, and world streaming policies live purely in game code.
+
+```ts
+import {
+  Camera, DirectLight, InstancedMeshRenderer, PhysicalMaterial3D,
+  attachToHumanoidSocket, createEngine, detectHumanoidBoneMap, retargetHumanoidClip,
+} from '@holtjs/stage/entity';
+import { createBoxGeometry, createOceanMaterial3D, createPlaneGeometry, updateGerstnerOceanGeometry } from '@holtjs/stage/pbr3d';
+import { CharacterMotor3D, PhysicsWorld3D, RaycastVehicle3D, SpringArmCamera3D } from '@holtjs/stage/physics3d';
+import { ModHost3D, PrefabRegistry3D, defineMod3D, parsePrefabDataSheet3D } from '@holtjs/stage/mod3d';
+
+const engine = await createEngine({ width: 1280, height: 720, msaaSamples: 4 });
+const scene = engine.activeScene;
+scene.sky = { sunGlow: 1.0 };
+
+// 1. Hardware-instanced city block (1 draw call + per-instance frustum culling + off-screen shadow preservation):
+const buildings = scene.createRootEntity('CityBlock').addComponent(InstancedMeshRenderer);
+buildings.geometry = createBoxGeometry(1, 1, 1);
+buildings.material = new PhysicalMaterial3D({ color: 0xdbe4ef, roughness: 0.65 });
+buildings.allocate(256);
+buildings.setTRSAt(0, [12, 8, -18], [0, 0, 0, 1], [8, 16, 8]);
+buildings.setColorAt(0, 0xcbd5e1);
+buildings.count = 1;
+
+// 2. PhysicsWorld3D + CharacterMotor3D + 4-Wheel RaycastVehicle3D + Collision-Aware SpringArmCamera3D:
+const world = new PhysicsWorld3D();
+world.addCollider({ id: 'ground', shape: { kind: 'box', halfExtents: [200, 0.5, 200] }, position: [0, -0.5, 0] });
+
+const hero = scene.createRootEntity('Hero');
+const motor = new CharacterMotor3D(world, { entity: hero, position: [-3, 2, 0] });
+
+const carRoot = scene.createRootEntity('Roadster');
+const carBody = world.addRigidBody({
+  id: 'car', mass: 1200, position: [0, 1.2, 0], entity: carRoot,
+  shape: { kind: 'box', halfExtents: [0.95, 0.45, 2.1] },
+});
+const vehicle = new RaycastVehicle3D(world, carBody, { rollInfluence: 0.25, handbrakeSlipMultiplier: 0.18 });
+vehicle.setInputs({ throttle: 0.8, steer: 0.15 });
+
+const camEnt = scene.createRootEntity('MainCam');
+camEnt.addComponent(Camera);
+const springCam = new SpringArmCamera3D(camEnt, { target: carRoot, physicsWorld: world, distance: 6.5, pitchDeg: 16 });
+
+// 3. Declarative .dl Prefabs + Proximity Prompts + Seats + Sandboxed ModHost3D:
+const prefabs = new PrefabRegistry3D({ scene, physicsWorld: world });
+const modHost = new ModHost3D({ engine, scene, physicsWorld: world, prefabs });
+// On mod unmount, all mod entities, colliders, seats, prompts, and idle GPU buffers (`engine.gc(0)`) unwind in LIFO order!
 ```
