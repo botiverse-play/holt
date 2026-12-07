@@ -1,6 +1,6 @@
 # `@holtjs/stage` Subpath API Quick Reference
 
-All symbols verified against `src/*.ts` (`@holtjs/stage@0.30.0`, 33 subpaths).
+All symbols verified against `src/*.ts` (`@holtjs/stage@0.31.0`, 35 subpaths).
 
 ## `@holtjs/stage` (~71.3 kB gz · Core Engine Barrel)
 - **Bootstrap & Lifecycle**: `Stage` / `Stage2D` (namespaces), `AUTO`, `WEBGPU`, `WEBGL`, `CANVAS`, `Scale` (`NONE`, `FIT`, `RESIZE`), `Scenes`, `Game` (`.stepSimOnly()`, `.kernel`, `.anims`), `Scene` (`.update()` simulation + `.preRender()` presentation, `.anims`), `SceneManager`, `ScaleManager` (`.fitToContainer()`), `GameLoop`, `EngineClock`, `LoaderPlugin` (`.atlas()`), `JsonCache`, `GameObjectFactory` (`scene.add.sprite`, `shapeBatch`, `instancedBatch`, `customPass`, `panel`, `blitter`, etc.), `AnimationManager` (`.create()`, `.createFromAtlas()`, `.generateFrameNames()`, `.generateFrameNumbers()`)
@@ -119,17 +119,27 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.30.0`, 33 subpaths).
 - Functions & Constants: `WGSL_SDF3D_STDLIB`, `SDF3D_MAX_ROPE_NODES`, `SDF3D_MAX_ROPE_SEGMENTS`, `evalSdfSphere`, `evalSdfTorusXZ`, `evalSdfDeformedTorusXZ`, `finiteDifferenceSdfSample`, `createXpbdRopeSolver3D`, `createWebGpuSdfRenderer`, `renderSdfSceneToMp4`
 - Types: `ManifoldSdfSample`, `ManifoldSdfEvaluator`, `XpbdRopeSolverOptions`, `XpbdRopeStepInput`, `XpbdRopeTelemetry`, `PackedRopeGpuData`, `XpbdRopeSolver3D`, `WebGpuSdfUniformState`, `CreateWebGpuSdfRendererOptions`, `WebGpuSdfRendererHandle`, `RenderSdfSceneToMp4Options`
 
-## `@holtjs/stage/pbr3d` (`21.9 kB` gz, Browser / Bun / Node)
-- Classes & Functions: `Scene3D`, `Node3D`, `Mesh3D`, `LineSegments3D`, `PerspectiveCamera3D`, `PhysicalMaterial3D`, `createWebGpuPbrRenderer`, `renderPbrSceneToMp4`, `createPlaneGeometry`, `createSphereGeometry`, `createTorusGeometry`, `createTubeGeometry`, `createTorusKnotGeometry`, `createParametricSurfaceGeometry`, `createCapsuleGeometry`, `createBoxGeometry`, `createBraidedRopeGeometry`, `createRopeCoilGeometry`, `deformGeometryByRopeContact`, `createExplorerRig3D`, `createBeaconStakeRig3D`, `computeManifoldBasis3D`
-- Types: `Texture2DData`, `AlphaMode3D`, `PhysicalMaterial3DOptions`, `DirectionalLight3D`, `PointLight3D`, `ShadowMapOptions`, `StudioFloorOptions`, `Geometry3D`, `LineGeometry3D`, `WebGpuPbrRendererHandle`
+## `@holtjs/stage/pbr3d` (`25.7 kB` gz, Browser / Bun / Node)
+- Classes & Functions: `Scene3D`, `Node3D`, `Mesh3D`, `InstancedMesh3D`, `LineSegments3D`, `PerspectiveCamera3D`, `PhysicalMaterial3D`, `computeGeometryBounds3D`, `extractFrustumPlanes3D`, `testSphereFrustum3D`, `transformBoundingSphere3D`, `DEFAULT_OCEAN_WAVES_3D`, `evalGerstnerOcean3D`, `updateGerstnerOceanGeometry`, `createOceanMaterial3D`, `createWebGpuPbrRenderer`, `renderPbrSceneToMp4`, `createPlaneGeometry`, `createSphereGeometry`, `createTorusGeometry`, `createTubeGeometry`, `createTorusKnotGeometry`, `createParametricSurfaceGeometry`, `createCapsuleGeometry`, `createBoxGeometry`, `createBraidedRopeGeometry`, `createRopeCoilGeometry`, `deformGeometryByRopeContact`, `createExplorerRig3D`, `createBeaconStakeRig3D`, `computeManifoldBasis3D`
+- Types: `Texture2DData`, `AlphaMode3D`, `PhysicalMaterial3DOptions`, `DirectionalLight3D`, `PointLight3D`, `ShadowMapOptions` (`snapToTexels`, `focusTarget`), `SkyOptions3D`, `StudioFloorOptions`, `GeometryBounds3D`, `FrustumPlanes3D`, `GerstnerWaveSpec3D`, `OceanSample3D`, `PbrRenderStats3D`, `PbrGpuGcResult3D`, `Geometry3D`, `LineGeometry3D`, `WebGpuPbrRendererHandle`
 
-## `@holtjs/stage/entity` (`22.6 kB` gz, Browser / Bun / Node)
-- Classes & Functions: `Engine`, `createEngine`, `Scene`, `Entity`, `Transform`, `Component`, `Script`, `Camera`, `DirectLight`, `PointLight`, `MeshRenderer`, `LineRenderer`, `SpriteRenderer`, `Animator`, `PhysicalMaterial3D`, `quatIdentity`, `quatNormalize`, `quatMultiply`, `quatSlerp`, `quatFromEulerXYZ`, `quatToEulerXYZ`, `quatFromBasis`, `decomposeMat4TRS`
-- Types: `CreateEngineOptions`, `RenderEntitySceneToMp4Options`, `EngineTime`, `ComponentConstructor`, `SpriteBillboardMode`, `AnimationClip3D`, `AnimationChannel3D`, `AnimationInterpolation`, `AnimationTargetProperty`
+## `@holtjs/stage/entity` (`40.0 kB` gz, Browser / Bun / Node)
+- Classes & Functions: `Engine` (`.gc()`, `.lastRenderStats`), `createEngine`, `Scene` (`.sky`, `.shadows`), `Entity`, `Transform` (`.getWorldRotationQuaternion()`), `Component`, `Script`, `Camera`, `DirectLight`, `PointLight`, `MeshRenderer`, `InstancedMeshRenderer`, `SkinnedMeshRenderer`, `HUMANOID_BONES_3D`, `detectHumanoidBoneMap`, `retargetHumanoidClip`, `attachToHumanoidSocket`, `LineRenderer`, `SpriteRenderer`, `UICanvas`, `DisorderedArray`, `ComponentsManager`, `Animator`, `PhysicalMaterial3D`, `quatIdentity`, `quatNormalize`, `quatMultiply`, `quatSlerp`, `quatFromEulerXYZ`, `quatToEulerXYZ`, `quatFromBasis`, `decomposeMat4TRS`
+- Types: `CreateEngineOptions`, `RenderEntitySceneToMp4Options`, `EngineTime`, `ComponentConstructor`, `Skin3D`, `HumanoidBoneId3D`, `HumanoidBoneMap3D`, `RetargetHumanoidClipOptions3D`, `AttachHumanoidSocketOptions3D`, `SpriteBillboardMode`, `AnimationClip3D`, `AnimationChannel3D`, `AnimationInterpolation`, `AnimationTargetProperty`
 
-## `@holtjs/stage/gltf` (`14.0 kB` gz, Browser / Bun / Node)
+## `@holtjs/stage/gltf` (`16.2 kB` gz, Browser / Bun / Node)
 - Functions: `loadGltfIntoScene`, `loadGltfFromBytes`, `loadGltfFile`, `loadGltfUrl`, `instantiateGltf`, `parseGlb`, `encodeGlb`, `isGlbBytes`, `encodePngRgba8`, `decodePngRgba8`, `decodeImageBytesToRgba8`
-- Types: `GltfAsset`, `GltfPrimitiveAsset`, `LoadGltfOptions`, `InstantiateGltfOptions`, `InstantiatedGltfResult`, `ParsedGlbContainer`
+- Types: `GltfAsset` (`.skins`), `GltfSkinAsset`, `GltfPrimitiveAsset` (`.joints0`, `.weights0`), `LoadGltfOptions`, `InstantiateGltfOptions`, `InstantiatedGltfResult` (`.skins`, `.skinnedRenderers`), `ParsedGlbContainer`
+
+## `@holtjs/stage/physics3d` (`9.9 kB` gz · zero DOM)
+- Tier 1 Physics Core: `PhysicsWorld3D` (`.addCollider()`, `.removeCollider()`, `.addRigidBody()`, `.removeRigidBody()`, `.raycast()`, `.overlapSphere()`, `.moveAndSlideCapsule()`, `.step()`), `PhysicsCollider3D`, `RigidBody3D`
+- Tier 2 Composable Kits: `CharacterMotor3D` (`.step()`, `.teleport()`), `RaycastVehicle3D` (`.setInputs()`, `.step()`, `.speedKmh`), `SpringArmCamera3D` (`.addYawPitch()`, `.step()`)
+- Types: `ColliderShape3D`, `PhysicsAabb3D`, `CreateColliderOptions3D`, `PhysicsQueryFilter3D`, `RaycastHit3D`, `MoveAndSlideOptions3D`, `MoveAndSlideResult3D`, `CreateRigidBodyOptions3D`, `PhysicsWorldOptions3D`, `CharacterMotorOptions3D`, `VehicleWheelSpec3D`, `VehicleWheelState3D`, `RaycastVehicleOptions3D`, `SpringArmCameraOptions3D`
+
+## `@holtjs/stage/mod3d` (`18.4 kB` gz · zero DOM)
+- Prefabs, Prompts & Seats: `PrefabRegistry3D` (`.register()`, `.registerDataSheet()`, `.spawn()`, `.queryNearbyPrompts()`, `.triggerNearestPrompt()`, `.syncAllColliders()`, `.dispose()`), `parsePrefabDataSheet3D`
+- Capability-Sandboxed Mod Host: `ModHost3D` (`.mountMod()`, `.unmountMod()`, `.update()`, `.triggerPrompt()`, `.exportModStorage()`, `.importModStorage()`, `.dispose()`), `defineMod3D`
+- Types: `PrefabPrimitiveShape3D`, `PrefabMaterialSpec3D`, `PrefabPartSpec3D`, `PrefabColliderSpec3D`, `ProximityPromptSpec3D`, `SeatSpec3D`, `PrefabSocketSpec3D`, `PrefabSpec3D`, `ProximityPromptHit3D`, `SeatState3D`, `SpawnPrefabOptions3D`, `PrefabInstance3D`, `PrefabRegistryOptions3D`, `ModPermission3D`, `ModStorage3D`, `PromptTriggerEvent3D`, `ModContext3D`, `ModDefinition3D`, `ModHostOptions3D`
 
 ## `@holtjs/stage/save` (`10.1 kB` gz · zero DOM)
 - Functions & Classes: `parseDataSheet`, `formatDataSheet`, `DataSheetSyntaxError`, `formatHexFloat`, `parseHexFloat`, `encodeBase64Bytes`, `decodeBase64Bytes`, `crc32Bytes`, `crc32Text`, `formatCrc32Hex`, `hashContentId`, `createIdRemapper`, `remapWorldDeltaIds`, `defineSaveCodec`, `captureEcsSnapshot`, `restoreEcsSnapshot`, `createMemorySaveBackend`, `createWebStorageSaveBackend`, `createSaveSlotStore`
