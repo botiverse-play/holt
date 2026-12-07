@@ -138,15 +138,34 @@ if (!surfaces.isWorldBlocked()) {
 }
 ```
 
-## Viewport-Singleton `TooltipLayer` & Unified Custom `CursorLayer` (`@holtjs/stage/tooltip` & `@holtjs/stage/cursor`)
+## Declarative Button States, `TooltipLayer` & Unified `CursorLayer` (`@holtjs/stage/interaction`, `./tooltip`, `./cursor`)
 
-Declare tooltips and semantic cursor shapes directly on any `DisplayObject` or `FlexNodeSpec`. `TooltipLayer` manages the `200 ms` dwell timer (clamped per step via `maxStepDeltaMs = 50` so CPU stalls never flicker cards open during sweeps), viewport edge-flipping, and mixed CJK/Latin word wrap, while `CursorLayer` hides the native OS cursor inside the canvas, restores it automatically on `<input>` focus / canvas leave / `'touch'`, and renders both mouse custom cursors and `@holtjs/stage/gamepad` virtual pointers + focus rings inside the Stage render graph:
+Declare `hover / pressed / disabled` button states, tooltips, and semantic cursor shapes directly on any `PanelObject`, composite `Container` (`[PanelObject, TextObject, ...]`), or `mountFlexUi` `FlexNodeSpec`:
+
+- **`InteractionLayer` (`DisplayObject.setButton`, `DisplayObject.setDisabled`, `FlexNodeSpec.states`)**: Automatically resolves child-panel hit bounds on zero-sized `Container` buttons, derives tasteful default `hover` (brightened fill + top glint boost), `pressed` (darkened fill + `+1.5 px` tactile press-in), and `disabled` (`0.58` alpha + `'not-allowed'` cursor) feedback when explicit overrides are omitted, prevents sticky hover on mobile touchscreens, honors `SurfaceTree` modal barriers, and reports `node.interactionState` + `overlays.hoveredTrackId` / `overlays.pressedTrackId` in `buildSceneDigest()`.
+- **`TooltipLayer` & `CursorLayer`**: `TooltipLayer` manages the `200 ms` dwell timer (`maxStepDeltaMs = 50` anti-flicker clamp), viewport edge-flipping, and mixed CJK/Latin word wrap, while `CursorLayer` hides the native OS cursor inside the canvas, restores it on `<input>` focus / canvas leave / `'touch'`, and draws its rounded focus/hover highlight ring (`showHoverRing = true`) around mouse-hovered buttons as well as `@holtjs/stage/gamepad` focused buttons:
 
 ```ts
 import { mountCursorLayer } from '@holtjs/stage/cursor';
 
 scene.enableTooltips({ delayMs: 200, surfaces });
 mountCursorLayer(scene, { surfaces, clickRipples: true });
+
+// Composite Container button: child Panel defines bounds & auto-styles hover/pressed/disabled!
+const btnBg = scene.add.panel(0, 0, 260, 56, {
+  fillColor: 0x74b559,
+  borderColor: 0x2a1c12,
+  borderWidth: 3,
+  radius: 13,
+  topGlintColor: 0xffffff,
+  topGlintAlpha: 0.35,
+  topGlintHeight: 12,
+});
+const btnLabel = scene.add.text(130, 18, 'New Game', { fontSize: '18px', fontStyle: 'bold', color: '#fff6dc' }).setOrigin(0.5, 0);
+const btn = scene.add.container(40, 120, [btnBg, btnLabel]).setScrollFactor(0, 0);
+btn.setTrackId('menu.new').setSurface('modal.title').setButton({
+  onClick: () => startNewGame(),
+});
 
 const slot = scene.add.panel(40, 660, 52, 52, { fillColor: 0x1e293b, radius: 8 });
 slot.setOrigin(0, 0).setScrollFactor(0, 0);
