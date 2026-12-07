@@ -18,6 +18,7 @@ import { dist, clamp } from './util.js';
 import { initRender, drawWorld } from './render.js';
 import { atlasPages } from './atlas.js';
 import { initUi, updateUi, uiPointerDown, uiPointerMove, uiMenuTap, showBanner, showToast, openModal, closeModal, refreshTexts, BACK_KINDS, SLOT } from './ui.js';
+import { makePad, stepPad } from './pad.js';
 
 
 const PLAYER_R = 9;
@@ -242,6 +243,7 @@ export class Nightfall extends Scene {
     this.surfaces = createSurfaceTree();
     this.sfx = new Sfx();
     this.soundsLoaded = false;
+    this.pad = makePad(); // a gamepad, when one is connected
     this.flow = new FlowFieldGrid({ cols: GRID, rows: GRID, cellSize: TILE, free: new Uint8Array(GRID * GRID), maxTargets: 1 });
     // The living walk their own field: the dead's, with the doors open.
     this.flowAlly = new FlowFieldGrid({ cols: GRID, rows: GRID, cellSize: TILE, free: new Uint8Array(GRID * GRID), maxTargets: 1 });
@@ -428,7 +430,13 @@ export class Nightfall extends Scene {
 
   /** A short buzz on a phone, when the player wants it. */
   buzz(ms) {
-    if (this.settings.vibrate && typeof navigator !== 'undefined') navigator.vibrate?.(ms);
+    if (!this.settings.vibrate) return;
+    if (typeof navigator !== 'undefined') navigator.vibrate?.(ms);
+    // A pad rumbles for the same things a phone does.
+    try {
+      const done = this.pad?.device?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: 0.7, weakMagnitude: 0.4 });
+      done?.catch?.(() => {});
+    } catch { /* this pad cannot rumble */ }
   }
 
   /** Leave the settings or the help page for wherever it was opened from. */
@@ -711,6 +719,7 @@ export class Nightfall extends Scene {
     this.mouse.x = x;
     this.mouse.y = y;
     this.hover = null;
+    if (p.event?.pointerType !== 'gamepad') this.pad.cursor.visible = false; // a real pointer takes the screen back
     // A finger that slides off the slot it was holding is no longer holding it.
     if (this.hold && !this.hold.fired && Math.hypot(x - this.hold.x, y - this.hold.y) > 14) this.endHold();
     if (this.press) {
@@ -847,6 +856,7 @@ export class Nightfall extends Scene {
       }
     }
     const now = this.clock.simTimeMs;
+    stepPad(this, deltaMs / 1000); // real time: the pointer moves even while the world is paused
     const dt = Math.min(0.05, this.juice.tick(deltaMs, now, this.mode !== 'play'));
     if (this.mode === 'play') this.step(dt, now);
     else if (this.mode === 'over' || this.mode === 'down') this.deadT += Math.min(0.05, deltaMs / 1000);
@@ -1105,6 +1115,23 @@ export class Nightfall extends Scene {
     }
   }
 
+  /** LB / RB: the next tool to the left or right of the one in hand goes into the hand. */
+  cycleHand(dir) {
+    const p = this.player;
+    const n = p.inv.length;
+    const from = p.hand < 0 ? (dir > 0 ? -1 : n) : p.hand;
+    for (let k = 1; k <= n; k++) {
+      const i = (((from + dir * k) % n) + n) % n;
+      const s = p.inv[i];
+      if (!s || !ITEMS[s.itemId].tool || i === p.hand) continue;
+      p.hand = i;
+      this.placing = null;
+      this.sfx.play('pickup');
+      return true;
+    }
+    return false;
+  }
+
   /** Click or number key on an inventory slot. */
   useSlot(i, shift = false) {
     const p = this.player;
@@ -1250,7 +1277,7 @@ export class Nightfall extends Scene {
   packHint() {
     if (this.settings.packHint) return;
     this.setSetting('packHint', true);
-    this.toast(t('toast.packHint'), 7000);
+    this.toast(t(this.pad.active ? 'toast.packHintPad' : 'toast.packHint'), 7000);
   }
 
   /** A finger held on a pack slot: a menu over it — drop one, half or all. */
@@ -1604,6 +1631,9 @@ export class Nightfall extends Scene {
     if (this.joystick.active) {
       ix = this.joystick.x;
       iy = this.joystick.y;
+    } else if (this.pad.move.x || this.pad.move.y) {
+      ix = this.pad.move.x;
+      iy = this.pad.move.y;
     }
     let moving = false;
     if (ix || iy) {

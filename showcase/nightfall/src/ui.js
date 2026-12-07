@@ -1,11 +1,12 @@
 // HUD for 孤岛守夜 v4, in the chunky outlined-panel style of the reference game: thick dark borders, glossy
 // rounded panels in yellow (inventory), blue (crafting), green (storage) and grey (dialogs).
-import { FONT, MONO, VIEW_W, VIEW_H } from './config.js';
+import { FONT, MONO, VIEW_W, VIEW_H, PAD_ARM } from './config.js';
 import { HOLD_MS } from './config.js';
 import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, DAY_LEN, PHASES, phaseAt, waveSize, RIFTS, LEVEL_CAP, xpForLevel } from './data.js';
 import { t, getLang } from './i18n.js';
 import { MAPS } from './world.js';
 import { LEVELS, levelById } from './levels.js';
+import { padSnap } from './pad.js';
 
 // The dictionary lookup, under another name: openModal makes a helper of its own for drawing text and calls it `t`.
 const word = t;
@@ -42,6 +43,7 @@ const CRAFT = { x: 12, y: 92, w: 284, rowH: 38, top: 36 };
 const CHEST = { x: 742, y: 336, w: 226, h: 252 }; // above the second row of a grown pack's slots
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
 const PHASE_COLOR = { day: 0xf2d16b, dusk: 0xe8963a, night: 0x3c4f8a };
+const PAD_ARROW = [[0, 0], [0, 17], [4.2, 13.2], [7.4, 20], [10.4, 18.6], [7.4, 12], [13, 12]]; // the gamepad's pointer, tip first
 
 function mkText(scene, x, y, value, size, opts = {}) {
   const t = scene.add.text(x, y, value, {
@@ -321,6 +323,11 @@ export function initUi(scene) {
 
   ui.gfx = scene.add.graphics().setDepth(1003);
   scene.hudRoot.add(ui.gfx);
+  // The gamepad's pointer is drawn over the dialogs too. A container draws its children in the order they were added
+  // (a dialog is added after this), so the pointer is the one child with a stacking index of its own.
+  ui.padGfx = scene.add.graphics().setDepth(1200);
+  scene.hudRoot.add(ui.padGfx);
+  ui.padGfx.setZIndex(1);
 
   // --- a pool of floating numbers for damage
   ui.pops = Array.from({ length: 16 }, () => mkText(scene, 0, 0, '', 18, { origin: [0.5, 0.5], depth: 1035, strokeWidth: 4 }).setVisible(false));
@@ -538,7 +545,7 @@ export function updateUi(scene, now) {
   } else if (ui.hover?.slot !== undefined && p.inv[ui.hover.slot]) {
     // What a pack slot holds and what can be done with it.
     const slot = p.inv[ui.hover.slot];
-    info = t('tip.slot', { name: ITEMS[slot.itemId].name, n: slot.count });
+    info = t(scene.pad?.active ? 'tip.slotPad' : 'tip.slot', { name: ITEMS[slot.itemId].name, n: slot.count });
   } else if (scene.hover && !ui.hover) {
     info = scene.hover.text;
   }
@@ -574,6 +581,22 @@ export function updateUi(scene, now) {
     g.fillRect(0, VIEW_H - d, VIEW_W, d);
     g.fillRect(0, d, d, VIEW_H - d * 2);
     g.fillRect(VIEW_W - d, d, d, VIEW_H - d * 2);
+  }
+
+  // The gamepad's pointer: an arrow, and a ring round the dialog button it is on.
+  const pg = ui.padGfx;
+  pg.clear();
+  const pad = scene.pad;
+  if (pad?.active) {
+    if (scene.modal) {
+      const b = (scene.modal.buttons ?? []).find((q) => pad.cursor.x >= q.x && pad.cursor.x <= q.x + q.w && pad.cursor.y >= q.y && pad.cursor.y <= q.y + q.h);
+      if (b) pg.lineStyle(4, 0xffe066, 1).strokeRoundedRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8, 13);
+    }
+    const k = pad.rt ? 1.3 : 1.5; // pressed: a little smaller, as a button goes in
+    const pts = PAD_ARROW.map(([ax, ay]) => ({ x: pad.cursor.x + ax * k, y: pad.cursor.y + ay * k }));
+    pg.fillStyle(0x000000, 0.35).fillPoints(pts.map((q) => ({ x: q.x + 2, y: q.y + 3 })), true);
+    pg.fillStyle(0xffffff, 1).fillPoints(pts, true);
+    pg.lineStyle(2.5, OUT, 1).strokePoints(pts, true);
   }
 
   if (scene.showDigest && now - (scene.lastDigestAt ?? -1e9) > 500) {
@@ -828,7 +851,7 @@ function modalContent(scene, kind) {
     let best = null;
     for (const cols of [2, 3]) {
       const colW = (w - 2 * pad - (cols - 1) * gutter) / cols;
-      const paras = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map((i) => wrapLine(t(`help.${i}`), colW - 6));
+      const paras = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map((i) => wrapLine(t(`help.${i}`), colW - 6));
       const split = splitParas(paras, cols);
       const per = Math.max(...split.map((c) => c.reduce((sum, p) => sum + p.length, 0)));
       const gap = Math.min(26, Math.floor(room / per));
@@ -873,6 +896,7 @@ export function openModal(scene, kind, back = null, quiet = false, extra = null)
   scene.slotMenu = null;
   scene.press = null;
   if (extra) scene.confirm = extra;
+  const was = scene.modal?.kind; // a page redrawn in place is the same page
   closeModal(scene);
   const content = modalContent(scene, kind);
   const w = content.w ?? 620;
@@ -1002,6 +1026,12 @@ export function openModal(scene, kind, back = null, quiet = false, extra = null)
   box.add(children);
   root.add([scrim, box]);
   scene.modal = { kind, back, root, buttons };
+  if (scene.pad) {
+    // A fall or a won level comes while A is being pressed to fight: the dialog waits before it takes that press.
+    if (was !== kind && ['down', 'over', 'won'].includes(kind)) scene.pad.armAt = scene.pad.time + PAD_ARM;
+    // A dialog that opens under the pad's pointer starts with the pointer on its first button.
+    if (was !== kind && scene.pad.active) padSnap(scene, buttons[0]);
+  }
   scene.disposeModal = scene.surfaces.register({
     id: `nightfall.${kind}`, band: 'modal', barrier: 'modal',
     onCancel: () => {
