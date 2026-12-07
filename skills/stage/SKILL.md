@@ -5,11 +5,11 @@ description: Build zero-dependency WebGPU/WebGL2/Canvas2D 2D & 2.5D games, GPU S
 
 # Building 2D/2.5D Games, WebGPU UI & 60 FPS Motion Compositing with `@holtjs/stage`
 
-Use this skill whenever creating or modifying a browser 2D/2.5D game, WebGPU/WebGL2 canvas UI, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.18.0`, 23 subpaths). For end-to-end programmatic/explainer video production (storyboarding, Manim/MathJax equation layers, waveform-aligned single-row subtitles, and QA gates), also load `stage-video`.
+Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.27.0`, 28 subpaths). For end-to-end programmatic/explainer video production (storyboarding, Manim/MathJax equation layers, waveform-aligned single-row subtitles, and QA gates), also load `stage-video`.
 
-For the exhaustive exported symbol list across all 23 subpaths, see [references/subpaths.md](references/subpaths.md).
+For the exhaustive exported symbol list across all 28 subpaths, see [references/subpaths.md](references/subpaths.md).
 
-## 1. Install & Choose from the 23 Subpaths
+## 1. Install & Choose from the 28 Subpaths
 
 ```bash
 pnpm add @holtjs/stage
@@ -32,7 +32,8 @@ pnpm add @holtjs/stage
 | Pure Flexbox & Wrap layout | `@holtjs/stage/flex` | Yes |
 | Deterministic tweens & damped springs | `@holtjs/stage/tween` | Yes |
 | Multi-touch joystick & 4/8-way D-pad math | `@holtjs/stage/joystick` | Math helpers: Yes |
-| Godot-style input barrier & DOM `z-index` tree | `@holtjs/stage/surfaces` | Yes |
+| Input barrier & DOM `z-index` tree (`createSurfaceTree`, `SURFACE_BAND`) | `@holtjs/stage/surfaces` | Yes |
+| Viewport-singleton `TooltipLayer`, edge-flipping `computeTooltipPlacement` & CJK/Latin `wrapTooltipText` | `@holtjs/stage/tooltip` | Yes |
 | Zero-PII scene diagnostics (`buildSceneDigest`) | `@holtjs/stage/trace` | Yes |
 | O(N) CSR spatial hash grid & crowd separation | `@holtjs/stage/spatial` | Yes |
 | Swept circles, melee arcs, obstacle push-out, knockback | `@holtjs/stage/hit` | Yes |
@@ -41,6 +42,10 @@ pnpm add @holtjs/stage
 | Procedural WebAudio foley DSP, stereo pan, sfxr voices, WAV | `@holtjs/stage/audio` | Yes |
 | Dense TypedArray `SoaWorld` ECS, depth sort, 2.5D `DepthBand`s | `@holtjs/stage/ecs` | Yes |
 | Single-row prosodic subtitle splitter, RMS waveform breath-valley aligner & boxless `mountSubtitleOverlay` | `@holtjs/stage/subtitles` | Yes |
+| WebGPU 3D SDF ray-marcher & XPBD soft-rope solver (`createXpbdRopeSolver3D`) | `@holtjs/stage/sdf3d` | Yes |
+| Declarative 3D PBR, 2-pass physical glass, hardware PCF shadows & `renderPbrSceneToMp4` | `@holtjs/stage/pbr3d` | Yes |
+| Unified 2D+3D `Entity`/`Component`/`Script`, O(1) `DisorderedArray` pools, batched `SpriteRenderer` (`simple`/`sliced`/`tiled`), 3-mode `UICanvas` & 3D entity tooltips | `@holtjs/stage/entity` | Yes |
+| Zero-dependency glTF 2.0 / `.glb` loader, encoder & pure-TS PNG codec (`loadGltfIntoScene`) | `@holtjs/stage/gltf` | Yes |
 
 ## 2. WebGPU-First + HiDPI Camera Bootstrap
 

@@ -1,9 +1,9 @@
 ---
 title: Architecture
-description: Complete architecture reference for @holtjs/stage — unified 2D/3D Entity-Component-Script scene graph, WebGPU PBR & physical glass pipeline, glTF 2.0 loader, XPBD soft-rope physics, StageKernel input bus, and SurfaceTree barriers.
+description: Complete architecture reference for @holtjs/stage — unified 2D/3D Entity-Component-Script scene graph, O(1) DisorderedArray component pools, 3-mode UICanvas, viewport-singleton TooltipLayer, WebGPU PBR & physical glass pipeline, glTF 2.0 loader, XPBD soft-rope physics, StageKernel input bus, and SurfaceTree barriers.
 ---
 
-`@holtjs/stage` (`v0.26.0`) decouples simulation, scene hierarchy, and input routing from the underlying GPU API so identical scenes execute interactively in browsers (`WebGPU` → `WebGL2` → `Canvas2D`) and headlessly in **Bun** and **Node.js** (`wgpu-native` Metal/Vulkan/DX12 FFI, Dawn, and `@napi-rs/canvas`).
+`@holtjs/stage` (`v0.27.0`) decouples simulation, scene hierarchy, and input routing from the underlying GPU API so identical scenes execute interactively in browsers (`WebGPU` → `WebGL2` → `Canvas2D`) and headlessly in **Bun** and **Node.js** (`wgpu-native` Metal/Vulkan/DX12 FFI, Dawn, and `@napi-rs/canvas`).
 
 ## 1. Frame Lifecycle: Deterministic Simulation vs. Presentation
 
@@ -23,9 +23,16 @@ Rather than splitting 2D sprites and 3D models across separate trees, `@holtjs/s
 
 - **Hierarchy & Cloning**: `scene.createRootEntity(name)`, `entity.createChild(name)`, slash-delimited `findByPath('Rig/Arm/Hand')`, hierarchical `isActive` / `isActiveInHierarchy` activation, and deep subtree `entity.clone()` (automatically re-binding cloned `Animator` tracks to their cloned child entities).
 - **Deterministic `Script` Lifecycle**: Custom behavior classes extend `Script` and hook `onAwake()` (once) → `onEnable()` → `onStart()` (once before first update) → `onUpdate(dt)` → `onLateUpdate(dt)` → `onDisable()` → `onDestroy()`.
-- **2D `SpriteRenderer` & 3D `MeshRenderer` in One Scene Graph**:
-  - `SpriteRenderer` mounts 2D textured quads and sprite-sheet regions (`setPixelRegion`, bottom-center feet `pivot: [0.5, 0]`, `flipX`/`flipY`, `'y-axis'` cylindrical HD-2D or `'spherical'` camera billboarding) directly alongside 3D `MeshRenderer` and `LineRenderer` entities.
+- **Zero-Tree-Walk `ComponentsManager` & `DisorderedArray<T>`**: Active components (`scripts`, `pendingStartScripts`, `cameras`, `directLights`, `pointLights`, `meshRenderers`, `spriteRenderers`, `lineRenderers`, and `uiCanvases`) register and unregister in O(1) swap-with-tail unordered pools (`DisorderedArray<T>`). Mid-iteration deletions adjust the active loop cursor safely without `Array.from` snapshot allocations or recursive per-frame hierarchy walks.
+- **2D `SpriteRenderer` (`'simple' | 'sliced' | 'tiled'`), Dynamic Batching & 3D `MeshRenderer` in One Scene Graph**:
+  - `SpriteRenderer` mounts 2D textured quads, 9-slice UI panels (`drawMode: 'sliced'`, `sliceBorder`), and repeating grids (`drawMode: 'tiled'`, `tileSize`) with sprite-sheet regions (`setPixelRegion`), bottom-center feet `pivot: [0.5, 0]`, `flipX`/`flipY`, and `'y-axis'` cylindrical HD-2D or `'spherical'` camera billboarding alongside 3D `MeshRenderer` and `LineRenderer` entities.
+  - Compatible world/billboard sprites sharing texture and material state (`batchable = true`) are dynamically merged into a single world-space `Mesh3D` draw call by `SpriteBatchPool` (`scene.lastSpriteBatchStats`).
   - Because `SpriteRenderer` participates in the hardware depth and shadow passes (`alphaMode: 'MASK' | 'BLEND'`), 2D pixel-art characters and foliage cast exact pixel-silhouette shadows onto 3D floors and meshes while receiving directional and point lighting (`lit: true`) or crisp unlit rendering (`lit: false`).
+- **Zero-DOM 3-Mode `UICanvas` (`'screen-overlay' | 'screen-camera' | 'world-space'`)**:
+  - Evaluates declarative `./flex` trees (`flattenFlexTree`) into a dirty-flag cached pure-TypeScript RGBA8 SDF panel & bitmap-glyph texture (`rasterCount` skips unchanged frames):
+    1. `'screen-overlay'`: Crisp pixel-locked screen-space HUD composited directly over the framebuffer (`sortOrder`, `hitTest`, `dispatchClick`).
+    2. `'screen-camera'`: Camera-frustum-locked plane `planeDistance` ahead of the active `Camera`, participating naturally in 3D depth occlusion.
+    3. `'world-space'`: Diegetic 3D world panel/nameplate/healthbar living on an `Entity` transform (`pixelsPerUnit`, optional `'y-axis'` / `'spherical'` billboarding).
 - **Singularity-Free Manifold Rigging**: `Transform.orientOnManifold(point, forwardHint, manifold, normalOffset)` projects any entity onto an implicit curved 3D surface (`Sphere`, `Torus`, or custom `ManifoldEvaluator3D`) using a right-handed `det = +1` Darboux frame (`setBasis`), eliminating Euler gimbal lock at poles and inside torus holes.
 
 ```ts
@@ -107,8 +114,11 @@ For deformable filaments and implicit manifolds, `@holtjs/stage/sdf3d` provides 
 
 ---
 
-## 5. Unified Input Bus (`StageKernel`) & `SurfaceTree` Barriers
+## 5. Unified Input Bus (`StageKernel`), `SurfaceTree` Barriers & Viewport-Singleton `TooltipLayer`
 
 - **Deterministic Input (`@holtjs/stage/kernel`)**: `game.kernel` routes physical devices, virtual touch joysticks, automated scripts (`createInputTimeline().click('hud.craft')`), `RollbackSession` netcode prediction, and recorded logs (`createInputReplay`) through one semantic `ActionMap`.
-- **Modal Stacking & Input Barriers (`@holtjs/stage/surfaces`)**: `SurfaceTree` orders UI layers across priority bands (`world` → `hud` → `workspace` → `popover` → `modal` → `system`) so modal dialogs block world input (`surfaces.isWorldBlocked()`), route `Escape` to the topmost active surface, and compute deterministic companion DOM `z-index` values (`computeSurfaceDomZ`).
-- **Privacy-Safe Observability (`@holtjs/stage/trace`)**: `buildSceneDigest()` snapshots active bounds, semantic `trackId`s, camera viewports, and renderer counters without scraping user-entered text. See [Debugging & Snapshots](../tracing/) and [Getting Started → Modular Imports](../#modular-imports).
+- **Modal Stacking & Input Barriers (`@holtjs/stage/surfaces`)**: `SurfaceTree` orders UI layers across priority bands (`world` → `hud` → `workspace` → `popover` → `modal` → `confirm` → `cover`) so modal dialogs block world input (`surfaces.isWorldBlocked()`), route `Escape` to the topmost active surface, and compute deterministic companion DOM `z-index` values (`computeSurfaceDomZ`).
+- **Viewport-Singleton Engine `TooltipLayer` (`@holtjs/stage/tooltip` & `scene.tooltips`)**:
+  - **Base-Node Ergonomics**: Any 2D `DisplayObject` (`obj.setTooltip(...)`), declarative `mountFlexUi` node (`FlexNodeSpec.tooltip`), or 3D `Entity` (`entity.setTooltip(...)`) declares its hover/focus card (`string`, `{ title, text, maxWidth, anchor, makeCustom }`, or dynamic callback) directly on the node without manual z-index or hover-timer management.
+  - **Dwell, Anti-Flicker & Edge Flipping**: Enforces a deterministic `200 ms` dwell timer before appearing, `0 ms` instant dismissal on leave/click/deactivation/modal `SurfaceTree` barrier, zero-flicker multi-target sweeps, bottom-right pointer or target-rect anchoring with right/bottom viewport edge flipping (`computeTooltipPlacement`), font-measured mixed CJK & Latin word wrap (`wrapTooltipText`), and unified mouse + gamepad virtual cursor + discrete `setFocusTarget` navigation.
+- **Privacy-Safe Observability (`@holtjs/stage/trace`)**: `buildSceneDigest()` snapshots active bounds, semantic `trackId`s, open tooltip cards (`role: "tooltip"`, `alt`, and `overlays.tooltipVisible`), camera viewports, and renderer counters without scraping user-entered text. See [Debugging & Snapshots](../tracing/) and [Getting Started → Modular Imports](../#modular-imports).
