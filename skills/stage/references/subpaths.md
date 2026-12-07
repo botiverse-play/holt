@@ -1,6 +1,6 @@
 # `@holtjs/stage` Subpath API Quick Reference
 
-All symbols verified against `src/*.ts` (`@holtjs/stage@0.29.0`, 31 subpaths).
+All symbols verified against `src/*.ts` (`@holtjs/stage@0.30.0`, 33 subpaths).
 
 ## `@holtjs/stage` (~71.3 kB gz · Core Engine Barrel)
 - **Bootstrap & Lifecycle**: `Stage` / `Stage2D` (namespaces), `AUTO`, `WEBGPU`, `WEBGL`, `CANVAS`, `Scale` (`NONE`, `FIT`, `RESIZE`), `Scenes`, `Game` (`.stepSimOnly()`, `.kernel`, `.anims`), `Scene` (`.update()` simulation + `.preRender()` presentation, `.anims`), `SceneManager`, `ScaleManager` (`.fitToContainer()`), `GameLoop`, `EngineClock`, `LoaderPlugin` (`.atlas()`), `JsonCache`, `GameObjectFactory` (`scene.add.sprite`, `shapeBatch`, `instancedBatch`, `customPass`, `panel`, `blitter`, etc.), `AnimationManager` (`.create()`, `.createFromAtlas()`, `.generateFrameNames()`, `.generateFrameNumbers()`)
@@ -130,3 +130,11 @@ All symbols verified against `src/*.ts` (`@holtjs/stage@0.29.0`, 31 subpaths).
 ## `@holtjs/stage/gltf` (`14.0 kB` gz, Browser / Bun / Node)
 - Functions: `loadGltfIntoScene`, `loadGltfFromBytes`, `loadGltfFile`, `loadGltfUrl`, `instantiateGltf`, `parseGlb`, `encodeGlb`, `isGlbBytes`, `encodePngRgba8`, `decodePngRgba8`, `decodeImageBytesToRgba8`
 - Types: `GltfAsset`, `GltfPrimitiveAsset`, `LoadGltfOptions`, `InstantiateGltfOptions`, `InstantiatedGltfResult`, `ParsedGlbContainer`
+
+## `@holtjs/stage/save` (`10.1 kB` gz · zero DOM)
+- Functions & Classes: `parseDataSheet`, `formatDataSheet`, `DataSheetSyntaxError`, `formatHexFloat`, `parseHexFloat`, `encodeBase64Bytes`, `decodeBase64Bytes`, `crc32Bytes`, `crc32Text`, `formatCrc32Hex`, `hashContentId`, `createIdRemapper`, `remapWorldDeltaIds`, `defineSaveCodec`, `captureEcsSnapshot`, `restoreEcsSnapshot`, `createMemorySaveBackend`, `createWebStorageSaveBackend`, `createSaveSlotStore`
+- Types: `DataSheetScalar`, `DataSheetMap`, `DataSheetList`, `DataSheetValue`, `ParseDataSheetOptions`, `FormatDataSheetOptions`, `ContentIdAliasMap`, `ContentIdRemapper`, `SaveWireFormat`, `SaveErrorCode`, `SaveWarningCode`, `SaveEnvelopeHeader`, `SaveInspectResult`, `SaveDecodeResult`, `SaveMigrationContext`, `SaveMigrationStep`, `SaveCodecSpec`, `SaveCodec`, `EcsWorldSnapshot`, `CaptureEcsSnapshotOptions`, `RestoreEcsSnapshotOptions`, `KeyValueSaveBackend`, `SaveSlotStore`
+
+## `@holtjs/stage/i18n` (`10.0 kB` gz · zero DOM)
+- Functions: `createI18n`, `parseLocaleDataSheet`, `flattenLocaleCatalog`, `resolvePreferredLocale`, `resolvePluralCategory`, `parseRichTextTokens`, `richSegmentsToPlainText`, `measureRichTextLine`, `drawRichTextLine`
+- Types: `NestedLocaleCatalog`, `FlatLocaleCatalog`, `LocaleCatalogInput`, `PluralCategory`, `RichTextSegment`, `ActionPromptResolver`, `RichTextRenderStyle`, `RichTextMeasureResult`, `I18nParams`, `I18nPipeFormatter`, `FieldTranslationTemplate`, `TableBindingSpec`, `TableBindingHandle`, `I18nAuditReport`, `CreateI18nOptions`, `StageI18n`

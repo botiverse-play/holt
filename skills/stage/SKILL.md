@@ -5,11 +5,11 @@ description: Build zero-dependency WebGPU/WebGL2/Canvas2D 2D & 2.5D games, GPU S
 
 # Building 2D/2.5D Games, WebGPU UI & 60 FPS Motion Compositing with `@holtjs/stage`
 
-Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.29.0`, 31 subpaths). For end-to-end programmatic/explainer video production (storyboarding, Manim/MathJax equation layers, waveform-aligned single-row subtitles, and QA gates), also load `stage-video`.
+Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.30.0`, 33 subpaths). For end-to-end programmatic/explainer video production (storyboarding, Manim/MathJax equation layers, waveform-aligned single-row subtitles, and QA gates), also load `stage-video`.
 
-For the exhaustive exported symbol list across all 31 subpaths, see [references/subpaths.md](references/subpaths.md).
+For the exhaustive exported symbol list across all 33 subpaths, see [references/subpaths.md](references/subpaths.md).
 
-## 1. Install & Choose from the 31 Subpaths
+## 1. Install & Choose from the 33 Subpaths
 
 ```bash
 pnpm add @holtjs/stage
@@ -29,6 +29,8 @@ pnpm add @holtjs/stage
 | Rotatable oblique `Camera25D` + `mountStage25D` upright cylindrical billboards | `@holtjs/stage/projection` | Yes |
 | `DayNightCycle`, Sobel normal-map baker, `Lighting2DSystem`, WebGL2 normal-lit sprite pass | `@holtjs/stage/lighting` | Yes |
 | `ItemRegistry`, `InventoryContainer` (spoilage), `RecipeRegistry`, `WorkstationScheduler`, `HWLD` delta save | `@holtjs/stage/world` | Yes |
+| Structured `DataSheet` (`.dl`), versioned CRC-32 `defineSaveCodec`, `v1->vN` migrations, `remapWorldDeltaIds`, `SoaWorld` ECS snapshots & rolling `.bak` save slots | `@holtjs/stage/save` | Yes |
+| Compositional `$(clause)` localization, CLDR `plural`/`select`, `[action:...]` gamepad/key rich prompts + `drawRichTextLine`, declarative `bindTable`/`viewTable` field translation & `audit()` | `@holtjs/stage/i18n` | Yes |
 | Pure Flexbox & Wrap layout | `@holtjs/stage/flex` | Yes |
 | Deterministic tweens & damped springs | `@holtjs/stage/tween` | Yes |
 | Multi-touch joystick & 4/8-way D-pad math | `@holtjs/stage/joystick` | Math helpers: Yes |
