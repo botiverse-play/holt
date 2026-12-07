@@ -50,6 +50,8 @@ screen's edge. The line above the pack is left for fishing and placing.
 With a fishing rod in hand, a click on the water casts (Space casts too); while the line is out a click or Space
 strikes at a bite, and reels in otherwise.
 Touch: a virtual joystick appears on the left.
+Settings has Export save and Import save: the save (the run in hand, its map and the levels finished) travels as a file
+or as text, from one device to another.
 Gamepad: the left stick moves · the right stick moves a pointer · RT clicks and LT right-clicks · A acts like Space ·
 B reels in, cancels placing or closes a chest · X held with LT drops half a stack · LB / RB change the tool in hand ·
 Y crafting panel · D-pad map, crafting list, companions · Start pauses. In a dialog the pointer starts on the first
