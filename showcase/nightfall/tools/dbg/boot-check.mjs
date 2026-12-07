@@ -1,6 +1,6 @@
 // The loading screen: it is on screen while the atlas is still being decoded, it goes once a frame is drawn, and it
 // says what went wrong if the game cannot start. The atlas decode is slowed down (or made to fail) from here.
-// Usage: node tools/dbg/boot-check.mjs
+// Usage: bun tools/dbg/boot-check.mjs
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

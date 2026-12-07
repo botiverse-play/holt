@@ -21,12 +21,17 @@ Official public documentation hub, live WebGL2 showcase, and AI Agent Skills rep
 
 ## Local Development
 
+Bun is the first-choice toolchain:
+
 ```bash
-pnpm install
-pnpm run dev      # Syncs ESM demos from @holtjs/stage and starts Astro + Starlight dev server
-pnpm run build    # Builds production site into dist/
-pnpm run preview  # Previews production build locally
+bun install
+bun run dev:bun    # Syncs ESM demos from @holtjs/stage and starts Astro + Starlight dev server
+bun run build:bun  # Builds production site into dist/
+bun run preview    # Previews production build locally
 ```
+
+Node is the fallback and stays supported: `pnpm install`, `pnpm run dev`, `pnpm run build`, `pnpm run preview` run
+the same steps under Node. Both lockfiles (`bun.lock`, `pnpm-lock.yaml`) are kept in step when a dependency changes.
 
 ## Contributing & Feedback
 

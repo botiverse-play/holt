@@ -1,5 +1,5 @@
 // Headless-Chromium harness: opens dist/nightfall.html, optionally runs a scenario, saves screenshots, reports errors.
-// Usage: node tools/shot.mjs [--w 1280] [--h 720] [--dpr 1] [--query "seed=1"] [--scenario name] [--html path]
+// Usage: bun tools/shot.mjs [--w 1280] [--h 720] [--dpr 1] [--query "seed=1"] [--scenario name] [--html path]
 import { chromium } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';

@@ -2,7 +2,7 @@
 // Space, walking into range, no shot without arrows or in the water, the archer (keeps its distance, its arrows can be
 // dodged, a blow spoils its draw), the leader (every fifth wave, rouses the dead around it, the bar, its fall), what a
 // save keeps, and that the wave panel's text clears the Start wave button.
-// Usage: node tools/dbg/bow-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/bow-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -1,6 +1,6 @@
 // Close-ups of the companions for a visual check: a wild dog, a tamed dog, a villager and a castaway side by side
 // by day and by night, and a tamed dog holding its post against the dead.
-// Usage: node tools/dbg/pals-shots.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/pals-shots.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

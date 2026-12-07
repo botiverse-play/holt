@@ -1,6 +1,6 @@
 // Checks the engine-driven character animation: direction quantisation, footstep events, stride phase across turns,
 // swing timing, body/tool lockstep, zombies (walk / strike / die / slot reuse) and sim-only stepping.
-// Usage: node tools/dbg/anim-check.mjs [path/to/nightfall.html]
+// Usage: bun tools/dbg/anim-check.mjs [path/to/nightfall.html]
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

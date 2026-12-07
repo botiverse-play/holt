@@ -1,5 +1,5 @@
 // Close-ups of the held tool in every facing (idle / walk / work / attack) and of arrows flying in 8 directions.
-// Usage: node tools/dbg/tool-angle.mjs [outDir]
+// Usage: bun tools/dbg/tool-angle.mjs [outDir]
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

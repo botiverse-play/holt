@@ -4,7 +4,7 @@
 //   click    — a click is heard at once (a tick) and leaves its ring where the order was given; a thing that needs a
 //             tool the survivor has not got is refused on the spot, with the reason, and no walk is started; with the
 //             tool in the pack the same click gives the order
-// Usage: node tools/dbg/feel-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/feel-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

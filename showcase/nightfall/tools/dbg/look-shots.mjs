@@ -1,6 +1,6 @@
 // Close-ups for a visual check of how the characters and the animals look: the survivor, a villager, a tamed dog, a
 // wild dog, a boar, a crocodile and a zombie standing side by side, by day and by night.
-// Usage: node tools/dbg/look-shots.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/look-shots.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

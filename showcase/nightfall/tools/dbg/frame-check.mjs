@@ -1,7 +1,7 @@
 // The offline renderer draws the ground from a cache of chunk canvases, cut from the tileset by each frame's
 // rectangle. When those cuts and the tileset disagree the ground is mostly missing, and the recorder still exits 0
 // with a digest. This looks at one rendered frame instead: next to none of it may be the bare background.
-// Usage: node tools/dbg/frame-check.mjs   (after `node tools/headless.mjs --dry --seconds 1`, which writes the bundle)
+// Usage: bun tools/dbg/frame-check.mjs   (after `bun tools/headless.mjs --dry --seconds 1`, which writes the bundle)
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';

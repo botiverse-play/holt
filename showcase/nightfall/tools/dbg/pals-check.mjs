@@ -2,7 +2,7 @@
 // following and catching up, fighting what hunts you, the dead turning on a companion that is nearer, orders
 // (click one, F for all), a dog lost and a villager knocked out and back at dawn, recruiting a castaway for cooked
 // food, the caps, the save, the two new steps of the chain, and the sprites.
-// Usage: node tools/dbg/pals-check.mjs [--html other-build.html]   (after node build.mjs)
+// Usage: bun tools/dbg/pals-check.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

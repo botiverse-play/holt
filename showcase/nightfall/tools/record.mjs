@@ -1,6 +1,6 @@
 // Records a scripted play-through to WebM by stepping the game deterministically (no real-time waiting):
 // every video frame = debug.ff(1/fps) + one screenshot, piped straight into ffmpeg.
-// Usage: node tools/record.mjs [out.webm] [--seconds 30] [--fps 60] [--dry]
+// Usage: bun tools/record.mjs [out.webm] [--seconds 30] [--fps 60] [--dry]
 //        node tools/record.mjs out.webm --clips features:24,idle:1.5:autostart=1\&map=mire   (several clips, one file;
 //        `features` runs tools/bot-features.js, `idle` just renders the opening view, anything else runs tools/bot.js)
 import { build } from 'esbuild';
