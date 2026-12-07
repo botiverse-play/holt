@@ -5,7 +5,7 @@ import { BlendModes, FilterMode, TintModes } from '@holtjs/stage';
 import { Camera25D, mountStage25D } from '@holtjs/stage/projection';
 import { bakeDualGridTileset, mountChunkedTilemap } from '@holtjs/stage/tilemap';
 import { DayNightCycle, Lighting2DSystem, lerpRgb } from '@holtjs/stage/lighting';
-import { ISO, TILE, GRID, VIEW_W, VIEW_H, CHAR_SCALE, MELEE_ARC, CLICK_MARK } from './config.js';
+import { ISO, TILE, GRID, VIEW_W, VIEW_H, CHAR_SCALE, MELEE_ARC, CLICK_MARK, ITEM_HOVER } from './config.js';
 import { ITEMS, STRUCTURES, MOBS, CROP, DAY_LEN, mobHp, FISHING, WEATHER, SHARK } from './data.js';
 import { BIOME } from './world.js';
 import { registerAtlas } from './atlas.js';
@@ -402,7 +402,7 @@ export function drawWorld(scene, now, dt) {
 
   // dropped items hover a little
   for (const it of scene.ground) {
-    put(ITEMS[it.id].icon, it.x, it.y, 5 + Math.sin(now * 0.004 + it.bob) * 2);
+    put(ITEMS[it.id].icon, it.x, it.y, ITEM_HOVER + Math.sin(now * 0.004 + it.bob) * 2);
     shadow(it.x, it.y, 7);
   }
 

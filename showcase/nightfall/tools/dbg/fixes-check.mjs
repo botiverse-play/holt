@@ -476,6 +476,41 @@ await step('meat dropped where the survivor stood when he killed the boar is tak
     r ? `the boar fell ${r.near.map((d) => d.toFixed(0)).join('/')} px from him and dropped ${r.dropped} things; ${r.kinds.length} clicked, each giving the order "${[...new Set(r.kinds)].join('","')}", ${r.swept} swept up on the way; ${r.left} left on the ground, ${r.meat} raw meat and ${r.hide} hide in the pack` : 'no room');
 });
 
+await step('two things lying close together: a click takes the one it is on, not the one in front', async () => {
+  await open();
+  const r = await page.evaluate(() => {
+    const pr = window.__probe;
+    const g = window.__game;
+    const p = g.player;
+    const h = pr.here();
+    const back = { id: 'raw_meat', n: 1, x: h.x + 57, y: h.y - 1, bob: 0, gone: false };
+    const front = { id: 'hide', n: 1, x: h.x + 35, y: h.y + 10, bob: 0, gone: false };
+    g.ground.push(back, front);
+    // A thing on the ground is drawn about the point it hovers at, 5 px up: a click there is a click on the middle
+    // of its picture. The two lie 22 px apart in the world and their pictures overlap on the screen.
+    const named = (it) => {
+      p.order = null;
+      pr.press(it.x, it.y, 5);
+      return p.order && p.order.kind === 'item' ? (p.order.item === back ? 'back' : p.order.item === front ? 'front' : 'other') : null;
+    };
+    const out = { onBack: named(back), onFront: named(front) };
+    // And the back one is fetched when it is the one that was clicked, though the other is swept up on the way.
+    p.order = null;
+    g.ground.length = 0;
+    g.ground.push(back, front);
+    pr.press(back.x, back.y, 5);
+    window.__ff = true;
+    try { g.debug.ff(3); } finally { window.__ff = false; }
+    out.left = pr.ground().length;
+    out.meat = pr.count('raw_meat');
+    out.hide = pr.count('hide');
+    return out;
+  });
+  check(r && r.onBack === 'back' && r.onFront === 'front' && r.left === 0 && r.meat === 1 && r.hide === 1,
+    'two things lying close together: a click takes the one it is on, not the one in front',
+    r ? `a click on the back one orders "${r.onBack}", on the front one "${r.onFront}"; after a click on the back one and 3 s both are in the pack (${r.meat} meat, ${r.hide} hide, ${r.left} left on the ground)` : 'no room');
+});
+
 await step('a thing deep inside a wall is set down beside it, and one that cannot be walked up to is taken at arm\'s length', async () => {
   await open();
   const r = await page.evaluate(() => {

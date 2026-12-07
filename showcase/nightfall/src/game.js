@@ -6,7 +6,7 @@ import { resolveCircleObstacles, resolveCircleAabb, arcSweepTouches, circleOverl
 import { FlowFieldGrid, findGridPath } from '@holtjs/stage/nav';
 import { ParticlePool, JuiceController, PARTICLE_SPARKLE, PARTICLE_RECT, PARTICLE_BUBBLE, FADE_PUNCH } from '@holtjs/stage/particles';
 import { buildStepGrassFoley, buildStepSandFoley, buildStepStoneFoley } from '@holtjs/stage/audio';
-import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC, CLICK_MARK } from './config.js';
+import { VIEW_W, VIEW_H, MONO, TILE, GRID, WORLD, CHAR_SCALE, MELEE_ARC, CLICK_MARK, ITEM_HOVER, ITEM_PAD } from './config.js';
 import { ItemRegistry, InventoryContainer, RecipeRegistry, captureWorldDelta, applyWorldDelta, encodeWorldDeltaBytes, decodeWorldDeltaBytes } from '@holtjs/stage/world';
 import { Sfx, hz } from './sfx.js';
 import { generateWorld, mapById, MAPS, BIOME } from './world.js';
@@ -3876,6 +3876,9 @@ export class Nightfall extends Scene {
   pickAt(sx, sy) {
     let best = null;
     let bestDepth = -Infinity;
+    let bestItem = null; // of the things on the ground, the one whose picture the pointer is nearest the middle of
+    let itemInside = Infinity;
+    let itemDepth = -Infinity;
     const pt = this.tmp2;
     const test = (x, y, name, hit, pad = 4, scale = 1) => {
       const f = this.spriteSize(name);
@@ -3889,13 +3892,30 @@ export class Nightfall extends Scene {
         best = hit;
       }
     };
+    // A thing on the ground hovers a little and is drawn about its middle (see `put` in the renderer), so its box is
+    // the picture itself. Things lying close together overlap, and the padded box of the one in front would take
+    // every click: the click goes to the picture the pointer is nearest the middle of (0 at the middle, 1 at its edge).
+    const testItem = (it) => {
+      const f = this.spriteSize(ITEMS[it.id].icon);
+      if (!f) return;
+      this.cam25.worldToScreen(it.x, it.y, ITEM_HOVER, pt);
+      const dx = (sx - pt.x) / (f.w / 2);
+      const dy = (sy - pt.y) / (f.h / 2);
+      if (Math.abs(sx - pt.x) > f.w / 2 + ITEM_PAD || Math.abs(sy - pt.y) > f.h / 2 + ITEM_PAD) return;
+      const inside = Math.hypot(dx, dy);
+      if (inside < itemInside) {
+        itemInside = inside;
+        bestItem = { kind: 'item', item: it };
+        itemDepth = pt.depth;
+      }
+    };
     const { zworld, zpos, zstat } = this;
     for (let s = 0; s < zworld.count; s++) {
       const def = MOBS[zstat.kind[s]];
       test(zpos.x[s], zpos.y[s], `chars/${this.actorOf(def, zstat.mode[s])}/walk/d0/f0`, { kind: 'mob', entity: zworld.entityAt(s) }, 4, CHAR_SCALE * (def.scale ?? 1));
     }
     for (const sh of this.sharks) if (sh.state !== 'dead') test(sh.x, sh.y, 'chars/shark/walk/d0/f0', { kind: 'shark', shark: sh }, 10, SHARK.scale);
-    for (const it of this.ground) test(it.x, it.y, ITEMS[it.id].icon, { kind: 'item', item: it }, 8);
+    for (const it of this.ground) testItem(it);
     for (const s of this.structures) if (!s.dead && !s.def.floor) test(s.x, s.y, this.pickFrame(s), { kind: 'struct', s }); // a floor lies flat: it is not clicked like a building
     const g = this.cam25.screenToGround(sx, sy, 0, pt);
     const tx = Math.floor(g.x / TILE);
@@ -3912,7 +3932,7 @@ export class Nightfall extends Scene {
         for (const n of bucket) if (!n.gone && !n.empty && !n.def.decor) test(n.x, n.y, this.nodeFrame(n), { kind: 'node', node: n });
       }
     }
-    return best;
+    return bestItem && itemDepth >= bestDepth ? bestItem : best;
   }
 
   /** Atlas frame name of a node in its current state. */

@@ -614,15 +614,50 @@ export function showToast(scene, message, ms = 1900) {
 }
 
 /** The text of a dialog in the current language. */
-/** Break a help line into pieces that fit `width` px of 15 px bold text (Latin letters about 8.4 px, CJK glyphs 15 px). */
+/** The width of a string in the dialogs' 15 px bold text: measured with the browser's own font where there is one, and
+ *  estimated otherwise (Latin letters about 8.4 px, CJK glyphs 15 px). The estimate runs narrow on wide system fonts. */
+const glyphW = new Map();
+let measure = null;
+function textW(s) {
+  if (measure === null) {
+    try {
+      const ctx = globalThis.document?.createElement('canvas').getContext('2d');
+      if (ctx) ctx.font = `bold 15px ${FONT}`;
+      measure = ctx ?? false;
+    } catch { measure = false; }
+  }
+  let n = 0;
+  for (const ch of s) {
+    let w = glyphW.get(ch);
+    if (w === undefined) {
+      w = measure ? measure.measureText(ch).width : ch.codePointAt(0) > 0x2e7f ? 15 : 8.4;
+      glyphW.set(ch, w);
+    }
+    n += w;
+  }
+  return n;
+}
+
+/** Break a help line into pieces that fit `width` px of 15 px bold text. A last line is not left with a word or two. */
+const NO_LINE_START = '，。、；：！？）」』】》〉”’…·'; // Chinese punctuation that does not begin a line
+const SHORT_LAST = 60; // a last line shorter than this takes a word (or two characters) down from the line above
 function wrapLine(text, width) {
-  const w = (s) => [...s].reduce((n, ch) => n + (ch.codePointAt(0) > 0x2e7f ? 15 : 8.4), 0);
+  const w = textW;
   const words = [];
   for (const word of text.split(/(?<=\s)/)) {
     if (w(word) <= width) { words.push(word); continue; }
     let part = ''; // a run without spaces (Chinese): cut it by width
-    for (const ch of word) {
-      if (w(part + ch) > width) { words.push(part); part = ''; }
+    const chars = [...word];
+    for (let k = 0; k < chars.length; k++) {
+      const ch = chars[k];
+      if (w(part + ch) > width) {
+        // The character before closing punctuation goes down with it, so that no line begins with a full stop.
+        const rest = [...part];
+        let carry = NO_LINE_START.includes(ch) && rest.length > 1 ? rest.pop() : '';
+        if (w(chars.slice(k).join('')) < SHORT_LAST && rest.length > 4) carry = rest.splice(-2).join('') + carry;
+        words.push(rest.join(''));
+        part = carry;
+      }
       part += ch;
     }
     if (part) words.push(part);
@@ -633,7 +668,34 @@ function wrapLine(text, width) {
     if (line && w(line + word) > width) { out.push(line.trimEnd()); line = word.trimStart(); } else line += word;
   }
   if (line.trim()) out.push(line.trimEnd());
+  // The same for text with spaces: a short last line takes the word before it down (when there is one to take).
+  const last = out[out.length - 1];
+  const prev = out[out.length - 2];
+  if (out.length >= 2 && w(last) < SHORT_LAST && prev.includes(' ')) {
+    const cut = prev.lastIndexOf(' ');
+    if (prev.slice(0, cut).includes(' ')) {
+      out[out.length - 2] = prev.slice(0, cut);
+      out[out.length - 1] = `${prev.slice(cut + 1)} ${last}`;
+    }
+  }
   return out;
+}
+
+/** Split paragraphs (each an array of lines) into `n` columns that are as even in height as may be, each starting
+ *  with a paragraph. Returns the columns. */
+function splitParas(paras, n) {
+  let best = null;
+  const walk = (start, left, acc) => {
+    if (left === 1) {
+      const cols = [...acc, paras.slice(start)];
+      const tallest = Math.max(...cols.map((c) => c.reduce((sum, p) => sum + p.length, 0)));
+      if (!best || tallest < best.tallest) best = { tallest, cols };
+      return;
+    }
+    for (let k = start + 1; k <= paras.length - (left - 1); k++) walk(k, left - 1, [...acc, paras.slice(start, k)]);
+  };
+  walk(0, n, []);
+  return best.cols;
 }
 
 /** The pages a dialog steps back from (Escape, or the gamepad's cancel). */
@@ -705,8 +767,25 @@ function modalContent(scene, kind) {
     return { heading: t('settings.heading'), h: 92 + rows.length * 38 + 88, button: t('ui.back'), rows };
   }
   if (kind === 'help') {
-    const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].flatMap((i) => wrapLine(t(`help.${i}`), 720));
-    return { heading: t('help.heading'), w: 780, h: 182 + lines.length * 26, lines, button: t('ui.back') };
+    // How to play is the longest text in the game: it is set in columns, each beginning with a paragraph, so that all
+    // of it, and the way back, are on screen.
+    const w = 1200;
+    const pad = 40;
+    const gutter = 48;
+    const room = VIEW_H - 24 - 182; // the lines that fit between the heading and the button
+    let best = null;
+    for (const cols of [2, 3]) {
+      const colW = (w - 2 * pad - (cols - 1) * gutter) / cols;
+      const paras = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map((i) => wrapLine(t(`help.${i}`), colW - 6));
+      const split = splitParas(paras, cols);
+      const per = Math.max(...split.map((c) => c.reduce((sum, p) => sum + p.length, 0)));
+      const gap = Math.min(26, Math.floor(room / per));
+      const count = (c) => c.reduce((sum, p) => sum + p.length, 0);
+      const starts = split.map((_, c) => split.slice(0, c).reduce((sum, col) => sum + count(col), 0)); // where each column's lines begin
+      if (!best || gap > best.gap) best = { cols, colW, pad, gutter, lines: split.flat(2), starts, per, gap };
+      if (gap >= 24) break;
+    }
+    return { heading: t('help.heading'), w, h: 182 + best.per * best.gap, lines: best.lines, columns: best, gap: best.gap, button: t('ui.back') };
   }
   if (kind === 'won') {
     // A level is finished: the next one is offered, or, after the last, the islands are left to play.
@@ -744,7 +823,7 @@ export function openModal(scene, kind, back = null, quiet = false, extra = null)
   const content = modalContent(scene, kind);
   const w = content.w ?? 620;
   const lines = content.lines ?? [];
-  const gap = kind === 'title' ? 27 : kind === 'help' ? 26 : 30;
+  const gap = content.gap ?? (kind === 'title' ? 27 : 30);
   const top = 96 + lines.length * gap + 14; // where what follows the lines begins
   const h = content.h ?? (content.menu ? top + Math.ceil(content.menu.length / 2) * 70 - 12 + 22
     : content.levels ? top + 34 + 92 : content.maps ? top + 34 + 28 + 92 : 340);
@@ -762,7 +841,16 @@ export function openModal(scene, kind, back = null, quiet = false, extra = null)
     fillColor: GREY, borderColor: OUT, borderWidth: 4, radius: 18, topGlintColor: 0xffffff, topGlintAlpha: 0.35, topGlintHeight: 16,
   });
   const children = [bg, t(w / 2, 26, content.heading, 36, '#5a3d12')];
-  lines.forEach((line, i) => children.push(t(w / 2, 96 + i * gap, line, 15, '#3a2a1e', 0)));
+  // Lines in columns (How to play): each column is read from the top down, the left one first.
+  const cols = content.columns;
+  const per = cols ? cols.per : lines.length;
+  lines.forEach((line, i) => {
+    let col = 0;
+    if (cols) while (col + 1 < cols.starts.length && i >= cols.starts[col + 1]) col++;
+    const text = t(cols ? cols.pad + col * (cols.colW + cols.gutter) : w / 2, 96 + (i - (cols ? cols.starts[col] : 0)) * gap, line, 15, '#3a2a1e', 0);
+    if (cols) text.setOrigin(0, 0);
+    children.push(text);
+  });
   const buttons = [];
   // What the dialog's own button does (the Enter key goes through the scene's modalAction, which asks the same).
   const act = content.act ?? (kind === 'title' ? () => scene.modalAction() : kind === 'pause' ? () => scene.resume() : kind === 'down' ? () => scene.respawn() : kind === 'over' ? () => scene.restart() : kind === 'won' ? () => scene.nextLevel() : () => scene.modalBack());
