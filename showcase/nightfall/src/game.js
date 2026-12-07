@@ -19,6 +19,8 @@ import { initRender, drawWorld } from './render.js';
 import { atlasPages } from './atlas.js';
 import { initUi, updateUi, uiPointerDown, uiPointerMove, uiMenuTap, showBanner, showToast, openModal, closeModal, refreshTexts, tipHover, BACK_KINDS, SLOT } from './ui.js';
 import { makePad, stepPad } from './pad.js';
+import { makeSave, parseSave } from './savefile.js';
+import { openSavePanel } from './savepanel.js';
 
 
 const PLAYER_R = 9;
@@ -681,6 +683,7 @@ export class Nightfall extends Scene {
   onKeyDown(e) {
     this.sfx.unlock();
     this.loadSounds();
+    if (this.savePanel) return; // the keys are going into the save panel's text field
     if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
     if (e.repeat) return;
     if (this.modal) {
@@ -4547,6 +4550,57 @@ export class Nightfall extends Scene {
   clearSave() {
     if (typeof localStorage === 'undefined') return;
     try { localStorage.removeItem(SAVE_KEY); } catch { /* storage unavailable */ }
+  }
+
+  /** The save as a document: the run in hand (saved first, as it is now), the map it is on, the levels finished. */
+  exportSave() {
+    this.saveRun(); // the run in hand, as it is now
+    const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+    return makeSave({ run: read(SAVE_KEY), map: read(MAP_KEY) ?? this.mapId, levels: this.levelsDone() });
+  }
+
+  /**
+   * Take a save document as the save, and go to its map. The run in it is decoded here, so a damaged one is refused
+   * now and not at the next start. Returns null when it was taken, or the reason it was refused.
+   */
+  importSave(text) {
+    const read = parseSave(text);
+    if (!read.ok) return read.why;
+    const { map, run, levels } = read.save;
+    if (run) {
+      try {
+        const bin = atob(run);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        decodeWorldDeltaBytes(bytes);
+      } catch { return 'run'; }
+    }
+    try {
+      if (run) localStorage.setItem(SAVE_KEY, run);
+      else localStorage.removeItem(SAVE_KEY);
+      localStorage.setItem(MAP_KEY, map);
+      localStorage.setItem(LEVEL_KEY, JSON.stringify(levels));
+    } catch { return 'storage'; }
+    this.goto({ map });
+    return null;
+  }
+
+  /** Offer the save as a file, and as text to copy. */
+  exportSaveFile() {
+    const text = this.exportSave();
+    const d = new Date();
+    const two = (n) => String(n).padStart(2, '0');
+    const name = `nightfall-save-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.json`;
+    this.savePanel?.close();
+    this.savePanel = openSavePanel({ mode: 'export', text, name, t, onClose: () => { this.savePanel = null; } });
+    if (!this.savePanel) this.toast(t('save.made', { kb: Math.max(1, Math.round(text.length / 1024)) }));
+  }
+
+  /** Ask for a save to import: a file, or text pasted in. */
+  importSaveFile() {
+    this.savePanel?.close();
+    this.savePanel = openSavePanel({ mode: 'import', t, onImport: (text) => this.importSave(text), why: (code) => t(`save.err.${code}`), onClose: () => { this.savePanel = null; } });
+    if (!this.savePanel) this.toast(t('save.noPage'));
   }
 
   /** Switch to another map: the world is generated at start-up, so this reloads the page onto it. */

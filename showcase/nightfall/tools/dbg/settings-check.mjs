@@ -116,7 +116,7 @@ await step('Esc pauses, and the pause menu has a Settings button that opens the 
   const s = await modal();
   await page.waitForTimeout(250);
   await page.screenshot({ path: 'out/dbg/settings-2-settings.png' });
-  check(p?.kind === 'pause' && s?.kind === 'settings' && s.back === 'pause' && s.texts[0] === 'Settings' && s.buttons === 9 && s.texts.includes('Sound') && s.texts.includes('Clear and restart'),
+  check(p?.kind === 'pause' && s?.kind === 'settings' && s.back === 'pause' && s.texts[0] === 'Settings' && s.buttons === 11 && s.texts.includes('Sound') && s.texts.includes('Clear and restart'),
     'Esc pauses, and the pause menu has a Settings button that opens the settings',
     `pause → ${s?.kind} ("${s?.texts[0]}", ${s?.buttons - 1} rows and Back: ${s?.texts.filter((x) => x !== 'Settings' && x !== 'Back').join(' · ')})`);
 });

@@ -957,6 +957,9 @@ function modalContent(scene, kind) {
       rows.push(row(t('settings.save'), t('settings.saveNow'), () => { scene.saveRun(); scene.toast(t('settings.saved')); }));
       rows.push(row(t('settings.reset'), t('settings.resetDo'), () => { scene.clearSave(); scene.restart(); }));
     }
+    // The save can always be carried to another device: with or without a run in hand, there are the levels finished.
+    rows.push(row(t('settings.export'), t('settings.exportDo'), () => scene.exportSaveFile()));
+    rows.push(row(t('settings.import'), t('settings.importDo'), () => scene.importSaveFile()));
     return { heading: t('settings.heading'), h: 92 + rows.length * 38 + 88, button: t('ui.back'), rows };
   }
   if (kind === 'help') {
