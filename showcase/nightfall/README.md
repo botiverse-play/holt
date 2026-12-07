@@ -47,6 +47,8 @@ Click a companion to make it stay where it stands or follow you again.
 Resting the pointer on a thing, a creature or a pack slot brings up a tooltip beside it: what it is and what a click
 does. It comes after a fifth of a second, goes at once when the pointer leaves, and flips to the other side at the
 screen's edge. The line above the pack is left for fishing and placing.
+Whatever the pointer is on and can click lights up at once: a dialog's button with a ring and a lighter
+wash, a button of the HUD with a ring. A finger has nothing to hover with, so a touch gets none.
 With a fishing rod in hand, a click on the water casts (Space casts too); while the line is out a click or Space
 strikes at a bite, and reels in otherwise.
 Touch: a virtual joystick appears on the left.

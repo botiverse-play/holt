@@ -24,6 +24,7 @@ export { installFeedback } from './bot-feedback.js';
 export { installPad } from './bot-pad.js';
 export { installTooltip } from './bot-tooltip.js';
 export { installSave } from './bot-save.js';
+export { installHover } from './bot-hover.js';
 export { installBag } from './bot-bag.js';
 export { installFeel } from './bot-feel.js';
 

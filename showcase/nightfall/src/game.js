@@ -221,7 +221,7 @@ export class Nightfall extends Scene {
     this.thunderT = 0; // seconds until the thunder that follows a bolt
     this.rainBed = 0; // the level the rain's sound is at
     this.vseed = 0x2f6e2b1; // the seed of `vrand`
-    this.mouse = { x: VIEW_W / 2, y: VIEW_H / 2 };
+    this.mouse = { x: VIEW_W / 2, y: VIEW_H / 2, inside: false, touch: false };
     this.showMap = true;
     this.maskDirty = true;
     this.placing = null;
@@ -669,6 +669,8 @@ export class Nightfall extends Scene {
     this.input.on('pointermove', (p) => this.onPointerMove(p));
     this.input.on('pointerdown', (p) => this.onPointerDown(p));
     this.input.on('pointerup', () => this.onPointerUp());
+    // The pointer left the page: nothing is under it any more, so nothing is lit up.
+    this.input.on('gameout', () => { this.mouse.inside = false; });
     this.game.canvas.addEventListener?.('contextmenu', (e) => e.preventDefault());
     this.joystick = new VirtualJoystick(this, {
       mode: 'floating', follow: true, touchOnly: true, baseRadius: 46, knobRadius: 19,
@@ -721,6 +723,8 @@ export class Nightfall extends Scene {
     const y = p.y / this.dpr;
     this.mouse.x = x;
     this.mouse.y = y;
+    this.mouse.inside = true;
+    this.mouse.touch = p.event?.pointerType === 'touch'; // a finger has nothing to hover with
     // The layer listens to the browser's pointer itself. The pointers the game makes up (the pad's, and the ones the
     // offline bots move) are told to it here, in game pixels; a real pointer is told twice, which changes nothing.
     if (!p.isDown) this.tooltips.setPointer(x, y, p.event?.pointerType === 'gamepad' ? 'gamepad' : 'mouse');
@@ -752,6 +756,7 @@ export class Nightfall extends Scene {
     const y = p.y / this.dpr;
     this.mouse.x = x;
     this.mouse.y = y;
+    this.mouse.touch = p.event?.pointerType === 'touch';
     this.tooltips.hide(); // a click puts the tooltip away at once
     if (this.modal) {
       for (const b of this.modal.buttons ?? []) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) b.onClick();
