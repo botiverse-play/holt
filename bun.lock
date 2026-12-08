@@ -7,7 +7,7 @@
       "dependencies": {
         "@astrojs/starlight": "^0.43.2",
         "@holtjs/craft": "^0.8.1",
-        "@holtjs/stage": "^0.47.0",
+        "@holtjs/stage": "^0.48.0",
         "astro": "^7.4.14",
         "starlight-links-validator": "^0.27.1",
         "starlight-llms-txt": "^0.12.0",
@@ -111,7 +111,7 @@
 
     "@holtjs/craft": ["@holtjs/craft@0.8.1", "", { "peerDependencies": { "three": ">=0.160.0" }, "optionalPeers": ["three"] }, "sha512-QEUzfelv4F7udE2nOdf7NhFMJPe1qk7jLAQEXtSJJ2GMkdOOIOMizjL2IbZi1BosZ7BEd0wHlshn7C1DVgYTQA=="],
 
-    "@holtjs/stage": ["@holtjs/stage@0.47.0", "", {}, "sha512-sRSP/0wOOCvAzl1p15J+1NrzhSaxFv8B2AePdkJjM8YgNH+FDjTXhugynFiyc+yE7JbMMp9AHowSRJg6CZN+3A=="],
+    "@holtjs/stage": ["@holtjs/stage@0.48.0", "", {}, "sha512-F9RG456qMktnEXid6MjaggCz9Lk749eGT8w4YedOZGkqxAl4MWiWoWH42zYHpgDvP7ipVKCRrQbXnZur0RqjdA=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 
