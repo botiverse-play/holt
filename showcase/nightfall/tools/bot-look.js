@@ -1,6 +1,6 @@
 // The showcase for how the people and the animals look on their feet, recorded offline by tools/headless.mjs
 // (`--scenario look`): the survivor paces to and fro across open ground with the camera close in, a villager and a
-// tamed dog keep up, a wild dog and a crocodile run in, a boar grazes, two of the dead shamble to a wall and a
+// tamed wolf keep up, a wild wolf and a crocodile run in, a boar grazes, two of the dead shamble to a wall and a
 // chest and stand at them, and the last seconds are the same walk by torchlight. Like the other bots it is a showcase,
 // not a fair run: it stocks up through the debug API, clears the ground round the spot, builds the little camp, keeps
 // every creature from landing a blow and zooms the camera in, while walking, following, wandering, chasing and
@@ -54,9 +54,9 @@ export function installLook(g, fps, advance) {
       g.debug.give('wall', 2);
       g.debug.give('chest', 1);
       // Taming and recruiting answer with whether they worked, not with the creature, so the slot is taken first.
-      const dog = g.debug.spawnMob('dog', ...at(-90, 40));
-      spawned.push(g.zworld.slotOf(dog));
-      g.debug.tame(dog); // eats the raw meat: a dog that smells raw meat in the pack keeps its distance
+      const wolf = g.debug.spawnMob('wolf', ...at(-90, 40));
+      spawned.push(g.zworld.slotOf(wolf));
+      g.debug.tame(wolf); // eats the raw meat: a wolf that smells raw meat in the pack keeps its distance
       const castaway = g.debug.spawnMob('villager', ...at(-70, -50));
       spawned.push(g.zworld.slotOf(castaway));
       g.debug.recruit(castaway);
@@ -68,7 +68,7 @@ export function installLook(g, fps, advance) {
         if (!g.whyNot(id, tx, ty)) g.debug.build(id, (tx + 0.5) * 40, (ty + 0.5) * 40);
       }
       g.placing = null;
-      for (const [name, k, side] of [['dog', 250, 30], ['crocodile', 230, -40], ['boar', 150, -150]]) spawn(name, k, side);
+      for (const [name, k, side] of [['wolf', 250, 30], ['crocodile', 230, -40], ['boar', 150, -150]]) spawn(name, k, side);
       for (const [name, k, side] of [['zombie', 210, -70], ['zombie_brute', 250, -100]]) {
         g.zstat.mode[spawn(name, k, side)] = 3; // sent to break the camp
       }

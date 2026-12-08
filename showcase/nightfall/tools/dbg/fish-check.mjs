@@ -169,7 +169,7 @@ const open = async () => {
         g.debug.give('meat_cooked', 2);
         const at = (k) => [p.x - 40 + k * 0.7071 * 62, p.y + 40 + k * 0.7071 * 62];
         for (const k of [-1, 0, 1]) {
-          const e = g.debug.spawnMob('dog', ...at(k));
+          const e = g.debug.spawnMob('wolf', ...at(k));
           if (k < 1) g.debug.tame(e);
         }
         g.debug.recruit(g.debug.spawnMob('villager', ...at(2)));

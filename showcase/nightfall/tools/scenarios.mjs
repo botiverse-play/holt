@@ -466,14 +466,14 @@ export const scenarios = {
         return best;
       };
       const put = (name, dx, dy) => { const [x, y] = free(p.x + dx, p.y + dy); g.debug.spawnMob(name, x, y); };
-      put('dog', 230, 130); // beyond a dog's sight
+      put('wolf', 230, 130); // beyond a wolf's sight
       put('boar', -140, 20);
       put('crocodile', 40, 200); // beyond a crocodile's
       g.debug.ff(0.4);
       g.mode = 'still';
       return g.debug.mobs().map((m) => `${m.name}:${m.mode}`).join(' ');
     });
-    check(/Wild dog:1/.test(idle) && /Boar:1/.test(idle) && /Crocodile:1/.test(idle), `animals keep to themselves until provoked (${idle})`);
+    check(/Wild wolf:1/.test(idle) && /Boar:1/.test(idle) && /Crocodile:1/.test(idle), `animals keep to themselves until provoked (${idle})`);
     await still('animals-idle');
 
     const hit = await page.evaluate(() => {
@@ -482,7 +482,7 @@ export const scenarios = {
       g.mode = 'play';
       g.debug.give('spear', 1);
       p.hand = p.inv.findIndex((s) => s && s.itemId === 'spear');
-      const s = Array.from({ length: g.zworld.count }, (_, i) => i).find((i) => g.debug.mobs()[i].sprite === 'dog');
+      const s = Array.from({ length: g.zworld.count }, (_, i) => i).find((i) => g.debug.mobs()[i].sprite === 'wolf');
       const e = g.zworld.entityAt(s);
       g.setOrder({ kind: 'mob', entity: e });
       const hp0 = g.zstat.hp[s];
@@ -500,7 +500,7 @@ export const scenarios = {
       return { e, ...out };
     });
     console.log('hit', JSON.stringify(hit));
-    check(hit.hit && hit.hp < hit.hp0 && hit.mode === 0 && hit.pops.length > 0 && hit.impacts > 0 && hit.juice.trauma > 0, 'a blow lands: damage number, impact flash, shake, hitstop, and the dog turns on the survivor');
+    check(hit.hit && hit.hp < hit.hp0 && hit.mode === 0 && hit.pops.length > 0 && hit.impacts > 0 && hit.juice.trauma > 0, 'a blow lands: damage number, impact flash, shake, hitstop, and the wolf turns on the survivor');
     await still('hit-flash');
     const kill = await page.evaluate((e) => {
       const g = window.__game;
@@ -511,7 +511,7 @@ export const scenarios = {
       return { t, dead: !g.zworld.alive(e), kills: g.kills, loot: [...g.ground.map((i) => i.id), ...p.inv.filter(Boolean).map((s) => s.itemId)].join(',') };
     }, hit.e);
     console.log('kill', JSON.stringify(kill));
-    check(kill.dead && kill.kills >= 1, `the dog dies (${JSON.stringify(kill)})`);
+    check(kill.dead && kill.kills >= 1, `the wolf dies (${JSON.stringify(kill)})`);
 
     const boar = await page.evaluate(() => {
       const g = window.__game;

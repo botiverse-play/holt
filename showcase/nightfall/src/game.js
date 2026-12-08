@@ -76,7 +76,7 @@ const LEADER_KIND = MOBS.findIndex((m) => m.leader);
 const GUARD_KIND = MOBS.findIndex((m) => m.armor);
 const HEALER_KIND = MOBS.findIndex((m) => m.healer);
 const GHOST_KIND = MOBS.findIndex((m) => m.ghost);
-const DOG_KIND = MOBS.findIndex((m) => m.tame);
+const WOLF_KIND = MOBS.findIndex((m) => m.tame);
 const VILLAGER_KIND = MOBS.findIndex((m) => m.ally);
 const nodeId = (n) => `n${n.tx}_${n.ty}`;
 
@@ -93,6 +93,7 @@ const ZStat = defineComponent('ZStat', {
   cast: 'f32', // a mender: seconds until its next heal
   stance: 'u8', // a companion: 0 follows the survivor, 1 stays where it was told to
   hurt: 'f32', // a companion: seconds since it last took a blow (it mends after a while)
+  fed: 'f32', // a wolf: seconds of food left (it follows only while it is fed)
 });
 
 /** Facing direction index 0..7 for a ground vector (matches the baker: d × 45° from +X toward +Y). */
@@ -811,9 +812,18 @@ export class Nightfall extends Scene {
     }
     if (hit.kind === 'shark') this.setOrder({ kind: 'shark', shark: hit.shark });
     else if (hit.kind === 'mob') {
-      // A companion takes orders, it is not attacked; a dog or a castaway is fed when it will take food.
-      if (this.zstat.mode[this.zworld.slotOf(hit.entity)] === 4) this.toggleStance(hit.entity);
-      else this.setOrder(this.mobOrder(hit.entity));
+      // A companion takes orders, it is not attacked; a wolf or a castaway is fed when it will take food.
+      const slot = this.zworld.slotOf(hit.entity);
+      if (this.zstat.mode[slot] === 4) {
+        // A hungry wolf takes meat from your hand; any other companion is told to stay or to follow.
+        if (MOBS[this.zstat.kind[slot]].tame && this.zstat.fed[slot] <= 0) {
+          if (this.foodSlot(TAME_FOOD) >= 0) this.setOrder({ kind: 'feed', entity: hit.entity });
+          else {
+            this.say('toast.palNeedRaw', 2600, { name: this.palName(MOBS[this.zstat.kind[slot]].sprite) });
+            this.sfx.play('deny');
+          }
+        } else this.toggleStance(hit.entity);
+      } else this.setOrder(this.mobOrder(hit.entity));
     }
     else if (hit.kind === 'item') this.setOrder({ kind: 'item', item: hit.item });
     else if (hit.kind === 'struct') this.setOrder({ kind: 'struct', s: hit.s });
@@ -1780,12 +1790,12 @@ export class Nightfall extends Scene {
     } else if (o.kind === 'item') {
       if (o.item.gone) { p.order = null; return false; }
       tx = o.item.x; ty = o.item.y; tr = 4;
-    } else if (o.kind === 'tame' || o.kind === 'recruit') {
+    } else if (o.kind === 'tame' || o.kind === 'recruit' || o.kind === 'feed') {
       if (!this.zworld.alive(o.entity)) { p.order = null; return false; }
       const s = this.zworld.slotOf(o.entity);
       const mode = this.zstat.mode[s];
-      // It is not the creature it was: it is yours already (or gone).
-      if (o.kind === 'tame' ? mode > 2 : mode !== 6) {
+      // It is not the creature it was: it is yours already (or gone), or it is no longer hungry.
+      if (o.kind === 'feed' ? mode !== 4 || this.zstat.fed[s] > 0 : o.kind === 'tame' ? mode > 2 : mode !== 6) {
         p.order = null;
         return false;
       }
@@ -1830,7 +1840,8 @@ export class Nightfall extends Scene {
     if (o.kind === 'node') this.workNode(o.node, dt);
     else if (o.kind === 'struct') this.useStructure(o.s, o.take);
     else if (o.kind === 'item') { o.item.dropped = false; this.stepPickup(); if (o.item.gone) p.order = null; } // asked for by name
-    else if (o.kind === 'tame') { p.order = null; this.tameDog(o.entity); }
+    else if (o.kind === 'tame') { p.order = null; this.tameWolf(o.entity); }
+    else if (o.kind === 'feed') { p.order = null; this.feedWolf(o.entity); }
     else if (o.kind === 'recruit') { p.order = null; this.recruit(o.entity); }
     else if (bow?.kind === 'bow') this.tryShoot(o.entity);
     else {
@@ -3183,7 +3194,7 @@ export class Nightfall extends Scene {
       hp: k.hp * mobHp(level), r: k.r, speed: k.speed * (0.9 + this.rand() * 0.2), dmg: k.dmg * mobDmg(level), cd: 0.6, flash: 0, poison: 0, burn: 0,
       anim: this.rand() * 10, atk: 0, kind, dir: 0,
       mode: k.undead ? 0 : k.ally ? 6 : 1, hx: x, hy: y, wx: x, wy: y, wait: this.rand() * 4, stun: 0, rage: 0, lvl: level, fired: 0, buff: 0, scorch: 0, chill: 0,
-      stance: 0, hurt: 99,
+      stance: 0, hurt: 99, fed: 0,
       cast: k.healer ? k.healer.every * (0.5 + this.rand() * 0.5) : 0,
     });
     if (z.capacity !== this.zCap) {
@@ -3364,21 +3375,24 @@ export class Nightfall extends Scene {
       out.push({
         slot: s, entity: this.zworld.entityAt(s), kind: this.zstat.kind[s], sprite: def.sprite, x: this.zpos.x[s], y: this.zpos.y[s],
         hp: this.zstat.hp[s], max: def.hp * mobHp(this.zstat.lvl[s]), stance: this.zstat.stance[s], lvl: this.zstat.lvl[s],
+        fed: this.zstat.fed[s], hungry: !!def.tame && this.zstat.fed[s] <= 0,
       });
     }
     return out;
   }
 
-  /** How many companions there are, and how many of them follow. */
+  /** How many companions there are, how many were told to follow, and how many wolves are hungry (they wait for meat). */
   palTally() {
     let n = 0;
     let follow = 0;
+    let hungry = 0;
     for (let s = 0; s < this.zworld.count; s++) {
       if (this.zstat.mode[s] !== 4) continue;
       n++;
       if (this.zstat.stance[s] === 0) follow++;
+      if (MOBS[this.zstat.kind[s]].tame && this.zstat.fed[s] <= 0) hungry++;
     }
-    return { n, follow, stay: n - follow };
+    return { n, follow, stay: n - follow, hungry };
   }
 
   /** The castaways still waiting to be found: where they stand, and which of the map's spots it is. */
@@ -3416,12 +3430,12 @@ export class Nightfall extends Scene {
     return id;
   }
 
-  /** What a click on a creature means: feed a dog or a castaway when they will take food, else fight. */
+  /** What a click on a creature means: feed a wolf or a castaway when they will take food, else fight. */
   mobOrder(entity) {
     const s = this.zworld.slotOf(entity);
     const mode = this.zstat.mode[s];
     if (mode === 6) return { kind: 'recruit', entity };
-    // A wild dog that smells raw meat in the pack takes it from you instead of fighting.
+    // A wild wolf that smells raw meat in the pack takes it from you instead of fighting.
     if (MOBS[this.zstat.kind[s]].tame && this.foodSlot(TAME_FOOD) >= 0) return { kind: 'tame', entity };
     return { kind: 'mob', entity };
   }
@@ -3441,18 +3455,19 @@ export class Nightfall extends Scene {
     st.hx[s] = this.zpos.x[s];
     st.hy[s] = this.zpos.y[s];
     st.hurt[s] = 0;
+    st.fed[s] = PALS.fedFor; // the meal it has just taken
     st.cd[s] = 0.5;
     this.burst(st.hx[s], st.hy[s], 26, { count: 12, speed: 90, up: 110, color: 0xff8fb0, color2: 0xffffff, size: 2.6, life: 0.7, shape: PARTICLE_SPARKLE });
     this.sfx.play('craft', { vol: 0.7 });
   }
 
-  /** Feed a wild dog: it becomes a companion. */
-  tameDog(entity) {
+  /** Feed a wild wolf: it becomes a companion. */
+  tameWolf(entity) {
     if (!this.zworld.alive(entity)) return false;
     const s = this.zworld.slotOf(entity);
     const st = this.zstat;
     if (!MOBS[st.kind[s]].tame) return false;
-    if (this.palTally().n >= PALS.max || this.pals().filter((c) => c.kind === DOG_KIND).length >= PALS.maxDogs) {
+    if (this.palTally().n >= PALS.max || this.pals().filter((c) => c.kind === WOLF_KIND).length >= PALS.maxWolves) {
       this.say('toast.palFull');
       this.sfx.play('deny');
       return false;
@@ -3467,6 +3482,68 @@ export class Nightfall extends Scene {
     this.onEvent('tame');
     this.gainXp(XP.tame);
     return true;
+  }
+
+  /** Feed a hungry wolf of yours: it eats, and goes back to following. */
+  feedWolf(entity) {
+    if (!this.zworld.alive(entity)) return false;
+    const s = this.zworld.slotOf(entity);
+    const st = this.zstat;
+    if (st.mode[s] !== 4 || !MOBS[st.kind[s]].tame || st.fed[s] > 0) return false;
+    if (!this.takeFood(TAME_FOOD)) {
+      this.say('toast.palNeedRaw', 2600, { name: this.palName(MOBS[st.kind[s]].sprite) });
+      this.sfx.play('deny');
+      return false;
+    }
+    st.fed[s] = PALS.fedFor;
+    this.burst(this.zpos.x[s], this.zpos.y[s], 26, { count: 12, speed: 90, up: 110, color: 0xff8fb0, color2: 0xffffff, size: 2.6, life: 0.7, shape: PARTICLE_SPARKLE });
+    this.say('toast.palFed', 2600, { name: this.palName(MOBS[st.kind[s]].sprite) });
+    this.sfx.play('pickup', { vol: 0.6 });
+    return true;
+  }
+
+  /** The nearest raw meat or meat lying on the ground within `reach` of (x, y), or null. */
+  meatOnGround(x, y, reach) {
+    let best = null;
+    let bd = reach;
+    for (const o of this.ground) {
+      if (o.gone || !TAME_FOOD.includes(o.id)) continue;
+      const d = dist(o.x, o.y, x, y);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+
+  /**
+   * A companion or a castaway never stands inside the survivor: it steps out of his way, as a body would. He is not
+   * blocked by it (being held in a doorway by a wolf would be worse than the overlap). Walking into one (his heading
+   * this step is (hx, hy); (0, 0) when he is standing), it steps out to one side of his line; standing beside one, it
+   * is simply put at arm's length.
+   */
+  giveWay(t, r, slot, hx = 0, hy = 0) {
+    const p = this.player;
+    const dx = t.x - p.x;
+    const dy = t.y - p.y;
+    const min = r + PLAYER_R + PALS.gap;
+    const d = Math.hypot(dx, dy);
+    if (d >= min) return;
+    // Straight out from him (dead on top of him: out to one side).
+    let mx = d > 0.5 ? (dx / d) * (min - d) : min;
+    let my = d > 0.5 ? (dy / d) * (min - d) : 0;
+    if (hx || hy) {
+      // The side is the one it is already on; dead ahead, the one its place among the creatures says.
+      const along = dx * hx + dy * hy;
+      const side = dx * -hy + dy * hx;
+      if (along > 0.5 * d || d <= 0.5) {
+        const sgn = Math.abs(side) > 2 ? Math.sign(side) : slot % 2 ? 1 : -1;
+        const need = min - Math.abs(side);
+        if (need > 0) { mx = -hy * sgn * need; my = hx * sgn * need; }
+      }
+    }
+    const need = Math.hypot(mx, my);
+    if (need < 1e-6) return;
+    const step = Math.min(need, 8); // a quick step, not a jump
+    this.slide(t, (mx / need) * step, (my / need) * step, r, true);
   }
 
   /** Share cooked food with a castaway: they become a companion. */
@@ -3531,8 +3608,8 @@ export class Nightfall extends Scene {
     const st = this.zstat;
     // One told to stay holds its ground: it strikes only what comes near its post (the dead that come to break the
     // camp included) and goes back to it between blows, so a fight cannot drag it away. One that follows goes out
-    // to meet whatever is hunting you or breaking the camp.
-    const stay = st.stance[s] === 1;
+    // to meet whatever is hunting you or breaking the camp. A hungry wolf holds its ground too: it is waiting for meat.
+    const stay = st.stance[s] === 1 || (MOBS[st.kind[s]].tame && st.fed[s] <= 0);
     const cx = stay ? st.hx[s] : x;
     const cy = stay ? st.hy[s] : y;
     const reach = stay ? PALS.hold : PALS.guard;
@@ -3573,7 +3650,7 @@ export class Nightfall extends Scene {
     return c;
   }
 
-  /** A companion took a blow. A dog that falls is lost; a villager is knocked out and comes round at dawn. */
+  /** A companion took a blow. A wolf that falls is lost; a villager is knocked out and comes round at dawn. */
   hurtCompanion(s, dmg) {
     const st = this.zstat;
     if (st.mode[s] !== 4) return;
@@ -3602,7 +3679,7 @@ export class Nightfall extends Scene {
     return t(`pal.${sprite}`);
   }
 
-  /** A short line about a companion, a castaway, or a wild dog that could be fed. */
+  /** A short line about a companion, a castaway, or a wild wolf that could be fed. */
   describePal(slot) {
     const st = this.zstat;
     const def = MOBS[st.kind[slot]];
@@ -3610,16 +3687,28 @@ export class Nightfall extends Scene {
     if (mode === 4 || mode === 5) {
       const name = this.palName(def.sprite);
       if (mode === 5) return { text: t('hint.palDown', { name }) };
-      return { text: t(st.stance[slot] ? 'hint.palStay' : 'hint.palFollow', { name, hp: Math.ceil(st.hp[slot]), max: Math.round(def.hp * mobHp(st.lvl[slot])) }) };
+      const hp = { name, hp: Math.ceil(st.hp[slot]), max: Math.round(def.hp * mobHp(st.lvl[slot])) };
+      // A hungry wolf waits for meat: it will not follow until it has eaten.
+      if (def.tame && st.fed[slot] <= 0) return { text: t(this.foodSlot(TAME_FOOD) >= 0 ? 'hint.palHungry' : 'hint.palHungryNoFood', hp) };
+      return { text: t(st.stance[slot] ? 'hint.palStay' : 'hint.palFollow', hp) };
     }
     if (mode === 6) return { text: t(this.foodSlot(RECRUIT_FOOD) >= 0 ? 'hint.castaway' : 'hint.castawayHungry') };
-    return { text: t(this.foodSlot(TAME_FOOD) >= 0 ? 'hint.dogTame' : 'hint.dogWild') };
+    return { text: t(this.foodSlot(TAME_FOOD) >= 0 ? 'hint.wolfTame' : 'hint.wolfWild') };
   }
 
   stepMobs(dt, now) {
     const z = this.zworld;
     const p = this.player;
     const camp = this.campPoint();
+    // Which way the survivor walked this step, for the living who are his to step out of his way. A stride of more
+    // than a few steps is a leap or a teleport, not a walk.
+    const stepX = p.x - (this.wasX ?? p.x);
+    const stepY = p.y - (this.wasY ?? p.y);
+    const stride = Math.hypot(stepX, stepY);
+    this.wasX = p.x;
+    this.wasY = p.y;
+    const hx = stride > 0.4 && stride < 14 * Math.max(1, dt * 60) ? stepX / stride : 0;
+    const hy = stride > 0.4 && stride < 14 * Math.max(1, dt * 60) ? stepY / stride : 0;
     if (this.phase === 'night' && this.nightSpawned < waveSize(this.wave + this.waveBase)) {
       this.spawnT -= dt;
       if (this.spawnT <= 0) {
@@ -3796,7 +3885,7 @@ export class Nightfall extends Scene {
       }
       if (!def.undead && !ally) {
         const dh = dist(x, y, zstat.hx[s], zstat.hy[s]);
-        // A dog that smells raw meat in the pack keeps its distance.
+        // A wolf that smells raw meat in the pack keeps its distance.
         const roused = def.aggro > 0 && d < def.aggro && !p.dead && !(def.tame && this.foodSlot(TAME_FOOD) >= 0);
         if (zstat.mode[s] === 0) {
           // Lost interest: too far from home, or the player has gone well out of sight.
@@ -3861,9 +3950,19 @@ export class Nightfall extends Scene {
         zstat.hurt[s] += dt;
         if (mode === 4) {
           // A companion mends out of a fight, goes for whatever is hunting nearby, and otherwise keeps at the
-          // survivor's heel (or at its post, when told to stay).
+          // survivor's heel (or at its post, when told to stay). A wolf follows only while it is fed.
           const top = def.hp * mobHp(zstat.lvl[s]);
           if (zstat.hurt[s] > PALS.regenAfter && zstat.hp[s] < top) zstat.hp[s] = Math.min(top, zstat.hp[s] + (this.phase === 'night' ? PALS.regenNight : PALS.regen) * dt);
+          const hungry = def.tame && zstat.fed[s] <= 0;
+          if (def.tame && !hungry) {
+            zstat.fed[s] = Math.max(0, zstat.fed[s] - dt);
+            if (zstat.fed[s] === 0) {
+              // Its meal is gone: it stops where it stands and waits for meat.
+              zstat.hx[s] = x;
+              zstat.hy[s] = y;
+              this.say('toast.palHungry', 3200, { name: this.palName(def.sprite) });
+            }
+          }
           foe = this.allyTarget(s, x, y);
           if (foe >= 0) {
             const fx = zpos.x[foe] - x;
@@ -3897,9 +3996,11 @@ export class Nightfall extends Scene {
               }
             }
           } else {
-            const stay = zstat.stance[s] === 1;
-            const tx = stay ? zstat.hx[s] : p.x;
-            const ty = stay ? zstat.hy[s] : p.y;
+            const stay = zstat.stance[s] === 1 || hungry;
+            // A hungry wolf looks for meat on the ground; there is none in reach, so it waits at its post.
+            const food = hungry ? this.meatOnGround(x, y, PALS.forage) : null;
+            const tx = food ? food.x : stay ? zstat.hx[s] : p.x;
+            const ty = food ? food.y : stay ? zstat.hy[s] : p.y;
             const hd = Math.hypot(tx - x, ty - y);
             if (!stay && hd > PALS.catchUp && this.world.isLand(p.x, p.y)) {
               const pt = this.cam25.worldToScreen(x, y, 0, this.tmp2);
@@ -3908,12 +4009,25 @@ export class Nightfall extends Scene {
                 if (free) leap = [(free[0] + 0.5) * TILE, (free[1] + 0.5) * TILE];
               }
             }
+            // Its post is where the survivor stands: it stays where it was pushed to, and goes back when he leaves.
+            const held = stay && !food && dist(tx, ty, p.x, p.y) < r + PLAYER_R + PALS.gap;
             if (leap) speed = 0;
-            else if (hd > (stay ? 10 : PALS.follow + (s % 3) * 12)) {
+            else if (food && hd < 14) {
+              if (--food.n <= 0) food.gone = true;
+              zstat.fed[s] = PALS.fedFor;
+              this.say('toast.palAte', 2600, { name: this.palName(def.sprite) });
+              this.sfx.play('pickup', { vol: 0.6 });
+              speed = 0;
+            } else if (held) speed = 0;
+            else if (food || hd > (stay ? 10 : PALS.follow + (s % 3) * 12 + 0.5)) {
               gx = (tx - x) / hd;
               gy = (ty - y) / hd;
               if (!stay) {
                 if (hd > 120) speed = Math.max(speed, PLAYER_SPEED * 1.12); // run to catch up
+                // …and slow as it comes up to where it stops, so that it ends there and not a tile or two closer: what
+                // is left to go, less the ground its own speed still carries it over as it slows (a fifth of a second).
+                const brake = Math.hypot(zvel.vx[s], zvel.vy[s]) * (1 - steer) / 5;
+                speed = Math.min(speed, 3 * Math.max(0, hd - PALS.follow - (s % 3) * 12 - brake));
                 // Round the walls and through the doors: the field the living walk by gives the next step whenever
                 // the straight line to the survivor is blocked.
                 const wp = this.flowAlly.sample(0, x, y, p.x, p.y, 520, { out: this.flowOut });
@@ -3928,9 +4042,9 @@ export class Nightfall extends Scene {
             } else if (!stay && hd > 1) zstat.dir[s] = dir8(p.x - x, p.y - y);
           }
         } else if (mode === 6) {
-          // A castaway stands where they were washed up.
+          // A castaway stands where they were washed up (and does not walk back into the survivor to get there).
           const hd = Math.hypot(zstat.hx[s] - x, zstat.hy[s] - y);
-          if (hd > 4) {
+          if (hd > 4 && dist(zstat.hx[s], zstat.hy[s], p.x, p.y) >= r + PLAYER_R + PALS.gap) {
             gx = (zstat.hx[s] - x) / hd;
             gy = (zstat.hy[s] - y) / hd;
             speed = def.speed * 0.5;
@@ -4058,6 +4172,8 @@ export class Nightfall extends Scene {
         t.x = x;
         t.y = y;
       }
+      // The living who are yours never stand inside the survivor: they step out of his way.
+      if (zstat.mode[s] === 4 || zstat.mode[s] === 6) this.giveWay(t, r, s, hx, hy);
       zpos.x[s] = t.x;
       zpos.y[s] = t.y;
       zvel.vx[s] = vx;
@@ -4352,7 +4468,7 @@ export class Nightfall extends Scene {
       const lvl = this.zstat.lvl[s] || 1;
       const bow = this.handTool()?.kind === 'bow';
       const def = MOBS[k];
-      // Companions, castaways and wild dogs have a line of their own.
+      // Companions, castaways and wild wolves have a line of their own.
       if (this.zstat.mode[s] >= 4 || def.tame) return this.describePal(s);
       // What makes the kind different is spelled out on the hint, so the player can tell what to do about it.
       const trait = def.armor ? t('hint.armor', { n: def.armor }) : def.healer ? t('hint.healer') : def.ghost ? t('hint.ghost') : '';
@@ -4541,7 +4657,7 @@ export class Nightfall extends Scene {
       if (s.dead) continue;
       entities.push({ id: `s${s.uid}`, kind: 'struct', x: s.x, y: s.y, state: { id: s.id, hp: s.hp, fuel: s.fuel, ammo: s.ammo, cd: s.cd, level: s.level, crop: s.crop ? s.crop.t : -1, chest: s.bag ? JSON.stringify(s.bag.toJSON()) : '' } });
     }
-    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, armor: p.armor ? { ...p.armor } : null, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n], weather: this.weather, weatherNext: this.weatherNext, deaths: this.deaths, wave: this.wave, xp: this.xp, level: this.level, leaderDue: this.leaderDue ? 1 : 0, rifts: this.rifts.map((r) => [Math.round(r.x), Math.round(r.y), r.open ? 1 : 0]), pals: this.pals().map((c) => [c.kind, Math.round(c.x), Math.round(c.y), Math.round(c.hp), c.stance, c.lvl]), cast: this.castaways().map((c) => c.home).filter((i) => i >= 0) } });
+    entities.push({ id: 'player', kind: 'player', x: p.x, y: p.y, state: { hp: p.hp, hunger: p.hunger, hand: p.hand, armor: p.armor ? { ...p.armor } : null, kills: this.kills, elapsed: this.elapsed, nightSpawned: this.nightSpawned, spawnT: this.spawnT, structSeq: this.structSeq, obj: [this.obj.i, this.obj.n], weather: this.weather, weatherNext: this.weatherNext, deaths: this.deaths, wave: this.wave, xp: this.xp, level: this.level, leaderDue: this.leaderDue ? 1 : 0, rifts: this.rifts.map((r) => [Math.round(r.x), Math.round(r.y), r.open ? 1 : 0]), pals: this.pals().map((c) => [c.kind, Math.round(c.x), Math.round(c.y), Math.round(c.hp), c.stance, c.lvl, Math.round(c.fed)]), cast: this.castaways().map((c) => c.home).filter((i) => i >= 0) } });
     return captureWorldDelta({ seed: this.seed, dayCount: this.day, time01: this.dayT / DAY_LEN, tilemap: this.world.tilemap, spawnedOrModifiedEntities: entities, removedSeedEntityIds: removed, playerInventory: p.bag });
   }
 
@@ -4612,7 +4728,7 @@ export class Nightfall extends Scene {
     }
     // Companions and castaways are not part of the seed: put back the ones the save had.
     for (let s = this.zworld.count - 1; s >= 0; s--) if (this.zstat.mode[s] >= 4) this.zworld.despawn(this.zworld.entityAt(s));
-    for (const [kind, x, y, hp, stance, lvl] of pl?.state.pals ?? []) {
+    for (const [kind, x, y, hp, stance, lvl, fed] of pl?.state.pals ?? []) {
       const s = this.zworld.slotOf(this.spawnMob(kind, x, y, lvl));
       this.zstat.mode[s] = 4;
       this.zstat.hp[s] = hp;
@@ -4620,6 +4736,7 @@ export class Nightfall extends Scene {
       this.zstat.hx[s] = x;
       this.zstat.hy[s] = y;
       this.zstat.hurt[s] = 0;
+      this.zstat.fed[s] = fed ?? PALS.fedFor; // a save from before wolves got hungry: it has just eaten
     }
     this.spawnCastaways(pl?.state.cast ?? this.world.castaways.map((_, i) => i));
     this.world.rebuildBlocked(this.structures);
@@ -4909,13 +5026,14 @@ export class Nightfall extends Scene {
       }
       return best;
     }
-    if (o.kind === 'tame' || o.kind === 'recruit') {
-      // A wild dog that is not hunting, or a castaway.
+    if (o.kind === 'tame' || o.kind === 'recruit' || o.kind === 'feed') {
+      // A wild wolf that is not hunting, a castaway, or a hungry wolf of yours.
       let best = null;
       let bestD = Infinity;
       for (let s = 0; s < this.zworld.count; s++) {
         const mode = this.zstat.mode[s];
-        if (o.kind === 'tame' ? (mode !== 1 && mode !== 2) || !MOBS[this.zstat.kind[s]].tame : mode !== 6) continue;
+        if (o.kind === 'feed' ? mode !== 4 || this.zstat.fed[s] > 0 || !MOBS[this.zstat.kind[s]].tame
+          : o.kind === 'tame' ? (mode !== 1 && mode !== 2) || !MOBS[this.zstat.kind[s]].tame : mode !== 6) continue;
         const d = dist(this.zpos.x[s], this.zpos.y[s], p.x, p.y);
         if (d < bestD) { bestD = d; best = { x: this.zpos.x[s], y: this.zpos.y[s], h: 56 }; }
       }
@@ -5016,7 +5134,8 @@ export class Nightfall extends Scene {
       fishing: () => (this.fishing ? { ...this.fishing } : null),
       cast: (x, y) => { const spot = this.castSpot(x, y); return spot ? this.cast(spot[0], spot[1]) : false; },
       castaways: () => this.castaways(),
-      tame: (entity) => this.tameDog(entity),
+      tame: (entity) => this.tameWolf(entity),
+      feed: (entity) => this.feedWolf(entity),
       recruit: (entity) => this.recruit(entity),
       stance: (entity) => this.toggleStance(entity),
       title: () => openModal(this, 'title'),

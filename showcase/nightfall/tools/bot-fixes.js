@@ -87,11 +87,11 @@ export function installFixes(g, fps, advance) {
       g.placing = null;
       g.debug.give('spear', 1);
       g.useSlot(p.inv.findIndex((s) => s && s.itemId === 'spear'));
-      // A dog and a villager, both following.
+      // A wolf and a villager, both following.
       g.debug.give('raw_meat', 1);
-      const dog = g.zworld.slotOf(g.debug.spawnMob('dog', ...centre(-1, 0)));
-      g.debug.tame(g.zworld.entityAt(dog));
-      pals.push(dog);
+      const wolf = g.zworld.slotOf(g.debug.spawnMob('wolf', ...centre(-1, 0)));
+      g.debug.tame(g.zworld.entityAt(wolf));
+      pals.push(wolf);
       pals.push(g.zworld.slotOf(g.debug.spawnMob('villager', ...centre(1, 1))));
       g.debug.give('meat_cooked', 1); // a castaway does not come along on an empty stomach
       g.debug.recruit(g.zworld.entityAt(pals[1]));

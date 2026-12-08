@@ -9,7 +9,7 @@ import { MOBS } from './data.js';
  *   cook   `n` of `item` came off the fire      plant  `n` seeds were sown
  *   kill   `n` creatures of `mob` died          wave   `n` nights were survived
  *   shoot  `n` arrows were loosed               upgrade `n` towers were taken to their second level
- *   tame   `n` wild dogs were fed                 recruit `n` castaways were brought along
+ *   tame   `n` wild wolves were fed                 recruit `n` castaways were brought along
  *   fish   `n` fish were caught
  *   end    nothing: the chain is over
  * `node` lists the world nodes to point at while the step is current, `drop` a ground item, `station` a building.

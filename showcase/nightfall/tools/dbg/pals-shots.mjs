@@ -1,5 +1,5 @@
-// Close-ups of the companions for a visual check: a wild dog, a tamed dog, a villager and a castaway side by side
-// by day and by night, and a tamed dog holding its post against the dead.
+// Close-ups of the companions for a visual check: a wild wolf, a tamed wolf, a villager and a castaway side by side
+// by day and by night, and a tamed wolf holding its post against the dead.
 // Usage: bun tools/dbg/pals-shots.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
@@ -27,10 +27,10 @@ await page.evaluate(() => {
   for (let s = g.zworld.count - 1; s >= 0; s--) if (g.zstat.mode[s] < 4) g.killMob(s, true);
   g.debug.give('raw_meat', 2);
   g.debug.give('meat_cooked', 2);
-  // A row along the screen's horizontal (world x and y grow together): wild dog, tamed dog, villager, castaway.
+  // A row along the screen's horizontal (world x and y grow together): wild wolf, tamed wolf, villager, castaway.
   const at = (k) => [p.x - 40 + k * 0.7071 * 62, p.y + 40 + k * 0.7071 * 62];
-  g.debug.spawnMob('dog', ...at(-1.5));
-  g.debug.tame(g.debug.spawnMob('dog', ...at(-0.5)));
+  g.debug.spawnMob('wolf', ...at(-1.5));
+  g.debug.tame(g.debug.spawnMob('wolf', ...at(-0.5)));
   g.debug.recruit(g.debug.spawnMob('villager', ...at(0.5)));
   g.debug.spawnMob('villager', ...at(1.5));
   for (let s = 0; s < g.zworld.count; s++) if (g.zstat.mode[s] >= 4) g.zstat.wait[s] = 0;
@@ -46,13 +46,13 @@ await shot('pals-1-day');
 await page.evaluate(() => { const g = window.__game; g.debug.skipTo('night'); g.nightSpawned = 1e9; g.rifts = []; });
 await ff(1.5);
 await shot('pals-2-night');
-// A night fight: the tamed dog stays at its post, three of the dead come for it.
+// A night fight: the tamed wolf stays at its post, three of the dead come for it.
 await page.evaluate(() => {
   const g = window.__game;
   const p = g.player;
-  const dog = g.pals().find((c) => c.sprite === 'dog');
-  g.debug.stance(dog.entity);
-  for (const k of [0, 1, 2]) g.debug.spawnZombie(k === 1 ? 1 : 0, dog.x + 120 + k * 14, dog.y - 30 + k * 26, 1);
+  const wolf = g.pals().find((c) => c.sprite === 'wolf');
+  g.debug.stance(wolf.entity);
+  for (const k of [0, 1, 2]) g.debug.spawnZombie(k === 1 ? 1 : 0, wolf.x + 120 + k * 14, wolf.y - 30 + k * 26, 1);
   g.debug.teleport(p.x + 150, p.y - 130);
 });
 await ff(2.6);

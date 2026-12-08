@@ -330,13 +330,13 @@ const doStep = async (v) => {
     return 'clicked the arrow tower with its upgrade kit';
   }
   if (o.kind === 'tame') {
-    // Raw meat in the pack and a wild dog at hand: a real click on the dog feeds it.
+    // Raw meat in the pack and a wild wolf at hand: a real click on the wolf feeds it.
     await page.evaluate(() => { window.__probe.makeRoom(4); window.__game.debug.give('raw_meat', 1); });
-    const pt = await page.evaluate(() => window.__probe.putMob('dog', 110));
-    if (!pt) return 'nowhere to put a wild dog';
+    const pt = await page.evaluate(() => window.__probe.putMob('wolf', 110));
+    if (!pt) return 'nowhere to put a wild wolf';
     await page.mouse.click(pt.x, pt.y);
     await ff(4);
-    return 'clicked a wild dog with raw meat in the pack';
+    return 'clicked a wild wolf with raw meat in the pack';
   }
   if (o.kind === 'recruit') {
     await page.evaluate(() => { window.__probe.makeRoom(4); window.__game.debug.give('meat_cooked', 1); });

@@ -59,8 +59,8 @@ CLIPS['zombie_archer/attack'] = { frameRate: 4 / 0.7 };
 CLIPS['zombie_archer/die'] = { frameRate: 4 / 0.7 };
 // The villager moves like the survivor (only these four clips are baked).
 for (const clip of ['idle', 'walk', 'attack', 'die']) CLIPS[`villager/${clip}`] = SURVIVOR[clip];
-// The animals stand and graze, amble or charge, and bite. The tamed dog is the wild dog in another coat.
-for (const who of ['dog', 'dog_ally', 'boar', 'crocodile']) {
+// The animals stand and graze, amble or charge, and bite. The tamed wolf is the wild wolf in another coat.
+for (const who of ['wolf', 'wolf_ally', 'boar', 'crocodile']) {
   CLIPS[`${who}/idle`] = { frameRate: 2.5 };
   CLIPS[`${who}/walk`] = { frameRate: 8 };
   CLIPS[`${who}/attack`] = { frameRate: 4 / 0.45 };

@@ -1,5 +1,5 @@
-// Close-ups for a visual check of how the characters and the animals look: the survivor, a villager, a tamed dog, a
-// wild dog, a boar, a crocodile and a zombie standing side by side, by day and by night.
+// Close-ups for a visual check of how the characters and the animals look: the survivor, a villager, a tamed wolf, a
+// wild wolf, a boar, a crocodile and a zombie standing side by side, by day and by night.
 // Usage: bun tools/dbg/look-shots.mjs [--html other-build.html]   (after bun build.mjs)
 import { chromium } from 'playwright-core';
 import path from 'node:path';
@@ -29,8 +29,8 @@ await page.evaluate(() => {
   g.debug.give('meat_cooked', 2);
   // A row along the screen's horizontal (world x and y grow together), on the survivor's left: each one stands still.
   const at = (k) => [p.x - 20 + k * 0.7071 * 70, p.y + 20 + k * 0.7071 * 70];
-  g.debug.tame(g.debug.spawnMob('dog', ...at(-4)));
-  g.debug.spawnMob('dog', ...at(-3));
+  g.debug.tame(g.debug.spawnMob('wolf', ...at(-4)));
+  g.debug.spawnMob('wolf', ...at(-3));
   g.debug.spawnMob('boar', ...at(-2));
   g.debug.recruit(g.debug.spawnMob('villager', ...at(-1)));
   g.debug.spawnMob('crocodile', ...at(1.6));
