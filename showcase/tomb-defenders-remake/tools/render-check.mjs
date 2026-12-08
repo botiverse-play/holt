@@ -2,10 +2,12 @@
 //
 //   node tools/render-check.mjs [--shots <dir>] [--w 1280 --h 720]
 //
-// Needs dist/index.html: run `node build.mjs` first. Two frames per map:
+// Needs dist/index.html: run `node build.mjs` first. Three looks at each map:
 //   1. the clip's opening frame — the page must start, the frame must not be blank, the engine must report no
 //      WebGPU error, and everything the map places must be in the scene;
-//   2. looking straight at a patch of one terrain — the ground must show in the colour the sheet gives that
+//   2. close on the first figure, standing and attacking — two moments of the same swing must show different
+//      pictures, so the skeleton is really driving what is drawn;
+//   3. looking straight at a patch of one terrain — the ground must show in the colour the sheet gives that
 //      terrain (within 10 of each channel), which is what keeps the renderer honest about the data.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -86,8 +88,21 @@ try {
     const m = (Math.floor(c.height / 2) * c.width + Math.floor(c.width / 2)) * 4;
     return { colours: seen.size, lit: lit / (d.length / 4), centre: [d[m], d[m + 1], d[m + 2]] };
   });
+  /** How much of the middle of the frame differs from the last time this was called (null the first time). */
+  const changed = () => page.evaluate(() => {
+    const c = document.getElementById('view');
+    const w = Math.floor(c.width * 0.4);
+    const h = Math.floor(c.height * 0.6);
+    const d = c.getContext('2d').getImageData(Math.floor((c.width - w) / 2), Math.floor((c.height - h) / 2), w, h).data;
+    const before = window.__before;
+    window.__before = d;
+    if (!before) return null;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - before[i]) + Math.abs(d[i + 1] - before[i + 1]) + Math.abs(d[i + 2] - before[i + 2]) > 24) n++;
+    return n / (d.length / 4);
+  });
 
-  for (const key of Object.keys(sheets.maps).filter((k) => k !== 'meta')) {
+  for (const key of Object.keys(sheets.maps).filter((k) => sheets.maps[k]?.terrain)) {
     const world = buildWorld(sheets, key);
     const { stats, world: seen } = await open(key);
     const frame = await look();
@@ -95,8 +110,25 @@ try {
     if (stats.errors?.length) problems.push(`${key}: WebGPU reported ${stats.errors[0]}`);
     if (consoleErrors.length) problems.push(`${key}: the console shows ${consoleErrors[0].slice(0, 200)}`);
     if (frame.colours < 24 || frame.lit < 0.5) problems.push(`${key}: the frame has ${frame.colours} colours, ${(frame.lit * 100).toFixed(0)} % lit`);
-    if (seen.instances < seen.things) problems.push(`${key}: ${seen.things} things became ${seen.instances} instances`);
+    if (seen.instances + seen.agents < seen.things) problems.push(`${key}: ${seen.things} things became ${seen.instances} instances and ${seen.agents} agents`);
     if (shots) await page.screenshot({ path: path.join(shots, `${key}.png`) });
+
+    // the figures: one crowd draw, and the swing of the axe shows in the picture
+    const figures = world.things.filter((t) => t.shape === 'figure');
+    if (seen.agents !== figures.length) problems.push(`${key}: ${figures.length} figures became ${seen.agents} agents`);
+    if (figures.length && stats.crowdBatches !== 1) problems.push(`${key}: the figures are drawn in ${stats.crowdBatches} crowd draws, not one`);
+    let swing = null;
+    if (figures.length) {
+      await page.evaluate(() => window.__lookAtFigure(0, 8)); // the attack clip starts at 8 s, with the figure standing still
+      await changed();
+      const raised = await page.evaluate(() => window.__lookAtFigure(0, 8.48));
+      swing = await changed();
+      if (raised.blank) problems.push(`${key}: the frame on the figure is blank`);
+      if (raised.errors?.length) problems.push(`${key}: WebGPU reported ${raised.errors[0]} while drawing the figure`);
+      if (consoleErrors.length) problems.push(`${key}: the console shows ${consoleErrors[0].slice(0, 200)} while drawing the figure`);
+      if (!(swing > 0.02)) problems.push(`${key}: the figure's swing changes ${(swing * 100).toFixed(2)} % of the frame around it, so it is not moving`);
+      if (shots) await page.screenshot({ path: path.join(shots, `${key}-figure.png`) });
+    }
 
     const patch = flatPatch(world);
     if (!patch) {
@@ -108,7 +140,7 @@ try {
     const want = sheetRgb(recordOf.get(patch.terrain.id).color);
     const off = centre.map((c, i) => Math.abs(c - want[i]));
     if (Math.max(...off) > 10) problems.push(`${key}: ${patch.terrain.id} shows as rgb(${centre}) where the sheet says rgb(${want})`);
-    console.log(`${key}: ${seen.size}x${seen.size}, ${seen.things} things in ${seen.instances} instances and ${seen.geometries} geometries, one draw; ${frame.colours} colours, ${(frame.lit * 100).toFixed(0)} % lit; ${patch.terrain.id} at ${patch.x},${patch.y} shows rgb(${centre}) for the sheet's rgb(${want})`);
+    console.log(`${key}: ${seen.size}x${seen.size}, ${seen.things} things in ${seen.instances} instances and ${seen.geometries} geometries, one draw; ${seen.agents} figures in one crowd draw${swing === null ? '' : `, swing changes ${(swing * 100).toFixed(1)} % of the frame around it`}; ${frame.colours} colours, ${(frame.lit * 100).toFixed(0)} % lit; ${patch.terrain.id} at ${patch.x},${patch.y} shows rgb(${centre}) for the sheet's rgb(${want})`);
   }
 } finally {
   await browser.close();

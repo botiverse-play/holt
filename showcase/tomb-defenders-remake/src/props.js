@@ -55,7 +55,6 @@ export const SHAPES = {
   portal: [['torus', 0.36, 0.09]],
   spring: [['cyl', 0.42, 0.46, 0.18], ['cyl', 0.3, 0.3, 0.02, 0.18]],
   tower: [['cyl', 0.3, 0.38, 1.6], ['cone', 0.5, 0.6, 1.6]],
-  figure: [['capsule', 0.2, 0.5]],
 };
 
 const ONE = {
