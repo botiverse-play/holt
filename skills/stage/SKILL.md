@@ -5,11 +5,11 @@ description: Build zero-dependency WebGPU/WebGL2/Canvas2D 2D, 2.5D & 3D games, G
 
 # Building 2D/2.5D/3D Games, WebGPU UI & 60 FPS Motion Compositing with `@holtjs/stage`
 
-Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, isomorphic Web + native `SDL3` GPUI desktop app or handheld game, 3D open-world / vehicle / humanoid character / GPU-driven animated skeletal crowd (`InstancedCrowdRenderer3D`) / multi-floor `NavMesh3D` sandbox, custom WGSL shader / WebGPU compute / GPU-driven `drawIndexedIndirect` instance culling / glTF `EXT_mesh_gpu_instancing` / `anisotropy`+`sheen`+`iridescence` PBR / zero-MRT Screen-Space Reflections (`SSR`) & physical atmospheric height-fog (`Scene.fog`) / physical thin-lens Bokeh `DoF` / 3D beveled extruded & analytical SDF `TextRenderer3D` / interactive 3D `TransformControls3D` & debug gizmo helpers / screen-space post-processing / offscreen `RenderTarget3D` portal / `PlanarReflector3D` mirror / 3D binaural spatial audio simulation, `.dl` branching story / dialogue / quest sequence, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.43.0`, 37 subpaths). For end-to-end programmatic/explainer video production, also load `stage-video`.
+Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, isomorphic Web + native `SDL3` GPUI desktop app or handheld game, 3D open-world / vehicle / humanoid character / GPU-driven animated skeletal crowd (`InstancedCrowdRenderer3D`) / multi-floor `NavMesh3D` sandbox, custom WGSL shader / WebGPU compute / GPU-driven `drawIndexedIndirect` instance culling / glTF `EXT_mesh_gpu_instancing` / `anisotropy`+`sheen`+`iridescence` PBR / zero-MRT Screen-Space Reflections (`SSR`) & physical atmospheric height-fog (`Scene.fog`) / physical thin-lens Bokeh `DoF` / 3D beveled extruded & analytical SDF `TextRenderer3D` / interactive 3D `TransformControls3D` & debug gizmo helpers / screen-space post-processing / offscreen `RenderTarget3D` portal / `PlanarReflector3D` mirror / 3D binaural spatial audio simulation, `.dl` branching story / dialogue / quest sequence, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.42.0`, 37 subpaths). For end-to-end programmatic/explainer video production, also load `stage-video`.
 
-For the exhaustive exported symbol list across all 37 subpaths, see [references/subpaths.md](references/subpaths.md).
+For the exhaustive exported symbol list across all 38 subpaths, see [references/subpaths.md](references/subpaths.md).
 
-## 1. Install & Choose from the 37 Subpaths
+## 1. Install & Choose from the 38 Subpaths
 
 ```bash
 pnpm add @holtjs/stage
@@ -55,6 +55,7 @@ pnpm add @holtjs/stage
 | Declarative 3D `PrefabRegistry3D`, `.dl` `parsePrefabDataSheet3D`, `ProximityPrompt`, `Seat` occupancy, zero-reset hot-reload, velocity-lookahead `ChunkStreamer3D` (live `invalidateChunk` / `markPositionDirty`) & capability-sandboxed `ModHost3D` | `@holtjs/stage/mod3d` | Yes |
 | Composable `.dl` `DataSheet` branching dialogue (`parseStoryDataSheet`, `StoryRunner`, safe zero-`eval` `evaluateStoryCondition`, `{var}` & inline `@{word:cue}` `./subtitles` sync, optional `CameraDirector3D` shot transitions), multi-stage `QuestJournal` & named `StoryCheckpointManager` (`captureCheckpoint` / `rollbackToCheckpoint` + CRC-32 `./save` codec) | `@holtjs/stage/story` | Yes |
 | LÖVE-style orthogonal subsystem adapters (`window`, `event` + `ime`, `gamepad` `GamepadBackend`, `cursor` `CursorHostBackend`, `system`, `audio`) & isomorphic Web + native `SDL3 + wgpu-native` `StageAppHost` (`host.env` `StagePlatformInfo`, `'continuous' | 'on-demand'` `0%` idle GPUI desktop UI loop, `SDL_SetTextInputArea` CJK IME, file drop, `SDL_CreatePopupWindow` & `packWgpuSurfaceDescriptor`) | `@holtjs/stage/sdl3` | Yes |
+| Provider-independent `@botiverse/oar` (`Session`, `Event`, `HostTool`, `serveMcpTools`) AI agent runtime & live 3D NPC conversation bridge (`AgentNpcController`, `AgentNpcScript`, `createStageWorldMcpTools`, `createOarBridgeHost`, `createRemoteOarSession`, `createScriptedOarSession`) — streaming `text_delta` -> bubbles & `./subtitles`, procedural lip-sync, `Animator` emotes, `CameraDirector3D` dialogue framing & MCP world tools | `@holtjs/stage/agent` | Yes |
 
 ## 2. WebGPU-First + HiDPI Camera Bootstrap
 
