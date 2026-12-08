@@ -1,6 +1,6 @@
 // The showcase for a level's step of nights, recorded offline by tools/headless.mjs
 // (`--scenario nights --query '?level=coast&autostart=1&lang=en'`): the coast level, whose last step is to hold four
-// nights. The first night is lived through before the rod, the fish and the dog are done, so that the step of nights
+// nights. The first night is lived through before the rod, the fish and the wolf are done, so that the step of nights
 // is reached on the second day: it then counts the night already survived (1/4) instead of being won on the spot, and
 // the level is won at the fourth dawn. Like the other bots it is a showcase, not a fair run: it stocks up through the
 // debug API and the nights are run at twenty times the speed with the survivor out of reach of harm, while the
@@ -39,14 +39,14 @@ export function installNights(g, fps, advance) {
     }
     return best;
   };
-  // The nearest wild dog, and a free tile of land beside it to stand on.
-  const dogs = new Set(g.debug.kinds().filter((k) => k.tame).map((k) => k.sprite));
-  const nearestDog = () => {
+  // The nearest wild wolf, and a free tile of land beside it to stand on.
+  const wolves = new Set(g.debug.kinds().filter((k) => k.tame).map((k) => k.sprite));
+  const nearestWolf = () => {
     let best = -1;
     let bd = Infinity;
     const mobs = g.debug.mobs();
     for (let s = 0; s < mobs.length; s++) {
-      if (!dogs.has(mobs[s].sprite) || (mobs[s].mode !== 1 && mobs[s].mode !== 2)) continue;
+      if (!wolves.has(mobs[s].sprite) || (mobs[s].mode !== 1 && mobs[s].mode !== 2)) continue;
       const d = Math.hypot(mobs[s].x - p.x, mobs[s].y - p.y);
       if (d < bd) { bd = d; best = s; }
     }
@@ -113,7 +113,7 @@ export function installNights(g, fps, advance) {
       }
     }
 
-    // The second day: two fish from the shore, then a dog.
+    // The second day: two fish from the shore, then a wolf.
     if (stage === 'start' && night === 1 && g.mode === 'play' && g.phase === 'day' && t >= nextAt) {
       stage = 'fish';
       shore = findShore(g);
@@ -154,14 +154,14 @@ export function installNights(g, fps, advance) {
       if (g.obj.i >= 3) {
         stage = 'nights';
         nightsAt = t;
-        mark(`dog tamed: step ${g.objectives[g.obj.i]?.id} ${g.obj.n}`);
+        mark(`wolf tamed: step ${g.objectives[g.obj.i]?.id} ${g.obj.n}`);
       } else if (!p.order && t >= tryAt) {
-        const s = nearestDog();
+        const s = nearestWolf();
         if (s >= 0) {
           const spot = standNear(g.zpos.x[s], g.zpos.y[s], 130);
           if (spot) g.debug.teleport(spot[0], spot[1]);
           g.setOrder(g.mobOrder(g.zworld.entityAt(s)));
-          mark('off to the dog');
+          mark('off to the wolf');
         }
         tryAt = t + 5;
       }

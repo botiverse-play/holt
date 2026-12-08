@@ -3,7 +3,7 @@
 // The game is one self-contained page, so keeping a copy of that page is all that "opens offline" takes. The copy is
 // brought up to date from the network whenever the page is opened with one, so a new version is there at the next
 // opening; it is what opens when there is no network, or when the network is too slow to answer in time.
-const VERSION = '2cac97105c57';
+const VERSION = 'cbd817949148';
 const CACHE = `nightfall-${VERSION}`;
 const HERE = new URL('./', self.location.href); // this folder: nothing outside it is touched
 const PAGE = new URL('index.html', HERE).href;

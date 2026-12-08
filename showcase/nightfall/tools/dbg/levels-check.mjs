@@ -9,7 +9,7 @@
 //   nights   — a level is won after the nights its last step asks for, however late its other steps are done: the
 //              nights already survived count toward that step, and a step whose nights are all survived is done at once
 //   kit      — each level starts with its kit (and nothing else, beyond the seeds every run starts with)
-//   maps     — each level's map has what its steps need: ore on the crags, dogs on the coast, a castaway in the mire
+//   maps     — each level's map has what its steps need: ore on the crags, wolves on the coast, a castaway in the mire
 //   saves    — a level run is one attempt: it writes no save, loads none, and a fall in it leaves the free-play save
 //              alone; free play still has the long chain
 // Usage: bun tools/dbg/levels-check.mjs [--html other-build.html] [--shots]   (after bun build.mjs)
@@ -195,7 +195,7 @@ for (const [i, L] of LEVELS.entries()) {
 await step('each map has what its level needs', async () => {
   const need = [
     ['isle', 'island', (w) => ({ logs: w.nodes.filter((n) => ['tree_a', 'tree_b', 'palm', 'tree_dead'].includes(n.type)).length, grass: w.nodes.filter((n) => n.type === 'grass').length })],
-    ['coast', 'archipelago', (w) => ({ dogs: w.animals.filter((a) => a.sprite === 'dog' || a.name === 'dog').length, shore: w.shore?.length ?? -1 })],
+    ['coast', 'archipelago', (w) => ({ wolves: w.animals.filter((a) => a.sprite === 'wolf' || a.name === 'wolf').length, shore: w.shore?.length ?? -1 })],
     ['crag', 'highlands', (w) => ({ ore: w.nodes.filter((n) => n.type === 'ore').length, logs: w.nodes.filter((n) => ['tree_a', 'tree_b', 'palm', 'tree_dead'].includes(n.type)).length, clay: w.nodes.filter((n) => n.type === 'clay').length })],
     ['mire', 'mire', (w) => ({ castaways: w.castaways.length, grass: w.nodes.filter((n) => n.type === 'grass').length })],
     ['wood', 'woods', null],
@@ -205,18 +205,18 @@ await step('each map has what its level needs', async () => {
     const r = await page.evaluate((fn) => {
       const g = window.__game;
       const w = g.world;
-      const dogs = Array.from({ length: g.zworld.count }, (_, s) => g.debug.mobs()[s]).filter((m) => m.sprite === 'dog').length;
+      const wolves = Array.from({ length: g.zworld.count }, (_, s) => g.debug.mobs()[s]).filter((m) => m.sprite === 'wolf').length;
       const nodes = (types) => w.nodes.filter((n) => types.includes(n.type)).length;
       return {
-        map: g.mapId, dogs, castaways: w.castaways.length, shore: w.shore?.length ?? -1,
+        map: g.mapId, wolves, castaways: w.castaways.length, shore: w.shore?.length ?? -1,
         ore: nodes(['ore']), logs: nodes(['tree_a', 'tree_b', 'palm', 'tree_dead']), grass: nodes(['grass']), clay: nodes(['clay']),
       };
     }, null);
     const ok = r.map === map && (id === 'isle' ? r.logs >= 4 && r.grass >= 9
-      : id === 'coast' ? r.dogs >= 1 && r.shore > 0
+      : id === 'coast' ? r.wolves >= 1 && r.shore > 0
         : id === 'crag' ? r.ore >= 6 && r.logs >= 4 && r.clay >= 1
           : id === 'mire' ? r.castaways >= 1 && r.grass >= 6
-            : r.dogs >= 1);
+            : r.wolves >= 1);
     check(ok, `the ${map} map has what level ${id} needs`, JSON.stringify(r));
   }
 });
@@ -249,7 +249,7 @@ await step('a level\'s nights are counted from its base', async () => {
 // =================================================================== the nights a level asks for
 // A step of nights is not won by reaching it after the first dawn: the nights already survived count toward it, and
 // the level is won when their number reaches what the step asks for. (Found by the play bot: it finished the coast's
-// rod, fish and dog on the second day, and the level was won on the spot.)
+// rod, fish and wolf on the second day, and the level was won on the spot.)
 const liveNight = async () => {
   await page.evaluate(() => { const g = window.__game; g.hurtPlayer = () => {}; g.damageStructure = () => {}; }); // lived through, not fought
   await page.evaluate(() => window.__game.debug.skipTo('night'));

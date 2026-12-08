@@ -1,4 +1,4 @@
-// Animals: wild dog, boar, crocodile. Quadrupeds on a small jointed rig (body, head, jaw, tail, four legs).
+// Animals: wild wolf, boar, crocodile. Quadrupeds on a small jointed rig (body, head, jaw, tail, four legs).
 // The front is +Z; the legs hang from the body and swing about X (negative = forward); poses are plain tables.
 import { THREE, TAU, at, ball, box, cone, cyl, group, limb, mat, ring, spike } from './char-kit.js';
 import { prism } from './env-kit.js';
@@ -71,71 +71,73 @@ function trot(phase, { swing = 0.6, bob = 0.6, pitch = 0.04, wag = 0.5, headBob 
   };
 }
 
-// ───────────────────────────── dog ─────────────────────────────
+// ───────────────────────────── wolf ─────────────────────────────
 
-const FUR = 0xb9824a, FUR_D = 0x8a5a30, FUR_L = 0xe8cfa0, NOSE = 0x1c1410;
-const DOG = {
-  bodyR: 7.2, bodySx: 0.95, bodySy: 0.95, bodySz: 1.55, legLen: 10.5, legR: 2.2, legX: 4.3, legZf: 7.5, legZb: -7.5,
-  headY: 5.5, headZ: 12, tailY: 3.5, tailZ: -10.5, color: FUR, legColor: FUR_D, pawColor: FUR,
+// A grey wolf: long legs, a long muzzle, tall ears and a thick tail carried low (a dog's tail is up and thin).
+const FUR = 0x8b919b, FUR_D = 0x565b66, FUR_L = 0xdde1e6, NOSE = 0x1c1410;
+const WOLF = {
+  bodyR: 7.8, bodySx: 0.92, bodySy: 0.95, bodySz: 1.62, legLen: 11.5, legR: 2.3, legX: 4.5, legZf: 8.2, legZb: -8.2,
+  headY: 5.8, headZ: 13, tailY: 2.6, tailZ: -11.5, color: FUR, legColor: FUR_D, pawColor: FUR,
 };
 
-// The same dog, tamed: a pale coat and a red collar, so it is told apart from the wild ones at a glance.
-const AFUR = 0xd6d0c4, AFUR_D = 0x8f887b, AFUR_L = 0xfbf7ef, COLLAR = 0xc23a2e;
-const DOG_ALLY = { ...DOG, color: AFUR, legColor: AFUR_D, pawColor: AFUR };
+// The same wolf, tamed: a paler, silver coat and a red collar, so it is told apart from the wild ones at a glance.
+const AFUR = 0xc9ced6, AFUR_D = 0x8d939d, AFUR_L = 0xf7f8fa, COLLAR = 0xc23a2e;
+const WOLF_ALLY = { ...WOLF, color: AFUR, legColor: AFUR_D, pawColor: AFUR };
 
-function buildDogOf(dim, FUR, FUR_D, FUR_L, collar) {
+function buildWolfOf(dim, FUR, FUR_D, FUR_L, collar) {
   const { root, rig } = quadruped(dim);
-  rig.body.add(at(ball(6.4, FUR_L, { sy: 0.75, sz: 1.5 }), 0, -3.4, 1)); // pale chest and belly
-  rig.body.add(at(ball(6.4, FUR, { sy: 1.08 }), 0, 1.4, 7)); // shoulders
-  rig.body.add(at(ball(5.8, FUR_D, { sy: 1.02 }), 0, 1, -7)); // haunches
-  rig.body.add(at(limb(3.8, 7.5, FUR), 0, 1.5, 7.5, -2.2, 0, 0)); // neck, up and forward
+  rig.body.add(at(ball(6.9, FUR_L, { sy: 0.75, sz: 1.5 }), 0, -3.6, 1)); // pale chest and belly
+  rig.body.add(at(ball(7, FUR, { sy: 1.1 }), 0, 1.6, 7.6)); // shoulders
+  rig.body.add(at(ball(6.3, FUR_D, { sy: 1.04 }), 0, 1.1, -7.6)); // haunches
+  rig.body.add(at(limb(4.2, 8, FUR), 0, 1.6, 8, -2.2, 0, 0)); // neck, up and forward
   const h = rig.head;
-  h.add(ball(6.3, FUR, { seg: 16 }));
-  h.add(at(ball(3.7, FUR_L, { sz: 1.5 }), 0, -1.8, 6)); // muzzle
-  h.add(at(ball(1.5, NOSE), 0, -0.9, 11.2));
+  h.add(ball(6.6, FUR, { seg: 16 }));
+  h.add(at(ball(3.6, FUR_L, { sz: 1.8 }), 0, -1.9, 6.6)); // muzzle, long
+  h.add(at(ball(1.5, NOSE), 0, -0.9, 12.6));
   const jaw = new THREE.Group();
-  jaw.position.set(0, -3.6, 3);
-  jaw.add(at(ball(2.5, FUR_L, { sz: 1.9 }), 0, 0, 3.4));
+  jaw.position.set(0, -3.7, 3.2);
+  jaw.add(at(ball(2.4, FUR_L, { sz: 2.1 }), 0, 0, 3.8));
   h.add(jaw);
   rig.jaw = jaw;
   for (const s of [1, -1]) {
-    h.add(at(cone(2.5, 5.4, FUR_D, { seg: 5 }), s * 3.7, 4.6, -1.2, -0.2, 0, -s * 0.3)); // ears
-    h.add(at(ball(1.05, EYE), s * 2.9, 1.3, 5.2));
-    h.add(at(ball(3, FUR_L, { sy: 0.8 }), s * 4.2, -2.2, 1.2)); // cheek ruff
+    h.add(at(cone(2.7, 6.6, FUR_D, { seg: 5 }), s * 3.8, 5.2, -1.2, -0.15, 0, -s * 0.25)); // ears, tall
+    h.add(at(ball(1.05, EYE), s * 3, 1.4, 5.4));
+    h.add(at(ball(3.4, FUR_L, { sy: 0.85 }), s * 4.4, -2.2, 1)); // cheek ruff
   }
-  rig.tail.add(at(limb(1.7, 11, FUR_D), 0, 0, 0, 2.1, 0, 0), at(ball(2.1, FUR_L), 0, 5.4, -9.4));
+  // The tail hangs low and thick, with a pale tip: 0.93 rad from straight down, back and down.
+  rig.tail.add(at(limb(2.6, 13, FUR_D), 0, 0, 0, 0.93, 0, 0), at(ball(2.6, FUR_L), 0, -7.8, -10.4));
   // The collar: a ring round the neck where it leaves the shoulders (the neck runs up and forward at 2.2 rad from
   // straight down, and the head and shoulder balls hide the rest of it).
-  if (collar) rig.body.add(at(group(ring(5.9, 1.3, COLLAR)), 0, 3.4, 9.6, 0.94, 0, 0));
+  if (collar) rig.body.add(at(group(ring(6.3, 1.4, COLLAR)), 0, 3.6, 10.2, 0.94, 0, 0));
   return { root, rig };
 }
-const buildDog = () => buildDogOf(DOG, FUR, FUR_D, FUR_L, false);
-const buildDogAlly = () => buildDogOf(DOG_ALLY, AFUR, AFUR_D, AFUR_L, true);
+const buildWolf = () => buildWolfOf(WOLF, FUR, FUR_D, FUR_L, false);
+const buildWolfAlly = () => buildWolfOf(WOLF_ALLY, AFUR, AFUR_D, AFUR_L, true);
 
-const DOG_IDLE = [
-  { head: [-0.05, 0, 0], tail: [0, 0.35] },
-  { body: [0, -0.5, 0, 0.02, 0, 0], head: [0.08, 0.12, 0], tail: [0, -0.35] },
+const WOLF_IDLE = [
+  { head: [-0.05, 0, 0], tail: [0, 0.12] },
+  { body: [0, -0.5, 0, 0.02, 0, 0], head: [0.08, 0.12, 0], tail: [0, -0.12] },
 ];
 // Crouch, spring, bite, recover.
-const DOG_ATTACK = [
+const WOLF_ATTACK = [
   { body: [0, -2.5, -3.5, -0.18, 0, 0], FL: [0.35, 0], FR: [0.35, 0], HL: [-0.3, 0], HR: [-0.3, 0], head: [0.25, 0, 0], jaw: [0.5], tail: [-0.3, 0] },
   { body: [0, 2.5, 5, -0.22, 0, 0], FL: [-1.0, 0], FR: [-1.0, 0], HL: [0.8, 0], HR: [0.8, 0], head: [-0.2, 0, 0], jaw: [0.75], tail: [0.5, 0] },
   { body: [0, 0.5, 6.5, 0.12, 0, 0], FL: [-0.6, 0], FR: [-0.6, 0], HL: [0.6, 0], HR: [0.6, 0], head: [0.2, 0, 0], jaw: [0], tail: [0.3, 0] },
   { body: [0, -0.5, 2, 0, 0, 0], FL: [-0.1, 0], FR: [-0.1, 0], HL: [0.1, 0], HR: [0.1, 0], head: [0, 0, 0], jaw: [0.15], tail: [0, 0.2] },
 ];
 // Staggers and goes over onto its side, legs stiff.
-const DOG_DIE = [
+const WOLF_DIE = [
   { body: [0, -1.5, 0, 0, 0, 0.3], head: [0.3, 0, 0.3], FL: [0.2, 0], FR: [-0.2, 0], tail: [0.4, 0] },
   { body: [1.5, -5.5, 0, 0, 0, 1.0], head: [0.3, 0, 0.5], FL: [0.4, 0], FR: [-0.4, 0], HL: [0.3, 0], HR: [-0.3, 0], tail: [0.5, 0] },
   { body: [2.5, -6.4, 0, 0, 0, 1.5], head: [0.1, 0, 0.6], FL: [0.5, -0.4], FR: [-0.5, 0], HL: [0.4, -0.4], HR: [-0.4, 0], tail: [0.3, 0], jaw: [0.4] },
   { body: [2.5, -6.74, 0, 0, 0, HALF_PI], head: [0.05, 0, 0.6], FL: [0.55, -0.5], FR: [-0.5, 0], HL: [0.45, -0.5], HR: [-0.4, 0], tail: [0.2, 0], jaw: [0.45] },
 ];
 
-function poseDog(rig, clip, phase, f) {
-  if (clip === 'idle') poseQuad(rig, DOG_IDLE[f]);
-  else if (clip === 'walk') poseQuad(rig, trot(phase, { swing: 0.62, bob: 0.7, wag: 0.5 }));
-  else if (clip === 'attack') poseQuad(rig, DOG_ATTACK[f]);
-  else if (clip === 'die') poseQuad(rig, DOG_DIE[f]);
+function poseWolf(rig, clip, phase, f) {
+  if (clip === 'idle') poseQuad(rig, WOLF_IDLE[f]);
+  else if (clip === 'walk') poseQuad(rig, trot(phase, { swing: 0.62, bob: 0.7, wag: 0.2 }));
+  else if (clip === 'attack') poseQuad(rig, WOLF_ATTACK[f]);
+  else if (clip === 'die') poseQuad(rig, WOLF_DIE[f]);
 }
 
 // ───────────────────────────── boar ─────────────────────────────
@@ -346,10 +348,10 @@ const CLIPS = { idle: { frames: 2 }, walk: { frames: 4 }, attack: { frames: 4 },
 const SHARK_CLIPS = { idle: { frames: 2, clipY: 0 }, walk: { frames: 4, clipY: 0 }, attack: { frames: 4, clipY: 0 }, die: { frames: 4, clipY: 0, loop: false } };
 
 export const animals = [
-  { name: 'chars/dog', build: buildDog, dirs: 8, motion: 12, clips: CLIPS, pose: poseDog },
+  { name: 'chars/wolf', build: buildWolf, dirs: 8, motion: 12, clips: CLIPS, pose: poseWolf },
   { name: 'chars/boar', build: buildBoar, dirs: 8, motion: 14, clips: CLIPS, pose: poseBoar },
   { name: 'chars/crocodile', build: buildCroc, dirs: 8, motion: 16, clips: CLIPS, pose: poseCroc },
   { name: 'chars/shark', build: buildShark, dirs: 8, motion: 16, page: 1, clips: SHARK_CLIPS, pose: poseShark },
   // The companion: second atlas page (see `chars/villager`).
-  { name: 'chars/dog_ally', build: buildDogAlly, dirs: 8, motion: 12, page: 1, clips: CLIPS, pose: poseDog },
+  { name: 'chars/wolf_ally', build: buildWolfAlly, dirs: 8, motion: 12, page: 1, clips: CLIPS, pose: poseWolf },
 ];

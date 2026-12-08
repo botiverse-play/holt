@@ -27,35 +27,35 @@ export const MAPS = [
     blurb: { en: 'One island: beach, meadow, woods, rock and marsh.', zh: '一座岛：沙滩、草地、森林、岩地和沼泽。' },
     shape: 'island', land: 0.44, edge: 1.5, noise: 0.52, rock: [0.2, 0.28], marsh: [0.36, 0.44], marshTop: [0.07, 0.13], forest: [0.51, 0.59],
     palette: { water: [0x4a9fb6, 0x7cc6d2, 0x5fb0c2], sand: [0xe4cf96, 0xf5e9c2, 0xd6c188], meadow: [0x8cb850, 0xa9d168, 0x7fab45], forest: [0x5d9440, 0x4a7d33, 0x6aa348], rock: [0xa39f93, 0xbcb8ac, 0x959185], marsh: [0x7a9460, 0x688252, 0x8ba46d] },
-    animals: { dog: 4, boar: 3, crocodile: 2 },
+    animals: { wolf: 4, boar: 3, crocodile: 2 },
   },
   {
     id: 'archipelago', name: { en: 'Archipelago', zh: '群岛' },
     blurb: { en: 'A main island and five islets: swim between them.', zh: '一座主岛加五座小岛，游过去。' },
     shape: 'archipelago', land: 0.36, edge: 1.5, noise: 0.5, rock: [0.24, 0.32], marsh: [0.34, 0.42], marshTop: [0.07, 0.13], forest: [0.5, 0.58],
     palette: { water: [0x3fb0c8, 0x7fd6e0, 0x55c0d4], sand: [0xf0dca0, 0xfaf0c8, 0xe2cc8c], meadow: [0x8fc456, 0xaed86c, 0x80b64a], forest: [0x4f9a44, 0x3f8436, 0x5ea84c], rock: [0xa8a498, 0xc0bcb0, 0x9a968a], marsh: [0x7a9460, 0x688252, 0x8ba46d] },
-    animals: { dog: 3, boar: 2, crocodile: 4 },
+    animals: { wolf: 3, boar: 2, crocodile: 4 },
   },
   {
     id: 'mire', name: { en: 'Mire', zh: '沼泽' },
     blurb: { en: 'Low and wet: reeds, clay and crocodiles.', zh: '又低又湿：芦苇、黏土和鳄鱼。' },
     shape: 'island', land: 0.36, edge: 1.7, noise: 0.46, rock: [0.3, 0.38], marsh: [0.5, 0.62], marshTop: [0.14, 0.22], forest: [0.7, 0.78],
     palette: { water: [0x4a8a7a, 0x6fae9a, 0x5a9a88], sand: [0xb8a878, 0xccbc8c, 0xa89868], meadow: [0x7a9a4a, 0x92b05a, 0x6c8c40], forest: [0x4a7a3a, 0x3c6a30, 0x588a44], rock: [0x8a8a80, 0xa0a096, 0x7c7c72], marsh: [0x5f7a48, 0x506a3c, 0x6e8a54] },
-    animals: { dog: 2, boar: 2, crocodile: 7 },
+    animals: { wolf: 2, boar: 2, crocodile: 7 },
   },
   {
     id: 'highlands', name: { en: 'Highlands', zh: '荒山' },
     blurb: { en: 'Bare rock and ore; boars roam the few meadows.', zh: '裸岩和铁矿，野猪在零星的草地上游荡。' },
     shape: 'island', land: 0.5, edge: 1.4, noise: 0.5, rock: [0.02, 0.1], marsh: [0.25, 0.33], marshTop: [0.05, 0.1], forest: [0.55, 0.63],
     palette: { water: [0x4a90b0, 0x78b8d0, 0x5aa0be], sand: [0xd8c898, 0xe8dab0, 0xc8b888], meadow: [0x9aa860, 0xb2c070, 0x8a9852], forest: [0x5a8040, 0x4a7034, 0x68904a], rock: [0x9a9488, 0xb4aea0, 0x8a8478], marsh: [0x7a8a60, 0x6a7a52, 0x8a9a6c] },
-    animals: { dog: 3, boar: 7, crocodile: 1 },
+    animals: { wolf: 3, boar: 7, crocodile: 1 },
   },
   {
     id: 'woods', name: { en: 'Deep Woods', zh: '密林' },
-    blurb: { en: 'Forest almost everywhere, and wild dogs in it.', zh: '几乎全是森林，里面有野狗。' },
+    blurb: { en: 'Forest almost everywhere, and wild wolves in it.', zh: '几乎全是森林，里面有野狼。' },
     shape: 'island', land: 0.44, edge: 1.45, noise: 0.52, rock: [0.24, 0.32], marsh: [0.3, 0.38], marshTop: [0.07, 0.13], forest: [0.3, 0.38],
     palette: { water: [0x3a9aa8, 0x6cc4cc, 0x4aaab6], sand: [0xe0cc90, 0xf0e0b4, 0xd0bc80], meadow: [0x6aa844, 0x84c058, 0x5c983a], forest: [0x3f8034, 0x326c2a, 0x4c903c], rock: [0x969a8c, 0xaeaea0, 0x888c7e], marsh: [0x6a8a50, 0x5a7844, 0x7a9a5c] },
-    animals: { dog: 8, boar: 4, crocodile: 2 },
+    animals: { wolf: 8, boar: 4, crocodile: 2 },
   },
 ];
 export const mapById = (id) => MAPS.find((m) => m.id === id) ?? MAPS[0];
@@ -217,7 +217,7 @@ export function generateWorld(seed, mapId = 'island') {
     return out;
   };
   const homes = {
-    dog: tilesOf([BIOME.FOREST, BIOME.MEADOW]),
+    wolf: tilesOf([BIOME.FOREST, BIOME.MEADOW]),
     boar: tilesOf([BIOME.MEADOW, BIOME.FOREST]),
     crocodile: tilesOf([BIOME.MARSH]).concat(shore.map(([x, y]) => Math.floor(y / TILE) * GRID + Math.floor(x / TILE)).filter((i) => Math.hypot((i % GRID) - stx, Math.floor(i / GRID) - sty) > 9)),
   };

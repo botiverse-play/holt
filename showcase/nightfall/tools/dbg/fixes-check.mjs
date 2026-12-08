@@ -167,10 +167,10 @@ const open = async () => {
         if (mode !== undefined) g.zstat.mode[i] = mode;
         return i;
       },
-      /** A tamed dog that follows the survivor. */
-      dog(x, y) {
+      /** A tamed wolf that follows the survivor. */
+      wolf(x, y) {
         g.debug.give('raw_meat', 1);
-        const i = this.spawn('dog', x, y, 0, HP);
+        const i = this.spawn('wolf', x, y, 0, HP);
         g.debug.tame(g.zworld.entityAt(i));
         g.zstat.hp[i] = HP; // taming sets it to its own health: it has to outlive what it is measured against
         return i;
@@ -341,7 +341,7 @@ await step('a companion that follows goes for the dead that are breaking the cam
     const pr = window.__probe;
     const g = window.__game;
     const h = pr.here();
-    const pal = pr.dog(h.x + 30, h.y + 30);
+    const pal = pr.wolf(h.x + 30, h.y + 30);
     pr.build('campfire', h.tx + 4, h.ty);
     const z = pr.spawn('zombie', h.x + 190, h.y, 3);
     const mode0 = [];
@@ -356,7 +356,7 @@ await step('a companion that follows goes for the dead that are breaking the cam
   });
   check(r && r.blows >= 2 && r.mode0 >= 1 && r.pal.mode === 4 && r.pal.stance === 0,
     'a companion that follows goes for the dead that are breaking the camp',
-    r ? `${r.blows} bites on the besieger in 5 s (it had hit the campfire ${r.hits} times); it turned on the dog after the ${r.mode0 === 0 ? 'first' : r.mode0} bite; the dog follows (mode ${r.pal.mode}, stance ${r.pal.stance})` : 'no room');
+    r ? `${r.blows} bites on the besieger in 5 s (it had hit the campfire ${r.hits} times); it turned on the wolf after the ${r.mode0 === 0 ? 'first' : r.mode0} bite; the wolf follows (mode ${r.pal.mode}, stance ${r.pal.stance})` : 'no room');
 });
 
 await step('a companion goes round a wall by the gate to reach its foe', async () => {
@@ -373,7 +373,7 @@ await step('a companion goes round a wall by the gate to reach its foe', async (
     g.world.rebuildBlocked(g.structures);
     g.syncNav();
     const gate = pr.build('door', a.tx + 10, a.ty + 3);
-    const pal = pr.dog(pr.cx(a.tx + 8), pr.cy(a.ty + 7));
+    const pal = pr.wolf(pr.cx(a.tx + 8), pr.cy(a.ty + 7));
     const z = pr.spawn('zombie', pr.cx(a.tx + 12), pr.cy(a.ty + 6), 0);
     let inWall = 0;
     let outside = 0;
@@ -396,7 +396,7 @@ await step('a companion goes round a wall by the gate to reach its foe', async (
   });
   check(r && r.gate && r.blows >= 1 && r.inWall === 0 && r.throughGate && r.wallUp,
     'a companion goes round a wall by the gate to reach its foe',
-    r ? `the foe stood outside the wall, level with the dog: it went out by the gate (${r.throughGate}), was never inside a wall (${r.inWall} samples), left the camp in ${r.outside} samples, and bit it after ${r.first.toFixed(1)} s (${r.blows} bites in 12 s); the wall between them still stands: ${r.wallUp}` : 'no room');
+    r ? `the foe stood outside the wall, level with the wolf: it went out by the gate (${r.throughGate}), was never inside a wall (${r.inWall} samples), left the camp in ${r.outside} samples, and bit it after ${r.first.toFixed(1)} s (${r.blows} bites in 12 s); the wall between them still stands: ${r.wallUp}` : 'no room');
 });
 
 await step('with no gate a companion waits inside and never goes through the wall', async () => {
@@ -408,7 +408,7 @@ await step('with no gate a companion waits inside and never goes through the wal
     if (!a) return null;
     pr.stand(a.tx + 6, a.ty + 6);
     pr.ring('wall', a.tx + 6, a.ty + 6, 4);
-    const pal = pr.dog(pr.cx(a.tx + 5), pr.cy(a.ty + 7));
+    const pal = pr.wolf(pr.cx(a.tx + 5), pr.cy(a.ty + 7));
     const z = pr.spawn('zombie', pr.cx(a.tx + 12), pr.cy(a.ty + 6), 0);
     const c = { x: pr.cx(a.tx + 6), y: pr.cy(a.ty + 6) };
     let outside = 0;
@@ -425,7 +425,7 @@ await step('with no gate a companion waits inside and never goes through the wal
   });
   check(r && r.blows === 0 && r.outside === 0 && r.inWall === 0 && r.hits >= 1,
     'with no gate a companion waits inside and never goes through the wall',
-    r ? `the foe broke the wall from outside (${r.hits} blows on it) for 8 s; the dog landed ${r.blows} bites, was outside the ring in ${r.outside} samples and inside a wall in ${r.inWall}` : 'no room');
+    r ? `the foe broke the wall from outside (${r.hits} blows on it) for 8 s; the wolf landed ${r.blows} bites, was outside the ring in ${r.outside} samples and inside a wall in ${r.inWall}` : 'no room');
 });
 
 await step('a companion leaves a grazing animal alone, and joins in when the survivor hits it', async () => {
@@ -434,7 +434,7 @@ await step('a companion leaves a grazing animal alone, and joins in when the sur
     const pr = window.__probe;
     const g = window.__game;
     const h = pr.here();
-    const pal = pr.dog(h.x + 30, h.y + 30);
+    const pal = pr.wolf(h.x + 30, h.y + 30);
     const boar = pr.spawn('boar', h.x + 130, h.y + 10);
     window.__ff = true;
     try { g.debug.ff(4); } finally { window.__ff = false; }
@@ -446,7 +446,7 @@ await step('a companion leaves a grazing animal alone, and joins in when the sur
   });
   check(r && r.calm === 0 && r.roused >= 1 && r.pal === 4,
     'a companion leaves a grazing animal alone, and joins in when the survivor hits it',
-    r ? `${r.calm} bites while the boar grazed; ${r.roused} in the 4 s after the survivor hit it (the boar is now hunting: mode ${r.mode}); the dog: mode ${r.pal}, stance ${r.stance}, ${r.hp} hp, alive ${r.alive}, ${r.count} creatures` : 'no room');
+    r ? `${r.calm} bites while the boar grazed; ${r.roused} in the 4 s after the survivor hit it (the boar is now hunting: mode ${r.mode}); the wolf: mode ${r.pal}, stance ${r.stance}, ${r.hp} hp, alive ${r.alive}, ${r.count} creatures` : 'no room');
 });
 
 // =================================================================== loot

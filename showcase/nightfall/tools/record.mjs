@@ -3,6 +3,8 @@
 // Usage: bun tools/record.mjs [out.webm] [--seconds 30] [--fps 60] [--dry]
 //        node tools/record.mjs out.webm --clips features:24,idle:1.5:autostart=1\&map=mire   (several clips, one file;
 //        `features` runs tools/bot-features.js, `idle` just renders the opening view, anything else runs tools/bot.js)
+//        node tools/record.mjs out.webm --bot tools/bot-wolf.js --clips wolf:21   (a bot of your own: the first function
+//        it exports, called with (game, fps, advance) and returning the per-frame step)
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
@@ -27,6 +29,7 @@ const clips = clipsArg
   ? clipsArg.split(',').map((c) => { const [name, secs, query = 'autostart=1'] = c.split(':'); return { name, seconds: Number(secs), query }; })
   : [{ name: 'bot', seconds, query: 'autostart=1' }];
 const cache = path.join(homedir(), '.cache/ms-playwright');
+const botArg = args.indexOf('--bot') >= 0 ? path.resolve(args[args.indexOf('--bot') + 1]) : null; // a bot file of your own
 
 const browser = await chromium.launch({
   executablePath: path.join(cache, 'chromium-1254/chrome-linux64/chrome'), headless: true,
@@ -38,16 +41,16 @@ page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 // The bot lives in the page so each frame is one synchronous call: act, fast-forward 1/fps seconds, render.
 const bundles = {};
-for (const name of ['bot.js', 'bot-features.js']) {
-  bundles[name] = (await build({ entryPoints: [path.join(here, name)], bundle: true, format: 'iife', globalName: 'Bot', write: false, logLevel: 'warning' })).outputFiles[0].text;
+for (const name of botArg ? [botArg] : ['bot.js', 'bot-features.js']) {
+  bundles[name] = (await build({ entryPoints: [path.isAbsolute(name) ? name : path.join(here, name)], bundle: true, format: 'iife', globalName: 'Bot', write: false, logLevel: 'warning' })).outputFiles[0].text;
 }
 async function openClip(clip) {
   await page.goto(pathToFileURL(path.resolve('dist/nightfall.html')).href + (clip.query ? `?${clip.query}` : ''));
   await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
   await page.waitForTimeout(800);
-  const bot = clip.name === 'features' ? 'bot-features.js' : clip.name === 'idle' ? null : 'bot.js';
+  const bot = botArg ?? (clip.name === 'features' ? 'bot-features.js' : clip.name === 'idle' ? null : 'bot.js'); // the key into `bundles`
   if (bot) await page.addScriptTag({ content: bundles[bot] });
-  await page.evaluate(({ fps, bot }) => {
+  await page.evaluate(({ fps, bot, own }) => {
     const g = window.__game;
     g.game.loop.sleep(); // stop the real-time loop: frames are rendered only when the recorder asks for one
     const advance = () => {
@@ -55,8 +58,9 @@ async function openClip(clip) {
       g.updateCamera(1 / fps); // the render below passes dt = 0, so ease the camera here
       g.game.step(g.clock.wallTimeMs, 0); // render this frame without advancing the clock
     };
-    window.__botStep = bot ? window.Bot.installBot(g, fps, advance) : advance;
-  }, { fps, bot });
+    const mine = own ? Object.values(window.Bot).find((v) => typeof v === 'function') : null;
+    window.__botStep = mine ? mine(g, fps, advance) : bot ? window.Bot.installBot(g, fps, advance) : advance;
+  }, { fps, bot, own: !!botArg });
 }
 
 const ffmpeg = dry ? null : spawn(path.join(cache, 'ffmpeg-1013/ffmpeg-linux'), [

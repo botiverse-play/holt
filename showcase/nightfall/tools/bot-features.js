@@ -1,5 +1,5 @@
 // The showcase bot for the 0.11 features, recorded by tools/record.mjs (`--clips features:24`): the title screen and
-// its language switch, a swim, a hunt (boar, dog, crocodile) that shows the hit feel, and a corn plot from planting
+// its language switch, a swim, a hunt (boar, wolf, crocodile) that shows the hit feel, and a corn plot from planting
 // to harvest. Like bot.js it is a showcase, not a fair run: it uses the debug API to stock up and to place things,
 // while moving, fighting, planting and harvesting go through the game's own code paths. `advance()` moves the game
 // on by one frame; the caller decides how.
@@ -102,12 +102,12 @@ export function installBot(g, fps, advance) {
     }
     if (once('ashore', t, 5.9) && coast) g.setOrder({ kind: 'move', x: inland[0], y: inland[1] });
 
-    // The hunt: a boar close by, a dog further off, a crocodile in the shallows.
+    // The hunt: a boar close by, a wolf further off, a crocodile in the shallows.
     if (once('hunt', t, 8.4) && coast) {
       const boar = free(p.x - 90, p.y + 30);
-      const dog = free(p.x + 120, p.y - 110);
+      const wolf = free(p.x + 120, p.y - 110);
       if (boar) g.debug.spawnMob('boar', boar[0], boar[1]);
-      if (dog) g.debug.spawnMob('dog', dog[0], dog[1]);
+      if (wolf) g.debug.spawnMob('wolf', wolf[0], wolf[1]);
       // A crocodile in the nearest water: it comes ashore by itself.
       let sea = null;
       let sd = 1e9;

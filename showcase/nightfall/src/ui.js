@@ -492,7 +492,7 @@ export function updateUi(scene, now) {
   ui.palsBg.setVisible(pals.n > 0);
   ui.palsText.setVisible(pals.n > 0);
   ui.palsHint.setVisible(pals.n > 0);
-  if (pals.n > 0) setText(ui.palsText, t('ui.pals', pals));
+  if (pals.n > 0) setText(ui.palsText, t(pals.hungry > 0 ? 'ui.palsHungry' : 'ui.pals', pals));
   // arrows left, while a bow is in hand
   const bow = scene.handTool();
   if (bow?.ammo) setText(ui.ammoText, t('ui.ammo', { n: scene.countItem(bow.ammo) }));

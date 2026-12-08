@@ -327,7 +327,12 @@ await step('a companion follows through a door, and not through a wall', async (
       if (!ring) return null;
       const gx = (ring.gate.tx + 0.5) * 40;
       const gy = (ring.gate.ty + 0.5) * 40;
-      const pal = pr.pal(gx + 80, gy);
+      // The companion starts beside him inside the ring. A follower stops three tiles from the survivor, so he has
+      // to go well out for it to have to come through at all: through the door when there is one, and behind the
+      // wall when there is not.
+      const pal = pr.pal(g.player.x, g.player.y);
+      if (gate) g.setOrder({ kind: 'move', x: gx + 300, y: gy });
+      else g.debug.teleport(gx + 300, gy);
       let through = false;
       let open = false;
       for (let i = 0; i < 40; i++) {
@@ -340,7 +345,7 @@ await step('a companion follows through a door, and not through a wall', async (
       return { mode: g.zstat.mode[pal], d: pr.mob(pal).d, through, open };
     }, gate);
     if (!r) throw new Error('no room for a ring');
-    check(gate ? r.mode === 4 && r.through && r.open && r.d < 80 : r.mode === 4 && !r.through && r.d > 40,
+    check(gate ? r.mode === 4 && r.through && r.open && r.d < 150 : r.mode === 4 && !r.through && r.d > 100,
       gate ? 'a companion follows through a door' : 'a companion does not follow through a wall',
       `after 8 s the companion is ${r.d.toFixed(0)} px from the survivor${gate ? `, it passed through the door (${r.through}), which opened (${r.open})` : `, it stayed outside (${r.through ? 'went through' : 'did not pass'})`}`);
   }
