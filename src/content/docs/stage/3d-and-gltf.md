@@ -896,17 +896,95 @@ scene.postProcessing = {
 };
 ```
 
-## 17. Head-to-Head Engine Matrix: `@holtjs/stage` (`v0.41.0`) vs. Three.js vs. Galacean / Oasis Engine (`v1.6.14`)
+## 17. GPU-Driven Skeletal Crowd Instancing, Zero-MRT Screen-Space Reflections (`SSR`), Atmospheric Height-Fog & Interactive `TransformControls3D` (`v0.42.0`)
 
-`@holtjs/stage` combines Galacean-style unified `Entity-Component-Script` ergonomics (`O(1)` `DisorderedArray` component pools) with Three.js-grade procedural geometry, custom WGSL shaders, WebGPU compute + `drawIndexedIndirect` GPU culling, glTF `EXT_mesh_gpu_instancing`, principled BSDF extensions, physical thin-lens Bokeh DoF, zero-DOM 3D extruded/SDF typography, and planar reflectors — while maintaining strict subpath isolation (`0.0 kB` 3D cost for 2D games) and zero-browser native/headless parity:
+- **GPU-Driven Animated Skeletal Crowd Instancing (`bakeSkinnedCrowd3D`, `bakeSkinnedCrowdFromEntity3D`, `InstancedCrowdRenderer3D`, `encodeCrowdAnimParam3D`, `decodeCrowdAnimParam3D`, `GpuIndirectCullerOptions3D.crowd`)**:
+  - Bakes up to `15` looping or one-shot `AnimationClip3D`s from any live or `.glb` `SkinnedMeshRenderer` hierarchy into a compact GPU `read-only-storage` joint-matrix palette (`crowdPalette`, `@group(2) @binding(0)`) without mutating the source `Entity`.
+  - Evaluates 4-weight linear-blend skeletal skinning with sub-frame matrix interpolation (`mix(m0 * pos, m1 * pos, fLerp)`) directly inside `vsCrowdShadow`, `vsCrowdShadowFar`, and `vsCrowdPbr` (`0` per-frame CPU bone loops across `1,000+` characters).
+  - Packs `(clipIndex, phase01)` into `instanceColors[i * 4 + 3]` (`encodeCrowdAnimParam3D(clip, phase) = 1 + clip + phase >= 1.0`, reserving `0.0` for `hideAgent()` GPU culling) while preserving `instanceColors[i * 4 + 0..2]` RGB team/outfit tint and the exact `80 B` (`20`-float) instance stride — so `engine.createGpuIndirectCuller({ crowd, capacity })` (`drawIndexedIndirect`) culls and compacts animated crowds on GPU in a single indirect draw call!
+- **Zero-Extra-MRT Linear-HDR Screen-Space Reflections (`Scene.postProcessing.ssr`) & Physical Atmospheric Height-Fog (`Scene.fog`, `computeAtmosphericFogFactor3D`)**:
+  - `fsSsr` reconstructs world position and geometric surface normals (`dpdx` / `dpdy` screen-space cross product) directly from `opaqueResolveTex.a` linear camera ray distance (`0` extra G-buffer MRTs; `ssrHdrTex` is lazily allocated only when `ssr.enabled` is true), tracing a 24..48-step quadratic ray march followed by 4-step binary-search hit refinement with Schlick-Fresnel grazing boost and screen-edge vignette fade before feeding into `DoF` + `Bloom` + `FXAA`.
+  - `Scene.fog` extends Three.js `'linear' | 'exp' | 'exp2'` with `'height-exp'`, analytically integrating exponential vertical density decay (`rho(y) = rho0 * exp(-k * (y - baseHeight))`, Taylor-continuous `(1 - 0.5 * k * dy)` when `|k * dy| < 1e-3`) and forward solar Mie in-scattering (`sunScatterIntensity`, `sunScatterExponent`) across opaque, transparent, glass, and sky passes.
+- **Three.js-Parity Interactive 3D `TransformControls3D` Gizmo (`./entity`)**:
+  - Zero-DOM, zero-GC camera-adaptive `'world' | 'local'` `translate | rotate | scale` 3D manipulation gizmo (double-ribbed RGB shafts, 4-sided pyramidal arrowheads, `XY`/`XZ`/`YZ` plane quads, 3D wireframe scale end-cubes + uniform `XYZ` center octahedron, and 48-segment arcball rotation rings with active sweep sector indicators).
+  - Performs analytical ray-segment/plane/ring picking (`pickAxisFromRay`) and constrained dragging (`pointerDown` / `pointerMove` / `pointerUp`) with `translationSnap` / `rotationSnapDeg` / `scaleSnap`, automatic rotated-parent transform compensation (`inv(parentWorld)`), linked `OrbitControls3D` auto-lock during drag, and atomic `cancelDrag()` rollback.
 
-| Capability / Architecture Axis | `@holtjs/stage` (`v0.41.0`) | Three.js (`r17x`) | Galacean / Oasis Engine (`v1.6.14`) |
+```ts
+import {
+  Camera,
+  InstancedCrowdRenderer3D,
+  OrbitControls3D,
+  PhysicalMaterial3D,
+  TransformControls3D,
+  bakeSkinnedCrowdFromEntity3D,
+  createEngine,
+} from '@holtjs/stage/entity';
+
+const engine = await createEngine({ width: 1280, height: 720 });
+const scene = engine.activeScene;
+const camEnt = scene.createRootEntity('EditorCam');
+camEnt.transform.setPosition(0, 3.4, 12);
+const cam = camEnt.addComponent(Camera);
+camEnt.transform.lookAt([0, 1.3, -3]);
+const orbit = new OrbitControls3D({ camera: cam, target: [0, 1.3, -3] });
+
+// 1. Bake 3 skeletal clips once -> render 1,024 independently phased characters in 1 GPU indirect draw!
+const bakedCrowd = bakeSkinnedCrowdFromEntity3D(soldierPrefab, [marchClip, cheerClip, runClip], { sampleFps: 24 });
+const crowd = scene.createRootEntity('PlazaCrowd').addComponent(InstancedCrowdRenderer3D).configure({
+  crowd: bakedCrowd,
+  capacity: 1024,
+  material: new PhysicalMaterial3D({ color: 0xffffff, roughness: 0.34, metalness: 0.25 }),
+});
+for (let i = 0; i < 1024; i++) {
+  crowd.setAgent(i, {
+    position: [(i % 32) * 0.6 - 9.3, 0, -Math.floor(i / 32) * 0.85],
+    color: i % 2 === 0 ? 0x38bdf8 : 0xfbbf24,
+    clip: i % 3 === 0 ? 'cheer' : 'march',
+    phase: (i * 0.137) % 1,
+  });
+}
+const culler = await engine.createGpuIndirectCuller({ crowd: bakedCrowd, capacity: 1024 });
+culler.writeInstances(crowd.instanceMatrices, crowd.instanceColors, 1024);
+crowd.bindGpuIndirectCuller(culler, 1024);
+
+// 2. Zero-MRT Screen-Space Reflections + Physical Atmospheric Height-Fog + Interactive TransformControls3D
+scene.fog = {
+  enabled: true,
+  mode: 'height-exp',
+  color: 0x243e63,
+  density: 0.038,
+  baseHeight: 1.4,
+  heightFalloff: 0.3,
+  sunScatterIntensity: 0.6,
+};
+scene.postProcessing = {
+  ssao: { radius: 0.55, intensity: 0.75 },
+  ssr: { enabled: true, intensity: 0.9, maxDistance: 24, thickness: 0.45, steps: 28 },
+  fxaa: { enabled: true },
+};
+
+const gizmo = scene.createRootEntity('PropGizmo').addComponent(TransformControls3D).configure({
+  target: heroPropEntity,
+  camera: cam,
+  orbitControls: orbit,
+  mode: 'translate',
+  space: 'world',
+  translationSnap: 0.25,
+  rotationSnapDeg: 15,
+});
+```
+
+## 18. Head-to-Head Engine Matrix: `@holtjs/stage` (`v0.42.0`) vs. Three.js vs. Galacean / Oasis Engine (`v1.6.14`)
+
+`@holtjs/stage` combines Galacean-style unified `Entity-Component-Script` ergonomics (`O(1)` `DisorderedArray` component pools) with Three.js-grade procedural geometry, custom WGSL shaders, WebGPU compute + `drawIndexedIndirect` GPU culling, GPU-driven animated skeletal crowd instancing, glTF `EXT_mesh_gpu_instancing`, principled BSDF extensions, zero-MRT Screen-Space Reflections (`SSR`), physical atmospheric height-fog, thin-lens Bokeh DoF, interactive `TransformControls3D`, zero-DOM 3D extruded/SDF typography, and planar reflectors — while maintaining strict subpath isolation (`0.0 kB` 3D cost for 2D games) and zero-browser native/headless parity:
+
+| Capability / Architecture Axis | `@holtjs/stage` (`v0.42.0`) | Three.js (`r17x`) | Galacean / Oasis Engine (`v1.6.14`) |
 | --- | --- | --- | --- |
-| **Runtime Dependencies & 2D/3D Bundle Isolation** | **`0` dependencies**, 37 tree-shaken subpaths: 2D root `.` is **`65.8 kB` gz** (`0.0 kB` 3D bloat); `./pbr3d` `62.5 kB` gz; `./entity` `107.5 kB` gz; `./gltf` `25.3 kB` gz; `./physics3d` `31.2 kB` gz | `0` core dependencies; monolithic `three` core (`~170+ kB` gz) + `three/addons/*` | Multi-package `@galacean/engine*` monorepo (`gl-matrix` / loader / physics packages) |
-| **Primary GPU Backend, `drawIndexedIndirect` & UBO Hot-Path** | **Native WebGPU-first** (`16-bit HDR 4× MSAA`), **GPU `@compute` + `drawIndexedIndirect` zero-readback instance compaction** (`12k+` instances, `0` CPU uploads), **1 bulk `256 B`-strided `meshUboPool` `writeBuffer`**, **6-plane mesh + punctual light frustum culling** (`256+` lights), Early-Z sort | WebGL2 + `WebGPURenderer` (TSL node compiler & per-object uniform groups; manual compute indirect setup) | WebGL1 / WebGL2 (`GLRenderer` per-shader `gl.uniform*` state machine; no WebGPU `@compute` or `drawIndexedIndirect`) |
-| **Custom WGSL Shaders & GPU `@compute`** | **`ShaderMaterial3D`** (`36` uniforms, `5` textures), **`PhysicalMaterial3D.shaderHook`** (inherits Dual-Cascade CSM + 64 active lights + IBL), **`createComputeKernel3D`**, **`createGpuIndirectCuller3D`** + zero-copy `gpuInstanceBuffer` / `gpuVertexBuffer` | `ShaderMaterial` (GLSL) / `NodeMaterial` (TSL) + WebGPU compute nodes | Custom GLSL `Shader.create`; no WebGPU `@compute` or storage buffers in `v1.6.14` |
-| **Principled BSDF, Glass, Bokeh `DoF`, `PlanarReflector3D` & Post-FX** | **Anisotropy, Charlie Velvet `Sheen`, Airy Thin-Film `Iridescence`, Clearcoat**, **2-pass Snell + Beer-Lambert + frosted glass**, **zero-MRT Thin-Lens Vogel Bokeh `DoF`**, **`PlanarReflector3D`** (1:1 inverse-ACES HDR mirrors), `.hdr` **5-mip GGX IBL**, **`SSAO`**, `Bloom`, `ColorGrading`, `Vignette`, `FXAA`, **`RenderTarget3D`** | `MeshPhysicalMaterial` + `BokehPass` (extra depth pass) + `Reflector` + `RGBELoader` + `EffectComposer` | `PBRMaterial` (`anisotropy`, `sheen`, `iridescence`, `clearcoat`, single-pass alpha glass) + `Bloom` / `Tonemapping`; no built-in `DoF` or planar reflector |
-| **3D Extruded / SDF Typography, Picking, Controls & Debug Gizmos** | **Zero-DOM 3D 45°-beveled `createText3DGeometry` & analytical Vector-SDF `TextRenderer3D`** (`0` font files required), **`PerspectiveCamera3D` & `OrthographicCamera3D`**, **`Raycaster3D`**, **`OrbitControls3D`**, **`CameraDirector3D`**, **`SkeletonHelper3D` / `BoxHelper3D` / `CameraHelper3D` / `SpotLightHelper3D` / `NavMeshHelper3D`** | `TextGeometry` (`FontLoader` external `.typeface.json` addon) + external `troika-three-text` SDF; `Raycaster`, `OrbitControls`, debug helpers | `TextRenderer` (browser Canvas2D dynamic atlas; no 3D beveled mesh extrusion); `OrbitControl` & `WireframeManager` (`@galacean/engine-toolkit`) |
+| **Runtime Dependencies & 2D/3D Bundle Isolation** | **`0` dependencies**, 37 tree-shaken subpaths: 2D root `.` is **`65.8 kB` gz** (`0.0 kB` 3D bloat); `./pbr3d` `68.8 kB` gz; `./entity` `120.5 kB` gz; `./gltf` `25.4 kB` gz; `./physics3d` `31.2 kB` gz | `0` core dependencies; monolithic `three` core (`~170+ kB` gz) + `three/addons/*` | Multi-package `@galacean/engine*` monorepo (`gl-matrix` / loader / physics packages) |
+| **Primary GPU Backend, `drawIndexedIndirect` & Skeletal Crowd Batching** | **Native WebGPU-first** (`16-bit HDR 4× MSAA`), **GPU `@compute` + `drawIndexedIndirect` zero-readback compaction** (`12k+` instances) + **`InstancedCrowdRenderer3D` (`1,000+` animated skeletal characters in `1` indirect draw, `0` CPU bone loops)**, **1 bulk `256 B`-strided `meshUboPool` `writeBuffer`**, **6-plane mesh + light culling**, Early-Z sort | WebGL2 + `WebGPURenderer` (`BatchedMesh` / `InstancedMesh`; animated crowds require custom VAT/storage-buffer TSL setup) | WebGL1 / WebGL2 (`GLRenderer` per-character `SkinnedMeshRenderer` draw calls; no GPU-instanced skeletal crowd or `drawIndexedIndirect`) |
+| **Custom WGSL Shaders & GPU `@compute`** | **`ShaderMaterial3D`** (`36` uniforms, `5` textures), **`PhysicalMaterial3D.shaderHook`** (inherits Dual-Cascade CSM + 64 active lights + IBL + height-fog), **`createComputeKernel3D`**, **`createGpuIndirectCuller3D`** + zero-copy `gpuInstanceBuffer` / `gpuVertexBuffer` | `ShaderMaterial` (GLSL) / `NodeMaterial` (TSL) + WebGPU compute nodes | Custom GLSL `Shader.create`; no WebGPU `@compute` or storage buffers in `v1.6.14` |
+| **Principled BSDF, Glass, `SSR`, Height-Fog, Bokeh `DoF`, `PlanarReflector3D` & Post-FX** | **Anisotropy, Charlie `Sheen`, Airy `Iridescence`, Clearcoat**, **2-pass Snell + Beer-Lambert + frosted glass**, **zero-MRT `SSR`**, **analytical `'height-exp'` Mie `Scene.fog`**, **zero-MRT Thin-Lens Vogel Bokeh `DoF`**, **`PlanarReflector3D`**, `.hdr` **5-mip GGX IBL**, **`SSAO`**, `Bloom`, `ColorGrading`, `Vignette`, `FXAA`, **`RenderTarget3D`** | `MeshPhysicalMaterial` + `SSRPass` / `BokehPass` (extra G-buffer/normal/depth passes) + uniform `Fog` / `FogExp2` (no built-in altitude-integral Mie fog) + `Reflector` | `PBRMaterial` (`anisotropy`, `sheen`, `iridescence`, `clearcoat`, single-pass alpha glass) + uniform `FogMode` + `Bloom` / `Tonemapping`; no built-in `SSR`, `DoF`, or planar reflector |
+| **3D Extruded / SDF Typography, `TransformControls3D` & Debug Gizmos** | **Interactive 3D `TransformControls3D` (`translate / rotate / scale`, snapping, rotated-parent safe)**, **zero-DOM 3D 45°-beveled `createText3DGeometry` & Vector-SDF `TextRenderer3D`**, **`PerspectiveCamera3D` & `OrthographicCamera3D`**, **`Raycaster3D`**, **`OrbitControls3D`**, **`CameraDirector3D`**, **`SkeletonHelper3D` / `BoxHelper3D` / `CameraHelper3D` / `SpotLightHelper3D` / `NavMeshHelper3D`** | `TransformControls` (DOM-coupled addon), `TextGeometry` (`FontLoader` external JSON) + external `troika-three-text` SDF; `Raycaster`, `OrbitControls`, debug helpers | `@galacean/engine-toolkit-gizmo` (separate toolkit package), `TextRenderer` (browser Canvas2D atlas; no 3D beveled mesh extrusion); `OrbitControl` |
 | **glTF 2.0, `EXT_mesh_gpu_instancing`, Skinning, Morphs & IK** | Zero-dep `.gltf`/`.glb` parser + encoder (**`EXT_mesh_gpu_instancing` direct `InstancedMeshRenderer` loader & 16-bit quantized `.glb` encoder** + **`KHR_materials_anisotropy` / `sheen` / `iridescence` round-trip**), `KHR_mesh_quantization`, `skins`, `BlendShape`, **`Animator` crossfade/layers**, **19-bone retargeting**, **`solveTwoBoneIk3D`** | `GLTFLoader` (`EXT_mesh_gpu_instancing` via community plugin / `InstancedMesh`) / `GLTFExporter` + `AnimationMixer` + `CCDIKSolver` (addon) | `GLTFResource` (`skins`, `BlendShape`, `Animator` layers/crossfade, material extensions); no built-in `.glb` instancing encoder or IK |
 | **Built-In 3D Physics, `NavMesh3D`, Vehicles, Ragdolls & Mod HLOD** | Zero-WASM **`PhysicsWorld3D`** (`OBB`, `sphere`, `capsule`, `heightfield`), **multi-floor `NavMesh3D` + Funnel string-pulling + `NavAgent3D`**, `CharacterMotor3D`, **4-wheel `RaycastVehicle3D` + impact denting**, 11-body **`Ragdoll3D`**, `LODGroup`, **`ChunkStreamer3D` live HLOD**, sandboxed `.dl` **`ModHost3D`** | External physics (`Rapier` / `Ammo.js`) & external navmesh (`recast-navigation` WASM / `three-pathfinding`); built-in `LOD` | `@galacean/engine-physics-physx` (WASM PhysX) / `physics-lite`; external navmesh |
 | **3D Spatial Audio, Native Desktop (`SDL3`) & Headless Video** | Zero-DOM **Woodworth binaural ITD/ILD + velocity Doppler + raycast wall-occlusion LPF** (`Scene.mixSpatialAudio3D`), isomorphic **`@holtjs/stage/sdl3`** (`'on-demand'` `0%` idle GPUI desktop + CJK IME), zero-browser **60 FPS MP4/WAV export** | Web Audio `PositionalAudio` (browser DOM only; no raycast wall-occlusion or native `SDL3` host) | Browser Web Audio wrapper; no native `SDL3` desktop host or headless Node/Bun MP4 pipeline |
