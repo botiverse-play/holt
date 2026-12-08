@@ -5,7 +5,7 @@ description: Build zero-dependency WebGPU/WebGL2/Canvas2D 2D, 2.5D & 3D games, G
 
 # Building 2D/2.5D/3D Games, WebGPU UI & 60 FPS Motion Compositing with `@holtjs/stage`
 
-Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, isomorphic Web + native `SDL3` GPUI desktop app or handheld game, 3D open-world / vehicle / humanoid character sandbox, custom WGSL shader / WebGPU compute simulation, `.dl` branching story / dialogue / quest sequence, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.36.0`, 37 subpaths). For end-to-end programmatic/explainer video production, also load `stage-video`.
+Use this skill whenever creating or modifying a browser 2D/2.5D/3D game, WebGPU/WebGL2 canvas UI, isomorphic Web + native `SDL3` GPUI desktop app or handheld game, 3D open-world / vehicle / humanoid character / multi-floor `NavMesh3D` sandbox, custom WGSL shader / WebGPU compute / GPU-driven `drawIndexedIndirect` instance culling / glTF `EXT_mesh_gpu_instancing` / `anisotropy`+`sheen`+`iridescence` PBR / physical thin-lens Bokeh `DoF` / 3D beveled extruded & analytical SDF `TextRenderer3D` / 3D debug gizmo helpers / screen-space post-processing / offscreen `RenderTarget3D` portal / `PlanarReflector3D` mirror / 3D binaural spatial audio simulation, `.dl` branching story / dialogue / quest sequence, survival sandbox, automated `InputTimeline` / `CameraDirector` sequence, or headless 60 FPS alpha-overlay & video compositing pipeline built on `@holtjs/stage` (`v0.41.0`, 37 subpaths). For end-to-end programmatic/explainer video production, also load `stage-video`.
 
 For the exhaustive exported symbol list across all 37 subpaths, see [references/subpaths.md](references/subpaths.md).
 
@@ -44,7 +44,7 @@ pnpm add @holtjs/stage
 | Swept circles, melee arcs, obstacle push-out, knockback | `@holtjs/stage/hit` | Yes |
 | Multi-target FlowField & bounded A* + LOS string-pull | `@holtjs/stage/nav` | Yes |
 | Zero-GC particles, ambient emitters, hitstop + trauma shake | `@holtjs/stage/particles` | Yes |
-| Procedural WebAudio foley DSP, stereo pan, sfxr voices, WAV | `@holtjs/stage/audio` | Yes |
+| Procedural WebAudio foley DSP, 3D binaural ITD/ILD + Doppler + raycast wall-occlusion spatial audio (`SpatialAudioMixer3D`), sfxr voices, mono/stereo WAV | `@holtjs/stage/audio` | Yes |
 | Dense TypedArray `SoaWorld` ECS, depth sort, 2.5D `DepthBand`s | `@holtjs/stage/ecs` | Yes |
 | Single-row prosodic subtitle splitter, RMS waveform breath-valley aligner & boxless `mountSubtitleOverlay` | `@holtjs/stage/subtitles` | Yes |
 | WebGPU 3D SDF ray-marcher & XPBD soft-rope solver (`createXpbdRopeSolver3D`) | `@holtjs/stage/sdf3d` | Yes |
