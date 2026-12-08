@@ -15,8 +15,8 @@ importers:
         specifier: ^0.8.1
         version: 0.8.1
       '@holtjs/stage':
-        specifier: ^0.61.0
-        version: 0.61.0
+        specifier: ^0.62.0
+        version: 0.62.0
       astro:
         specifier: ^7.4.14
         version: 7.4.14(@types/node@26.6.11)(yaml@2.9.1)
@@ -325,8 +325,8 @@ packages:
       three:
         optional: true
 
-  '@holtjs/stage@0.61.0':
-    resolution: {integrity: sha512-TbcBBxWEp87ppvJSTO7UckWA4GuJfaVXssGVe5BvPbJoBstxlCPfee8Me6G6OR77ommOvb5O+Rm+pY2F5w7dQg==}
+  '@holtjs/stage@0.62.0':
+    resolution: {integrity: sha512-scVhPI1rAkMWCgWsksHg0zB3d8ZiOCy3ryKGVJAzH0LZBFKl7eGc9e/b95fKYg4ii8tgsFUU4EBBB4ig/G68eA==}
     engines: {node: '>=22.0.0'}
 
   '@img/colour@1.1.0':
@@ -2112,7 +2112,7 @@ snapshots:
 
   '@holtjs/craft@0.8.1': {}
 
-  '@holtjs/stage@0.61.0': {}
+  '@holtjs/stage@0.62.0': {}
 
   '@img/colour@1.1.0':
     optional: true
