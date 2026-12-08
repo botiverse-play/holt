@@ -2,6 +2,8 @@ node_modules/
 dist/
 .astro/
 public/stage/assets/
+public/craft/assets/
+public/stage/examples/3d/
 public/stage/references/
 public/stage/SKILL.md
 public/stage/subpaths.md

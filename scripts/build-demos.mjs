@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Syncs pure-ESM browser modules and Agent Skills from installed @holtjs/stage into public/
-// so standalone HTML demos and /stage/SKILL.md work with zero private-repo coupling.
+// Syncs pure-ESM browser modules, interactive 3D WebGPU examples, and Agent Skills
+// from installed @holtjs/stage and @holtjs/craft into public/.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -24,6 +24,47 @@ for (const file of fs.readdirSync(distDir)) {
 }
 if (jsCount === 0) throw new Error('build-demos: no .js files found in @holtjs/stage/dist');
 
+// Sync @holtjs/craft pure-ESM browser modules into public/craft/assets/
+let craftJsCount = 0;
+try {
+  const craftIndex = require.resolve('@holtjs/craft');
+  const craftDistDir = path.dirname(craftIndex);
+  const craftAssetsOut = path.join(root, 'public/craft/assets');
+  fs.rmSync(craftAssetsOut, { recursive: true, force: true });
+  fs.mkdirSync(craftAssetsOut, { recursive: true });
+  for (const file of fs.readdirSync(craftDistDir)) {
+    if (!file.endsWith('.js')) continue;
+    fs.copyFileSync(path.join(craftDistDir, file), path.join(craftAssetsOut, file));
+    craftJsCount++;
+  }
+} catch {
+  // Optional if @holtjs/craft is not installed
+}
+
+// Sync 3D WebGPU runnable examples from @holtjs/stage/examples/3d into public/stage/examples/3d/
+let example3dCount = 0;
+const examples3dSrc = path.join(stage2dPkgDir, 'examples/3d');
+const examples3dOut = path.join(root, 'public/stage/examples/3d');
+if (fs.existsSync(examples3dSrc)) {
+  fs.rmSync(examples3dOut, { recursive: true, force: true });
+  fs.mkdirSync(examples3dOut, { recursive: true });
+  for (const file of fs.readdirSync(examples3dSrc)) {
+    if (file === 'run-example.mjs' || file === 'README.md') continue;
+    const srcPath = path.join(examples3dSrc, file);
+    if (!fs.statSync(srcPath).isFile()) continue;
+    if (file.endsWith('.html')) {
+      const rawHtml = fs.readFileSync(srcPath, 'utf8');
+      const rewrittenHtml = rawHtml
+        .replaceAll('../../.pack/dist/', '/stage/assets/')
+        .replaceAll('../../node_modules/@holtjs/craft/dist/', '/craft/assets/');
+      fs.writeFileSync(path.join(examples3dOut, file), rewrittenHtml);
+      if (file !== 'index.html') example3dCount++;
+    } else {
+      fs.copyFileSync(srcPath, path.join(examples3dOut, file));
+    }
+  }
+}
+
 const skillSrc = path.join(stage2dPkgDir, 'skills/stage/SKILL.md');
 const videoSkillLocalDir = path.join(root, 'skills/stage-video');
 const videoSkillPkgDir = path.join(stage2dPkgDir, 'skills/stage-video');
@@ -44,4 +85,6 @@ if (fs.existsSync(subpathsSrc)) {
   fs.copyFileSync(subpathsSrc, path.join(root, 'public/references/subpaths.md'));
 }
 
-console.log(`build-demos: copied ${jsCount} ESM modules + Agent Skills from @holtjs/stage into public/`);
+console.log(
+  `build-demos: copied ${jsCount} stage ESM + ${craftJsCount} craft ESM + ${example3dCount} 3D WebGPU examples + Agent Skills into public/`,
+);
