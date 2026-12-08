@@ -1127,14 +1127,87 @@ scene.postProcessing = {
 };
 ```
 
-## 21. Head-to-Head Engine Matrix: `@holtjs/stage` (`v0.45.0`) vs. Three.js vs. Galacean / Oasis Engine (`v1.6.14`)
+## 21. 4-Layer Splat-Blended 3D `TerrainRenderer3D` (LOD Skirts & Physics Sync), Multi-Material `Geometry3D.groups` + `Occluder3D` Culling & Depth-Aware 3D `WaterRenderer3D` (`v0.46.0`)
 
-`@holtjs/stage` combines Galacean-style unified `Entity-Component-Script` ergonomics (`O(1)` `DisorderedArray` component pools) with Three.js-grade procedural geometry, custom WGSL shaders, WebGPU compute + `drawIndexedIndirect` GPU culling, hardware GPU vertex skinning & Morph-before-Skin storage, heterogeneous multi-geometry single-draw `BatchedMesh3D` (with zero-Entity per-instance 3D raycasting & single-instance `Outline3D`), live 6-face `ReflectionProbe3D` box-parallax, physical Rayleigh/Mie sky & volumetric FBM cumulus clouds, GPU-driven animated skeletal crowd instancing, glTF `EXT_mesh_gpu_instancing` & `KHR_materials_specular`, studio `RectAreaLight`s, principled BSDF + subsurface scattering, zero-MRT Contact Shadows, Volumetric God-Rays, Screen-Space Reflections (`SSR`), physical atmospheric height-fog, thin-lens Bokeh DoF, interactive `TransformControls3D`, zero-DOM 3D extruded/SDF typography, chibi/quadruped Auto-Rig retargeting, and `@botiverse/oar` AI NPC runtime integration — while maintaining strict subpath isolation (`0.0 kB` 3D cost for 2D games) and zero-browser native/headless parity:
+`v0.46.0` closes Three.js and Galacean open-world parity across 4-biome splat-blended heightfield terrains, single-VBO/IBO multi-material sub-meshes (`BufferGeometry.groups` / `SubMesh`), conservative solid-box occlusion culling, and depth-refracted 3D ocean/lagoon water:
 
-| Capability / Architecture Axis | `@holtjs/stage` (`v0.45.0`) | Three.js (`r17x`) | Galacean / Oasis Engine (`v1.6.14`) |
+1. **4-Layer Splat-Blended 3D Heightfield Terrain (`TerrainRenderer3D`, `createTerrainGeometry3D`, `updateTerrainGeometry3D`, `createTerrainMaterial3D`, `createProceduralTerrainAtlas3D`, `raycastTerrain3D`)**:
+   - Evaluates altitude- and slope-driven 4-biome splat weights (`Sand -> Meadow Grass -> Cliff Rock -> Alpine Snow`) plus shoreline wet-sand darkening & gloss across a `2×2` seamless periodic biome detail atlas (`[0.04..0.46]` quadrant inset preventing bilinear/mip seam bleed).
+   - Supports live circular terrain sculpting (`sculptCircle` `raise | lower | smooth | flatten`) and 4-channel RGBA8 splat-brush painting (`paintSplatCircle`), crack-free `lodStep` perimeter snapping & downward `skirtDepth` strips (preserving border smooth normals), `O(rows + cols)` 2D Grid-DDA `raycastTerrain3D` (`Scene.raycast3D` / `Scene.pick3D`), and 1:1 zero-copy `Float32Array` sharing with `@holtjs/stage/physics3d` (`createGridHeightfieldShape3D(terrain.toHeightfieldOptions())`).
+2. **Multi-Material Sub-Meshes (`GeometrySubMesh3D`, `Geometry3D.groups`, `addGeometryGroup3D`, `mergeSubMeshGeometries3D`, `MeshRenderer.materials`, `SkinnedMeshRenderer.materials`) & Conservative `Occluder3D` Culling (`OccluderBox3D`, `isSphereOccludedByBox3D`)**:
+   - Draws multiple `Material3D` slots (`[start, count, materialIndex]` via WebGPU `firstIndex`) from **1 shared VBO/IBO** across shadow cascades, opaque PBR, 2-pass refractive glass, alpha-blend, GPU-skinned `SkinnedMeshRenderer`, and `Outline3D` silhouette passes, returning exact `groupIndex` and `materialIndex` on `raycastMesh3D`.
+   - `Occluder3D` builds analytical 5-plane convex shadow frustums from solid boxes (`Scene3D.occluders`, perspective & orthographic cameras, with non-self-occluding sphere-box overlap guard) to cull hidden meshes and individual `InstancedMesh3D` instances before GPU submission (`occlusionCulledMeshes`, `occlusionCulledInstances`).
+3. **Depth-Aware 3D Gerstner Ocean & Shoreline Surf Foam (`WaterRenderer3D`, `createWaterMaterial3D`, `evaluateGerstnerWave3D`)**:
+   - Displaces water vertices via 4-component 3D Trochoidal Gerstner swells matching CPU `sampleWave` / `sampleSurfaceY` 1:1 for boat/character buoyancy, refracts the underwater seabed via depth-guarded `opaqueResolveTex` reads, applies Beer-Lambert shallow-turquoise-to-deep-sapphire optical absorption, and renders animated shoreline/obstacle depth-intersection surf foam rings + crest whitecaps, Dual-Cascade CSM directional shadows, Fresnel sky/HDRI reflections, GGX solar glitter, and `Scene.fog`.
+
+```ts
+import {
+  MeshRenderer,
+  Occluder3D,
+  PhysicalMaterial3D,
+  TerrainRenderer3D,
+  WaterRenderer3D,
+  createBoxGeometry,
+  createCylinderGeometry,
+  mergeSubMeshGeometries3D,
+} from '@holtjs/stage/entity';
+import { PhysicsWorld3D, createGridHeightfieldShape3D } from '@holtjs/stage/physics3d';
+
+// 1. 4-biome splat-blended heightfield terrain + live brush sculpting & 1:1 zero-copy PhysicsWorld3D collider
+const terrain = scene.createRootEntity('IslandTerrain').addComponent(TerrainRenderer3D).configure({
+  width: 64,
+  depth: 64,
+  cols: 129,
+  rows: 129,
+  waterLevel: 0.0,
+  skirtDepth: 2.5,
+  heightFn: (x, z) => 5.8 * Math.exp(-(x * x + z * z) / 260) - 2.4,
+});
+terrain.sculptCircle(4.0, 2.5, 3.2, 0.85, 'flatten', 0);
+terrain.paintSplatCircle(0, 0, 5.0, [0.85, 0.15, 0, 0], 0.6); // Paint sandy trail
+
+const physics = new PhysicsWorld3D();
+physics.addCollider({ shape: createGridHeightfieldShape3D(terrain.toHeightfieldOptions()) });
+
+// 2. Multi-material lighthouse (1 shared VBO/IBO, 3 Material3D slots) + solid-box Occluder3D wall
+const lighthouseGeo = mergeSubMeshGeometries3D([
+  { geometry: createCylinderGeometry(1.1, 1.35, 4.4, 24), materialIndex: 0 },
+  { geometry: createBoxGeometry(1.6, 1.2, 1.6), materialIndex: 1 },
+]);
+const lighthouse = scene.createRootEntity('Lighthouse').addComponent(MeshRenderer);
+lighthouse.geometry = lighthouseGeo;
+lighthouse.setMaterials([
+  new PhysicalMaterial3D({ color: 0xf8fafc, roughness: 0.55 }),
+  new PhysicalMaterial3D({ color: 0xdc2626, roughness: 0.35, metalness: 0.2 }),
+]);
+
+const seawall = scene.createRootEntity('Seawall');
+seawall.transform.setPosition(0, 1.8, -6.0);
+seawall.addComponent(Occluder3D).configure({ halfExtents: [5.0, 1.8, 0.6] });
+
+// 3. Depth-refracted 3D Gerstner ocean water with shoreline surf foam & 1:1 CPU boat buoyancy
+const ocean = scene.createRootEntity('LagoonWater').addComponent(WaterRenderer3D).configure({
+  width: 140,
+  depth: 140,
+  cols: 128,
+  rows: 128,
+  waterLevel: 0.0,
+  shallowColor: 0x2dd4bf,
+  deepColor: 0x0c4a6e,
+  foamWidth: 1.15,
+});
+const wave = ocean.sampleWave(boatX, boatZ, engine.time.totalTime); // 1:1 with WGSL vertex shader
+```
+
+## 22. Head-to-Head Engine Matrix: `@holtjs/stage` (`v0.46.0`) vs. Three.js vs. Galacean / Oasis Engine (`v1.6.14`)
+
+`@holtjs/stage` combines Galacean-style unified `Entity-Component-Script` ergonomics (`O(1)` `DisorderedArray` component pools) with Three.js-grade procedural geometry, custom WGSL shaders, WebGPU compute + `drawIndexedIndirect` GPU culling, 4-biome splat-blended 3D `TerrainRenderer3D` (crack-free LOD skirts, `raycastTerrain3D` & zero-copy `PhysicsWorld3D` heightfield sync), multi-material `Geometry3D.groups` (`SubMesh`) + conservative `Occluder3D` solid-box culling, depth-refracted Gerstner 3D `WaterRenderer3D` with shoreline surf foam, hardware GPU vertex skinning & Morph-before-Skin storage, heterogeneous multi-geometry single-draw `BatchedMesh3D` (with zero-Entity per-instance 3D raycasting & single-instance `Outline3D`), live 6-face `ReflectionProbe3D` box-parallax, physical Rayleigh/Mie sky & volumetric FBM cumulus clouds, GPU-driven animated skeletal crowd instancing, glTF `EXT_mesh_gpu_instancing` & `KHR_materials_specular`, studio `RectAreaLight`s, principled BSDF + subsurface scattering, zero-MRT Contact Shadows, Volumetric God-Rays, Screen-Space Reflections (`SSR`), physical atmospheric height-fog, thin-lens Bokeh DoF, interactive `TransformControls3D`, zero-DOM 3D extruded/SDF typography, chibi/quadruped Auto-Rig retargeting, and `@botiverse/oar` AI NPC runtime integration — while maintaining strict subpath isolation (`0.0 kB` 3D cost for 2D games) and zero-browser native/headless parity:
+
+| Capability / Architecture Axis | `@holtjs/stage` (`v0.46.0`) | Three.js (`r17x`) | Galacean / Oasis Engine (`v1.6.14`) |
 | --- | --- | --- | --- |
-| **Runtime Dependencies & 2D/3D Bundle Isolation** | **`0` dependencies**, 38 tree-shaken subpaths: 2D root `.` is **`65.8 kB` gz** (`0.0 kB` 3D bloat); `./pbr3d` `90.0 kB` gz; `./entity` `146.1 kB` gz; `./gltf` `27.6 kB` gz; `./agent` `26.8 kB` gz; `./physics3d` `32.6 kB` gz | `0` core dependencies; monolithic `three` core (`~170+ kB` gz) + `three/addons/*` | Multi-package `@galacean/engine*` monorepo (`gl-matrix` / loader / physics packages) |
-| **Primary GPU Backend, `BatchedMesh3D`, `drawIndexedIndirect` & Per-Instance Picking / `Outline3D`** | **Native WebGPU-first** (`16-bit HDR 4× MSAA`, lazy `fsMeshPbr` compilation), **multi-geometry single-draw `BatchedMesh3D` (`(instId << 18) \| vertId` WGSL pulling, `0` VBOs) + exact zero-Entity `raycastBatchedMesh3D` (`instanceId` & `geometryId`) + single-instance `Outline3D` (visible + behind-wall X-ray + depth ink)**, **GPU `@compute` + `drawIndexedIndirect`** (`12k+` instances), **`InstancedCrowdRenderer3D` (`1,000+` skeletal characters)** | WebGL2 + `WebGPURenderer` (`BatchedMesh` + `Raycaster`; `OutlinePass` requires whole-Object3D cloning rather than zero-copy `BatchedMesh` `[firstIndex, indexCount]` slicing) | WebGL1 / WebGL2 (`GLRenderer` per-mesh draw calls; `@galacean/engine-toolkit-outline` whole-Entity pass; no `BatchedMesh` or GPU crowd skinning) |
+| **Runtime Dependencies & 2D/3D Bundle Isolation** | **`0` dependencies**, 38 tree-shaken subpaths: 2D root `.` is **`65.8 kB` gz** (`0.0 kB` 3D bloat); `./pbr3d` `102.9 kB` gz; `./entity` `162.6 kB` gz; `./gltf` `27.8 kB` gz; `./agent` `27.0 kB` gz; `./physics3d` `32.8 kB` gz | `0` core dependencies; monolithic `three` core (`~170+ kB` gz) + `three/addons/*` | Multi-package `@galacean/engine*` monorepo (`gl-matrix` / loader / physics packages) |
+| **Primary GPU Backend, `BatchedMesh3D`, `Geometry3D.groups`, `Occluder3D` & Per-Instance Picking / `Outline3D`** | **Native WebGPU-first** (`16-bit HDR 4× MSAA`, lazy `fsMeshPbr` compilation), **multi-material `Geometry3D.groups` (`firstIndex` 1-VBO/IBO `SubMesh` + `materialIndex` raycast)**, **conservative 5-plane `Occluder3D` solid-box culling**, **multi-geometry single-draw `BatchedMesh3D` (`0` VBOs) + zero-Entity `raycastBatchedMesh3D` + single-instance `Outline3D` (visible + X-ray + depth ink)**, **GPU `@compute` + `drawIndexedIndirect`** (`12k+` instances), **`InstancedCrowdRenderer3D`** | WebGL2 + `WebGPURenderer` (`BufferGeometry.groups`, `BatchedMesh` + `Raycaster`; no built-in conservative solid-box `Occluder3D` frustum culler; `OutlinePass` clones whole `Object3D`s) | WebGL1 / WebGL2 (`ModelMesh.subMeshes` + `Renderer.materials`; no `BatchedMesh`, conservative solid-box `Occluder3D`, or GPU crowd skinning) |
+| **3D Splat Terrain (`TerrainRenderer3D`) & Depth-Foam 3D Ocean (`WaterRenderer3D`)** | **Built-in 4-biome splat-blended `TerrainRenderer3D`** (live `sculptCircle` & `paintSplatCircle`, crack-free `lodStep` skirts, `O(rows + cols)` 2D Grid-DDA `raycastTerrain3D` & zero-copy `PhysicsWorld3D` heightfield sync) + **Depth-refracted 3D Trochoidal Gerstner `WaterRenderer3D`** (Beer-Lambert underwater absorption, shoreline depth-intersection surf foam, CSM shadows & 1:1 CPU `sampleWave` buoyancy) | External terrain addons (`THREE.Terrain`); `Water` / `Water2` planar-mirror addons lack built-in depth-buffer Beer-Lambert refraction & shoreline depth-intersection foam | No built-in 4-layer splat terrain sculptor/raycaster or depth-refracted Gerstner ocean water in core `@galacean/engine` |
 | **Custom WGSL Shaders & GPU `@compute`** | **`ShaderMaterial3D`** (`36` uniforms, `5` textures), **`PhysicalMaterial3D.shaderHook`** (inherits Dual-Cascade CSM + 64 punctual lights + **8 `RectAreaLight`s** + **Box-Parallax `ReflectionProbe3D`** + height-fog), **`createComputeKernel3D`**, **`createGpuIndirectCuller3D`** | `ShaderMaterial` (GLSL) / `NodeMaterial` (TSL) + WebGPU compute nodes | Custom GLSL `Shader.create`; no WebGPU `@compute` or storage buffers in `v1.6.14` |
 | **Principled BSDF, Physical Sky & Clouds, `ReflectionProbe3D`, `Subsurface`, `RectAreaLight`, `ContactShadows` & `GodRays`** | **Physical Rayleigh/Mie `Scene.sky` (`mode: 'physical'`) + Dual-Layer Volumetric FBM Cumulus Cloud Dome (`Scene.sky.clouds`)**, **Live 6-face `ReflectionProbe3D` (`bakeAsync` + WGSL AABB `boxProjection`)**, **Zero-stride-bloat `Subsurface` + `KHR_materials_specular` (`256 B` UBO)**, **Studio `RectAreaLight`**, **zero-MRT `ContactShadows`, `GodRays`, `SSR` & Thin-Lens `DoF`**, **Anisotropy / `Sheen` / `Iridescence` / Clearcoat**, **2-pass Snell glass**, `'height-exp'` Mie `Scene.fog`, `PlanarReflector3D`, `SSAO`, `Bloom` | `Sky` addon (`Preetham` shader; no built-in volumetric cumulus cloud dome), `CubeCamera`, `KHR_materials_specular`, `RectAreaLight`, `ContactShadows` / `SSRPass` / `BokehPass` (extra passes) | `PBRMaterial` (`anisotropy`, `sheen`, `iridescence`, `clearcoat`) + `ProceduralSkyMaterial` (no volumetric FBM cloud dome, box-parallax probe bake, `RectAreaLight`, `ContactShadows`, `GodRays`, `SSR`, or `DoF`) |
 | **3D Extruded / SDF Typography, `TransformControls3D` & Debug Gizmos** | **Interactive 3D `TransformControls3D` (`translate / rotate / scale`, snapping, rotated-parent safe)**, **zero-DOM 3D 45°-beveled `createText3DGeometry` & Vector-SDF `TextRenderer3D`**, **`PerspectiveCamera3D` & `OrthographicCamera3D`**, **`Raycaster3D`**, **`OrbitControls3D`**, **`CameraDirector3D`**, **`SkeletonHelper3D` / `BoxHelper3D` / `CameraHelper3D` / `SpotLightHelper3D` / `NavMeshHelper3D`** | `TransformControls` (DOM-coupled addon), `TextGeometry` (`FontLoader` external JSON) + external `troika-three-text` SDF; `Raycaster`, `OrbitControls`, debug helpers | `@galacean/engine-toolkit-gizmo` (separate toolkit package), `TextRenderer` (browser Canvas2D atlas; no 3D beveled mesh extrusion); `OrbitControl` |
