@@ -7,6 +7,8 @@ import { t, getLang } from './i18n.js';
 import { MAPS } from './world.js';
 import { LEVELS, levelById } from './levels.js';
 import { padSnap } from './pad.js';
+import { isTouch } from './util.js';
+import { pwa } from './pwa.js';
 import { mountTooltipLayer } from '@holtjs/stage/tooltip';
 
 // The dictionary lookup, under another name: openModal makes a helper of its own for drawing text and calls it `t`.
@@ -397,7 +399,7 @@ export function initUi(scene) {
   // --- chest panel (hidden until a chest is opened)
   const chestBg = mkPanel(scene, CHEST.x, CHEST.y, CHEST.w, CHEST.h, { fill: GREEN, radius: 12, depth: 1004 });
   const chestTitle = label(CHEST.x + 14, CHEST.y + 7, 'item.chest', 15, { depth: 1021 });
-  const chestHint = label(CHEST.x + CHEST.w / 2, CHEST.y + CHEST.h - 22, 'ui.chestHint', 11, { origin: [0.5, 0], depth: 1021 });
+  const chestHint = label(CHEST.x + CHEST.w / 2, CHEST.y + CHEST.h - 22, isTouch() ? 'ui.chestHint.touch' : 'ui.chestHint', 11, { origin: [0.5, 0], depth: 1021 });
   ui.chestParts.push(chestBg, chestTitle, chestHint);
   for (let j = 0; j < 9; j++) {
     const x = CHEST.x + 22 + (j % 3) * 62;
@@ -426,7 +428,7 @@ export function initUi(scene) {
   ui.bannerSub = mkText(scene, VIEW_W / 2, 162, '', 15, { origin: [0.5, 0], depth: 1032 }).setAlpha(0);
   ui.fps = mkText(scene, VIEW_W - 12, VIEW_H - 20, '', 11, { origin: [1, 0], mono: true, color: '#ffe9a8', strokeWidth: 2 });
   ui.ammoText = mkText(scene, BAR_X + BAR_W - 6, AMMO_Y, '', 12, { origin: [1, 0], color: '#ffe9a8', depth: 1021 }).setVisible(false);
-  label(VIEW_W / 2, 10, 'ui.keys', 11, { origin: [0.5, 0], color: '#ffe9a8', strokeWidth: 2 }).setAlpha(0.85);
+  label(VIEW_W / 2, 10, isTouch() ? 'ui.keys.touch' : 'ui.keys', 11, { origin: [0.5, 0], color: '#ffe9a8', strokeWidth: 2 }).setAlpha(0.85);
 
   ui.gfx = scene.add.graphics().setDepth(1003);
   scene.hudRoot.add(ui.gfx);
@@ -648,7 +650,7 @@ export function updateUi(scene, now) {
   else if (scene.placing) {
     const gnd = scene.cam25.screenToGround(scene.mouse.x, scene.mouse.y, 0, scene.tmp2);
     const why = scene.whyNot(scene.placing, Math.floor(gnd.x / 40), Math.floor(gnd.y / 40));
-    info = why || t('ui.place', { name: STRUCTURES[scene.placing].name });
+    info = why || t(isTouch() ? 'ui.place.touch' : 'ui.place', { name: STRUCTURES[scene.placing].name });
   }
   setText(ui.info, info);
   ui.info.setColor(scene.fishing?.state === 'bite' ? '#ffe066' : TXT);
@@ -912,7 +914,7 @@ function modalContent(scene, kind) {
     const on = held || !!save;
     return {
       // 700 px: the longest English line is about 650 px, and it used to poke out of a 620-wide dialog.
-      heading: t('title.heading'), w: 700, lines: [1, 2, 3, 4].map((i) => t(`title.${i}`)), lang: t('title.lang'),
+      heading: t('title.heading'), w: 700, lines: [1, 2, 3, 4].map((i) => t(i === 2 && isTouch() ? 'title.2.touch' : `title.${i}`)), lang: t('title.lang'),
       menu: [
         { text: held ? t('menu.resume') : t('menu.continue'), sub: held ? t('menu.inHand') : save ? t('menu.saved', { day: save.day, lv: save.level, map: scene.mapName(save.mapId) }) : t('menu.noSaveYet'), fill: on ? GREEN : LOCKED, onClick: () => scene.continueRun() },
         { text: t('menu.new'), sub: t('menu.newSub', { map: scene.mapName(scene.mapId) }), fill: on ? PLAIN : GREEN, onClick: () => scene.newGame() },
@@ -958,7 +960,6 @@ function modalContent(scene, kind) {
       row(t('settings.sound'), onOff(s.sound), flip('sound')),
       row(t('settings.volume'), t('settings.vol', { n: Math.round((s.volume ?? 1) * 100) }), () => { scene.setSetting('volume', (s.volume ?? 1) <= 0.25 ? 1 : Math.round(((s.volume ?? 1) - 0.25) * 4) / 4); again(); } /* a step down, and back to full from silence */),
       row(t('settings.vibrate'), onOff(s.vibrate), flip('vibrate')),
-      row(t('settings.joystick'), t(s.leftHand ? 'settings.left' : 'settings.right'), flip('leftHand')),
       row(t('settings.markers'), onOff(s.markers), flip('markers')),
       row(t('settings.language'), t('settings.langName'), () => scene.setLanguage(getLang() === 'zh' ? 'en' : 'zh')),
     ];
@@ -970,6 +971,16 @@ function modalContent(scene, kind) {
     // The save can always be carried to another device: with or without a run in hand, there are the levels finished.
     rows.push(row(t('settings.export'), t('settings.exportDo'), () => scene.exportSaveFile()));
     rows.push(row(t('settings.import'), t('settings.importDo'), () => scene.importSaveFile()));
+    // The two things a phone wants that are not settings of the game: the whole screen, and a place on the home screen.
+    const fullscreenResult = { unsupported: 'pwa.noFullscreen', refused: 'pwa.refused' };
+    rows.push(row(t('settings.fullscreen'), onOff(pwa.fullscreen()), () => {
+      pwa.toggleFullscreen().then((r) => { if (fullscreenResult[r]) scene.toast(t(fullscreenResult[r])); });
+    }));
+    const installValue = { done: 'settings.installDone', ready: 'settings.installAdd', howto: 'settings.installHow', no: 'settings.installNo' };
+    const installResult = { accepted: 'pwa.added', no: 'pwa.needSite' };
+    rows.push(row(t('settings.install'), t(installValue[pwa.installState()]), () => {
+      pwa.install().then((r) => { if (installResult[r]) scene.toast(t(installResult[r])); });
+    }));
     return { heading: t('settings.heading'), h: 92 + rows.length * 38 + 88, button: t('ui.back'), rows };
   }
   if (kind === 'help') {

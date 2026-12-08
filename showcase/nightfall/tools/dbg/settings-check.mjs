@@ -51,7 +51,7 @@ const modal = () => page.evaluate(() => {
   if (!g.modal) return null;
   return { kind: g.modal.kind, back: g.modal.back ?? null, texts: g.modal.root.list[1].list.filter((c) => c.text !== undefined).map((c) => c.text), buttons: g.modal.buttons.length };
 });
-const settings = () => page.evaluate(() => ({ ...(window.__game.settings ?? {}), muted: window.__game.sfx.muted, stored: JSON.parse(localStorage.getItem('nightfall-v4-settings') ?? 'null'), zone: window.__game.joystick?.zone ?? null }));
+const settings = () => page.evaluate(() => ({ ...(window.__game.settings ?? {}), muted: window.__game.sfx.muted, stored: JSON.parse(localStorage.getItem('nightfall-v4-settings') ?? 'null') }));
 const click = (p) => page.mouse.click(p[0], p[1]);
 
 await open('lang=en');
@@ -116,7 +116,7 @@ await step('Esc pauses, and the pause menu has a Settings button that opens the 
   const s = await modal();
   await page.waitForTimeout(250);
   await page.screenshot({ path: 'out/dbg/settings-2-settings.png' });
-  check(p?.kind === 'pause' && s?.kind === 'settings' && s.back === 'pause' && s.texts[0] === 'Settings' && s.buttons === 11 && s.texts.includes('Sound') && s.texts.includes('Clear and restart'),
+  check(p?.kind === 'pause' && s?.kind === 'settings' && s.back === 'pause' && s.texts[0] === 'Settings' && s.buttons === 12 && s.texts.includes('Sound') && s.texts.includes('Clear and restart') && s.texts.includes('Full screen') && s.texts.includes('Add to Home screen'),
     'Esc pauses, and the pause menu has a Settings button that opens the settings',
     `pause → ${s?.kind} ("${s?.texts[0]}", ${s?.buttons - 1} rows and Back: ${s?.texts.filter((x) => x !== 'Settings' && x !== 'Back').join(' · ')})`);
 });
@@ -127,22 +127,21 @@ await step('each setting flips with a click, shows its new value and is written 
   await click(await row(0)); // sound on again
   const b = await settings();
   await click(await row(2)); // vibration off
-  await click(await row(3)); // stick to the right side
   const c = await settings();
-  await click(await row(4)); // goal markers off
+  await click(await row(3)); // goal markers off
   const d = await settings();
   check(a.sound === false && a.muted === true && a.stored?.sound === false && ta.texts.includes('Off') && b.sound === true && b.muted === false
-    && c.vibrate === false && c.leftHand === false && c.stored?.leftHand === false && c.zone?.left === 0.45 && d.markers === false && d.stored?.markers === false,
+    && c.vibrate === false && c.stored?.vibrate === false && d.markers === false && d.stored?.markers === false && !('leftHand' in d),
     'each setting flips with a click, shows its new value and is written to storage',
-    `sound off: setting ${a.sound}, muted ${a.muted}, stored ${a.stored?.sound}, row shows "${ta.texts[ta.texts.indexOf('Sound') + 1]}"; back on: ${b.sound}; vibration ${c.vibrate}; stick side ${c.leftHand} (zone starts at ${c.zone?.left}); markers ${d.markers}`);
+    `sound off: setting ${a.sound}, muted ${a.muted}, stored ${a.stored?.sound}, row shows "${ta.texts[ta.texts.indexOf('Sound') + 1]}"; back on: ${b.sound}; vibration ${c.vibrate}; markers ${d.markers}`);
 });
 await step('the language row switches the page itself, and Save now writes the save', async () => {
-  await click(await row(5));
+  await click(await row(4));
   const zh = await modal();
-  await click(await row(5));
+  await click(await row(4));
   const en = await modal();
   await page.evaluate(() => { try { localStorage.removeItem('nightfall-v4-save'); } catch { /* storage unavailable */ } });
-  await click(await row(6));
+  await click(await row(5));
   const saved = await page.evaluate(() => ({ key: !!localStorage.getItem('nightfall-v4-save'), toast: window.__game.lastToast }));
   check(zh.texts[0] === '设置' && zh.texts.includes('清除并重开') && en.texts[0] === 'Settings' && saved.key && saved.toast === 'Progress saved',
     'the language row switches the page itself, and Save now writes the save',
@@ -180,11 +179,11 @@ await step('M mutes and unmutes, and the setting follows', async () => {
 
 // ---- 5. a reload
 await step('the settings survive a reload', async () => {
-  await page.evaluate(() => { const g = window.__game; g.setSetting('sound', false); g.setSetting('leftHand', false); g.setSetting('markers', false); g.setSetting('vibrate', false); });
+  await page.evaluate(() => { const g = window.__game; g.setSetting('sound', false); g.setSetting('markers', false); g.setSetting('vibrate', false); });
   await open('autostart=1&lang=en');
   const s = await settings();
-  check(s.sound === false && s.muted === true && s.leftHand === false && s.markers === false && s.vibrate === false && s.zone?.left === 0.45,
-    'the settings survive a reload', `after reloading: sound ${s.sound} (muted ${s.muted}), stick side ${s.leftHand}, markers ${s.markers}, vibration ${s.vibrate}`);
+  check(s.sound === false && s.muted === true && s.markers === false && s.vibrate === false,
+    'the settings survive a reload', `after reloading: sound ${s.sound} (muted ${s.muted}), markers ${s.markers}, vibration ${s.vibrate}`);
 });
 
 // ---- 6. clear and restart
@@ -193,7 +192,7 @@ await step('Clear and restart wipes the save and starts a new run', async () => 
   const before = await page.evaluate(() => !!localStorage.getItem('nightfall-v4-save'));
   await page.keyboard.press('Escape');
   await click(await SETTINGS_CHIP());
-  await Promise.all([page.waitForNavigation(), click(await row(7))]);
+  await Promise.all([page.waitForNavigation(), click(await row(6))]);
   await page.waitForFunction(() => window.__game && window.__game.mode === 'play');
   const after = await page.evaluate(() => ({ save: !!localStorage.getItem('nightfall-v4-save'), axe: window.__game.countItem('axe'), url: location.search }));
   check(before && !after.save && after.axe === 0 && /autostart=1/.test(after.url),

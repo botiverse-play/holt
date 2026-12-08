@@ -174,8 +174,9 @@ await step('a half-chopped tree is still half-chopped after a reload', async () 
     q.strike('tree_a');
     q.strike('tree_a');
     const a = q.at('tree_a');
-    window.__game.debug.save();
-    return { frame: a.frame, hp: a.hp, tx: a.tx, ty: a.ty };
+    const saved = window.__game.debug.save();
+    // What a failure would have to be told apart from: the save was not written, or it was not there after the reload.
+    return { frame: a.frame, hp: a.hp, tx: a.tx, ty: a.ty, saved, len: (localStorage.getItem('nightfall-v4-save') ?? '').length };
   });
   await P(page, () => sessionStorage.setItem('nightfall-probe-keep', '1')); // this tab keeps its storage from here on
   await page.reload();
@@ -184,10 +185,10 @@ await step('a half-chopped tree is still half-chopped after a reload', async () 
   const after = await P(page, ([tx, ty]) => {
     const g = window.__game;
     const n = g.nodes.find((q) => q.tx === tx && q.ty === ty && q.type === 'tree_a');
-    return n ? { frame: g.nodeFrame(n), hp: n.hp, started: g.started } : null;
+    return n ? { frame: g.nodeFrame(n), hp: n.hp, started: g.started, len: (localStorage.getItem('nightfall-v4-save') ?? '').length, keep: sessionStorage.getItem('nightfall-probe-keep') } : null;
   }, [before.tx, before.ty]);
   check(after && after.frame === before.frame && after.hp === 2 && /\.h2$/.test(after.frame), 'a half-chopped tree is still half-chopped after a reload',
-    `before: ${before.frame} (hp ${before.hp}); after the reload: ${after ? `${after.frame} (hp ${after.hp})` : 'not found'}`);
+    `before: ${before.frame} (hp ${before.hp}), save ${before.saved ? 'written' : 'NOT written'} (${before.len} chars); after the reload: ${after ? `${after.frame} (hp ${after.hp}), save ${after.len} chars, keep flag ${after.keep}` : 'not found'}`);
 });
 await page.close();
 

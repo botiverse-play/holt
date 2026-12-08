@@ -1,6 +1,6 @@
 // 孤岛守夜 v4 — the scene: state, rules and simulation. Rendering lives in render.js, the HUD in ui.js.
 // World coordinates are ground pixels (x right-up on screen, y right-down); height is a third value where it matters.
-import { Scene, VirtualJoystick, buildSceneDigest, createSurfaceTree } from '@holtjs/stage';
+import { Scene, buildSceneDigest, createSurfaceTree } from '@holtjs/stage';
 import { SoaWorld, defineComponent } from '@holtjs/stage/ecs';
 import { resolveCircleObstacles, resolveCircleAabb, arcSweepTouches, circleOverlapsCircle, knockbackDecay, stepKnockback } from '@holtjs/stage/hit';
 import { FlowFieldGrid, findGridPath } from '@holtjs/stage/nav';
@@ -14,7 +14,8 @@ import { ITEMS, RECIPES, RECIPE_CATS, STRUCTURES, NODE_TYPES, FUEL, MOBS, CROP, 
 import { t, saveLang, getLang } from './i18n.js';
 import { OBJECTIVES, YIELD, need, counts } from './objectives.js';
 import { LEVELS, levelById, levelIndex } from './levels.js';
-import { dist, clamp } from './util.js';
+import { dist, clamp, isTouch } from './util.js';
+import { pwa } from './pwa.js';
 import { initRender, drawWorld } from './render.js';
 import { atlasPages } from './atlas.js';
 import { initUi, updateUi, uiPointerDown, uiPointerMove, uiMenuTap, showBanner, showToast, openModal, closeModal, refreshTexts, tipHover, BACK_KINDS, SLOT } from './ui.js';
@@ -41,10 +42,7 @@ const SAVE_KEY = 'nightfall-v4-save';
 const MAP_KEY = 'nightfall-v4-map';
 const LEVEL_KEY = 'nightfall-v4-levels'; // the levels finished so far
 const SETTINGS_KEY = 'nightfall-v4-settings';
-const DEFAULT_SETTINGS = { sound: true, volume: 1, vibrate: true, leftHand: true, markers: true };
-// Where a finger may start the movement stick: the left half by default, the right half for a left-handed player.
-const STICK_LEFT = { left: 0, top: 0.25, right: 0.55, bottom: 0.8 };
-const STICK_RIGHT = { left: 0.45, top: 0.25, right: 1, bottom: 0.8 };
+const DEFAULT_SETTINGS = { sound: true, volume: 1, vibrate: true, markers: true };
 const SWIM_SPEED = 0.55; // swimming is this much slower than walking
 const DROP_DIST = 36; // a dropped stack lands this far from the survivor
 const DROP_THROW = 240; // how far from the survivor a stack dragged out of the pack can be put down
@@ -106,13 +104,15 @@ function fitCanvas(canvas) {
   canvas.style.width = `${VIEW_W}px`;
   canvas.style.height = `${VIEW_H}px`;
   const stageEl = canvas.parentElement;
-  const coarse = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
   // The game is landscape. A touch screen held upright gets the stage turned a quarter, so that it fills the screen
-  // sideways instead of sitting as a strip in the middle; anything else is letterboxed as before.
+  // sideways instead of sitting as a strip in the middle; anything else is letterboxed as before. The room the stage
+  // has is the window less what the page keeps clear of a notch or a rounded corner (see #stage in nightfall.html).
   const fit = () => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    const turned = h > w && coarse();
+    const css = stageEl && window.getComputedStyle ? window.getComputedStyle(stageEl) : null;
+    const px = (v) => (css ? parseFloat(v) || 0 : 0);
+    const w = Math.max(1, window.innerWidth - px(css?.paddingLeft) - px(css?.paddingRight));
+    const h = Math.max(1, window.innerHeight - px(css?.paddingTop) - px(css?.paddingBottom));
+    const turned = h > w && isTouch();
     const k = Math.min((turned ? h : w) / VIEW_W, (turned ? w : h) / VIEW_H);
     stageEl?.classList.toggle('turned', turned);
     canvas.style.transform = turned ? `rotate(90deg) scale(${k})` : `scale(${k})`;
@@ -159,6 +159,8 @@ export class Nightfall extends Scene {
   create() {
     const q = new URLSearchParams(window.location.search);
     window.__game = this;
+    // The screen or the install state changing (the banner's buttons, the browser's own controls) redraws the settings page.
+    pwa.onChange(() => this.pwaChanged());
     // Logical 1280x720 on a DPR-scaled backing canvas (the engine's HiDPI camera recipe), letterboxed to the window.
     this.dpr = this.cameras.main.configureHiDpi(this.scale, VIEW_W, VIEW_H, window.devicePixelRatio || 1, 2);
     fitCanvas(this.game.canvas);
@@ -349,11 +351,15 @@ export class Nightfall extends Scene {
     this.applySettings();
   }
 
+  /** The screen or the install state changed: the settings page shows what they are now. */
+  pwaChanged() {
+    if (this.modal?.kind === 'settings') openModal(this, 'settings', this.modal.back ?? 'pause', true);
+  }
+
   applySettings() {
     this.sfx.muted = !this.settings.sound;
     this.sfx.volume = this.settings.volume ?? 1;
     if (this.rainBed) this.sfx.bed('rain', this.rainBed); // a bed already playing takes the new level at once
-    this.joystick?.setZone(this.settings.leftHand ? STICK_LEFT : STICK_RIGHT);
   }
 
   /** An island's name in the current language. */
@@ -676,14 +682,6 @@ export class Nightfall extends Scene {
     // The pointer left the page: nothing is under it any more, so nothing is lit up.
     this.input.on('gameout', () => { this.mouse.inside = false; });
     this.game.canvas.addEventListener?.('contextmenu', (e) => e.preventDefault());
-    this.joystick = new VirtualJoystick(this, {
-      mode: 'floating', follow: true, touchOnly: true, baseRadius: 46, knobRadius: 19,
-      coordScale: () => this.dpr,
-      viewport: () => ({ w: VIEW_W, h: VIEW_H }),
-      zone: { left: 0, top: 0.25, right: 0.55, bottom: 0.8 },
-      canCapture: () => this.mode === 'play' && !this.modal && !this.placing,
-      style: { baseFill: 0x2c241d, baseAlpha: 0.4, knobFill: 0xe9dcc0, knobAlpha: 0.8 },
-    });
   }
 
   onKeyDown(e) {
@@ -1172,7 +1170,10 @@ export class Nightfall extends Scene {
       this.cancelPlacing();
       this.sfx.play('pickup');
     } else if (def.place) {
-      this.placing = this.placing === slot.itemId ? null : slot.itemId;
+      // Tapping the slot again is the way to give up placing on a touch screen (there is no right-click or Q there),
+      // so it goes through cancelPlacing like the other ways do: a chest made for placing gives its materials back.
+      if (this.placing === slot.itemId) this.cancelPlacing();
+      else this.placing = slot.itemId;
       p.hand = -1;
     }
   }
@@ -1295,7 +1296,7 @@ export class Nightfall extends Scene {
   packHint() {
     if (this.settings.packHint) return;
     this.setSetting('packHint', true);
-    this.toast(t(this.pad.active ? 'toast.packHintPad' : 'toast.packHint'), 7000);
+    this.say(this.pad.active ? 'toast.packHintPad' : isTouch() ? 'toast.packHintTouch' : 'toast.packHint', 7000);
   }
 
   /** A finger held on a pack slot: a menu over it — drop one, half or all. */
@@ -1703,10 +1704,7 @@ export class Nightfall extends Scene {
     if (k?.isDown('KeyS') || k?.isDown('ArrowDown')) iy += 1;
     if (k?.isDown('KeyA') || k?.isDown('ArrowLeft')) ix -= 1;
     if (k?.isDown('KeyD') || k?.isDown('ArrowRight')) ix += 1;
-    if (this.joystick.active) {
-      ix = this.joystick.x;
-      iy = this.joystick.y;
-    } else if (this.pad.move.x || this.pad.move.y) {
+    if (this.pad.move.x || this.pad.move.y) {
       ix = this.pad.move.x;
       iy = this.pad.move.y;
     }

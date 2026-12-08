@@ -3,6 +3,8 @@
 A 2.5D isometric survival sandbox built on `@holtjs/stage`: gather by day, hold the camp at night.
 It is the showcase game on [holt.js.org](https://holt.js.org) and ships as one self-contained page,
 `public/showcase/nightfall/index.html` (no network requests: the engine and the sprite atlas are embedded).
+Served from the site, the manifest, the icons and the service worker written next to it make it an app on a phone:
+the whole screen, an icon on the home screen, and a copy that opens with no network.
 
 English by default, with a 中文 / EN switch on the title screen. Five maps, swimming, wild animals (dogs, boars,
 crocodiles), corn farming, and a hit that lands: hitstop, shake, flash, impact burst and damage numbers.
@@ -18,20 +20,23 @@ on a fire.
 
 ```bash
 bun install
-bun build.mjs         # → dist/nightfall.html (what the tools open) and ../../public/showcase/nightfall/index.html
+bun build.mjs         # → dist/nightfall.html (what the tools open) and ../../public/showcase/nightfall/index.html,
+                      #   each with manifest.webmanifest, sw.js and the icons of assets/pwa next to it
 ```
 
 Every tool here runs under Bun (`bun tools/…`) and under Node (`node tools/…`, `npm install`); the built page is the
 same bytes either way.
 
-`public/showcase/nightfall/index.html` is generated and committed: rebuild it whenever `src/` or `assets/` changes.
+`public/showcase/nightfall/` is generated and committed (the page and its six companion files): rebuild it whenever
+`src/` or `assets/` changes. `bun tools/icons.mjs` redraws `assets/pwa/` from the atlas.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `src/` | The game: `game.js` (rules and simulation), `render.js` (drawing), `ui.js` (HUD), `world.js` (world generation), `data.js` (items, recipes, structures, creatures), `objectives.js` (the guided chain of objectives), `i18n.js` (all text, English and Chinese), `atlas.js`, `sfx.js`, `config.js`, `util.js`, `main.js`, `nightfall.html` (page template) |
+| `src/` | The game: `game.js` (rules and simulation), `render.js` (drawing), `ui.js` (HUD), `world.js` (world generation), `data.js` (items, recipes, structures, creatures), `objectives.js` (the guided chain of objectives), `i18n.js` (all text, English and Chinese), `pwa.js` (full screen, add to the home screen, the offline copy), `sw.js` (the service worker, written next to the page with the page's hash as its version), `atlas.js`, `sfx.js`, `config.js`, `util.js`, `main.js`, `nightfall.html` (page template) |
 | `assets/atlas.webp`, `assets/atlas-1.webp`, `assets/atlas.json` | The sprite atlas the game embeds: two pages (the second holds the companions, so no texture grows past 4096 px) and the frame table. It is produced by the baker, not edited by hand |
+| `assets/pwa/` | The home-screen icons (192, 512, a maskable 512 and Apple's 180), drawn from the atlas by `tools/icons.mjs` |
 | `tools/bake/` | Offline 3D → 2D sprite baker (three.js models rendered in headless Chromium at the game's camera angle). `bun tools/bake/run.mjs` bakes every group but the style samples into `assets/`; `--only`, `--held`, `--clip` and `--out` narrow a run. See `tools/bake/README.md` |
 | `tools/shot.mjs`, `tools/scenarios.mjs` | Headless play-through harness and its scripted scenarios (`bun tools/shot.mjs --scenario nightfall|save|features`) |
 | `tools/record.mjs`, `tools/headless.mjs` | Clip recorders: frame-stepped in the browser, and through `createHeadlessStage` under Bun or Node (`bun tools/headless.mjs …`); `--scenario fishing` plays the fishing showcase, `--digest` prints a hash over every frame so two runs can be compared |
@@ -51,7 +56,13 @@ Whatever the pointer is on and can click lights up at once: a dialog's button wi
 wash, a button of the HUD with a ring. A finger has nothing to hover with, so a touch gets none.
 With a fishing rod in hand, a click on the water casts (Space casts too); while the line is out a click or Space
 strikes at a bite, and reels in otherwise.
-Touch: a virtual joystick appears on the left.
+Touch: the same game played by tapping — tap the ground to walk, tap a thing to work on it. There is no movement
+stick. Hold a pack slot for the menu that drops it; tap the slot of what is being placed again to give up placing;
+tap the open chest again (or walk away) to close it.
+A phone is offered the whole screen and a place on the home screen, by a banner at the top until it is answered and
+then in Settings, which has Full screen and Add to Home screen. Opened from the home screen the game is full screen
+and landscape; with no network it opens from the copy the service worker keeps, and a new version is picked up at the
+next opening.
 Settings has Export save and Import save: the save (the run in hand, its map and the levels finished) travels as a file
 or as text, from one device to another.
 Gamepad: the left stick moves · the right stick moves a pointer · RT clicks and LT right-clicks · A acts like Space ·

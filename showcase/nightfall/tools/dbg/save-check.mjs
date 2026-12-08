@@ -42,22 +42,42 @@ const at = (i) => page.evaluate((k) => { const b = window.__game.modal.buttons[k
 const click = (p) => page.mouse.click(p[0], p[1]);
 const row = (i) => at(1 + i);
 const rows = () => page.evaluate(() => window.__game.modal.buttons.length - 1);
+/**
+ * A dialog springs up into place (its box starts 46 px low), while its buttons are already at their final places: a
+ * click aimed at one right after the dialog opens can land on the button below it. Wait until the box has stopped
+ * moving — four frames at the same height — before clicking anything.
+ */
+const settle = () => page.evaluate(() => new Promise((done) => {
+  const box = window.__game.modal?.root?.list?.[1];
+  if (!box) return done();
+  let last = box.y;
+  let still = 0;
+  const tick = () => {
+    if (box.y !== last) { last = box.y; still = 0; } else if (++still >= 4) return done();
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}));
 /** From play: pause, then the settings page. */
 const settings = async () => {
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => window.__game.modal?.kind === 'pause');
+  await settle();
   await click(await at(1));
   await page.waitForFunction(() => window.__game.modal?.kind === 'settings');
-  await page.waitForTimeout(150);
+  await settle();
 };
-const EXPORT = 8; // sound, volume, vibration, stick, markers, language, save now, clear and restart, export, import
-const IMPORT = 9;
+// sound, volume, vibration, markers, language, save now, clear and restart, export, import, full screen, add to home
+// (the phone step took the stick row away and put the two screen rows at the end)
+const EXPORT = 7;
+const IMPORT = 8;
 const storage = () => page.evaluate(() => ({ run: localStorage.getItem('nightfall-v4-save'), map: localStorage.getItem('nightfall-v4-map'), levels: localStorage.getItem('nightfall-v4-levels') }));
 const panel = (mode) => page.waitForSelector(`[data-save-panel="${mode}"]`, { timeout: 3000 });
 const field = () => page.$eval('[data-save-text]', (e) => e.value);
 const errorLine = () => page.$eval('[data-save-error]', (e) => e.textContent);
 /** The title menu's Continue, then the pack. */
 const resume = async () => {
+  await settle();
   await click(await at(0));
   await page.waitForFunction(() => window.__game.mode === 'play');
   await page.waitForTimeout(200);
@@ -79,7 +99,7 @@ await step('the save is exported as a document, a file and text', async () => {
   text = await field();
   doc = JSON.parse(text);
   const stored = await storage();
-  check(n === 10 && doc.game === 'nightfall-save' && doc.version === 1 && doc.map === 'island' && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(doc.savedAt) && Array.isArray(doc.levels) && doc.levels.includes('isle') && doc.run === stored.run,
+  check(n === 11 && doc.game === 'nightfall-save' && doc.version === 1 && doc.map === 'island' && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(doc.savedAt) && Array.isArray(doc.levels) && doc.levels.includes('isle') && doc.run === stored.run,
     'the save is exported as a document that carries the run, its map and the levels finished',
     `${n} rows on the settings page; document ${text.length} chars: game ${doc.game} v${doc.version}, map ${doc.map}, levels [${doc.levels}], run ${doc.run ? `${doc.run.length} chars of base64, the same as the stored save` : 'none'}`);
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-save-download]')]);
@@ -177,6 +197,7 @@ await step('a save with no run clears the run and keeps the levels', async () =>
   const s = await storage();
   const done = await page.evaluate(() => window.__game.levelsDone());
   const menu = await page.evaluate(() => window.__game.modal.buttons.length);
+  await settle();
   await click(await at(0)); // Continue, with nothing to continue: it stays on the menu
   await page.waitForTimeout(300);
   const stayed = await page.evaluate(() => window.__game.mode);
