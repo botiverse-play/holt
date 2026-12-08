@@ -1,0 +1,121 @@
+// Renders every map in headless Chromium (WebGPU on SwiftShader) and checks what came out.
+//
+//   node tools/render-check.mjs [--shots <dir>] [--w 1280 --h 720]
+//
+// Needs dist/index.html: run `node build.mjs` first. Two frames per map:
+//   1. the clip's opening frame — the page must start, the frame must not be blank, the engine must report no
+//      WebGPU error, and everything the map places must be in the scene;
+//   2. looking straight at a patch of one terrain — the ground must show in the colour the sheet gives that
+//      terrain (within 10 of each channel), which is what keeps the renderer honest about the data.
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from 'playwright-core';
+import { buildWorld, readSheets } from '../src/world.js';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const W = Number(opt('--w', 1280));
+const H = Number(opt('--h', 720));
+const shots = opt('--shots', null);
+const page0 = path.join(root, 'dist/index.html');
+if (!existsSync(page0)) throw new Error('dist/index.html is missing: run `node build.mjs` first');
+if (shots) mkdirSync(shots, { recursive: true });
+
+const sheets = readSheets(Object.fromEntries(['content', 'maps', 'game', 'rules'].map((n) => [n, readFileSync(path.join(root, 'data', `${n}.dl`), 'utf8')])));
+
+// The colour a terrain must show, read from the sheet itself and not through the world model, so that a mistake
+// in the model cannot make the comparison agree with itself. "#ffc1e8f7" is ARGB.
+const recordOf = new Map(Object.values(sheets.content).filter(Array.isArray).flat().map((r) => [r.id, r]));
+const sheetRgb = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+};
+
+/** A square of one land terrain with nothing standing on it or near it: flat ground of one colour to read. */
+function flatPatch(world) {
+  for (const span of [9, 7, 5, 3]) {
+    for (let y = 0; y <= world.size - span; y++) {
+      for (let x = 0; x <= world.size - span; x++) {
+        const t = world.terrainAt(x, y);
+        if (t.height < 0) continue;
+        let same = true;
+        for (let dy = 0; dy < span && same; dy++) for (let dx = 0; dx < span; dx++) if (world.terrainAt(x + dx, y + dy) !== t) { same = false; break; }
+        const cx = x + Math.floor(span / 2);
+        const cy = y + Math.floor(span / 2);
+        if (same && world.things.every((thing) => Math.abs(thing.x - cx) > span || Math.abs(thing.y - cy) > span)) return { x: cx, y: cy, terrain: t };
+      }
+    }
+  }
+  return null;
+}
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_BIN ?? `${process.env.HOME}/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome`,
+  args: [
+    '--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
+    '--enable-unsafe-webgpu', '--enable-features=Vulkan,UseSkiaRenderer',
+    '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist',
+  ],
+});
+const problems = [];
+try {
+  const page = await browser.newPage({ viewport: { width: W, height: H } });
+  const consoleErrors = [];
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+  page.on('pageerror', (e) => consoleErrors.push(String(e)));
+  const open = async (key) => {
+    consoleErrors.length = 0;
+    await page.goto(`${pathToFileURL(page0).href}?capture=1&map=${key}&w=${W}&h=${H}`);
+    await page.waitForFunction(() => window.__RENDER_DONE__ || window.__RENDER_ERROR__, null, { timeout: 180000 });
+    const result = await page.evaluate(() => ({ done: window.__RENDER_DONE__ ?? null, error: window.__RENDER_ERROR__ ?? null }));
+    if (result.error) throw new Error(`${key}: the page did not start: ${result.error.split('\n')[0]}`);
+    return result.done;
+  };
+  /** What the frame shows: how many different colours, and how much of it is neither black nor the page background. */
+  const look = () => page.evaluate(() => {
+    const c = document.getElementById('view');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const seen = new Set();
+    let lit = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      seen.add((d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | (d[i + 2] >> 3));
+      if (d[i] + d[i + 1] + d[i + 2] > 60) lit++;
+    }
+    const m = (Math.floor(c.height / 2) * c.width + Math.floor(c.width / 2)) * 4;
+    return { colours: seen.size, lit: lit / (d.length / 4), centre: [d[m], d[m + 1], d[m + 2]] };
+  });
+
+  for (const key of Object.keys(sheets.maps).filter((k) => k !== 'meta')) {
+    const world = buildWorld(sheets, key);
+    const { stats, world: seen } = await open(key);
+    const frame = await look();
+    if (stats.blank) problems.push(`${key}: the frame is blank`);
+    if (stats.errors?.length) problems.push(`${key}: WebGPU reported ${stats.errors[0]}`);
+    if (consoleErrors.length) problems.push(`${key}: the console shows ${consoleErrors[0].slice(0, 200)}`);
+    if (frame.colours < 24 || frame.lit < 0.5) problems.push(`${key}: the frame has ${frame.colours} colours, ${(frame.lit * 100).toFixed(0)} % lit`);
+    if (seen.instances < seen.things) problems.push(`${key}: ${seen.things} things became ${seen.instances} instances`);
+    if (shots) await page.screenshot({ path: path.join(shots, `${key}.png`) });
+
+    const patch = flatPatch(world);
+    if (!patch) {
+      problems.push(`${key}: no flat patch of one land terrain to read a colour from`);
+      continue;
+    }
+    await page.evaluate(([x, y]) => window.__lookAt(x, y), [patch.x, patch.y]);
+    const { centre } = await look();
+    const want = sheetRgb(recordOf.get(patch.terrain.id).color);
+    const off = centre.map((c, i) => Math.abs(c - want[i]));
+    if (Math.max(...off) > 10) problems.push(`${key}: ${patch.terrain.id} shows as rgb(${centre}) where the sheet says rgb(${want})`);
+    console.log(`${key}: ${seen.size}x${seen.size}, ${seen.things} things in ${seen.instances} instances and ${seen.geometries} geometries, one draw; ${frame.colours} colours, ${(frame.lit * 100).toFixed(0)} % lit; ${patch.terrain.id} at ${patch.x},${patch.y} shows rgb(${centre}) for the sheet's rgb(${want})`);
+  }
+} finally {
+  await browser.close();
+}
+if (problems.length) {
+  console.log(`\n${problems.length} problem(s):`);
+  for (const p of problems.slice(0, 20)) console.log(`  - ${p}`);
+  process.exit(1);
+}
+console.log('\nevery map renders');
