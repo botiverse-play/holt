@@ -13,7 +13,7 @@ Every number is the original's; nothing here is tuned. Checked by `node tools/re
 
 - `maxHealth`, `maxStamina`, `speed`, `range`, `actionRange`, `rate`, `pathfindRange`, `pathfindMode` (`closest` / `smart`), `density`, `bounds`, `height`: the units are being established from the code.
 - `chase` / `evade` / `follow` / `consume`: `include` and `exclude` are group names (PLAYER, MEAT, …); `includeDnas` and `excludeDnas` are record ids.
-- `stash`: the groups of the stash the thing belongs to. `group`: the groups it counts as, and acts on.
+- `group`: the groups the thing counts as — what can target it (PLAYER, MEAT, …). `modify`: the groups it acts on. (`stash` is the flag inside `container`.)
 - `recipe`: a list of recipes, each a list of `{ count, item }`; `recipePriority`.
 - `drop`: `{ item, chance (percent), radius, always }`. `split`: `{ radius, pieces: [{ count, item }], dropItemsChance }`, what is left when it is destroyed.
 - `modifyHealth` / `modifyStamina` / `modifyInfection` / `modifyTemperature` / `modifyRange`, `heal*`, `resist*`; `light: { radius, r, g, b }`; `container: { size, items, stash }`.

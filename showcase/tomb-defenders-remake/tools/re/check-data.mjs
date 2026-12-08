@@ -1,7 +1,7 @@
 // Reads the game's data sheets with @holtjs/stage/save and checks that they hold together:
 //
-//   content.dl  every record has an id, a name and a dnaId, ids are unique, and every reference points at a
-//               record that exists
+//   content.dl  every record has an id, a name and a dnaId, ids are unique, every reference points at a
+//               record that exists, and the group / modify masks are the original's
 //   maps.dl     each terrain grid is size x size, every cell's character is in the legend, every legend entry
 //               is a terrain record, and every placed thing names a record
 //   game.dl     the sections of the original's game.xml are all there
@@ -55,6 +55,26 @@ const walk = (v, key, where) => {
 };
 for (const r of records) for (const [k, v] of Object.entries(r)) if (REF_HOLDERS.has(k)) walk(v, k, r.id);
 lines.push(`content.dl: ${records.length} records (${lists.map(([k, v]) => `${k} ${v.length}`).join(', ')}), ${references} references, all resolved`);
+
+// The two group masks: `group` is what a thing counts as (what can target it), `modify` is what it acts on.
+// A few of them, read off the original's data, so that the two being swapped or renamed fails here.
+const KNOWN_MASKS = [
+  ['player_1', 'group', ['TARGET', 'TEAM']],
+  ['player_1', 'modify', ['CARNIVORE', 'HERBIVORE', 'ENEMY']],
+  ['apple', 'group', ['VEGETABLE']],
+  ['apple', 'modify', ['PLAYER', 'HERBIVORE']],
+  ['arrow', 'group', ['WOOD']],
+  ['arrow', 'modify', ['CARNIVORE', 'HERBIVORE', 'ENEMY', 'BIRD']],
+  ['meat', 'group', ['MEAT']],
+];
+const byId = new Map(records.map((r) => [r.id, r]));
+for (const [id, field, want] of KNOWN_MASKS) {
+  const got = byId.get(id)?.[field];
+  if (!Array.isArray(got) || got.length !== want.length || want.some((g) => !got.includes(g))) {
+    fail(`${id}: ${field} is ${JSON.stringify(got)}, the original's is ${JSON.stringify(want)}`);
+  }
+}
+for (const r of records) if ('stash' in r) fail(`${r.id}: "stash" is the flag inside container, it is not a field of a record`);
 
 // ───────────────────────── maps.dl
 const maps = sheet('maps.dl');

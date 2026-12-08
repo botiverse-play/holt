@@ -41,31 +41,31 @@ behave = ['starve', 'speed', 'range', 'actionRange', 'rate', 'pathfindMode', 'pa
 table('Animals', [pick(r, 'name', 'maxHealth', 'maxStamina', *behave) for r in rs if r.get('editor') == 'Animals'],
       ['name', 'maxHealth', 'maxStamina', 'starve', 'speed', 'range', 'actionRange', 'rate', 'pathfindMode', 'pathfindRange', 'chase', 'evade',
        'follow', 'consume', 'interval', 'drop', 'split'])
-table('Enemies', [pick(r, 'name', 'maxHealth', 'maxStamina', *behave, 'level', 'group', 'stash') for r in rs if r.get('editor') == 'Enemies'],
+table('Enemies', [pick(r, 'name', 'maxHealth', 'maxStamina', *behave, 'level', 'group', 'modify') for r in rs if r.get('editor') == 'Enemies'],
       ['name', 'maxHealth', 'maxStamina', 'speed', 'range', 'actionRange', 'rate', 'pathfindMode', 'pathfindRange', 'chase', 'evade', 'consume',
-       'level', 'group', 'stash', 'drop', 'split', 'createWith', 'light'])
-table('Characters (players)', [pick(r, 'name', 'maxHealth', 'maxStamina', *behave, 'recipe', 'stash', 'group', 'mobility') for r in rs
+       'level', 'group', 'modify', 'drop', 'split', 'createWith', 'light'])
+table('Characters (players)', [pick(r, 'name', 'maxHealth', 'maxStamina', *behave, 'recipe', 'group', 'modify', 'mobility') for r in rs
                                if r.get('editor') == 'Characters' or r['name'] in ('Player1', 'Player2', 'Player3', 'Player4', 'BattleKrafteer', 'Krafteer')],
       ['name', 'maxHealth', 'maxStamina', 'speed', 'range', 'actionRange', 'rate', 'pathfindMode', 'pathfindRange', 'chase', 'evade', 'follow',
-       'consume', 'recipe', 'stash', 'group', 'mobility', 'createWith', 'respawn'])
+       'consume', 'recipe', 'group', 'modify', 'mobility', 'createWith', 'respawn'])
 item_cols = ['name', 'stack', 'equip', 'maxHealth', 'modifyHealth', 'modifyStamina', 'modifyInfection', 'modifyTemperature', 'modifyRange',
              'healHealth', 'healStamina', 'healInfection', 'resistDamage', 'resistHeat', 'resistCold', 'resistInfection', 'range', 'actionRange',
-             'rate', 'expire', 'actions', 'extract', 'light', 'stash', 'group', 'recipe', 'drop', 'split']
+             'rate', 'expire', 'actions', 'extract', 'light', 'group', 'modify', 'recipe', 'drop', 'split']
 table('Tools', [pick(r, *item_cols) for r in rs if r.get('editor') == 'Tools'], item_cols)
 table('Items', [pick(r, *item_cols) for r in rs if r.get('editor') == 'Items'], item_cols)
 table('Structures', [pick(r, 'name', 'maxHealth', 'bounds', 'density', 'range', 'actionRange', 'rate', 'actions', 'switch', 'container', 'light',
-                           'cast', 'recipe', 'split', 'drop', 'stash', 'group', 'chase', 'gameState', 'waveSpawner', 'level', 'fx')
+                           'cast', 'recipe', 'split', 'drop', 'group', 'modify', 'chase', 'gameState', 'waveSpawner', 'level', 'fx')
                      for r in rs if r.get('editor') == 'Structures'],
       ['name', 'maxHealth', 'bounds', 'density', 'range', 'actionRange', 'rate', 'actions', 'switch', 'container', 'light', 'cast', 'recipe',
-       'split', 'drop', 'stash', 'group', 'chase', 'gameState', 'waveSpawner', 'level', 'fx'])
-flora_cols = ['name', 'maxHealth', 'density', 'bounds', 'interval', 'generate', 'split', 'drop', 'morph', 'container', 'sensor', 'expire', 'stash', 'group', 'recipe']
+       'split', 'drop', 'group', 'modify', 'chase', 'gameState', 'waveSpawner', 'level', 'fx'])
+flora_cols = ['name', 'maxHealth', 'density', 'bounds', 'interval', 'generate', 'split', 'drop', 'morph', 'container', 'sensor', 'expire', 'group', 'modify', 'recipe']
 table('Vegetation', [pick(r, *flora_cols) for r in rs if r.get('editor') == 'Vegetation'], flora_cols)
 table('Minerals', [pick(r, *flora_cols) for r in rs if r.get('editor') == 'Minerals'], flora_cols)
-table('Terrain generators', [pick(r, 'name', 'terrainLevel', 'generate', 'interval', 'surface', 'mobility', 'stash', 'group', 'density', 'bounds')
+table('Terrain generators', [pick(r, 'name', 'terrainLevel', 'generate', 'interval', 'surface', 'mobility', 'group', 'modify', 'density', 'bounds')
                              for r in rs if 'generate' in r],
-      ['name', 'terrainLevel', 'generate', 'interval', 'surface', 'mobility', 'stash', 'group', 'density', 'bounds'])
+      ['name', 'terrainLevel', 'generate', 'interval', 'surface', 'mobility', 'group', 'modify', 'density', 'bounds'])
 proj = ['name', 'maxHealth', 'speed', 'range', 'actionRange', 'rate', 'fly', 'splash', 'modifyHealth', 'modifyStamina', 'modifyInfection',
-        'modifyTemperature', 'modifyRange', 'modifyBack', 'modifyExplode', 'modifyCounter', 'counterMode', 'countdown', 'light', 'stash', 'group', 'expire']
+        'modifyTemperature', 'modifyRange', 'modifyBack', 'modifyExplode', 'modifyCounter', 'counterMode', 'countdown', 'light', 'group', 'modify', 'expire']
 table('Projectiles, effects and the rest (no editor category)',
       [pick(r, *proj) for r in rs if 'editor' not in r and 'generate' not in r], proj)
 
