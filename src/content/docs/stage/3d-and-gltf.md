@@ -1073,18 +1073,72 @@ const worldTools = createStageWorldMcpTools({ scene, controller: npc });
 await npc.say('Hello! Check who is standing nearby and wave!');
 ```
 
-## 20. Head-to-Head Engine Matrix: `@holtjs/stage` (`v0.44.1`) vs. Three.js vs. Galacean / Oasis Engine (`v1.6.14`)
+## 20. Hardware GPU Vertex Skinning & Morph Storage, Per-Instance Selection `Outline3D` (with X-Ray) & Physical Rayleigh/Mie Sky + Volumetric Cloud Dome (`v0.45.0`)
 
-`@holtjs/stage` combines Galacean-style unified `Entity-Component-Script` ergonomics (`O(1)` `DisorderedArray` component pools) with Three.js-grade procedural geometry, custom WGSL shaders, WebGPU compute + `drawIndexedIndirect` GPU culling, heterogeneous multi-geometry single-draw `BatchedMesh3D` (with zero-Entity per-instance 3D raycasting), live 6-face `ReflectionProbe3D` box-parallax, GPU-driven animated skeletal crowd instancing, glTF `EXT_mesh_gpu_instancing` & `KHR_materials_specular`, studio `RectAreaLight`s, principled BSDF + subsurface scattering, zero-MRT Contact Shadows, Volumetric God-Rays, Screen-Space Reflections (`SSR`), physical atmospheric height-fog, thin-lens Bokeh DoF, interactive `TransformControls3D`, zero-DOM 3D extruded/SDF typography, chibi/quadruped Auto-Rig retargeting, and `@botiverse/oar` AI NPC runtime integration — while maintaining strict subpath isolation (`0.0 kB` 3D cost for 2D games) and zero-browser native/headless parity:
+`v0.45.0` completes Three.js and Galacean parity across zero-CPU-loop hero skeletal deformation, single-instance silhouette selection outlines (even inside merged `BatchedMeshRenderer3D` pools), and physical atmospheric sky & volumetric cumulus cloud rendering:
 
-| Capability / Architecture Axis | `@holtjs/stage` (`v0.44.1`) | Three.js (`r17x`) | Galacean / Oasis Engine (`v1.6.14`) |
+1. **Hardware GPU Vertex Skinning & Morph-Target Storage (`SkinnedMesh3D`, `evaluateGpuSkinVertexCPU3D`, `SkinnedMeshRenderer.gpuSkinning = true`)**:
+   - Uploads static bind-pose vertices (`JOINTS_0`, `WEIGHTS_0`) and up to `16` BlendShape `MorphTarget3D[]` delta vectors (automatically synthesizing tangent-accurate normal deltas at bind time when `normalDeltas` are omitted) **once** into GPU buffers.
+   - Evaluates Morph-before-Skin linear-blend skeletal deformation 100% on the GPU across `vsSkinnedShadow`, `vsSkinnedShadowFar`, and `vsSkinnedPbr` (`0` CPU per-vertex loops, `0` per-frame VBO re-uploads), uploading only the compact `20 + nJoints * 16` float `heroSkinPose` storage buffer when bone transforms or morph weights change, while gating on-demand CPU `scene.raycast3D()` behind an `O(1)` conservative bounding-sphere broadphase check.
+2. **Exact Per-Entity & Per-Instance Screen-Space Silhouette Selection `Outline3D` (Visible + Behind-Wall X-Ray) & Stylized Depth-Discontinuity Ink (`OutlineOptions3D`, `Scene.postProcessing.outline`, `Scene.setEntityOutline`)**:
+   - Draws targeted `(groupId, linearRayDist)` silhouette masks across `MeshRenderer`, GPU-skinned `SkinnedMeshRenderer`, single `firstInstance` slots of `InstancedMeshRenderer` (`setOutlineInstance(id, 1 | 2)`), and single `[firstIndex, indexCount]` slices of `BatchedMeshRenderer3D` (`0` geometry cloning, `0` extra passes when inactive).
+   - Composites crisp display-sRGB primary/secondary selection rings, FP16-safe integer-fetched (`textureLoad`) behind-wall X-ray contours & hologram fills (`hiddenColor`, `hiddenOpacity`), and zero-draw stylized cel/cozy depth-discontinuity ink contours (`inkStrength`, `inkColor`).
+3. **Physical Rayleigh + Cornette-Shanks/Henyey-Greenstein Mie Atmospheric Sky (`Scene.sky.mode = 'physical'`) & Dual-Layer Procedural Volumetric FBM Cumulus Cloud Dome (`Scene.sky.clouds`, `computeAtmosphericSkyColor3D`)**:
+   - Evaluates spherical-shell Chapman optical air-mass extinction across wavelength-dependent Rayleigh + forward Mie phase functions — shifting naturally from deep midday azure zeniths (`B > G > R`) to golden-crimson sunsets (`R > G > B`) — alongside wind-advected 4-octave dual-layer FBM cumulus clouds with sun-stepped self-shadowing and golden silver-linings (`ExtFrameUniforms` `4064 B <= 4096 B`), reflected automatically in `ReflectionProbe3D`, `PlanarReflector3D`, and `SSR`.
+
+```ts
+// 1. Physical Rayleigh + Mie golden-hour sky & self-shadowed volumetric FBM cumulus cloud dome
+scene.sky = {
+  mode: 'physical',
+  sunDirection: [0.54, 0.24, -0.806],
+  rayleigh: 1.45,
+  turbidity: 2.35,
+  mieCoefficient: 0.014,
+  mieDirectionalG: 0.84,
+  sunGlow: 1.25,
+  clouds: {
+    enabled: true,
+    coverage: 0.62,
+    density: 0.95,
+    altitude: 340,
+    speed: 1.2,
+    silverLining: 0.92,
+  },
+};
+
+// 2. Raycast-pick a single prop inside BatchedMeshRenderer3D & outline both a GPU-skinned hero + that 1 prop!
+scene.setEntityOutline(heroVillagerRoot, 1); // Primary golden ring + cyan behind-wall X-ray silhouette
+const hit = scene.pick3D(pointerX, pointerY);
+if (hit?.renderer === worldBatch && hit.instanceId !== undefined) {
+  worldBatch.setOutlineInstance(hit.instanceId, 2); // Outlines ONLY hit.instanceId inside the batch!
+}
+
+scene.postProcessing = {
+  ...scene.postProcessing,
+  outline: {
+    enabled: true,
+    color: 0xfde047,
+    secondaryColor: 0x38bdf8,
+    thickness: 3.0,
+    hiddenColor: 0x38bdf8,
+    hiddenOpacity: 0.55,
+    inkStrength: 0.28,
+  },
+};
+```
+
+## 21. Head-to-Head Engine Matrix: `@holtjs/stage` (`v0.45.0`) vs. Three.js vs. Galacean / Oasis Engine (`v1.6.14`)
+
+`@holtjs/stage` combines Galacean-style unified `Entity-Component-Script` ergonomics (`O(1)` `DisorderedArray` component pools) with Three.js-grade procedural geometry, custom WGSL shaders, WebGPU compute + `drawIndexedIndirect` GPU culling, hardware GPU vertex skinning & Morph-before-Skin storage, heterogeneous multi-geometry single-draw `BatchedMesh3D` (with zero-Entity per-instance 3D raycasting & single-instance `Outline3D`), live 6-face `ReflectionProbe3D` box-parallax, physical Rayleigh/Mie sky & volumetric FBM cumulus clouds, GPU-driven animated skeletal crowd instancing, glTF `EXT_mesh_gpu_instancing` & `KHR_materials_specular`, studio `RectAreaLight`s, principled BSDF + subsurface scattering, zero-MRT Contact Shadows, Volumetric God-Rays, Screen-Space Reflections (`SSR`), physical atmospheric height-fog, thin-lens Bokeh DoF, interactive `TransformControls3D`, zero-DOM 3D extruded/SDF typography, chibi/quadruped Auto-Rig retargeting, and `@botiverse/oar` AI NPC runtime integration — while maintaining strict subpath isolation (`0.0 kB` 3D cost for 2D games) and zero-browser native/headless parity:
+
+| Capability / Architecture Axis | `@holtjs/stage` (`v0.45.0`) | Three.js (`r17x`) | Galacean / Oasis Engine (`v1.6.14`) |
 | --- | --- | --- | --- |
-| **Runtime Dependencies & 2D/3D Bundle Isolation** | **`0` dependencies**, 38 tree-shaken subpaths: 2D root `.` is **`65.8 kB` gz** (`0.0 kB` 3D bloat); `./pbr3d` `80.5 kB` gz; `./entity` `135.6 kB` gz; `./gltf` `26.8 kB` gz; `./agent` `25.7 kB` gz; `./physics3d` `31.5 kB` gz | `0` core dependencies; monolithic `three` core (`~170+ kB` gz) + `three/addons/*` | Multi-package `@galacean/engine*` monorepo (`gl-matrix` / loader / physics packages) |
-| **Primary GPU Backend, `BatchedMesh3D`, `drawIndexedIndirect` & Per-Instance Picking** | **Native WebGPU-first** (`16-bit HDR 4× MSAA`), **multi-geometry single-draw `BatchedMesh3D` (`(instId << 18) \| vertId` WGSL pulling, `0` VBOs) + exact zero-Entity `raycastBatchedMesh3D` / `raycastInstancedMesh3D` (`instanceId` & `geometryId`)**, **GPU `@compute` + `drawIndexedIndirect`** (`12k+` instances), **`InstancedCrowdRenderer3D` (`1,000+` skeletal characters)** | WebGL2 + `WebGPURenderer` (`BatchedMesh` + `Raycaster` `batchId` / `instanceId`; animated crowds require custom VAT/TSL setup) | WebGL1 / WebGL2 (`GLRenderer` per-mesh draw calls; physics collider required for picking; no `BatchedMesh` or GPU crowd skinning) |
+| **Runtime Dependencies & 2D/3D Bundle Isolation** | **`0` dependencies**, 38 tree-shaken subpaths: 2D root `.` is **`65.8 kB` gz** (`0.0 kB` 3D bloat); `./pbr3d` `90.0 kB` gz; `./entity` `146.1 kB` gz; `./gltf` `27.6 kB` gz; `./agent` `26.8 kB` gz; `./physics3d` `32.6 kB` gz | `0` core dependencies; monolithic `three` core (`~170+ kB` gz) + `three/addons/*` | Multi-package `@galacean/engine*` monorepo (`gl-matrix` / loader / physics packages) |
+| **Primary GPU Backend, `BatchedMesh3D`, `drawIndexedIndirect` & Per-Instance Picking / `Outline3D`** | **Native WebGPU-first** (`16-bit HDR 4× MSAA`, lazy `fsMeshPbr` compilation), **multi-geometry single-draw `BatchedMesh3D` (`(instId << 18) \| vertId` WGSL pulling, `0` VBOs) + exact zero-Entity `raycastBatchedMesh3D` (`instanceId` & `geometryId`) + single-instance `Outline3D` (visible + behind-wall X-ray + depth ink)**, **GPU `@compute` + `drawIndexedIndirect`** (`12k+` instances), **`InstancedCrowdRenderer3D` (`1,000+` skeletal characters)** | WebGL2 + `WebGPURenderer` (`BatchedMesh` + `Raycaster`; `OutlinePass` requires whole-Object3D cloning rather than zero-copy `BatchedMesh` `[firstIndex, indexCount]` slicing) | WebGL1 / WebGL2 (`GLRenderer` per-mesh draw calls; `@galacean/engine-toolkit-outline` whole-Entity pass; no `BatchedMesh` or GPU crowd skinning) |
 | **Custom WGSL Shaders & GPU `@compute`** | **`ShaderMaterial3D`** (`36` uniforms, `5` textures), **`PhysicalMaterial3D.shaderHook`** (inherits Dual-Cascade CSM + 64 punctual lights + **8 `RectAreaLight`s** + **Box-Parallax `ReflectionProbe3D`** + height-fog), **`createComputeKernel3D`**, **`createGpuIndirectCuller3D`** | `ShaderMaterial` (GLSL) / `NodeMaterial` (TSL) + WebGPU compute nodes | Custom GLSL `Shader.create`; no WebGPU `@compute` or storage buffers in `v1.6.14` |
-| **Principled BSDF, `ReflectionProbe3D`, `Subsurface`, `RectAreaLight`, `ContactShadows` & `GodRays`** | **Live 6-face `ReflectionProbe3D` (`bakeAsync` + WGSL AABB `boxProjection`)**, **Zero-stride-bloat `Subsurface` + `KHR_materials_specular` (`256 B` UBO)**, **Studio `RectAreaLight`**, **zero-MRT `ContactShadows`, `GodRays`, `SSR` & Thin-Lens `DoF`**, **Anisotropy / `Sheen` / `Iridescence` / Clearcoat**, **2-pass Snell glass**, `'height-exp'` Mie `Scene.fog`, `PlanarReflector3D`, `SSAO`, `Bloom` | `WebGLCubeRenderTarget` (`CubeCamera`; manual box-parallax shader injection), `KHR_materials_specular`, `RectAreaLight` (LTC LUT), `ContactShadows` / `SSRPass` / `BokehPass` (extra passes) | `PBRMaterial` (`anisotropy`, `sheen`, `iridescence`, `clearcoat`) + `AmbientLight` baked `.env`; no built-in box-parallax probe bake, `RectAreaLight`, `ContactShadows`, `GodRays`, `SSR`, or `DoF` |
+| **Principled BSDF, Physical Sky & Clouds, `ReflectionProbe3D`, `Subsurface`, `RectAreaLight`, `ContactShadows` & `GodRays`** | **Physical Rayleigh/Mie `Scene.sky` (`mode: 'physical'`) + Dual-Layer Volumetric FBM Cumulus Cloud Dome (`Scene.sky.clouds`)**, **Live 6-face `ReflectionProbe3D` (`bakeAsync` + WGSL AABB `boxProjection`)**, **Zero-stride-bloat `Subsurface` + `KHR_materials_specular` (`256 B` UBO)**, **Studio `RectAreaLight`**, **zero-MRT `ContactShadows`, `GodRays`, `SSR` & Thin-Lens `DoF`**, **Anisotropy / `Sheen` / `Iridescence` / Clearcoat**, **2-pass Snell glass**, `'height-exp'` Mie `Scene.fog`, `PlanarReflector3D`, `SSAO`, `Bloom` | `Sky` addon (`Preetham` shader; no built-in volumetric cumulus cloud dome), `CubeCamera`, `KHR_materials_specular`, `RectAreaLight`, `ContactShadows` / `SSRPass` / `BokehPass` (extra passes) | `PBRMaterial` (`anisotropy`, `sheen`, `iridescence`, `clearcoat`) + `ProceduralSkyMaterial` (no volumetric FBM cloud dome, box-parallax probe bake, `RectAreaLight`, `ContactShadows`, `GodRays`, `SSR`, or `DoF`) |
 | **3D Extruded / SDF Typography, `TransformControls3D` & Debug Gizmos** | **Interactive 3D `TransformControls3D` (`translate / rotate / scale`, snapping, rotated-parent safe)**, **zero-DOM 3D 45°-beveled `createText3DGeometry` & Vector-SDF `TextRenderer3D`**, **`PerspectiveCamera3D` & `OrthographicCamera3D`**, **`Raycaster3D`**, **`OrbitControls3D`**, **`CameraDirector3D`**, **`SkeletonHelper3D` / `BoxHelper3D` / `CameraHelper3D` / `SpotLightHelper3D` / `NavMeshHelper3D`** | `TransformControls` (DOM-coupled addon), `TextGeometry` (`FontLoader` external JSON) + external `troika-three-text` SDF; `Raycaster`, `OrbitControls`, debug helpers | `@galacean/engine-toolkit-gizmo` (separate toolkit package), `TextRenderer` (browser Canvas2D atlas; no 3D beveled mesh extrusion); `OrbitControl` |
-| **glTF 2.0, Humanoid/Chibi & Quadruped Auto-Rig, Skinning, Morphs & AI NPCs (`./agent`)** | Zero-dep `.gltf`/`.glb` parser + encoder (**`EXT_mesh_gpu_instancing`**, **`KHR_materials_specular` / `anisotropy` / `sheen` / `iridescence`**, zero-bleed `COLOR_0` palette baking), **VRM/Tripo/Rigify humanoid + chibi `'leg-length'` retargeting**, **20-bone `QUADRUPED_BONES_3D`**, **`normalizeCharacterEntity3D`**, **`solveTwoBoneIk3D`**, **`@holtjs/stage/agent` (`@botiverse/oar` `Session` + MCP `HostTool`s)** | `GLTFLoader` / `GLTFExporter` + `AnimationMixer` + external `three-vrm` / `SkeletonUtils.retargetClip`; no built-in quadruped auto-rig or AI agent runtime bridge | `GLTFResource` (`skins`, `BlendShape`, `Animator` layers/crossfade); no built-in humanoid/quadruped auto-rig retargeter, `.glb` encoder, IK, or AI agent runtime bridge |
+| **glTF 2.0, Hardware GPU Vertex Skinning & Morph Storage, Chibi/Quadruped Auto-Rig & AI NPCs (`./agent`)** | **Hardware GPU Vertex Skinning & `16`-Target Morph-before-Skin Storage (`vsSkinnedPbr` / `vsSkinnedShadow`, `0` CPU vertex loops & `O(1)` ray-sphere broadphase picking)**, zero-dep `.gltf`/`.glb` parser + encoder (**`EXT_mesh_gpu_instancing`**, **`KHR_materials_specular` / `anisotropy` / `sheen` / `iridescence`**, zero-bleed `COLOR_0` palette baking), **VRM/Tripo/Rigify humanoid + chibi `'leg-length'` retargeting**, **20-bone `QUADRUPED_BONES_3D`**, **`normalizeCharacterEntity3D`**, **`solveTwoBoneIk3D`**, **`@holtjs/stage/agent` (`@botiverse/oar` `Session` + MCP `HostTool`s)** | `SkinnedMesh` GPU bone texture + morph target Texture2DArray; `GLTFLoader` / `GLTFExporter` + external `three-vrm`; no built-in quadruped auto-rig or AI agent runtime bridge | `SkinnedMeshRenderer` GPU joint texture/UBO + `BlendShape` texture array; no built-in humanoid/quadruped auto-rig retargeter, `.glb` encoder, IK, or AI agent runtime bridge |
 | **Built-In 3D Physics, `NavMesh3D`, Vehicles, Ragdolls & Mod HLOD** | Zero-WASM **`PhysicsWorld3D`** (`OBB`, `sphere`, `capsule`, `heightfield`), **multi-floor `NavMesh3D` + Funnel string-pulling + `NavAgent3D`**, `CharacterMotor3D`, **4-wheel `RaycastVehicle3D` + impact denting**, 11-body **`Ragdoll3D`**, `LODGroup`, **`ChunkStreamer3D` live HLOD**, sandboxed `.dl` **`ModHost3D`** | External physics (`Rapier` / `Ammo.js`) & external navmesh (`recast-navigation` WASM / `three-pathfinding`); built-in `LOD` | `@galacean/engine-physics-physx` (WASM PhysX) / `physics-lite`; external navmesh |
 | **3D Spatial Audio, Native Desktop (`SDL3`) & Headless Video** | Zero-DOM **Woodworth binaural ITD/ILD + velocity Doppler + raycast wall-occlusion LPF** (`Scene.mixSpatialAudio3D`), isomorphic **`@holtjs/stage/sdl3`** (`'on-demand'` `0%` idle GPUI desktop + CJK IME), zero-browser **60 FPS MP4/WAV export** | Web Audio `PositionalAudio` (browser DOM only; no raycast wall-occlusion or native `SDL3` host) | Browser Web Audio wrapper; no native `SDL3` desktop host or headless Node/Bun MP4 pipeline |
 
