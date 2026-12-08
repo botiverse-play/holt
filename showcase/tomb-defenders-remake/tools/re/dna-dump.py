@@ -105,8 +105,8 @@ def read_dna(r):
     d['bounds'] = r.byte()
     d['density'] = r.byte()
     d['speed'] = r.byte()
-    d['stash'] = r.int()
-    d['group'] = r.int()
+    d['group'] = r.int()   # Lo7/e;->M:I: what the thing counts as (what can target it)
+    d['modify'] = r.int()  # Lo7/e;->N:I: what it acts on
     for k in ('modifyHealth', 'modifyStamina', 'modifyInfection', 'modifyTemperature', 'modifyRange'):
         d[k] = r.short()
     d['modifyBack'] = r.boolean()
@@ -247,10 +247,10 @@ def present(d, records):
         o['surface'] = bits(d['surface'], SURFACES)
     if d['mobility']:
         o['mobility'] = bits(d['mobility'], SURFACES)
-    if d['stash']:
-        o['stash'] = bits(d['stash'], GROUPS)
     if d['group']:
         o['group'] = bits(d['group'], GROUPS)
+    if d['modify']:
+        o['modify'] = bits(d['modify'], GROUPS)
     for k in ('chase', 'evade', 'follow', 'consume'):
         f = filt(records, d[k])
         if f:
