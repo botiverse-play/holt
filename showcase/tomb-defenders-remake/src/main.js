@@ -43,16 +43,22 @@ async function main() {
   const wide = VIEW.tilesAcross / (world.size * 1.25); // far enough to see the whole map
   /**
    * The camera's path for a clip of `seconds` length: the whole map from above, then down to the original's
-   * framing on what the map places, then a slow push in to look at the props. The target drifts in a small
-   * circle while the camera is far, so the overview is not a still.
+   * framing on what the map places, then a push in on the first figure, which walks and then attacks. The
+   * target drifts in a small circle while the camera is far, so the overview is not a still.
    */
   const path = (t, seconds = 12) => {
     const k = smooth((t - seconds * 0.3) / (seconds * 0.35));
-    const close = smooth((t - seconds * 0.7) / (seconds * 0.3));
+    const close = smooth((t - seconds * 0.65) / (seconds * 0.3));
     const a = t * 0.22;
     const r = (1 - k) * world.size * 0.08;
     const target = [middle[0] + (focus[0] - middle[0]) * k + Math.cos(a) * r, 0, middle[2] + (focus[2] - middle[2]) * k + Math.sin(a) * r];
-    return { target, zoom: wide + (1 - wide) * k + 0.6 * close };
+    if (view.counts.agents) {
+      const figure = view.figurePose(0, t).position;
+      target[0] += (figure[0] - target[0]) * close;
+      target[1] += (figure[1] + 0.45 - target[1]) * close;
+      target[2] += (figure[2] - target[2]) * close;
+    }
+    return { target, zoom: wide + (1 - wide) * k + 3.5 * close };
   };
   const draw = async () => {
     engine.update(1 / 30);
@@ -63,11 +69,13 @@ async function main() {
   /** One frame of the clip at `t` seconds. */
   const renderFrame = async (t, seconds) => {
     const { target, zoom } = path(t, seconds);
+    view.setFigures(t);
     view.setView(target, zoom);
     return draw();
   };
   /** Looks straight at a cell, at the original's framing: the tools read the colour of the ground there. */
   const lookAt = async (x, y) => {
+    view.setFigures(0);
     view.setView([x + 0.5, 0, y + 0.5], 1);
     return draw();
   };
@@ -81,23 +89,34 @@ async function main() {
     view: VIEW,
     ...view.counts,
   };
+  /** Looks at figure `i` at time `t`, close up: the tools check that it is drawn and that it moves. */
+  const lookAtFigure = async (i, t, zoom = 3) => {
+    view.setFigures(t);
+    const p = view.figurePose(i, t).position;
+    view.setView([p[0], p[1] + 0.45, p[2]], zoom);
+    return draw();
+  };
+
   window.__renderFrame = renderFrame;
   window.__lookAt = lookAt;
+  window.__lookAtFigure = lookAtFigure;
 
+  const caption = `${world.name} · ${world.size}×${world.size} · ${world.things.length} things · ${view.counts.agents} figures`;
   if (capture) {
     const stats = await renderFrame(Number(params.get('t') ?? 0), Number(params.get('seconds') ?? 12));
-    hud.textContent = `${world.name} · ${world.size}×${world.size} · ${world.things.length} things`;
+    hud.textContent = caption;
     window.__RENDER_DONE__ = { stats, world: window.__world };
     return;
   }
 
   const controls = new OrbitControls3D({ camera: view.camera, target: focus, minDistance: 6, maxDistance: 900 });
-  hud.textContent = `${world.name} · ${world.size}×${world.size} · ${world.things.length} things · drag to orbit, wheel to zoom`;
+  hud.textContent = `${caption} · drag to orbit, wheel to zoom`;
   let last = performance.now();
   const loop = async (now) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     controls.update(dt);
+    view.setFigures(now / 1000);
     engine.update(dt);
     show(await engine.renderFrameAsync());
     requestAnimationFrame(loop);

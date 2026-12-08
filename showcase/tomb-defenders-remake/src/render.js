@@ -1,13 +1,17 @@
-// The 3D view of a world: the terrain, the water, the placed things in one batched draw, the original's camera
-// and a sun.
+// The 3D view of a world: the terrain, the water, the placed things in one batched draw, the figures in one
+// crowd draw, the original's camera and a sun.
 import {
   BatchedMeshRenderer3D,
   Camera,
   DirectLight,
+  InstancedCrowdRenderer3D,
   MeshRenderer,
   PhysicalMaterial3D,
+  bakeSkinnedCrowd3D,
 } from '@holtjs/stage/entity';
 import { computeVertexNormals } from '@holtjs/stage/pbr3d';
+import { BONES, CLIPS, SAMPLE_FPS, buildFigure, evaluateJointMatrix } from './figure.js';
+import { patrolOf, poseAt } from './motion.js';
 import { buildShapes } from './shapes.js';
 import { WATER_LEVEL } from './world.js';
 
@@ -109,7 +113,8 @@ export function focusOf(world) {
 
 /**
  * Builds the scene for `world` and returns the handles the page drives it with.
- * `setView(target, zoom)` aims the camera and the shadow frustum.
+ * `setView(target, zoom)` aims the camera and the shadow frustum; `setFigures(t)` puts every figure where
+ * motion.js has it at time `t`, and `figurePose(i, t)` is where figure `i` is then.
  */
 export function buildScene(engine, world, { aspect }) {
   const scene = engine.activeScene;
@@ -137,6 +142,7 @@ export function buildScene(engine, world, { aspect }) {
   const geometryIds = new Map();
   let instances = 0;
   for (const t of world.things) {
+    if (t.shape === 'figure') continue; // drawn by the crowd below
     let ids = geometryIds.get(t.shape);
     if (!ids) {
       ids = shapes[t.shape].map((g) => batch.addGeometry(g));
@@ -148,6 +154,36 @@ export function buildScene(engine, world, { aspect }) {
       instances++;
     });
   }
+
+  // The figures: one crowd draw, every agent posed by motion.js (the simulation will pose them later).
+  const figures = world.things.filter((t) => t.shape === 'figure');
+  const patrols = figures.map((f) => patrolOf(world, f));
+  const figurePose = (i, t) => poseAt(world, figures[i], patrols[i], t + i * 2.3);
+  let crowd = null;
+  if (figures.length) {
+    const figure = buildFigure();
+    const baked = bakeSkinnedCrowd3D({
+      bindGeometry: figure.geometry,
+      jointIndices: figure.jointIndices,
+      jointWeights: figure.jointWeights,
+      jointCount: BONES.length,
+      clips: CLIPS.map((c) => ({ name: c.name, duration: c.duration, sampleFps: SAMPLE_FPS, loop: true })),
+      evaluateJointMatrix,
+      autoTimeAdvance: false, // every agent's phase is set below, frame by frame
+    });
+    crowd = scene.createRootEntity('Figures').addComponent(InstancedCrowdRenderer3D).configure({
+      crowd: baked,
+      capacity: figures.length,
+      material: new PhysicalMaterial3D({ color: 0xffffff, roughness: 0.85, metalness: 0 }),
+    });
+  }
+  const setFigures = (t) => {
+    figures.forEach((f, i) => {
+      const pose = figurePose(i, t);
+      crowd.setAgent(i, { position: pose.position, yawRad: pose.yaw, color: f.colors[0], clip: pose.clip, phase: pose.phase });
+    });
+  };
+  setFigures(0);
 
   const cameraEntity = scene.createRootEntity('Camera');
   const camera = cameraEntity.addComponent(Camera);
@@ -180,5 +216,5 @@ export function buildScene(engine, world, { aspect }) {
   };
   setView(focusOf(world));
 
-  return { scene, camera, batch, sun, setView, counts: { instances, geometries: batch.geometryCount, shapes: geometryIds.size } };
+  return { scene, camera, batch, crowd, sun, setView, setFigures, figurePose, counts: { instances, geometries: batch.geometryCount, shapes: geometryIds.size, agents: figures.length } };
 }
