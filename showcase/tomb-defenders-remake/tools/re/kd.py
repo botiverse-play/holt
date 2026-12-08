@@ -37,9 +37,11 @@ def annotate(text):
     m = re.match(r'^(const(?:/high16)?|const-wide(?:/high16)?) (v\d+), #(-?\d+)$', text)
     if m:
         op, reg, val = m.group(1), m.group(2), int(m.group(3))
-        # dexdis already prints const/high16 shifted left by 16 (and const-wide/high16 by 16 of 64 bits)
+        # dexdis prints the literal of const/high16 and of const-wide/high16 already shifted left by 16, as a
+        # 32-bit value. A const/high16 float is that value; a const-wide/high16 double is that value shifted
+        # left by 32 more (the literal sits in the high half of the 64-bit constant).
         if op.startswith('const-wide'):
-            extra = f'double {f64(val << 16 if op.endswith("high16") else val)!r}'
+            extra = f'double {f64(val << 32 if op.endswith("high16") else val)!r}'
         else:
             extra = f'float {f32(val)!r}'
         return f'{text}   ; {extra}'

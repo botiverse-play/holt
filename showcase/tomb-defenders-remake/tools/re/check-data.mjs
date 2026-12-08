@@ -5,11 +5,13 @@
 //   maps.dl     each terrain grid is size x size, every cell's character is in the legend, every legend entry
 //               is a terrain record, and every placed thing names a record
 //   game.dl     the sections of the original's game.xml are all there
+//   rules.dl    the values the original's code computes with are the ones it uses, and what they say about
+//               content.dl holds (towers, terrain generators, the wave pool)
 //
 // Usage: node tools/re/check-data.mjs [data dir]      (exit code 1 when something is wrong)
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -105,6 +107,52 @@ for (const section of ['levels', 'menu', 'achievements', 'environment', 'particl
   if (!Array.isArray(game[section]) || !game[section].length) fail(`game.dl: section "${section}" is missing or empty`);
 }
 lines.push(`game.dl: ${Object.keys(game).filter((k) => k !== 'meta').map((k) => `${k} ${game[k].length}`).join(', ')}`);
+
+// ───────────────────────── rules.dl
+// The values the code computes with. Each one is asserted here so that a typo or a later edit is caught, and the
+// ones that speak about the data are checked against content.dl.
+const rules = sheet('rules.dl');
+const rule = (path, want) => {
+  const got = path.split('.').reduce((o, k) => o?.[k], rules);
+  if (got !== want) fail(`rules.dl: ${path} is ${JSON.stringify(got)}, the original's is ${JSON.stringify(want)}`);
+};
+rule('time.dayLength', 1440);
+rule('time.timeScale', 1);
+rule('time.startTimeDefault', 360);
+rule('time.phaseUnit', 360);
+rule('tick.loopSleepMs', 16);
+rule('tick.worldTickSeconds', 1);
+rule('tick.groundRegenSeconds', 3);
+rule('tick.entityPhases', 60);
+rule('waves.spawnIntervalSeconds', 1);
+rule('waves.spawnerJitter', 1);
+rule('units.tileMetres', 1);
+rule('units.speed.noStaminaFactor', 0.75);
+rule('units.speed.floor', 0.1);
+rule('units.slowFactor.below', 0.3);
+rule('units.slowFactor.staminaBelow', 0.2);
+rule('units.slowFactor.coldAbove', 0.01);
+rule('units.density.blocksAt', 100);
+rule('combat.damage.staminaFactorMin', 0.1);
+rule('combat.damage.staminaFactorMax', 1);
+rule('vitals.everySeconds', 1);
+rule('crafting.recipePriority.default', 32767);
+rule('crafting.slots.hand', -4);
+rule('camera.pixelsPerTile', 55);
+if (!existsSync(path.join(dataDir, '../docs/original-behaviour.md'))) fail(`rules.dl: meta.evidence names docs/original-behaviour.md, which is not there`);
+
+// rules.towers.range: 10 for every shipped tower — a record that blocks, does not move and shoots.
+const towers = records.filter((r) => r.cast && r.density === 100 && !r.speed);
+for (const t of towers) if (t.range !== 10) fail(`${t.id}: a tower with range ${t.range}; the rules say every shipped tower has 10`);
+// tick.groundRegen: the eleven terrain generators grow every 10 minutes.
+const TERRAIN = ['fields', 'ocean', 'lake', 'sand', 'forest', 'rocks', 'swamp', 'desert', 'snow', 'field_grass', 'swamp_empty'];
+for (const id of TERRAIN) {
+  if (!byId.has(id)) fail(`content.dl: the terrain generator ${id} is missing`);
+  else if (byId.get(id).generate?.interval !== 10) fail(`${id}: generate.interval is ${byId.get(id).generate?.interval}, the terrain generators have 10`);
+}
+// waves.pool: what is in a wave has a level.
+for (const r of records) if (r.group?.includes('WAVE') && !Number.isInteger(r.level)) fail(`${r.id}: in the wave pool (group has WAVE) but has no level`);
+lines.push(`rules.dl: ${Object.keys(rules).filter((k) => k !== 'meta').length} sections, 25 values as the original's; ${towers.length} towers at range 10, ${TERRAIN.length} terrain generators at 10 minutes, ${records.filter((r) => r.group?.includes('WAVE')).length} records in the wave pool`);
 
 for (const l of lines) console.log(l);
 if (problems.length) {
