@@ -1355,13 +1355,78 @@ scene.postProcessing = {
 };
 ```
 
-## 25. Head-to-Head Engine Matrix: `@holtjs/stage` (`v0.49.0`) vs. Three.js vs. Galacean / Oasis Engine (`v1.6.14`)
+## 25. XPBD 3D Cloth Simulation (`ClothRenderer3D`), Horizon Multi-Bounce `GTAO`, Volumetric Spotlight Cones & Analytic Capsule `TubeLight` (`v0.50.0`)
 
-`@holtjs/stage` combines Galacean-style unified `Entity-Component-Script` ergonomics (`O(1)` `DisorderedArray` component pools) with Three.js-grade procedural geometry, zero-dependency multi-material 3D CSG solid booleans (`csgUnion3D`, `csgSubtract3D`, `csgIntersect3D`), `Line2`-parity anti-aliased & dashed `FatLineRenderer3D`, custom WGSL shaders, WebGPU compute + `drawIndexedIndirect` GPU culling, zero-dependency flat-TypedArray 8-bin SAH `MeshBVH3D` (`three-mesh-bvh`-class `O(log T)` picking & wall occlusion), zero-CPU camera-wrapped 3D `WeatherRenderer3D` (toroidal rain, snow & splash rings), 5-ray aperture-occluded cinematic `LensFlare3D`, biome-aware GPU wind-animated & trample-reactive `FoliageRenderer3D` (`createMeshSurfaceSampler3D`), Catmull-Rom 3D motion ribbon `TrailRenderer3D`, L2 9-band Spherical Harmonics `LightProbe3D` & per-pixel trilinear `LightProbeVolume3D` GI, 4-biome splat-blended 3D `TerrainRenderer3D` (crack-free LOD skirts, `raycastTerrain3D` & zero-copy `PhysicsWorld3D` heightfield sync), multi-material `Geometry3D.groups` (`SubMesh`) + conservative `Occluder3D` solid-box culling, depth-refracted Gerstner 3D `WaterRenderer3D` with shoreline surf foam, hardware GPU vertex skinning & Morph-before-Skin storage, heterogeneous multi-geometry single-draw `BatchedMesh3D` (with zero-Entity per-instance 3D raycasting & single-instance `Outline3D`), live 6-face `ReflectionProbe3D` box-parallax, physical Rayleigh/Mie sky & volumetric FBM cumulus clouds, GPU-driven animated skeletal crowd instancing, glTF `EXT_mesh_gpu_instancing` & `KHR_materials_specular`, studio `RectAreaLight`s, principled BSDF + subsurface scattering, zero-MRT Contact Shadows, Volumetric God-Rays, Screen-Space Reflections (`SSR`), physical atmospheric height-fog, thin-lens Bokeh DoF, zero-extra-pass `ChromaticAberration` / `SplitToning` / `FilmGrain`, automatic zero-black-screen Z-buffered CPU/Canvas2D 3D software fallback, interactive `TransformControls3D`, zero-DOM 3D extruded/SDF typography, chibi/quadruped Auto-Rig retargeting, and `@botiverse/oar` AI NPC runtime integration — while maintaining strict subpath isolation (`0.0 kB` 3D cost for 2D games) and zero-browser native/headless parity:
+`@holtjs/stage` (`v0.50.0`) adds zero-WASM compliant XPBD 3D cloth/flag/cape simulation, Three.js `GTAOPass`-parity horizon-based ambient occlusion with Jimenez 2016 analytical multi-bounce color bleeding, depth- & Fresnel-softened volumetric spotlight shafts, and 360° analytic capsule `TubeLight` area lighting (`0` runtime dependencies, `0.0 kB` root `.` impact, `ExtFrameUniforms` held strictly at `4064 B <= 4096 B`):
 
-| Capability / Architecture Axis | `@holtjs/stage` (`v0.49.0`) | Three.js (`r17x`) | Galacean / Oasis Engine (`v1.6.14`) |
+1. **Zero-Dependency XPBD 3D Cloth, Cape, Curtain & Banner Simulation (`ClothSimulation3D`, `createClothSimulation3D`, `createClothGeometry3D`, `stepClothSimulation3D`, `ClothRenderer3D`)**:
+   - Solves Symplectic Verlet + Macklin 2016 compliant XPBD distance constraints (`structuralCompliance`, `shearCompliance`, 2-hop `bendCompliance`) across `'vertical-xy'`, `'flag-xy'`, and `'horizontal-xz'` sheets (`'top-edge' | 'top-corners' | 'left-edge' | 'four-corners' | 'none'` pin presets, live `pinVertex`, `unpinVertex`, `setPinnedPosition`, and `applyImpulse`) with **`0` per-frame heap allocations**.
+   - Evaluates aerodynamic normal-projected wind drag & travelling gust waves, repels analytical `'sphere'`, `'capsule'`, and `floorY` colliders without tunneling, updates smooth area-weighted vertex normals in-place, casts Dual-Cascade CSM shadows, and participates in double-sided `Scene.raycast3D()` picking and `Outline3D`.
+2. **Three.js `GTAOPass`-Parity Ground-Truth Ambient Occlusion & Jimenez Multi-Bounce Albedo Bleed (`SsaoOptions3D.mode = 'ssao' | 'gtao'`, `SsaoOptions3D.multiBounce`, `evaluateMultiBounceAo3D`)**:
+   - Integrates 3 interleaved azimuthal slice planes × bidirectional horizon search against projected-normal cosine visibility (`0.25 * (-cos(2h - gamma) + cos(gamma) + 2h * sin(gamma))`) inside `fsSsao`, paired with Jimenez et al. (SIGGRAPH 2016) cubic multi-bounce albedo inter-reflection (`0` extra MRTs, `0` extra passes, `0` bytes added to `ExtFrameUniforms`) so marble, cloth, gold, and skin creases retain warm chromatic bounce instead of grey dirt-halos.
+3. **Fresnel/Floor-Feathered Volumetric 3D Spotlight Cones (`VolumetricSpotCone3D`, `createVolumetricSpotConeGeometry3D`, `createVolumetricSpotConeMaterial3D`) & 360° Capsule `TubeLight` (`TubeLight`, `TubeLightHelper3D`, `computeTubeLight3D`)**:
+   - Open-ended truncated spotlight cones (`'-z'` aligned 1:1 with `SpotLight` + `transform.lookAt`) combine grazing-limb Fresnel softness, animated 3D Tyndall dust-mote caustics, and smooth `floorY` receiver contact feathering.
+   - `TubeLight` packs capsule radius into `ExtFrameUniforms.rectLights[i].upAndHalfH.w = -radius` (`0` extra uniform bytes), evaluating 3-point Gauss-Legendre capsule diffuse irradiance + Picott/Karis closest-segment elongated GGX specular reflections across `360°`.
+
+```ts
+import {
+  ClothRenderer3D,
+  SpotLight,
+  TubeLight,
+  VolumetricSpotCone3D,
+} from '@holtjs/stage/entity';
+
+// 1. Horizon-based GTAO + Jimenez multi-bounce warm crease inter-reflection (0 extra MRTs)
+scene.postProcessing = {
+  ssao: { enabled: true, mode: 'gtao', multiBounce: true, intensity: 1.05, radius: 0.68 },
+};
+
+// 2. XPBD 3D velvet banner draping dynamically over a sphere collider in gusty wind
+const banner = scene.createRootEntity('RoyalBanner');
+banner.transform.setPosition(0, 3.8, 0);
+banner.addComponent(ClothRenderer3D).configure({
+  width: 2.2,
+  height: 2.7,
+  cols: 28,
+  rows: 22,
+  pinMode: 'top-edge',
+  color: 0xc83745,
+  sheen: 0.82,
+  subsurface: 0.30,
+  wind: [0.85, 0.15, 2.85],
+  colliders: [{ type: 'sphere', center: [0, -1.92, 0.33], radius: 0.5 }],
+  warmupSeconds: 1.2,
+});
+
+// 3. 360-degree analytic capsule TubeLight + Fresnel/floor-feathered VolumetricSpotCone3D
+scene.createRootEntity('NeonTube').addComponent(TubeLight).configure({
+  color: 0x38bdf8,
+  intensity: 10.5,
+  length: 2.0,
+  radius: 0.065,
+});
+
+const spot = scene.createRootEntity('StageSpot');
+spot.transform.setPosition(0, 5.15, 1.35);
+spot.transform.lookAt([0, 1.25, 0.12]);
+spot.addComponent(SpotLight).configure({ color: 0xffdfa0, intensity: 28 });
+spot.addComponent(VolumetricSpotCone3D).configure({
+  topRadius: 0.16,
+  bottomRadius: 1.65,
+  length: 4.95,
+  color: 0xffdfa0,
+  floorY: 0.44,
+  floorSoftness: 0.65,
+});
+```
+
+## 26. Head-to-Head Engine Matrix: `@holtjs/stage` (`v0.50.0`) vs. Three.js vs. Galacean / Oasis Engine (`v1.6.14`)
+
+`@holtjs/stage` combines Galacean-style unified `Entity-Component-Script` ergonomics (`O(1)` `DisorderedArray` component pools) with Three.js-grade procedural geometry, zero-WASM compliant XPBD 3D cloth/flag/cape simulation (`ClothRenderer3D`), `GTAOPass`-parity horizon-based `GTAO` with Jimenez multi-bounce color bleeding, Fresnel/floor-feathered `VolumetricSpotCone3D` Tyndall beams & 360° analytic capsule `TubeLight`s, zero-dependency multi-material 3D CSG solid booleans (`csgUnion3D`, `csgSubtract3D`, `csgIntersect3D`), `Line2`-parity anti-aliased & dashed `FatLineRenderer3D`, custom WGSL shaders, WebGPU compute + `drawIndexedIndirect` GPU culling, zero-dependency flat-TypedArray 8-bin SAH `MeshBVH3D` (`three-mesh-bvh`-class `O(log T)` picking & wall occlusion), zero-CPU camera-wrapped 3D `WeatherRenderer3D` (toroidal rain, snow & splash rings), 5-ray aperture-occluded cinematic `LensFlare3D`, biome-aware GPU wind-animated & trample-reactive `FoliageRenderer3D` (`createMeshSurfaceSampler3D`), Catmull-Rom 3D motion ribbon `TrailRenderer3D`, L2 9-band Spherical Harmonics `LightProbe3D` & per-pixel trilinear `LightProbeVolume3D` GI, 4-biome splat-blended 3D `TerrainRenderer3D` (crack-free LOD skirts, `raycastTerrain3D` & zero-copy `PhysicsWorld3D` heightfield sync), multi-material `Geometry3D.groups` (`SubMesh`) + conservative `Occluder3D` solid-box culling, depth-refracted Gerstner 3D `WaterRenderer3D` with shoreline surf foam, hardware GPU vertex skinning & Morph-before-Skin storage, heterogeneous multi-geometry single-draw `BatchedMesh3D` (with zero-Entity per-instance 3D raycasting & single-instance `Outline3D`), live 6-face `ReflectionProbe3D` box-parallax, physical Rayleigh/Mie sky & volumetric FBM cumulus clouds, GPU-driven animated skeletal crowd instancing, glTF `EXT_mesh_gpu_instancing` & `KHR_materials_specular`, studio `RectAreaLight`s, principled BSDF + subsurface scattering, zero-MRT Contact Shadows, Volumetric God-Rays, Screen-Space Reflections (`SSR`), physical atmospheric height-fog, thin-lens Bokeh DoF, zero-extra-pass `ChromaticAberration` / `SplitToning` / `FilmGrain`, automatic zero-black-screen Z-buffered CPU/Canvas2D 3D software fallback, interactive `TransformControls3D`, zero-DOM 3D extruded/SDF typography, chibi/quadruped Auto-Rig retargeting, and `@botiverse/oar` AI NPC runtime integration — while maintaining strict subpath isolation (`0.0 kB` 3D cost for 2D games) and zero-browser native/headless parity:
+
+| Capability / Architecture Axis | `@holtjs/stage` (`v0.50.0`) | Three.js (`r17x`) | Galacean / Oasis Engine (`v1.6.14`) |
 | --- | --- | --- | --- |
-| **Runtime Dependencies & 2D/3D Bundle Isolation** | **`0` dependencies**, 38 tree-shaken subpaths + **20 bundled 3D WebGPU examples (with auto Canvas2D 3D fallback)**: 2D root `.` is **`65.8 kB` gz** (`0.0 kB` 3D bloat); `./pbr3d` `129.7 kB` gz; `./entity` `197.2 kB` gz; `./gltf` `29.4 kB` gz; `./agent` `28.7 kB` gz; `./physics3d` `34.5 kB` gz | `0` core dependencies; monolithic `three` core (`~170+ kB` gz) + `three/addons/*` | Multi-package `@galacean/engine*` monorepo (`gl-matrix` / loader / physics packages) |
+| **Runtime Dependencies & 2D/3D Bundle Isolation** | **`0` dependencies**, 38 tree-shaken subpaths + **21 bundled 3D WebGPU examples (with auto Canvas2D 3D fallback)**: 2D root `.` is **`65.8 kB` gz** (`0.0 kB` 3D bloat); `./pbr3d` `137.6 kB` gz; `./entity` `207.5 kB` gz; `./gltf` `29.5 kB` gz; `./agent` `28.7 kB` gz; `./physics3d` `34.5 kB` gz | `0` core dependencies; monolithic `three` core (`~170+ kB` gz) + `three/addons/*` | Multi-package `@galacean/engine*` monorepo (`gl-matrix` / loader / physics packages) |
 | **Primary GPU Backend, 3D CSG Booleans, `FatLineRenderer3D`, `MeshBVH3D`, `BatchedMesh3D`, `Occluder3D` & Zero-Black-Screen Fallback** | **Native WebGPU-first** (`16-bit HDR 4× MSAA`, lazy `fsMeshPbr` compilation) + **automatic Z-buffered CPU/Canvas2D 3D software fallback (`isRgbaFrameBlank3D`)**, **built-in 0-dep multi-material 3D CSG solid booleans (`csgUnion3D`/`csgSubtract3D`/`csgIntersect3D` + `cutMaterialIndex`)**, **`Line2`-parity capsule-SDF & dashed `FatLineRenderer3D`**, **flat-TypedArray 8-bin SAH `MeshBVH3D` (`O(log T)` `30×..3,200×` pruning)**, **conservative 5-plane `Occluder3D`**, **multi-geometry single-draw `BatchedMesh3D` (`0` VBOs) + single-instance `Outline3D`**, **GPU `@compute` + `drawIndexedIndirect`** | WebGL2 + `WebGPURenderer` (requires external `three-bvh-csg` / `three-csg-ts` for CSG booleans & `three-mesh-bvh` for BVH; `Line2` addon in `three/addons/lines/`; no built-in CPU/Canvas2D 3D fallback when WebGL/WebGPU is blocked) | WebGL1 / WebGL2 (no built-in 3D CSG boolean ops, `Line2` screen-space dashed fat lines, `MeshBVH` accelerator, `BatchedMesh`, conservative `Occluder3D`, or CPU/Canvas2D 3D fallback) |
 | **3D Splat Terrain (`TerrainRenderer3D`), GPU Foliage (`FoliageRenderer3D`), Zero-CPU Weather (`WeatherRenderer3D`), Ribbon Trails & 3D Ocean (`WaterRenderer3D`)** | **4-biome splat `TerrainRenderer3D`** (`sculptCircle`, `paintSplatCircle`, LOD skirts, Grid-DDA `raycastTerrain3D` & `PhysicsWorld3D` heightfield sync) + **GPU wind-animated & entity-trampled `FoliageRenderer3D` (`createMeshSurfaceSampler3D` `groupIndex`/`minNormalY` + `scatterTerrainFoliage3D`)** + **Zero-CPU toroidal camera-wrapped `WeatherRenderer3D` (3D rain, 6-petal snow & splash rings in 1 draw)** + **Catmull-Rom 3D `TrailRenderer3D`** + **Depth-refracted Gerstner `WaterRenderer3D`** | `MeshSurfaceSampler` addon (no built-in biome terrain scatterer, WGSL trample foliage, toroidal GPU `WeatherRenderer3D`, or Catmull-Rom `TrailRenderer`); `Water` planar-mirror addon lacks depth Beer-Lambert refraction & surf foam | `TrailRenderer` ecosystem/particle component; no built-in `MeshSurfaceSampler`, GPU wind/trample `FoliageRenderer3D`, zero-CPU toroidal `WeatherRenderer3D`, 4-layer splat terrain sculptor, or depth-refracted Gerstner water in core |
 | **Custom WGSL Shaders & GPU `@compute`** | **`ShaderMaterial3D`** (`36` uniforms, `5` textures), **`PhysicalMaterial3D.shaderHook`** (exposes `hookWorldOrigin` / `hookWorldRight` / `hookWorldFwd` and inherits Dual-Cascade CSM + 64 punctual lights + **8 `RectAreaLight`s** + **L2 `LightProbe3D` / `LightProbeVolume3D` GI** + **Box-Parallax `ReflectionProbe3D`** + height-fog), **`createComputeKernel3D`**, **`createGpuIndirectCuller3D`** | `ShaderMaterial` (GLSL) / `NodeMaterial` (TSL) + WebGPU compute nodes | Custom GLSL `Shader.create`; no WebGPU `@compute` or storage buffers in `v1.6.14` |
