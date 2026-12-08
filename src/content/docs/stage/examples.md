@@ -1,6 +1,6 @@
 ---
 title: Showcase & Runnable Examples
-description: Playable browser showcase games, 18 interactive 3D WebGPU feature demos, and headless Bun / Node.js video & simulation examples built on @holtjs/stage.
+description: Playable browser showcase games, 19 interactive 3D WebGPU feature demos, and headless Bun / Node.js video & simulation examples built on @holtjs/stage.
 ---
 
 Play complete games and interactive 2D/3D WebGPU demos built on `@holtjs/stage` and `@holtjs/craft` directly in your browser, or run deterministic simulations and `2×` headless renders in Bun and Node.js.
@@ -16,12 +16,13 @@ Play complete games and interactive 2D/3D WebGPU demos built on `@holtjs/stage` 
 
 <div id="3d-webgpu-gallery"></div>
 
-## 3. 3D WebGPU Feature Gallery (18 Interactive Browser & Headless Demos)
+## 3. 3D WebGPU Feature Gallery (19 Interactive Browser & Headless Demos)
 
-Every 3D rendering, GPU compute, terrain/ocean/foliage, motion trail, Spherical Harmonics GI, physics, skeletal animation, and AI agent capability in `@holtjs/stage` ships with a self-contained HTML + ESM example in [`examples/3d/`](https://github.com/botiverse-play/stage/tree/main/examples/3d) (also bundled inside the `@holtjs/stage` npm package). Open any demo below in a WebGPU browser to orbit (`Drag`), pan (`Right-Drag`), zoom (`Wheel`), and reset (`R`) with **`0%` idle GPU drain**, or browse the **<a href="/stage/examples/3d/index.html">Full-Screen 3D Card Grid →</a>**:
+Every 3D rendering, GPU compute, terrain/ocean/foliage, motion trail, Spherical Harmonics GI, SAH `MeshBVH3D`, GPU weather, occluded lens flare, physics, skeletal animation, and AI agent capability in `@holtjs/stage` ships with a self-contained HTML + ESM example in [`examples/3d/`](https://github.com/botiverse-play/stage/tree/main/examples/3d) (also bundled inside the `@holtjs/stage` npm package). Open any demo below in a WebGPU browser to orbit (`Drag`), pan (`Right-Drag`), zoom (`Wheel`), and reset (`R`) with **`0%` idle GPU drain**, or browse the **<a href="/stage/examples/3d/index.html">Full-Screen 3D Card Grid →</a>**:
 
 | # | Interactive 3D WebGPU Demo | Source | Subpaths & Key Capabilities |
 | :-: | --- | :-: | --- |
+| `19` | **<a href="/stage/examples/3d/19-mesh-bvh-gpu-weather-lens-flares.html">Flat-TypedArray SAH MeshBVH3D, Zero-CPU 3D Weather &amp; Occluded Lens Flares →</a>** | [Source ↗](https://github.com/botiverse-play/stage/blob/main/examples/3d/19-mesh-bvh-gpu-weather-lens-flares.html) | `./entity`, `./pbr3d` — Zero-dependency flat-TypedArray 8-bin SAH `MeshBVH3D` (`19,328`-triangle picking & wall occlusion with `6` triangles tested = `3,221×` pruning), zero-CPU camera-wrapped toroidal 3D rain/snow + harbor splash rings (`WeatherRenderer3D`), and 5-ray aperture-occluded cinematic `LensFlare3D` (`v0.48.0`) |
 | `18` | **<a href="/stage/examples/3d/18-foliage-scatter-ribbon-trails-sh-gi.html">Biome-Aware GPU Foliage + MeshSurfaceSampler, 3D Ribbon Trails &amp; Spherical Harmonics GI →</a>** | [Source ↗](https://github.com/botiverse-play/stage/blob/main/examples/3d/18-foliage-scatter-ribbon-trails-sh-gi.html) | `./entity`, `./pbr3d` — 3,500+ GPU wind-animated & orb-trampled meadow blades (`FoliageRenderer3D` + `MeshSurfaceSampler3D` `groupIndex` rooftop moss, `0` CPU blade loops), Catmull-Rom smoothed HDR `TrailRenderer3D` motion ribbons, and L2 9-band `LightProbe3D` + 3D trilinear `LightProbeVolume3D` sanctuary GI (`v0.47.0`) |
 | `17` | **<a href="/stage/examples/3d/17-splat-terrain-submeshes-occluder-water.html">4-Biome Splat Terrain, Multi-Material SubMeshes + Occluder3D &amp; Depth-Foam 3D Water →</a>** | [Source ↗](https://github.com/botiverse-play/stage/blob/main/examples/3d/17-splat-terrain-submeshes-occluder-water.html) | `./entity`, `./physics3d` — 4-layer altitude/slope `TerrainRenderer3D` (`sculptCircle`, LOD skirts & zero-copy `PhysicsWorld3D` heightfield), 1-VBO `Geometry3D.groups` lighthouse + `Occluder3D` wall culling, and depth-refracted Gerstner `WaterRenderer3D` with surf foam (`v0.46.0`) |
 | `16` | **<a href="/stage/examples/3d/16-gpu-skinning-selection-outline-physical-sky.html">Hardware GPU Vertex Skinning, Per-Instance Selection Outline3D (X-Ray) &amp; Physical Sky + Clouds →</a>** | [Source ↗](https://github.com/botiverse-play/stage/blob/main/examples/3d/16-gpu-skinning-selection-outline-physical-sky.html) | `./entity`, `./gltf`, `@holtjs/craft/ai3d` — Zero-CPU-loop GPU Morph-before-Skin deformation, single-instance `BatchedMesh` `Outline3D` (visible + behind-wall X-ray + depth ink), and Rayleigh/Mie sky + volumetric FBM cumulus clouds (`v0.45.0`) |
@@ -41,7 +42,7 @@ Every 3D rendering, GPU compute, terrain/ocean/foliage, motion trail, Spherical 
 | `02` | **<a href="/stage/examples/3d/02-dual-cascade-shadows-ragdoll-hlod.html">Dual-Cascade Shadows, 64 Punctual Lights, Live HLOD &amp; 11-Body Ragdoll3D →</a>** | [Source ↗](https://github.com/botiverse-play/stage/blob/main/examples/3d/02-dual-cascade-shadows-ragdoll-hlod.html) | `./entity`, `./pbr3d`, `./physics3d`, `./mod3d` — Texel-snapped Dual-Cascade CSM, 64 `PointLight`/`SpotLight`s + HDR `Bloom`, live `ChunkStreamer3D` HLOD, `solveTwoBoneIk3D` & `Ragdoll3D` (`v0.32.0`) |
 | `01` | **<a href="/stage/examples/3d/01-open-world-vehicles-mods.html">3D Open-World Physics, 4-Wheel Vehicle &amp; Sandboxed Mod Prefabs →</a>** | [Source ↗](https://github.com/botiverse-play/stage/blob/main/examples/3d/01-open-world-vehicles-mods.html) | `./entity`, `./pbr3d`, `./gltf`, `./physics3d`, `./mod3d` — 4-wheel `RaycastVehicle3D` suspension/drift, `CharacterMotor3D`, glTF humanoid skinning & sandboxed `.dl` `ModHost3D` (`v0.31.0`) |
 
-Run the entire 3D example gallery locally or verify all 18 scenes headlessly from a clone of [`botiverse-play/stage`](https://github.com/botiverse-play/stage):
+Run the entire 3D example gallery locally or verify all 19 scenes headlessly from a clone of [`botiverse-play/stage`](https://github.com/botiverse-play/stage):
 
 ```bash
 pnpm install && pnpm run build
