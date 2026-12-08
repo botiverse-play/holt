@@ -701,19 +701,71 @@ const stereoPcm = scene.mixSpatialAudio3D(1024, 44100); // auto-raycasts scene w
 const wavBytes = encodeStereoWavPcm16(stereoPcm, 44100);
 ```
 
-## 14. Head-to-Head Engine Matrix: `@holtjs/stage` (`v0.38.0`) vs. Three.js vs. Galacean / Oasis Engine (`v1.6.14`)
+## 14. Frustum Punctual Light Culling, `PlanarReflector3D` Mirrors / Wet Floors & Zero-WASM 3D Multi-Floor `NavMesh3D` (`v0.39.0`)
 
-`@holtjs/stage` combines Galacean-style unified `Entity-Component-Script` ergonomics (`O(1)` `DisorderedArray` component pools) with Three.js-grade procedural geometry, custom WGSL shaders, WebGPU compute, and post-processing — while maintaining strict subpath isolation (`0.0 kB` 3D cost for 2D games) and zero-browser native/headless parity:
+- **6-Plane Frustum Punctual Light Culling & Analytical `SpotLight` Cone Bounding Spheres (`./pbr3d`)**:
+  - `computeSpotLightBoundingSphere3D(pos, dir, range, outerAngle)` computes the exact minimum circumsphere enclosing a cone + spherical cap (`r = range / (2 * cos(outerAngle))` for `< 45°` narrow spotlights, shrinking bounding volume by up to **85%** vs. a naive `range`-radius sphere).
+  - Inside `submitFrame`, off-frustum `PointLight3D` and `SpotLight3D` emitters are culled against `camFrustumPlanes` (`testSphereFrustum3D`), while visible lights beyond the `MAX_PUNCTUAL_LIGHTS_3D = 64` shader UBO budget are ranked by attenuated camera salience (`intensity * range / (dist + 1)`), giving scenes with `256+` open-world lights **`0` fragment loop iterations** for off-screen rooms (`PbrRenderStats3D.totalPunctualLights`, `culledPunctualLights`, `activePunctualLights`).
+- **Three.js-Parity `PlanarReflector3D` Mirrors & Wet Floors (`./pbr3d` + `./entity`)**:
+  - `computeReflectionCamera3D(cam, planePoint, planeNormal, aspect)` mirrors any `'perspective' | 'orthographic'` camera across an arbitrary world plane `(X - P0) · N = 0` while preserving `CCW` mesh winding (`det(View) = +1`) and computing the projective `viewProjMatrix`.
+  - Attaching `PlanarReflector3D` to any plane/floor/wall `Entity` automatically renders the reflected pass inside `engine.renderToCanvas()` / `renderFrameAsync()` (with `_renderingReflectors` re-entrancy protection, `clipBehindPlane` + `backCullMargin` backing-frame hiding, exact algebraic quadratic `invAcesFilmic` 1:1 HDR luminance restoration, 5-tap roughness blur, Schlick Fresnel, optional animated surface ripples, directional shadow reception, and `distCam` alpha output for `SSAO` parity).
+- **Zero-WASM 3D Multi-Floor `NavMesh3D` + Funnel Portal String-Pulling + `NavAgent3D` (`./physics3d`)**:
+  - `bakeNavMeshFromScene3D` / `bakeNavMeshFromGeometries3D` extracts walkable sloped and multi-story triangle adjacency graphs directly from `Geometry3D` or `Scene` entities (`maxSlopeDeg`, O(N) spatial-hash vertex welding + Pass 2 collinear T-junction & `maxStepHeight` stair-riser boundary linking so modular box platforms, ramps, and bridges stitch seamlessly without shared vertices).
+  - `navMesh.findPath(start, goal, { agentRadius })` runs binary-heap A* triangle corridor search followed by the right-handed `+Y`-up Simple Stupid Funnel portal string-pulling algorithm with `agentRadius` corner inset and 3D Ramer-Douglas-Peucker ramp/crest elevation preservation; `NavAgent3D` steers 3D entities across multi-floor paths with neighbor crowd separation.
 
-| Capability / Architecture Axis | `@holtjs/stage` (`v0.38.0`) | Three.js (`r17x`) | Galacean / Oasis Engine (`v1.6.14`) |
+```ts
+import {
+  Camera,
+  MeshRenderer,
+  PlanarReflector3D,
+  createEngine,
+} from '@holtjs/stage/entity';
+import { createBoxGeometry, createPlaneGeometry } from '@holtjs/stage/pbr3d';
+import { NavAgent3D, bakeNavMeshFromScene3D } from '@holtjs/stage/physics3d';
+
+const engine = await createEngine({ width: 1280, height: 720 });
+const scene = engine.activeScene;
+const cam = scene.createRootEntity('Cam');
+cam.transform.setPosition(0, 4.5, 9.0);
+cam.addComponent(Camera).lookAtTarget = [0, 1.0, 0];
+
+// 1. Wet obsidian floor with automatic offscreen PlanarReflector3D
+const floor = scene.createRootEntity('WetFloor');
+floor.addComponent(MeshRenderer).geometry = createPlaneGeometry(16, 16);
+const reflector = floor.addComponent(PlanarReflector3D);
+reflector.resolutionScale = 0.5;
+reflector.reflectivity = 0.72;
+reflector.roughnessBlur = 0.25;
+reflector.rippleStrength = 0.12;
+
+// 2. Multi-floor platforms + ramp -> zero-WASM 3D NavMesh3D + NavAgent3D
+const bridge = scene.createRootEntity('UpperBridge');
+bridge.transform.setPosition(0, 1.5, -4);
+bridge.addComponent(MeshRenderer).geometry = createBoxGeometry(6, 0.3, 3);
+
+scene.update(0);
+const navMesh = bakeNavMeshFromScene3D(scene, { maxSlopeDeg: 48, maxStepHeight: 0.35 });
+const npc = scene.createRootEntity('PatrolAgent');
+npc.transform.setPosition(-2, 0.0, 3);
+const agent = npc.addComponent(NavAgent3D);
+agent.navMesh = navMesh;
+agent.agentRadius = 0.35;
+agent.setDestination([2, 1.65, -4]);
+```
+
+## 15. Head-to-Head Engine Matrix: `@holtjs/stage` (`v0.39.0`) vs. Three.js vs. Galacean / Oasis Engine (`v1.6.14`)
+
+`@holtjs/stage` combines Galacean-style unified `Entity-Component-Script` ergonomics (`O(1)` `DisorderedArray` component pools) with Three.js-grade procedural geometry, custom WGSL shaders, WebGPU compute, planar reflectors, and post-processing — while maintaining strict subpath isolation (`0.0 kB` 3D cost for 2D games) and zero-browser native/headless parity:
+
+| Capability / Architecture Axis | `@holtjs/stage` (`v0.39.0`) | Three.js (`r17x`) | Galacean / Oasis Engine (`v1.6.14`) |
 | --- | --- | --- | --- |
-| **Runtime Dependencies & 2D/3D Bundle Isolation** | **`0` dependencies**, 37 tree-shaken subpaths: 2D root `.` is **`65.8 kB` gz** (`0.0 kB` 3D bloat); `./pbr3d` `50.7 kB` gz; `./entity` `86.0 kB` gz | `0` core dependencies; monolithic `three` core (`~170+ kB` gz) + `three/addons/*` | Multi-package `@galacean/engine*` monorepo (`gl-matrix` / loader / physics packages) |
-| **Primary GPU Backend & Per-Frame UBO Hot-Path** | **Native WebGPU-first** (`16-bit HDR 4× MSAA`), **1 bulk `256 B`-strided `meshUboPool` `writeBuffer`** (`<= 3` total UBO writes for `500+` meshes), per-slot `GPUBindGroup` cache, `(pipeline, dist²)` Early-Z sort | WebGL2 + `WebGPURenderer` (TSL node compiler & per-object uniform groups) | WebGL1 / WebGL2 (`GLRenderer` per-shader `gl.uniform*` upload state machine) |
-| **Custom WGSL Shaders & GPU `@compute`** | **`ShaderMaterial3D`** (`36` uniforms, `5` textures), **`PhysicalMaterial3D.shaderHook`** (inherits Dual-Cascade CSM + 64 lights + IBL), **`createComputeKernel3D`** + zero-copy `gpuInstanceBuffer` / `gpuVertexBuffer` | `ShaderMaterial` (GLSL) / `NodeMaterial` (TSL) + WebGPU compute nodes | Custom GLSL `Shader.create`; no WebGPU `@compute` or storage buffers in `v1.6.14` |
-| **Physical Glass, `.hdr` IBL & Screen-Space Post-FX** | **2-pass Snell + Beer-Lambert + quarter-res depth-guarded frosted glass**, zero-dep `.hdr` (`RGBE`) **5-mip `rgba16float` GGX IBL**, zero-MRT 12-tap world-space **`SSAO`**, `Bloom`, `ColorGrading`, `Vignette`, `FXAA`, custom WGSL `PostProcessPass3D`, zero-copy **`RenderTarget3D`** | `MeshPhysicalMaterial` transmission + `RGBELoader` + `PMREMGenerator` + `EffectComposer` / post-processing nodes | PBR IBLbaker `.hdr`/`.ktx` + `Bloom` / `Tonemapping` post-process; single-pass alpha glass |
+| **Runtime Dependencies & 2D/3D Bundle Isolation** | **`0` dependencies**, 37 tree-shaken subpaths: 2D root `.` is **`65.8 kB` gz** (`0.0 kB` 3D bloat); `./pbr3d` `51.3 kB` gz; `./entity` `89.6 kB` gz; `./physics3d` `29.5 kB` gz | `0` core dependencies; monolithic `three` core (`~170+ kB` gz) + `three/addons/*` | Multi-package `@galacean/engine*` monorepo (`gl-matrix` / loader / physics packages) |
+| **Primary GPU Backend & Per-Frame Culling / UBO Hot-Path** | **Native WebGPU-first** (`16-bit HDR 4× MSAA`), **1 bulk `256 B`-strided `meshUboPool` `writeBuffer`** (`<= 3` total UBO writes for `500+` meshes), **6-plane mesh + punctual light frustum culling** (`computeSpotLightBoundingSphere3D`, `256+` open-world lights), per-slot `GPUBindGroup` cache, `(pipeline, dist²)` Early-Z sort | WebGL2 + `WebGPURenderer` (TSL node compiler & per-object uniform groups; camera mesh frustum culling) | WebGL1 / WebGL2 (`GLRenderer` per-shader `gl.uniform*` upload state machine; camera mesh frustum culling) |
+| **Custom WGSL Shaders & GPU `@compute`** | **`ShaderMaterial3D`** (`36` uniforms, `5` textures), **`PhysicalMaterial3D.shaderHook`** (inherits Dual-Cascade CSM + 64 active lights + IBL), **`createComputeKernel3D`** + zero-copy `gpuInstanceBuffer` / `gpuVertexBuffer` | `ShaderMaterial` (GLSL) / `NodeMaterial` (TSL) + WebGPU compute nodes | Custom GLSL `Shader.create`; no WebGPU `@compute` or storage buffers in `v1.6.14` |
+| **Physical Glass, `PlanarReflector3D`, `.hdr` IBL & Screen-Space Post-FX** | **2-pass Snell + Beer-Lambert + quarter-res frosted glass**, **`PlanarReflector3D`** (1:1 inverse-ACES HDR mirrors & wet floors), zero-dep `.hdr` (`RGBE`) **5-mip `rgba16float` GGX IBL**, zero-MRT 12-tap **`SSAO`**, `Bloom`, `ColorGrading`, `Vignette`, `FXAA`, custom WGSL `PostProcessPass3D`, zero-copy **`RenderTarget3D`** | `MeshPhysicalMaterial` transmission + `Reflector` (addon) + `RGBELoader` + `PMREMGenerator` + `EffectComposer` / post-processing nodes | PBR IBLbaker `.hdr`/`.ktx` + `Bloom` / `Tonemapping` post-process; single-pass alpha glass; no built-in planar reflector |
 | **Cameras, Picking, Controls & Cinematic Rigs** | **`PerspectiveCamera3D` & `OrthographicCamera3D`**, exact triangle/skinned/morphed **`Raycaster3D`** (`Script.onPointer*` bubbling + `UICanvas` barrier), damped **`OrbitControls3D`**, **`CameraDirector3D`** (OTS dialogue, spline dollies, `2.39:1` letterbox) | `PerspectiveCamera` / `OrthographicCamera`, `Raycaster`, `OrbitControls` (addon); external camera-rig libs | `Camera` (`isOrthographic`), `OrbitControl` (`@galacean/engine-toolkit`), physics-collider picking |
 | **glTF 2.0, Skinning, Morphs, Quantization & IK** | Zero-dep `.gltf`/`.glb` parser + encoder (`encodeMeshToGlb` `{ quantize16Bit: true }` **50% RAM savings**), `KHR_mesh_quantization`, `skins`, `BlendShape` morphs, **`Animator` crossfade & bone-masked layers**, **19-bone humanoid retargeting**, **`solveTwoBoneIk3D`** | `GLTFLoader` / `GLTFExporter` + `AnimationMixer` crossfade + `CCDIKSolver` (addon) | `GLTFResource` (`skins`, `BlendShape`, `Animator` layers/crossfade, quantized attributes); no built-in retargeting/IK |
-| **Built-In 3D Physics, Vehicles, Ragdolls & Mod HLOD** | Zero-WASM **`PhysicsWorld3D`** (`OBB`, `sphere`, `capsule`, `heightfield`), `CharacterMotor3D`, **4-wheel `RaycastVehicle3D` + chassis impact denting**, 11-body **`Ragdoll3D`**, `LODGroup`, **`ChunkStreamer3D` live HLOD**, sandboxed `.dl` **`ModHost3D`** | External (`Rapier` / `Ammo.js` / `Cannon-es`); built-in `LOD` | `@galacean/engine-physics-physx` (WASM PhysX) / `physics-lite` |
+| **Built-In 3D Physics, `NavMesh3D`, Vehicles, Ragdolls & Mod HLOD** | Zero-WASM **`PhysicsWorld3D`** (`OBB`, `sphere`, `capsule`, `heightfield`), **multi-floor `NavMesh3D` + Funnel string-pulling + `NavAgent3D`**, `CharacterMotor3D`, **4-wheel `RaycastVehicle3D` + impact denting**, 11-body **`Ragdoll3D`**, `LODGroup`, **`ChunkStreamer3D` live HLOD**, sandboxed `.dl` **`ModHost3D`** | External physics (`Rapier` / `Ammo.js`) & external navmesh (`recast-navigation` WASM / `three-pathfinding`); built-in `LOD` | `@galacean/engine-physics-physx` (WASM PhysX) / `physics-lite`; external navmesh |
 | **3D Spatial Audio, Native Desktop (`SDL3`) & Headless Video** | Zero-DOM **Woodworth binaural ITD/ILD + velocity Doppler + raycast wall-occlusion LPF** (`Scene.mixSpatialAudio3D`), isomorphic **`@holtjs/stage/sdl3`** (`'on-demand'` `0%` idle GPUI desktop + CJK IME), zero-browser **60 FPS MP4/WAV export** | Web Audio `PositionalAudio` (browser DOM only; no raycast wall-occlusion or native `SDL3` host) | Browser Web Audio wrapper; no native `SDL3` desktop host or headless Node/Bun MP4 pipeline |
 
 
