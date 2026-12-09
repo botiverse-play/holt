@@ -5,6 +5,54 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { transformWithOxc } from 'vite';
+
+const INLINE_DEFINE_PROPERTY =
+  'const _defineProperty = (obj, key, value) => (key in obj ? Object.defineProperty(obj, key, { value, enumerable: true, configurable: true, writable: true }) : (obj[key] = value), obj);';
+
+async function downlevelJsToChrome78(code, filename) {
+  const cleaned = code.replace(
+    /^\s*import\s+_defineProperty\s+from\s+["']@oxc-project\/runtime\/helpers\/defineProperty["'];?\s*$/gm,
+    INLINE_DEFINE_PROPERTY,
+  );
+  const out = await transformWithOxc(cleaned, filename, {
+    target: 'chrome78',
+    lang: 'js',
+    assumptions: { setPublicClassFields: true },
+  });
+  return out.code;
+}
+
+async function downlevelHtmlInlineScripts(html, filename) {
+  const scriptRe = /(<script\b([^>]*)>)([\s\S]*?)(<\/script>)/gi;
+  let cursor = 0;
+  let out = '';
+  let match;
+  while ((match = scriptRe.exec(html)) !== null) {
+    out += html.slice(cursor, match.index);
+    cursor = match.index + match[0].length;
+    const [full, openTag, attrs, body, closeTag] = match;
+    if (/\bsrc\s*=/i.test(attrs) || !body.trim()) {
+      out += full;
+      continue;
+    }
+    const typeMatch = attrs.match(/\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const scriptType = (typeMatch ? (typeMatch[1] || typeMatch[2] || typeMatch[3] || '') : '').trim().toLowerCase();
+    const isJs =
+      scriptType === '' ||
+      scriptType === 'module' ||
+      scriptType === 'text/javascript' ||
+      scriptType === 'application/javascript';
+    if (!isJs) {
+      out += full;
+      continue;
+    }
+    const transformed = await downlevelJsToChrome78(body, `${filename}.inline.js`);
+    out += `${openTag}\n${transformed.trim()}\n${closeTag}`;
+  }
+  out += html.slice(cursor);
+  return out;
+}
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(root, 'package.json'));
@@ -80,8 +128,13 @@ if (fs.existsSync(examples3dSrc)) {
       if (!rewrittenHtml.includes('rum.botiverse.build/rum.js')) {
         rewrittenHtml = rewrittenHtml.replace('</head>', `  ${rumTag}\n</head>`);
       }
+      rewrittenHtml = await downlevelHtmlInlineScripts(rewrittenHtml, file);
       fs.writeFileSync(path.join(examples3dOut, file), rewrittenHtml);
       if (file !== 'index.html') example3dCount++;
+    } else if (file.endsWith('.js')) {
+      const rawJs = fs.readFileSync(srcPath, 'utf8');
+      const compatJs = await downlevelJsToChrome78(rawJs, file);
+      fs.writeFileSync(path.join(examples3dOut, file), compatJs);
     } else {
       fs.copyFileSync(srcPath, path.join(examples3dOut, file));
     }
