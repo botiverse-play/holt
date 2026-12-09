@@ -2,6 +2,7 @@
 // encodes them.
 //
 //   node tools/record.mjs [--map battle_island] [--seconds 12] [--fps 24] [--w 1280 --h 720] [--out <file.mp4>]
+//                         [--seed <n>] [--from <seconds>]   (seed and from: the simulation a Battle map shows)
 //
 // Needs dist/index.html (`node build.mjs`) and ffmpeg (FFMPEG, or ~/.local/bin/ffmpeg, or ffmpeg on PATH).
 // The camera follows the path in src/main.js: the whole map from above, then down to the original's framing.
@@ -19,6 +20,8 @@ const seconds = Number(opt('--seconds', 12));
 const fps = Number(opt('--fps', 24));
 const W = Number(opt('--w', 1280));
 const H = Number(opt('--h', 720));
+const seed = opt('--seed', '1');
+const from = opt('--from', '0');
 const out = path.resolve(opt('--out', path.join(root, 'out', `${key}.mp4`)));
 const page0 = path.join(root, 'dist/index.html');
 if (!existsSync(page0)) throw new Error('dist/index.html is missing: run `node build.mjs` first');
@@ -33,7 +36,7 @@ const browser = await chromium.launch({
   ],
 });
 const page = await browser.newPage({ viewport: { width: W, height: H } });
-await page.goto(`${pathToFileURL(page0).href}?capture=1&map=${key}&w=${W}&h=${H}&seconds=${seconds}`);
+await page.goto(`${pathToFileURL(page0).href}?capture=1&map=${key}&w=${W}&h=${H}&seconds=${seconds}&seed=${seed}&from=${from}`);
 await page.waitForFunction(() => window.__RENDER_DONE__ || window.__RENDER_ERROR__, null, { timeout: 180000 });
 const error = await page.evaluate(() => window.__RENDER_ERROR__ ?? null);
 if (error) throw new Error(error);

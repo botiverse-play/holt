@@ -115,8 +115,12 @@ export function focusOf(world) {
  * Builds the scene for `world` and returns the handles the page drives it with.
  * `setView(target, zoom)` aims the camera and the shadow frustum; `setFigures(t)` puts every figure where
  * motion.js has it at time `t`, and `figurePose(i, t)` is where figure `i` is then.
+ *
+ * `things` is what stands on the map (the map's own add list by default) and `crowd` how many figures the crowd
+ * draw can show (the map's figures by default). The page passes `things: []` and a large `crowd` when a
+ * simulation is shown instead (src/show.js): then the simulation's entities are what gets drawn, as they come.
  */
-export function buildScene(engine, world, { aspect }) {
+export function buildScene(engine, world, { aspect, things = world.things, crowd = world.things.filter((t) => t.shape === 'figure').length, capacity = Math.max(64, things.length * 2) }) {
   const scene = engine.activeScene;
   scene.floor = { enabled: false };
   scene.fogDensity = 0; // the engine's legacy distance fog is on by default (0.025) and washed the map out
@@ -137,30 +141,32 @@ export function buildScene(engine, world, { aspect }) {
   const shapes = buildShapes();
   const batch = scene.createRootEntity('Things').addComponent(BatchedMeshRenderer3D).configure({
     material: new PhysicalMaterial3D({ color: 0xffffff, roughness: 0.8, metalness: 0 }),
-    initialInstanceCapacity: Math.max(64, world.things.length * 2),
+    initialInstanceCapacity: capacity,
   });
   const geometryIds = new Map();
-  let instances = 0;
-  for (const t of world.things) {
-    if (t.shape === 'figure') continue; // drawn by the crowd below
-    let ids = geometryIds.get(t.shape);
+  /** The batch's geometry ids of a shape, added to the batch the first time the shape is drawn. */
+  const shapeIds = (shape) => {
+    let ids = geometryIds.get(shape);
     if (!ids) {
-      ids = shapes[t.shape].map((g) => batch.addGeometry(g));
-      geometryIds.set(t.shape, ids);
+      ids = shapes[shape].map((g) => batch.addGeometry(g));
+      geometryIds.set(shape, ids);
     }
+    return ids;
+  };
+  for (const t of things) {
+    if (t.shape === 'figure') continue; // drawn by the crowd below
     const yawRad = NATURAL.has(t.shape) ? turn(t.x, t.y) * Math.PI * 2 : 0;
-    ids.forEach((id, i) => {
+    shapeIds(t.shape).forEach((id, i) => {
       batch.addInstance(id, { position: [t.x + 0.5, t.base, t.y + 0.5], yawRad, color: t.colors[i] });
-      instances++;
     });
   }
 
-  // The figures: one crowd draw, every agent posed by motion.js (the simulation will pose them later).
+  // The figures: one crowd draw, every agent posed by motion.js (or by the simulation, through src/show.js).
   const figures = world.things.filter((t) => t.shape === 'figure');
   const patrols = figures.map((f) => patrolOf(world, f));
   const figurePose = (i, t) => poseAt(world, figures[i], patrols[i], t + i * 2.3);
-  let crowd = null;
-  if (figures.length) {
+  let figures3d = null;
+  if (crowd > 0) {
     const figure = buildFigure();
     const baked = bakeSkinnedCrowd3D({
       bindGeometry: figure.geometry,
@@ -171,16 +177,16 @@ export function buildScene(engine, world, { aspect }) {
       evaluateJointMatrix,
       autoTimeAdvance: false, // every agent's phase is set below, frame by frame
     });
-    crowd = scene.createRootEntity('Figures').addComponent(InstancedCrowdRenderer3D).configure({
+    figures3d = scene.createRootEntity('Figures').addComponent(InstancedCrowdRenderer3D).configure({
       crowd: baked,
-      capacity: figures.length,
+      capacity: crowd,
       material: new PhysicalMaterial3D({ color: 0xffffff, roughness: 0.85, metalness: 0 }),
     });
   }
   const setFigures = (t) => {
     figures.forEach((f, i) => {
       const pose = figurePose(i, t);
-      crowd.setAgent(i, { position: pose.position, yawRad: pose.yaw, color: f.colors[0], clip: pose.clip, phase: pose.phase });
+      figures3d.setAgent(i, { position: pose.position, yawRad: pose.yaw, color: f.colors[0], clip: pose.clip, phase: pose.phase });
     });
   };
   setFigures(0);
@@ -216,5 +222,16 @@ export function buildScene(engine, world, { aspect }) {
   };
   setView(focusOf(world));
 
-  return { scene, camera, batch, crowd, sun, setView, setFigures, figurePose, counts: { instances, geometries: batch.geometryCount, shapes: geometryIds.size, agents: figures.length } };
+  return {
+    scene,
+    camera,
+    batch,
+    crowd: figures3d,
+    sun,
+    setView,
+    setFigures,
+    figurePose,
+    shapeIds,
+    counts: { instances: batch.instanceCount, geometries: batch.geometryCount, get shapes() { return geometryIds.size; }, agents: figures.length },
+  };
 }

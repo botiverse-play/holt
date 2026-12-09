@@ -1,6 +1,9 @@
 // 卡塔尔坟墓守卫者重制版 — the page. Reads the four sheets, builds the world of one map and shows it in 3D.
 //
 //   ?map=<key>       which map of maps.dl (default battle_island)
+//   ?sim=0           show motion.js's patrol instead of the simulation (the simulation runs on Battle maps)
+//   ?seed=<n>        the simulation's seed (default 1)
+//   ?from=<seconds>  where in the battle a clip starts (default 0): the simulation is run to that time first
 //   ?capture=1       no loop: the tools drive frames with window.__renderFrame(t) and read window.__RENDER_DONE__
 //   ?w=1280&h=720    the size of the frame
 import { OrbitControls3D, createEngine, isRgbaFrameBlank3D } from '@holtjs/stage/entity';
@@ -9,10 +12,13 @@ import gameDl from '../data/game.dl';
 import mapsDl from '../data/maps.dl';
 import rulesDl from '../data/rules.dl';
 import { VIEW, buildScene, focusOf } from './render.js';
+import { CAPACITY, SimulationView } from './show.js';
+import { Simulation } from './sim/world.js';
 import { buildWorld, readSheets } from './world.js';
 
 const params = new URLSearchParams(location.search);
 const capture = params.get('capture') === '1';
+const from = Number(params.get('from') ?? 0);
 const W = Number(params.get('w') ?? 1280);
 const H = Number(params.get('h') ?? 720);
 
@@ -20,7 +26,12 @@ const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
 async function main() {
   const sheets = readSheets({ content: contentDl, maps: mapsDl, game: gameDl, rules: rulesDl });
-  const world = buildWorld(sheets, params.get('map') ?? 'battle_island');
+  const key = params.get('map') ?? 'battle_island';
+  const world = buildWorld(sheets, key);
+  // The battle is the simulation's: the map says Battle, so its entities are what the page draws.
+  const simulate = params.get('sim') !== '0' && world.settings?.mode === 'Battle';
+  let seed = Number(params.get('seed') ?? 1);
+  const makeSim = () => new Simulation(sheets, key, { seed });
 
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) throw new Error('WebGPU is not available in this browser');
@@ -29,96 +40,151 @@ async function main() {
   device.addEventListener('uncapturederror', (e) => errors.push(String(e.error?.message ?? e.error ?? e)));
 
   const engine = await createEngine({ width: W, height: H, device, msaaSamples: 4 });
-  const view = buildScene(engine, world, { aspect: W / H });
+  const view = buildScene(engine, world, { aspect: W / H, ...(simulate ? { things: [], crowd: CAPACITY, capacity: 1024 } : {}) });
+  const live = simulate ? new SimulationView(view, world, makeSim()) : null;
 
   const canvas = document.getElementById('view');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
-  const show = (rgba) => ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+  const blit = (rgba) => ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
   const hud = document.getElementById('hud');
 
-  const focus = focusOf(world);
+  const focus = live ? live.subject() : focusOf(world);
   const middle = [world.size / 2, 0, world.size / 2];
   const wide = VIEW.tilesAcross / (world.size * 1.25); // far enough to see the whole map
   /**
    * The camera's path for a clip of `seconds` length: the whole map from above, then down to the original's
-   * framing on what the map places, then a push in on the first figure, which walks and then attacks. The
-   * target drifts in a small circle while the camera is far, so the overview is not a still.
+   * framing on what the map places, then a push in on the first figure — the krafteer, around which a battle is
+   * fought. The target drifts in a small circle while the camera is far, so the overview is not a still.
+   * The simulation starts slower than the patrol did (its first enemies need twenty seconds to reach the fort),
+   * so a battle takes the overview for its first fifth and is close on the krafteer from three fifths on.
    */
   const path = (t, seconds = 12) => {
-    const k = smooth((t - seconds * 0.3) / (seconds * 0.35));
-    const close = smooth((t - seconds * 0.65) / (seconds * 0.3));
+    const k = smooth((t - seconds * (live ? 0.13 : 0.3)) / (seconds * (live ? 0.2 : 0.35)));
+    const close = smooth((t - seconds * (live ? 0.6 : 0.65)) / (seconds * (live ? 0.2 : 0.3)));
     const a = t * 0.22;
     const r = (1 - k) * world.size * 0.08;
     const target = [middle[0] + (focus[0] - middle[0]) * k + Math.cos(a) * r, 0, middle[2] + (focus[2] - middle[2]) * k + Math.sin(a) * r];
-    if (view.counts.agents) {
-      const figure = view.figurePose(0, t).position;
-      target[0] += (figure[0] - target[0]) * close;
-      target[1] += (figure[1] + 0.45 - target[1]) * close;
-      target[2] += (figure[2] - target[2]) * close;
+    const subject = live ? live.subject() : view.counts.agents ? view.figurePose(0, t).position : null;
+    if (subject) {
+      target[0] += (subject[0] - target[0]) * close;
+      target[1] += (subject[1] + 0.45 - target[1]) * close;
+      target[2] += (subject[2] - target[2]) * close;
     }
-    return { target, zoom: wide + (1 - wide) * k + 3.5 * close };
+    return { target, zoom: wide + (1 - wide) * k + (live ? 1.4 : 3.5) * close };
   };
   const draw = async () => {
     engine.update(1 / 30);
     const rgba = await engine.renderFrameAsync();
-    show(rgba);
+    blit(rgba);
     return { ...engine.lastRenderStats, blank: isRgbaFrameBlank3D(rgba, W, H), errors };
+  };
+  /** Puts the figures where they are at time `t`: the simulation is run up to `t`, motion.js is asked. */
+  const setFigures = (t) => {
+    if (live) {
+      live.advanceTo(from + t);
+      live.sync();
+    } else view.setFigures(t);
   };
   /** One frame of the clip at `t` seconds. */
   const renderFrame = async (t, seconds) => {
+    setFigures(t);
     const { target, zoom } = path(t, seconds);
-    view.setFigures(t);
     view.setView(target, zoom);
-    return draw();
+    const stats = await draw();
+    if (live) hud.textContent = `${caption} · ${live.line()}`;
+    return stats;
   };
   /** Looks straight at a cell, at the original's framing: the tools read the colour of the ground there. */
   const lookAt = async (x, y) => {
-    view.setFigures(0);
+    setFigures(0);
     view.setView([x + 0.5, 0, y + 0.5], 1);
     return draw();
   };
 
-  window.__world = {
+  const describe = () => ({
     key: world.key,
     size: world.size,
     terrains: world.terrains.length,
-    things: world.things.length,
-    loose: world.loose,
+    things: live ? live.sim.entities.length : world.things.length,
+    loose: live ? [...live.loose] : world.loose,
     view: VIEW,
-    ...view.counts,
-  };
+    instances: view.batch.instanceCount,
+    geometries: view.batch.geometryCount,
+    shapes: view.counts.shapes,
+    agents: live ? live.figures.length : view.counts.agents,
+    ...(live ? { sim: { seed, time: live.sim.time } } : {}),
+  });
   /** Looks at figure `i` at time `t`, close up: the tools check that it is drawn and that it moves. */
   const lookAtFigure = async (i, t, zoom = 3) => {
-    view.setFigures(t);
-    const p = view.figurePose(i, t).position;
-    view.setView([p[0], p[1] + 0.45, p[2]], zoom);
-    return draw();
+    setFigures(t);
+    const p = live ? live.pose(live.figures[i]) : view.figurePose(i, t);
+    if (!p) throw new Error(`there is no figure ${i} at ${t} s`);
+    view.setView([p.position[0], p.position[1] + 0.45, p.position[2]], zoom);
+    const stats = await draw();
+    if (live) hud.textContent = `${caption} · ${live.line()}`;
+    return stats;
   };
 
+  window.__world = describe();
   window.__renderFrame = renderFrame;
   window.__lookAt = lookAt;
   window.__lookAtFigure = lookAtFigure;
+  /** What the simulation holds at time `t`, and a way to start the next battle: the tools compare both with Node. */
+  window.__sim = live
+    ? {
+        digest(t) {
+          setFigures(t);
+          const hero = live.hero;
+          return { digest: live.sim.digest(), time: live.sim.time, agents: live.figures.length, instances: view.batch.instanceCount, hero: hero ? [hero.x, hero.y, hero.health] : null };
+        },
+        advance(seconds) {
+          live.advance(seconds);
+          live.sync();
+          return live.sim.time;
+        },
+        restart() {
+          seed += 1;
+          live.restart(makeSim());
+          return seed;
+        },
+      }
+    : null;
 
-  const caption = `${world.name} · ${world.size}×${world.size} · ${world.things.length} things · ${view.counts.agents} figures`;
+  const caption = live
+    ? `${world.name} · ${world.size}×${world.size} · simulation`
+    : `${world.name} · ${world.size}×${world.size} · ${world.things.length} things · ${view.counts.agents} figures`;
   if (capture) {
     const stats = await renderFrame(Number(params.get('t') ?? 0), Number(params.get('seconds') ?? 12));
-    hud.textContent = caption;
-    window.__RENDER_DONE__ = { stats, world: window.__world };
+    hud.textContent = live ? `${caption} · ${live.line()}` : caption;
+    window.__RENDER_DONE__ = { stats, world: describe() };
     return;
   }
 
+  if (live && from > 0) live.advanceTo(from); // the page can start a battle at any point in it, as a clip does
   const controls = new OrbitControls3D({ camera: view.camera, target: focus, minDistance: 6, maxDistance: 900 });
   hud.textContent = `${caption} · drag to orbit, wheel to zoom`;
   let last = performance.now();
+  let overFor = 0;
   const loop = async (now) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     controls.update(dt);
-    view.setFigures(now / 1000);
+    if (live) {
+      live.advance(dt);
+      live.sync();
+      // a finished battle starts the next one, with the next seed, after a few seconds
+      overFor = live.sim.over ? overFor + dt : 0;
+      if (overFor > 8) {
+        overFor = 0;
+        seed += 1;
+        live.restart(makeSim());
+      }
+      hud.textContent = `${caption} · ${live.line()} · drag to orbit, wheel to zoom`;
+    } else view.setFigures(now / 1000);
     engine.update(dt);
-    show(await engine.renderFrameAsync());
+    blit(await engine.renderFrameAsync());
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

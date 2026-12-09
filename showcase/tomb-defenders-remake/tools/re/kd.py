@@ -82,7 +82,7 @@ class Kd(dexdis.Dex):
         p = f'  registers={regs} ins={ins} outs={outs} units={len(insns) // 2} access=0x{acc:04x}'
         if ins:
             first = regs - ins
-            p += f'  params=v{first}..v{regs - 1}' + ('' if static else f' (this=v{regs - 1})')
+            p += f'  params=v{first}..v{regs - 1}' + ('' if static else f' (this=v{first})')
         return f'=== {name}  (class {c}, source {self.classes[c]["src"]})\n{p}'
 
 

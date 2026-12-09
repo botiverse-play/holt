@@ -5,8 +5,9 @@ Everything is read from `classes.dex` with `tools/re/kd.py` (annotated disassemb
 Data examples come from the original's `assets/data/dna.dat` and `maps/*.xml`, which are the sheets in `data/`.
 
 **Reading notes**
-- `kd.py` prints `(this=vN)` as the *last* parameter register; that label is wrong for instance methods — `this` is the
-  **first** parameter register `v(registers − ins)` (e.g. `E(F,F,F,F)Z`, `registers=13 ins=5` → `this = v8`).
+- `kd.py` labels the receiver `(this=vN)`: the **first** parameter register `v(registers − ins)`
+  (e.g. `E(F,F,F,F)Z`, `registers=13 ins=5` → `this = v8`). It printed the last one until 2026-12-09; a header that
+  says `this=v<last>` was written by the old tool, and the body is to be read with `this` = the first.
 - `kd.py` used to mislabel `const-wide/high16` (the literal shifted left by 16 instead of 32, so `0.75` printed as
   `3.47e-310`); fixed. The only game formula with such a constant is `Entity.M()` (× 0.75, §3).
 - Dna masks: XML attribute `group` → `Lo7/e;->M:I` (what the thing **counts as** / is targeted as) and XML attribute
@@ -44,6 +45,11 @@ Data examples come from the original's `assets/data/dna.dat` and `maps/*.xml`, w
   `Wave.c`, `Range.*`, `Action.b`, `GameState.c`, `WaveGenerator.d`, `ModifyTask.f`, and the constants of `Entity.i0`,
   `Entity.Y`, `DayColor.<clinit>`, `Environment.c`, `DnaCounter.f`, `Physics`, `GameCamera`. That reading found the
   slow-down rule in §5 and the selection rule in §3.
+- Read a third time on 2026-12-09, for the simulation core: `Entities.s`, `Entity.l1` / `p0` / `O` / `k0` / `q0` / `l0` /
+  `i0` / `Y` / `G0` / `H0` / `o0` / `C` / `L`, `ModifyTask.e` / `b` / `f` / `g` / `d`, `ReachTask.b`, `PathFinder` and
+  `Path`, `Entities.q` / `r` / `p` / `l`. That reading corrected the slow-down rule (§3, §5), the choice of pathfinder
+  and the meaning of `pathfindRange` (§3), the blocker condition, the target of `e0` and the per-frame projectile
+  hit (§4).
 - The values quoted from the data were compared with `data/content.dl` and `data/maps.dl`.
 - The rest is the first reading, with the offsets it was taken from: check a line against the bytecode before
   building on it.
@@ -323,8 +329,9 @@ WAVE-group entities +3), EnemyHeavy 30, Spectre 40, EnemyBoss 50 (leader). With 
   position/velocity update `0x003d–0x0076`; caller `Entity.java · Lk8/d;->p0(F)V · 0x0029–0x0040`.
   Effective speed `M() = speed·S`, × **0.75** when stamina is exactly 0, floored at **0.1**:
   `Entity.java · Lk8/d;->M()F · 0x0000–0x001d`. `S` (default 1.0) is the slow-down factor from the vitals tick
-  (§5): **0.3** when `stamina/maxStamina < 0.2` or `cold > 0.01`, else 1.0. `Entity.java · Lk8/d;->o0()V · 0x00e5–0x00f3`,
-  reset `Entity.java · Lk8/d;->m()V · 0x0034–0x0038`.
+  (§5). The test reads the stamina ratio twice (`sr < 0.2 || sr > 0.01`), so **S is 0.3 after the first vitals tick of
+  every entity** — the original runs at 30 % of the record's speed. `Entity.java · Lk8/d;->o0()V · 0x00e5–0x00f3`,
+  reset to 1.0 `Entity.java · Lk8/d;->m()V · 0x0034–0x0038`.
 - **`range` (short) = search radius in tiles** for target queries, squared and compared with the Euclidean distance².
   `Entities.java · Lk8/c;->q(Lk8/d;, Lk8/g;)Lk8/d; · 0x002e–0x005c` (mode `o` = `range²`, `n` = `2·range²`,
   `p` = `actionRange²`, `q` = custom radius², `m` = all entities; the spatial-grid prefilter uses `range`),
@@ -339,9 +346,12 @@ WAVE-group entities +3), EnemyHeavy 30, Spectre 40, EnemyBoss 50 (leader). With 
   `AbstractEntity.java · Lp7/b;->f(F, F, F)Z · 0x0000–0x002e`, `->g(F, F, F)Z · 0x0000–0x0012`.
   In reach when `modifier == target`, or the attacker is linked to the target (`LinkState.o == 4`), or the target is
   in the attacker's container, or `target.f(attacker.x, attacker.y, i)`: `ReachTask.java · Ln8/o;->d()Z · 0x0000–0x0043`.
-- **`pathfindRange` (short) = A\* cost limit in tiles for *flying* attackers** (`fly > 0`): `PathFinder.d(attacker, x0, y0, x1, y1,
-  pathfindRange, pathfindMode == 1)`; walkers use `PathFinder.c(attacker, x0, y0, x1, y1)` with no range limit.
-  `ReachTask.java · Ln8/o;->b()Z · 0x00e4–0x0130`. `pathfindMode` 1 = "smart".
+- **`pathfindRange` (short) = search limit for *walking* attackers**: `PathFinder.d(attacker, x0, y0, x1, y1, pathfindRange,
+  pathfindMode == 1)` — an A\* over the 8 neighbours that stops once a node of depth `pathfindRange` was created or after
+  `2·pathfindRange` pops, and falls back to the node that got furthest when the goal is not reached; **flyers** (`fly > 0`)
+  use `PathFinder.c(attacker, x0, y0, x1, y1)`, a straight line with no limit. `ReachTask.java · Ln8/o;->b()Z · 0x00e4–0x0130`.
+  `pathfindMode` 1 = "smart" (step cost `max(1 + 0.2·density, 1)`, Euclidean heuristic); 0 = step cost 0, squared heuristic.
+  The path is (re)computed in the slow block, once per second per entity, and only when the target's cell changed.
 - **`height` (float) = terrain elevation in tiles.** An entity's altitude above the ground cell is
   `max(0.1, speed·S·(100 − groundDensity)/100)` for walkers, `speed·S` for flyers (`fly > 0`), 0 when `speed == 0`;
   the ground's own `height` is stored as the base elevation (`PositionState.r`). Standing on a built floor
@@ -354,6 +364,7 @@ WAVE-group entities +3), EnemyHeavy 30, Spectre 40, EnemyBoss 50 (leader). With 
   `Entities.java · Lk8/c;->p(Lk8/d;, Lk8/d;, I)Lk8/d; · 0x0074–0x007a`, `World.java · Lq8/c;->o(Lk8/b;)V · 0x001b–0x0021`.
 - **`rate` (float) = cooldown in seconds between attacks/shots** (not a frequency). The modifier's timer `J`
   starts at `rate` when the attack task starts and fires when `J ≥ rate`, then resets to 0; it only accrues while in reach.
+  The first hit therefore lands as the attack starts, and the following ones are `rate` seconds apart.
   `ModifyTask.java · Ln8/k;->e(Lk8/d;, Lq7/f;)Z · 0x0141–0x0149`, `->b(Lk8/d;, F)Z · 0x0053–0x0063`.
   Applies to creature bites, player weapons and towers alike.
 - **Box2D is client-only** (the simulation is grid + A\*; bodies exist for the local player and for blockers).
@@ -451,9 +462,10 @@ target.E(Δhealth, Δstamina, Δinfection, Δtemperature)                       
 - Reach — `ReachTask.java · Ln8/o;->b()Z · 0x0000–0x0164`: in range → true; an attacker with `speed ≤ 0` (towers,
   traps) is **always** in reach `0x0025–0x002d`; a guard-linked attacker (`LinkState.o == 2`) counts as in reach, one
   that has entered a structure (`o == 4`) or sits in a container does not move `0x002e–0x004c`; if the target cell is
-  unreachable (`Entity.y`) → false `0x004d–0x005b`; while it has a path and the modifier has no cast and `pathfindMode == 1` and
-  the target is within `range`, it looks for a blocker with `Entities.p(attacker, target, modifier.modify)` (an entity
-  with `density ≥ 100`, same side, closer to both) and stores it in `h` `0x005c–0x00d6`; then (re)computes the path
+  unreachable (`Entity.y`) → false `0x004d–0x005b`; while it has a path, the last search did **not** reach the goal, the
+  modifier has no cast, `targeting == 1` ("best") and the target is within `range`, it looks for a blocker with
+  `Entities.p(attacker, target, modifier.modify)` (an entity with `density ≥ 100`, `modify` ∩ its `group`, closer to both)
+  and stores it in `h` `0x005c–0x00d6`; then (re)computes the path
   `0x00e4–0x0130`. So a tower's effective range is its `range` (target search), not `actionRange`.
 - AI decision (`Entity.i0()`, slow block) — `Entity.java · Lk8/d;->i0()V · 0x0000–0x01ad`:
   runs only when `L` is set (`speed > 0 || starve || activeHours || cast || chase filter non-empty`:
@@ -472,8 +484,12 @@ target.E(Δhealth, Δstamina, Δinfection, Δtemperature)                       
     `0x00d8–0x00fc`; follow target: owner moving and distance ≥ `range·0.5` → follow, owner still and distance > `range`
     → walk to a random cell within ±`range` of the owner `0x00fd–0x0160`; idle wander every `randint(2, 12)` AI ticks
     to a random cell within ±`max(1, fly)` `0x0161–0x01ad`.
-  - `e0(target)` = the equipped item whose `modify` mask shares a bit with my `group`, else myself:
+  - `e0(target)` = the equipped item whose `modify` mask shares a bit with the **target's** `group`, else myself:
     `Entity.java · Lk8/d;->e0(Lk8/d;)Lk8/d; · 0x0000–0x002e`.
+  - A task that ends clears the target it was about: a `ModifyTask` sets `b0` to its blocker (or null) and clears
+    the chase target, a `ConsumeTask` clears the food, an `EvadeTask` clears the threat
+    (`ModifyTask.java · Ln8/k;->a(Lk8/d;)V · 0x0000–0x0003`, `Entity.java · Lk8/d;->F()V`, `->G()V`, `->H()V`).
+    The next decision, 10–20 s later, picks again — a blocker first.
   - `EvadeTask` re-evaluates every 1 s and, while not already moving and the threat is within `range`, walks to
     `self + (randint(k+1, k+3)·dx/d, randint(2, k+3)·dy/d)` for `k = 4, 3, 2, 1` until the cell is walkable.
     `EvadeTask.java · Ln8/h;->b(Lk8/d;, F)Z · 0x0000–0x0088`.
@@ -492,11 +508,15 @@ target.E(Δhealth, Δstamina, Δinfection, Δtemperature)                       
   time, speed = `cast.b`; duration = `distance / speed`; straight line; arrived when `elapsed > duration`.
   `Cast.java · Lo7/b;->C(Lk8/d;, Lk8/d;, Lk8/d;)V · 0x0000–0x0047`; `CastMovement.java · Lz7/a;-><init>(Lt7/b;)V · 0x0026–0x0048`,
   `->a(F)Z · 0x0000–0x0037` (true while flying).
-- On arrival (`Entity.java · Lk8/d;->k0(F)V · 0x0000–0x006b`): hits if the projectile is valid (`F0`) **and**
-  `t0(target)`: the target is the projectile itself, or its holder, or **the projectile is within the target's own
-  `actionRange`** of the target's current position (`Entity.java · Lk8/d;->t0(Lk8/d;)Z · 0x0000–0x001e` → `s0` → `f`) —
-  a target that moved away is missed. Then `G0(target, projectile)`, events 9 and 10, and the `modifyBack`
-  retaliation against the projectile if `Group.a(target.modify, projectile.group)` `0x003f–0x005b`.
+- **On every frame of the flight** (`Entity.java · Lk8/d;->k0(F)V · 0x0000–0x006b`), not on arrival: the projectile
+  hits if it is valid (`F0`) **and** `t0(target)`: the target is the projectile itself, or its holder, or **the
+  projectile is within the target's own `actionRange`** of the target's current position
+  (`Entity.java · Lk8/d;->t0(Lk8/d;)Z · 0x0000–0x001e` → `s0` → `f`) — a target that moved away is missed. Then
+  `G0(target, projectile)` and events 9 and 10. A shot therefore lands as soon as it is inside the target's reach,
+  and again on every frame it stays there: a 10 tiles/s arrow passing a target with `actionRange 1.1` is in reach for
+  about 0.15 s, i.e. 9–10 hits at 60 Hz, each for the full `modifyHealth`. The `modifyBack` retaliation against the
+  projectile follows if `Group.a(target.modify, projectile.group)`; it calls a three-argument `G0` that the dex does
+  not define `0x003f–0x005b`.
   The projectile is removed on arrival **only if `cast.c`**; with `c == false` (player arrows) it stays in the world
   (the shipped `Arrow`/`PoisonArrow` have no `expire`).
 - **The projectile is its own attacker**: `G0` reads the stamina ratio and the damage scale `U` of the projectile, not
@@ -553,8 +573,7 @@ infF      = clamp(inf − resistInfection, 0, 1)                     0x0097–0x
 Δtemp     = (ambient − LifeState.u) · 0.05, ambient × (1 − resistCold) when negative
                                                                      0x00cc–0x00db
 Δinfection= LifeState.q > 0 ? −dna.healInfection : 0               0x00dc–0x00e4
-S         = (sr < 0.2 || cold > 0.01) ? 0.3 : 1.0   (cold > 0.01 at 0x00ec)      0x00e5–0x00f3
-                                                                     0x00e5–0x00f3
+S         = (sr < 0.2 || sr > 0.01) ? 0.3 : 1.0   — both tests read sr (0x00ec), so S is always 0.3   0x00e5–0x00f3
 E(Δhealth, Δstamina, Δinfection, Δtemp); if health dropped → event 10  0x00f5–0x010d
 ```
 
@@ -562,7 +581,7 @@ E(Δhealth, Δstamina, Δinfection, Δtemp); if health dropped → event 10  0x0
   `stamina > 90 %`; otherwise 0. `PlayerMale`/`PlayerFemale`: `healHealth 1.0` (≈1 HP/s), `healInfection 1.0`,
   `resistCold 0.5`, **no `healStamina`** → player stamina never regenerates by itself.
 - **Stamina drains**:
-  - walking: for entities with `starve`, each successful movement step costs `groundDna.modifyStamina · 0.01`,
+  - walking: for entities with `starve`, each successful movement step adds `groundDna.modifyStamina · 0.01` (signed),
     clamped to `[0, maxStamina]` (ground values: Fields/Forest/Rocks/Sand/Snow/FieldGrass −1, Lake/Swamp/Desert −2,
     Ocean −5 → 0.01 … 0.05 stamina **per step**, i.e. per tick while moving ≈ 0.6–3 stamina/s at 60 Hz).
     `Entity.java · Lk8/d;->O()V · 0x0000–0x002f`, called from `p0` after a successful path step
@@ -571,7 +590,7 @@ E(Δhealth, Δstamina, Δinfection, Δtemp); if health dropped → event 10  0x0
   - being hit / any `modifyStamina` of the modifier applied through `G0`/`H0`.
   - **no per-attack stamina cost for the attacker**: `E(F,F,F,F)Z` is only called from `G0`, `H0` and `o0`.
 - **`starve` at zero stamina** (`Lo7/e;->s:Z`):
-  - movement speed × 0.75 (`M()`, §3), and `S = 0.3` below 20 % stamina or when `cold > 0.01`;
+  - movement speed × 0.75 (`M()`, §3), `S` is 0.3 in any case (above);
   - the AI seeks food (`consume` filter) — first at `< 50 %`, again at `< 90 %` (§4);
   - `generate` production stops (`Entity.java · Lk8/d;->a0()V · 0x0007–0x0014`) and scatter spawns are refused
     (`Entity.java · Lk8/d;->e1 · 0x0063–0x0070`);

@@ -131,7 +131,7 @@ rule('units.speed.noStaminaFactor', 0.75);
 rule('units.speed.floor', 0.1);
 rule('units.slowFactor.below', 0.3);
 rule('units.slowFactor.staminaBelow', 0.2);
-rule('units.slowFactor.coldAbove', 0.01);
+rule('units.slowFactor.staminaAbove', 0.01);
 rule('units.density.blocksAt', 100);
 rule('combat.damage.staminaFactorMin', 0.1);
 rule('combat.damage.staminaFactorMax', 1);
