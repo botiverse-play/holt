@@ -1,0 +1,85 @@
+---
+name: craft
+description: Bake smooth 2:1 isometric 3D sprites (@holtjs/craft/three & @holtjs/craft/hd3d), crisp pixel-art (@holtjs/craft/rig3d), Dual-Grid & Blob47 autotiles, rigged stylized 3D .glb characters (@holtjs/craft/ai3d), and visual QA contact sheets via the zero-dependency `craft` CLI (`npx @holtjs/craft`) or TypeScript API.
+---
+
+# Smooth 2:1 Isometric Three.js, CPU HD 3D & Pixel Asset Baking with `@holtjs/craft`
+
+Use `@holtjs/craft` whenever an AI coding agent or developer needs **frame-coherent game art** for `@holtjs/stage` while keeping the `@holtjs/stage` runtime **100% zero-dependency**:
+- **Three.js 2:1 Isometric Mesh, Equipment & GLB Baker (`@holtjs/craft/three`)**: Full polygon / `LatheGeometry` / `ExtrudeGeometry` / `.glb` turntable baker matching `Camera25D` (`45°/30°`), procedural `createThreeKit` & `createThreeCharKit` (2-bone leg IK + `handSocket` / 2×2 `handBasisSocket`), **zero-clipping 3D Z-holdout equipment baking** (`baker.bakeEquipment` with per-clip `grip` callbacks), **tight silhouette cropping** (`~50–85%` smaller atlases with zero anchor drift), **camera-space GPU normal maps**, and **self-lit emissive glow masks** (`emissiveCenter`).
+- **Zero-Browser Pure-CPU Smooth HD 3D (`@holtjs/craft/hd3d`)**: 3×3 SSAA anti-aliased analytical raytracer with dark ink outlines, true 3D camera-space normal maps, painted `64×64` Dual-Grid terrain, and `HD_ISO_PRESETS` — runs anywhere in Node with zero GPU/browser.
+- **Crisp Low-Res Pixel Art (`@holtjs/craft/rig3d` + `/tilemap` + `/pixel`)**: `32×32` characters, `26°` oblique props, 9 projected sockets, 4-shade crescent lighting, colored 1px outlines, and textured Dual-Grid / Blob47 tiles.
+
+For the complete exported symbol list across all 10 subpaths, see [references/subpaths.md](references/subpaths.md).
+
+## 1. Install, `craft` CLI & Subpath Overview
+
+```bash
+pnpm add @holtjs/craft
+# Optional — only when using @holtjs/craft/three:
+pnpm add -D three
+
+# Zero-context-tax CLI asset generation (reproducible in package.json scripts & CI):
+npx @holtjs/craft --help
+npx @holtjs/craft presets --json
+npx @holtjs/craft bake-hd --preset explorerBody --normals --contact-sheet --out-dir ./assets/explorer
+npx @holtjs/craft bake-pixel --tileset blob47 --base-color "#94a3b8" --out-dir ./assets/walls
+npx @holtjs/craft ai3d --name Clover --headwear leaf-sprout --outfit "#6ab089" --out ./assets/clover.glb
+npx @holtjs/craft inspect-glb ./assets/clover.glb --json
+```
+
+| Subpath | Responsibility | Zero Forced Deps? |
+|---|---|---|
+| `@holtjs/craft` | Full barrel (`Craft` namespace + all subpaths) | Yes |
+| `@holtjs/craft/cli` | `craft` CLI engine (`runCraftCli`, `parseCraftCliArgs`, `createInMemoryCraftCliIo`) powering `npx @holtjs/craft` | Yes |
+| `@holtjs/craft/ai3d` | Reference photo / prompt -> `'cozy-island-chibi'` & quadruped auto-rigged `.glb` (`prepareReferenceImageFor3D`, `createTripo3DClient`, `runStylizedCharacterPipeline3D`, `normalizeGlbBytes3D`, `createCozyChibiVillagerGlb`, `createStylizedQuadrupedGlb`, `parseChibiCharacterDesignSpec3D`) | Yes |
+| `@holtjs/craft/three` | Three.js `45°/30°` 2:1 isometric mesh/rig/GLB baker, `createThreeKit`, `createThreeCharKit`, tight alpha trim, GPU normal & emissive atlases (`three` optional peer) | Yes |
+| `@holtjs/craft/hd3d` | Pure-CPU `45°/30°` 2:1 isometric 3×3 SSAA HD 3D characters, props, painted Dual-Grid terrain, true 3D normal maps & `HD_ISO_PRESETS` | Yes |
+| `@holtjs/craft/pixel` | `PixelCanvas`, `derivePixelRamp`, `derivePaletteVariants`, `compilePixelGrid`, pure-TS compressed `encodePngRgba` | Yes |
+| `@holtjs/craft/rig3d` | Crisp pixel 3D→2D character/humanoid/monster/prop raycaster (~0.4ms/frame), 9 projected sockets, `PIXEL_FANTASY_PRESETS` | Yes |
+| `@holtjs/craft/tilemap` | Textured pixel 16-tile Dual-Grid (`bakePixelDualGridSheet`), 47-tile Blob (`bakePixelBlob47Sheet`), 3×3 Sobel `bakeNormalMapRgba` | Yes |
+| `@holtjs/craft/atlas` | Shelf `packSpriteAtlas` & one-line `registerAtlasOnStage` | Yes |
+| `@holtjs/craft/inspect` | `renderContactSheet` — `1×` native HD or `4×` pixel checkerboard + `3×5` bitmap labels + socket/baseline visual QA PNG | Yes |
+
+## 2. Bake Three.js 2:1 Isometric Meshes, Characters & Night Emissive Masks (`@holtjs/craft/three`)
+
+```ts
+import * as THREE from 'three';
+import { createThreeBaker, createThreeKit, createThreeCharKit, registerThreeAtlasOnStage } from '@holtjs/craft/three';
+
+const kit = createThreeKit(THREE);
+const ck = createThreeCharKit(THREE);
+
+const baker = createThreeBaker(THREE, {
+  scale: 2,
+  trim: true,         // crops empty AABB margins & shifts ax/ay + anchors automatically!
+  bakeNormals: true,  // camera-space normal atlas for @holtjs/stage/lighting
+  bakeEmissive: true, // isolates flames/lanterns/eyes + records frame.emissiveCenter!
+});
+
+const { atlas } = baker.bakeGroups({
+  struct: [{
+    name: 'struct/campfire#0',
+    build: () => kit.group(kit.log(3, 18), kit.flame(28, 9, kit.C.fireOrange, { bend: 2 })),
+  }],
+});
+
+// Save or register directly onto a @holtjs/stage Scene:
+// registerThreeAtlasOnStage(scene, 'world_atlas', atlas, (w, h) => document.createElement('canvas'));
+baker.dispose();
+```
+
+## 3. Bake Zero-Browser Pure-CPU HD 3D (`@holtjs/craft/hd3d`) & Pixel Art (`@holtjs/craft/rig3d`)
+
+```ts
+import { HD_ISO_PRESETS, bakeHdCharacterSheet, bakeHdDualGridSheet } from '@holtjs/craft/hd3d';
+import { PIXEL_FANTASY_PRESETS, bakeDirectionalCharacterSheet } from '@holtjs/craft/rig3d';
+
+const explorerHd = bakeHdCharacterSheet(HD_ISO_PRESETS.explorerBody, { cellSize: 96, ss: 3, dirs: 4, bakeNormals: true });
+const turfHd = bakeHdDualGridSheet({ id: 'turf', tileSize: 64, baseColor: '#22c55e', style: 'grass' });
+const keeperPx = bakeDirectionalCharacterSheet(PIXEL_FANTASY_PRESETS.keeperBody, { dirs: 4 });
+```
+
+## 4. Visually Inspect Every Atlas (`@holtjs/craft/inspect`)
+
+**Golden Rule for AI Agents**: Always render a `renderContactSheet()` PNG (`scale: 1` for `/three` & `/hd3d`, `scale: 3` or `4` for `/rig3d` pixel art) and inspect `ax/ay`, `anchors.hand`, normals, and emissive masks before shipping!

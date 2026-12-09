@@ -3,11 +3,23 @@ title: "@holtjs/craft — 3D & Pixel Asset Baker"
 description: Build-time asset baker turning Three.js scenes, smooth isometric 3D models, and pixel art into packed sprite atlases, normal maps, and tilesets for @holtjs/stage.
 ---
 
-`@holtjs/craft` (`v0.8.1`, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is a zero-dependency 3D character/asset pipeline and build-time sprite baker for `@holtjs/stage`. It turns reference photos or text prompts into normalized, rigged stylized 3D `.glb` characters (`@holtjs/craft/ai3d` + `@botiverse/oar` multimodal `Session` & `HostTool`s) and bakes single- or multi-page sprite sheets with automatic edge-texel extrusion, normal maps, emissive masks, indexed `PNG8` atlases, and autotile sheets offline.
+`@holtjs/craft` (`v0.9.0`, **10 subpaths + `craft` CLI**, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is a zero-dependency 3D character/asset pipeline, reproducible command-line baker (`npx @holtjs/craft`), and build-time sprite baker for `@holtjs/stage`. It turns reference photos or text prompts into normalized, rigged stylized 3D `.glb` characters (`@holtjs/craft/ai3d`) and bakes single- or multi-page sprite sheets with automatic edge-texel extrusion, normal maps, emissive masks, indexed `PNG8` atlases, and autotile sheets offline via either its zero-context-tax `craft` CLI (`@holtjs/craft/cli`) or TypeScript APIs.
+
+## Quick CLI Asset Workflow (`npx @holtjs/craft`)
+
+AI coding agents (paired with `skills/craft/SKILL.md`) and `package.json` build scripts can bake HD 2.5D sprites, pixel art, Dual-Grid / Blob47 autotiles, rigged `.glb` characters, and visual QA contact sheets directly from the command line without spinning up an MCP daemon:
+
+```bash
+npx @holtjs/craft presets --json
+npx @holtjs/craft bake-hd --preset explorerBody --normals --contact-sheet --out-dir ./assets/explorer
+npx @holtjs/craft bake-pixel --tileset blob47 --base-color "#94a3b8" --out-dir ./assets/walls
+npx @holtjs/craft ai3d --name Clover --headwear straw-hat --outfit "#6ab089" --out ./assets/clover.glb
+npx @holtjs/craft inspect-glb ./assets/clover.glb --normalize --out ./assets/clover-norm.glb --json
+```
 
 ## Four Asset Workflows
 
-1. **Reference Photo / Prompt → Stylized Cozy-Chibi & Quadruped Rigged 3D `.glb` Pipeline (`@holtjs/craft/ai3d`)**: Prepares user reference portraits (`prepareReferenceImageFor3D` auto-cropping, `1:1` square studio padding & 5-region palette extraction), builds A-pose Auto-Rig-ready prompts (`STYLE_PRESETS_3D['cozy-island-chibi']`, `'stylized-quadruped-companion'`), orchestrates OpenAPI `v3`/`v2` Image/Text-to-3D + Auto-Rig + Retarget tasks (`createTripo3DClient`, `runStylizedCharacterPipeline3D`), normalizes binary `.glb` height/grounding/matte-clay PBR without disturbing skin `inverseBindMatrices` (`inspectGlbBytes3D`, `normalizeGlbBytes3D`), synthesizes instant offline 19-bone cozy chibi villager & 16-bone quadruped companion `.glb` models (`createCozyChibiVillagerGlb`, `createStylizedQuadrupedGlb`), and integrates natively with `@botiverse/oar` (`designChibiCharacterWithOar`, `createAi3dMcpTools`).
+1. **Reference Photo / Prompt → Stylized Cozy-Chibi & Quadruped Rigged 3D `.glb` Pipeline (`@holtjs/craft/ai3d`)**: Prepares user reference portraits (`prepareReferenceImageFor3D` auto-cropping, `1:1` square studio padding & 5-region palette extraction), builds A-pose Auto-Rig-ready prompts (`STYLE_PRESETS_3D['cozy-island-chibi']`, `'stylized-quadruped-companion'`), parses multimodal character design JSON cleanly (`parseChibiCharacterDesignSpec3D`), orchestrates OpenAPI `v3`/`v2` Image/Text-to-3D + Auto-Rig + Retarget tasks (`createTripo3DClient`, `runStylizedCharacterPipeline3D`), normalizes binary `.glb` height/grounding/matte-clay PBR without disturbing skin `inverseBindMatrices` (`inspectGlbBytes3D`, `normalizeGlbBytes3D`), and synthesizes instant offline 19-bone cozy chibi villager & 16-bone quadruped companion `.glb` models (`createCozyChibiVillagerGlb`, `createStylizedQuadrupedGlb`).
 2. **Three.js Isometric Mesh, Equipment & GLB Baker (`@holtjs/craft/three`)**: Renders polygon meshes, `.glb` models, and rigged characters from a 2:1 isometric camera (`45°` yaw / `30°` pitch, matching `@holtjs/stage/projection`), including depth-masked equipment layers (`baker.bakeEquipment`) so held weapons never clip through hands or torsos, tight transparent-border cropping, camera-space normal maps, and night emissive glow masks (`three` is an optional peer dependency).
 3. **Pure-CPU Smooth Isometric 3D (`@holtjs/craft/hd3d`)**: Renders anti-aliased `96×96` characters, 4-direction props, painted `64×64` Dual-Grid terrain tiles, dark ink outlines, and camera-space normal maps in Node.js without a GPU or browser.
 4. **Pixel Art & Autotiles (`@holtjs/craft/rig3d` + `/tilemap` + `/pixel`)**: Renders `32×32` pixel characters, `26°` oblique props with equipment attachment sockets, 16-variant color ramps, and 16-tile Dual-Grid / 47-tile Blob tilesets.
@@ -16,8 +28,9 @@ description: Build-time asset baker turning Three.js scenes, smooth isometric 3D
 
 | Import Path | Gzip | Purpose |
 |---|---:|---|
-| `@holtjs/craft` | `63.8 kB` | Full barrel (`Craft` namespace and all modules below) |
-| `@holtjs/craft/ai3d` | `14.4 kB` | Stylized cozy-chibi & quadruped Image/Prompt → Auto-Rig `.glb` pipeline, `.glb` normalizer, procedural skinned `.glb` generators & `@botiverse/oar` `HostTool`s |
+| `@holtjs/craft` | `66.1 kB` | Full barrel (`Craft` namespace and all modules below) |
+| `@holtjs/craft/cli` | `3.9 kB` | Zero-dependency `craft` CLI runner (`runCraftCli`, `parseCraftCliArgs`, `createInMemoryCraftCliIo`) powering `npx @holtjs/craft` (`presets`, `bake-hd`, `bake-pixel`, `ai3d`, `inspect-glb`) |
+| `@holtjs/craft/ai3d` | `13.3 kB` | Stylized cozy-chibi & quadruped Image/Prompt → Auto-Rig `.glb` pipeline, `.glb` normalizer, procedural skinned `.glb` generators & `parseChibiCharacterDesignSpec3D` |
 | `@holtjs/craft/three` | `13.0 kB` | Three.js 2:1 isometric mesh, rig, GLB & equipment baker (`three` optional peer) |
 | `@holtjs/craft/hd3d` | `19.3 kB` | CPU smooth isometric 3D character, prop & Dual-Grid terrain baker + normal maps |
 | `@holtjs/craft/pixel` | `5.0 kB` | `PixelCanvas`, 4-shade color ramps, palette variants, RGBA `PNG` & Median-Cut indexed `PNG8` (`PLTE`+`tRNS`) encoders |
@@ -28,7 +41,7 @@ description: Build-time asset baker turning Three.js scenes, smooth isometric 3D
 
 ---
 
-## 0. Reference Photo / Prompt → Cozy-Chibi Rigged `.glb` & `@botiverse/oar` Tools (`@holtjs/craft/ai3d`)
+## 0. Reference Photo / Prompt → Cozy-Chibi Rigged `.glb` (`@holtjs/craft/ai3d`)
 
 ```ts
 import {
@@ -36,8 +49,7 @@ import {
   createCozyChibiVillagerGlb,
   createStylizedQuadrupedGlb,
   runStylizedCharacterPipeline3D,
-  designChibiCharacterWithOar,
-  createAi3dMcpTools,
+  parseChibiCharacterDesignSpec3D,
 } from '@holtjs/craft/ai3d';
 import { loadGltfIntoScene, normalizeCharacterEntity3D } from '@holtjs/stage/gltf';
 
