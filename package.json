@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.2",
-    "@holtjs/craft": "^0.10.1",
+    "@holtjs/craft": "^0.10.2",
     "@holtjs/stage": "^0.77.0",
     "astro": "^7.4.14",
     "starlight-links-validator": "^0.27.1",
