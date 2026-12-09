@@ -4,7 +4,7 @@
 // Nothing in here decides anything. Where a figure stands, which way it faces, what it plays and what is drawn
 // are read from the simulation's entities every frame; the simulation itself is src/sim/.
 import { CLIPS } from './figure.js';
-import { lookOf } from './props.js';
+import { lookOf, runCells, runYaw } from './props.js';
 import { WATER_LEVEL } from './world.js';
 
 /** The simulation's step, in seconds. */
@@ -61,10 +61,12 @@ export class SimulationView {
     this.world = world;
     this.drawn = new Map(); // entity id -> the batch instances that draw it
     this.figures = [];
+    this.kinds = new Set();
     this.loose = new Set(); // the records in the world that have no look, so nothing is drawn for them
     this.hero = null;
     this.heroAt = null;
     this.acc = 0;
+    this.runs = new Set();
     this.sim = sim;
     this.sync();
   }
@@ -77,6 +79,16 @@ export class SimulationView {
     this.sim = sim;
     this.heroAt = null;
     this.sync();
+  }
+
+  /** Takes everything the simulation drew off the screen (the tools look at the models alone). */
+  clear() {
+    for (const d of this.drawn.values()) for (const id of d.ids) this.view.batch.setVisibleAt(id, false);
+    this.drawn.clear();
+    for (const entry of this.view.crowds.values()) entry.crowd.count = 0;
+    this.figures = [];
+    this.kinds = new Set();
+    this.heroAt = null;
   }
 
   /** Runs the simulation forward by `seconds`, in steps of 1/60 s. */
@@ -100,6 +112,7 @@ export class SimulationView {
     const seen = new Set();
     this.loose.clear();
     this.hero = null;
+    this.runs = runCells(sim.entities, (e) => e.dna.id);
     for (const e of sim.entities) {
       if (!shown(e)) continue;
       if (e.dna.id === 'battle_krafteer') this.hero = e;
@@ -116,10 +129,21 @@ export class SimulationView {
       for (const instance of d.ids) view.batch.setVisibleAt(instance, false);
       this.drawn.delete(id);
     }
-    const count = Math.min(figures.length, view.crowd.capacity);
-    for (let i = 0; i < count; i++) view.crowd.setAgent(i, this.pose(figures[i]));
-    view.crowd.count = count;
-    this.figures = figures;
+    // one crowd per kind of figure: each kind's agents take the next slots of its crowd
+    const used = new Map();
+    const drawn = [];
+    for (const e of figures) {
+      const entry = view.crowds.get(lookOf(e.dna.id).figure);
+      if (!entry) continue;
+      const slot = used.get(entry) ?? 0;
+      if (slot >= entry.crowd.capacity) continue;
+      used.set(entry, slot + 1);
+      entry.crowd.setAgent(slot, { ...this.pose(e), color: 0xffffff, scale: entry.scale });
+      drawn.push(e);
+    }
+    for (const entry of view.crowds.values()) entry.crowd.count = used.get(entry) ?? 0;
+    this.figures = drawn;
+    this.kinds = new Set(drawn.map((e) => lookOf(e.dna.id).figure)); // the kinds on screen, one crowd draw each
     this.heroAt = this.hero ? this.pose(this.hero).position : this.heroAt;
   }
 
@@ -144,7 +168,7 @@ export class SimulationView {
       clip = 'walk';
       phase = ((t + e.id * 0.37) / durationOf('walk')) % 1;
     }
-    return { position: [x, groundAt(this.world, x, z), z], yaw: Math.atan2(fx, fy), color: lookOf(e.dna.id).colors[0], clip, phase };
+    return { position: [x, groundAt(this.world, x, z), z], yaw: Math.atan2(fx, fy), clip, phase };
   }
 
   /** One thing that is not a figure: an instance per layer of its shape, moved when the entity moves. */
@@ -159,15 +183,17 @@ export class SimulationView {
       const m = e.projectile?.movement;
       if (m) yaw = Math.atan2(m.x1 - m.x0, m.y1 - m.y0);
     } else if (NATURAL.has(look.shape)) yaw = turn(Math.floor(e.x), Math.floor(e.y)) * Math.PI * 2;
+    else yaw = runYaw(e.dna.id, Math.floor(e.x), Math.floor(e.y), this.runs); // walls, fences and doors run with their neighbours
+    const parts = view.parts(look.shape);
     let d = this.drawn.get(e.id);
     if (!d) {
       d = { ids: [], x: NaN, z: NaN, base: NaN, yaw: NaN };
       view.shapeIds(look.shape).forEach((geometry, i) => {
-        d.ids.push(view.batch.addInstance(geometry, { position: [x, base, z], yawRad: yaw, color: look.colors[i] }));
+        d.ids.push(view.batch.addInstance(geometry, { position: [x, base, z], yawRad: yaw, color: parts[i].color ?? look.colors[i] }));
       });
       this.drawn.set(e.id, d);
     } else if (d.x !== x || d.z !== z || d.base !== base || d.yaw !== yaw) {
-      d.ids.forEach((instance, i) => view.batch.setPoseAt(instance, { position: [x, base, z], yawRad: yaw, color: look.colors[i] }));
+      d.ids.forEach((instance, i) => view.batch.setPoseAt(instance, { position: [x, base, z], yawRad: yaw, color: parts[i].color ?? look.colors[i] }));
     }
     d.x = x;
     d.z = z;

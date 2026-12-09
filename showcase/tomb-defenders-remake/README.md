@@ -18,13 +18,20 @@ nothing else (its first step, the battle, is done), then players, rigid-body col
 the original marks as water; everything the map places stands on its cell in a single batched draw. What the
 four maps place is walls, fences, doors, towers, crates, a table, an anvil, a furnace, campfires, a shelter,
 trees, boulders, stones, sticks, straw, gravel, springs, torches, portals, monoliths, decks and figures
-(players and enemies). The props are plain stand-in shapes of original art, sized by the sheet's numbers; the
-sheets' `color` attribute is not applied to them yet, because what it tints in the original is not established.
+(players and enemies).
 
-The figures are skeletal: `src/figure.js` builds a hooded figure with an axe in code (a mesh bound to eleven
-bones) and three clips (idle, walk, attack), and the page draws every figure of the map in one crowd draw, each
-with its own colour, heading and place in its clip. The walk keeps the planted foot on the ground at the speed
-the figure moves. On the three maps that are not battles, `src/motion.js` moves them: each figure patrols a
+The models are the remake's own, built in code (`src/props.js` lists the parts of every shape, `src/shapes.js`
+turns them into geometry). They are modelled after the original's sprites as a reference — the silhouettes, the
+proportions and the colours, which are the lit mid-tones of each sprite in its package — and no image, sound or
+other file of the original is used or shipped. The sheets' `color` attribute is not applied to them: what it
+tints in the original is not established.
+
+The figures are skeletal: `src/figure.js` builds fifteen kinds of figure in code, all on one skeleton of eleven
+bones with three clips (idle, walk, attack) — four castaways, the krafteer, the skeleton soldier and archer, the
+three undead leaders, the healer, the heavy and its boss, the spectre and the fire golem. Each kind is painted
+from its own palette, which its mesh points at and its crowd's material carries. The page draws one crowd per
+kind, each figure with its own heading and place in its clip. The walk keeps the planted foot on the ground at
+the speed the figure moves. On the three maps that are not battles, `src/motion.js` moves them: each figure patrols a
 short clear line out from its cell and back, then stands and attacks.
 
 On `battle_island` — the one Battle map — the page runs the simulation instead. `src/sim/` is the original's

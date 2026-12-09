@@ -1,4 +1,4 @@
-// Checks the figure (src/figure.js) and bakes it the way src/render.js does, in Node: no browser, no GPU.
+// Checks the figures (src/figure.js) and bakes them the way src/render.js does, in Node: no browser, no GPU.
 //
 //   node tools/figure-check.mjs
 //
@@ -6,7 +6,7 @@
 // clip loops, the feet stay on the ground, the walk swings the feet and carries the body at the speed it
 // declares, and the attack lifts the axe and brings it down in front.
 import { bakeSkinnedCrowd3D, encodeCrowdAnimParam3D, evaluateCrowdVertexSampleCPU3D } from '@holtjs/stage/entity';
-import { BONES, CLIPS, SAMPLE_FPS, WALK_SPEED, buildFigure, evaluateJointMatrix, worldOf } from '../src/figure.js';
+import { BONES, CLIPS, FIGURE_KINDS, SAMPLE_FPS, WALK_SPEED, buildFigure, evaluateJointMatrix, worldOf } from '../src/figure.js';
 
 const problems = [];
 const fail = (msg) => problems.push(msg);
@@ -141,6 +141,45 @@ const strike = at(attack, 0.55, axe);
 if (top < rest[1] + 0.2) fail(`attack: the axe rises to ${top.toFixed(3)}, only ${(top - rest[1]).toFixed(3)} above its rest height`);
 if (strike[2] < rest[2] + 0.1 || strike[1] > rest[1]) fail(`attack: at the strike the axe is at ${strike.map((v) => v.toFixed(3))}, not forward of and below its rest ${rest.map((v) => v.toFixed(3))}`);
 
+// ---- every kind of figure: the same mesh and bake checks, every part points at a cell of its palette, and
+// no part of the mesh sinks into the ground in any clip
+for (const kind of FIGURE_KINDS) {
+  const f = buildFigure(kind);
+  const v = f.geometry.vertices;
+  const count = v.length / 8;
+  const where = (msg) => fail(`${kind}: ${msg}`);
+  if (f.geometry.indices.some((i) => i >= count)) where('an index points past the vertices');
+  for (let i = 0; i < count; i++) {
+    const j = f.jointIndices.subarray(i * 4, i * 4 + 4);
+    const w = f.jointWeights.subarray(i * 4, i * 4 + 4);
+    if (j.some((b) => b >= N)) where(`vertex ${i} names a bone past ${N}`);
+    if (Math.abs(w.reduce((a, b) => a + b, 0) - 1) > 1e-6) where(`vertex ${i} has weights that do not sum to 1`);
+    if (Math.abs(Math.hypot(v[i * 8 + 3], v[i * 8 + 4], v[i * 8 + 5]) - 1) > 1e-5) where(`vertex ${i} has no unit normal`);
+    const cell = Math.floor(v[i * 8 + 6] * f.palette.length);
+    if (cell < 0 || cell >= f.palette.length || Math.abs(v[i * 8 + 7] - 0.5) > 1e-6) where(`vertex ${i} points at palette cell ${cell} of ${f.palette.length}`);
+  }
+  if (f.palette.some((c) => !Number.isInteger(c) || c < 0 || c > 0xffffff)) where('a palette colour is not 0xRRGGBB');
+  const painted = new Set(Array.from({ length: count }, (_, i) => Math.floor(v[i * 8 + 6] * f.palette.length)));
+  if (painted.size < 3) where(`the mesh is painted with ${painted.size} of its ${f.palette.length} palette cells`);
+  const baked = bakeSkinnedCrowd3D({
+    bindGeometry: f.geometry,
+    jointIndices: f.jointIndices,
+    jointWeights: f.jointWeights,
+    jointCount: N,
+    clips: CLIPS.map((c) => ({ name: c.name, duration: c.duration, sampleFps: SAMPLE_FPS, loop: true })),
+    evaluateJointMatrix,
+    autoTimeAdvance: false,
+  });
+  if (baked.paletteFloats.length !== 64 + baked.totalFrames * N * 16) where("the bake's palette has the wrong length");
+  let low = Infinity;
+  for (const clip of baked.clips) {
+    for (let s = 0; s <= 12; s++) {
+      for (let i = 0; i < count; i += 3) low = Math.min(low, evaluateCrowdVertexSampleCPU3D(baked, i, encodeCrowdAnimParam3D(clip.index, s / 12), 0).position[1]);
+    }
+  }
+  if (low < -0.02) where(`the mesh sinks to y = ${low.toFixed(3)} in some clip`);
+}
+
 console.log(`${vertexCount} vertices, ${indices.length / 3} triangles, ${N} bones; ${crowd.clips.map((c) => `${c.name} ${c.frameCount} frames`).join(', ')}`);
 console.log(`palette parity ${parity.toExponential(1)}; walk swings a foot ${(Math.max(...foot.L.map((p) => p.z)) - Math.min(...foot.L.map((p) => p.z))).toFixed(3)} tiles, planted foot ${speed.toFixed(3)} tiles/s (declared ${WALK_SPEED.toFixed(3)}), worst slip ${(slip * 100).toFixed(1)} %`);
 console.log(`attack lifts the axe from ${rest[1].toFixed(3)} to ${top.toFixed(3)} and strikes at ${strike.map((v) => v.toFixed(3))}`);
@@ -149,4 +188,5 @@ if (problems.length) {
   for (const p of problems.slice(0, 40)) console.log(`  - ${p}`);
   process.exit(1);
 }
-console.log('\nthe figure holds together');
+console.log(`${FIGURE_KINDS.length} kinds of figure share the skeleton: ${FIGURE_KINDS.join(', ')}`);
+console.log('\nthe figures hold together');

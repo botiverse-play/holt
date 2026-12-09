@@ -10,8 +10,9 @@ import {
   bakeSkinnedCrowd3D,
 } from '@holtjs/stage/entity';
 import { computeVertexNormals } from '@holtjs/stage/pbr3d';
-import { BONES, CLIPS, SAMPLE_FPS, buildFigure, evaluateJointMatrix } from './figure.js';
+import { BONES, CLIPS, FIGURE_KINDS, SAMPLE_FPS, buildFigure, evaluateJointMatrix } from './figure.js';
 import { patrolOf, poseAt } from './motion.js';
+import { runCells, runYaw } from './props.js';
 import { buildShapes } from './shapes.js';
 import { WATER_LEVEL } from './world.js';
 
@@ -90,6 +91,18 @@ function terrainTexture(world) {
   return { width: n, height: n, data, filter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' };
 }
 
+/** A strip of colours, one texel each: a figure's palette, which its mesh's `uv` points into. */
+function paletteTexture(colors) {
+  const data = new Uint8Array(colors.length * 4);
+  colors.forEach((hex, i) => {
+    data[i * 4] = (hex >> 16) & 255;
+    data[i * 4 + 1] = (hex >> 8) & 255;
+    data[i * 4 + 2] = hex & 255;
+    data[i * 4 + 3] = 255;
+  });
+  return { width: colors.length, height: 1, data, filter: 'nearest', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' };
+}
+
 /** A repeatable 0..1 from two integers: which way a tree or a stone is turned. */
 function turn(x, y) {
   let h = (x * 374761393 + y * 668265263) | 0;
@@ -97,7 +110,7 @@ function turn(x, y) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-const NATURAL = new Set(['tree', 'deadTree', 'boulder', 'pebble', 'sprout', 'stick', 'straw', 'gravel']);
+const NATURAL = new Set(['tree', 'deadTree', 'boulder', 'pebble', 'sprout', 'stick', 'straw', 'gravel', 'bush', 'stone', 'coconut', 'flower', 'palm', 'coral']);
 
 /** The middle of what the map places, or of the map when it places nothing. */
 export function focusOf(world) {
@@ -116,11 +129,13 @@ export function focusOf(world) {
  * `setView(target, zoom)` aims the camera and the shadow frustum; `setFigures(t)` puts every figure where
  * motion.js has it at time `t`, and `figurePose(i, t)` is where figure `i` is then.
  *
- * `things` is what stands on the map (the map's own add list by default) and `crowd` how many figures the crowd
- * draw can show (the map's figures by default). The page passes `things: []` and a large `crowd` when a
- * simulation is shown instead (src/show.js): then the simulation's entities are what gets drawn, as they come.
+ * `things` is what stands on the map (the map's own add list by default). The page passes `things: []` and
+ * `slots` (how many figures each kind's crowd can show) when a simulation is shown instead (src/show.js): then
+ * the simulation's entities are what gets drawn, as they come.
+ *
+ * Every kind of figure gets a crowd (an empty crowd draws nothing), so any map can show any kind.
  */
-export function buildScene(engine, world, { aspect, things = world.things, crowd = world.things.filter((t) => t.shape === 'figure').length, capacity = Math.max(64, things.length * 2) }) {
+export function buildScene(engine, world, { aspect, things = world.things, slots = 0, capacity = Math.max(64, things.length * 2) }) {
   const scene = engine.activeScene;
   scene.floor = { enabled: false };
   scene.fogDensity = 0; // the engine's legacy distance fog is on by default (0.025) and washed the map out
@@ -148,26 +163,29 @@ export function buildScene(engine, world, { aspect, things = world.things, crowd
   const shapeIds = (shape) => {
     let ids = geometryIds.get(shape);
     if (!ids) {
-      ids = shapes[shape].map((g) => batch.addGeometry(g));
+      ids = shapes[shape].map((part) => batch.addGeometry(part.geometry));
       geometryIds.set(shape, ids);
     }
     return ids;
   };
+  const runs = runCells(things);
   for (const t of things) {
     if (t.shape === 'figure') continue; // drawn by the crowd below
-    const yawRad = NATURAL.has(t.shape) ? turn(t.x, t.y) * Math.PI * 2 : 0;
+    // a tree or a stone is turned any way; a wall, fence or door runs the way its neighbours are
+    const yawRad = NATURAL.has(t.shape) ? turn(t.x, t.y) * Math.PI * 2 : runYaw(t.id, t.x, t.y, runs);
     shapeIds(t.shape).forEach((id, i) => {
-      batch.addInstance(id, { position: [t.x + 0.5, t.base, t.y + 0.5], yawRad, color: t.colors[i] });
+      batch.addInstance(id, { position: [t.x + 0.5, t.base, t.y + 0.5], yawRad, color: shapes[t.shape][i].color ?? t.colors[i] });
     });
   }
 
-  // The figures: one crowd draw, every agent posed by motion.js (or by the simulation, through src/show.js).
+  // The figures: one crowd draw for each kind of figure, every agent posed by motion.js (or by the simulation,
+  // through src/show.js). A kind's mesh is painted from its own palette, which its crowd's material carries.
   const figures = world.things.filter((t) => t.shape === 'figure');
   const patrols = figures.map((f) => patrolOf(world, f));
   const figurePose = (i, t) => poseAt(world, figures[i], patrols[i], t + i * 2.3);
-  let figures3d = null;
-  if (crowd > 0) {
-    const figure = buildFigure();
+  const crowds = new Map(); // kind -> { crowd, scale, slots }
+  for (const kind of FIGURE_KINDS) {
+    const figure = buildFigure(kind);
     const baked = bakeSkinnedCrowd3D({
       bindGeometry: figure.geometry,
       jointIndices: figure.jointIndices,
@@ -177,17 +195,23 @@ export function buildScene(engine, world, { aspect, things = world.things, crowd
       evaluateJointMatrix,
       autoTimeAdvance: false, // every agent's phase is set below, frame by frame
     });
-    figures3d = scene.createRootEntity('Figures').addComponent(InstancedCrowdRenderer3D).configure({
+    const crowd = scene.createRootEntity(`Figures:${kind}`).addComponent(InstancedCrowdRenderer3D).configure({
       crowd: baked,
-      capacity: crowd,
-      material: new PhysicalMaterial3D({ color: 0xffffff, roughness: 0.85, metalness: 0 }),
+      capacity: slots > 0 ? slots : Math.max(1, figures.filter((f) => f.figure === kind).length),
+      material: new PhysicalMaterial3D({ map: paletteTexture(figure.palette), roughness: 0.85, metalness: 0 }),
     });
+    crowd.count = 0;
+    const mine = figures.map((f, i) => (f.figure === kind ? i : -1)).filter((i) => i >= 0);
+    crowds.set(kind, { crowd, scale: figure.scale, slots: mine });
   }
   const setFigures = (t) => {
-    figures.forEach((f, i) => {
-      const pose = figurePose(i, t);
-      figures3d.setAgent(i, { position: pose.position, yawRad: pose.yaw, color: f.colors[0], clip: pose.clip, phase: pose.phase });
-    });
+    for (const entry of crowds.values()) {
+      entry.slots.forEach((i, slot) => {
+        const pose = figurePose(i, t);
+        entry.crowd.setAgent(slot, { position: pose.position, yawRad: pose.yaw, color: 0xffffff, scale: entry.scale, clip: pose.clip, phase: pose.phase });
+      });
+      entry.crowd.count = entry.slots.length;
+    }
   };
   setFigures(0);
 
@@ -226,12 +250,13 @@ export function buildScene(engine, world, { aspect, things = world.things, crowd
     scene,
     camera,
     batch,
-    crowd: figures3d,
+    crowds,
     sun,
     setView,
     setFigures,
     figurePose,
     shapeIds,
-    counts: { instances: batch.instanceCount, geometries: batch.geometryCount, get shapes() { return geometryIds.size; }, agents: figures.length },
+    parts: (shape) => shapes[shape],
+    counts: { instances: batch.instanceCount, geometries: batch.geometryCount, get shapes() { return geometryIds.size; }, agents: figures.length, kinds: new Set(figures.map((f) => f.figure)).size },
   };
 }

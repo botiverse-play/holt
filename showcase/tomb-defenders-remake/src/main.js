@@ -12,7 +12,7 @@ import gameDl from '../data/game.dl';
 import mapsDl from '../data/maps.dl';
 import rulesDl from '../data/rules.dl';
 import { VIEW, buildScene, focusOf } from './render.js';
-import { CAPACITY, SimulationView } from './show.js';
+import { CAPACITY, SimulationView, groundAt } from './show.js';
 import { Simulation } from './sim/world.js';
 import { buildWorld, readSheets } from './world.js';
 
@@ -40,7 +40,7 @@ async function main() {
   device.addEventListener('uncapturederror', (e) => errors.push(String(e.error?.message ?? e.error ?? e)));
 
   const engine = await createEngine({ width: W, height: H, device, msaaSamples: 4 });
-  const view = buildScene(engine, world, { aspect: W / H, ...(simulate ? { things: [], crowd: CAPACITY, capacity: 1024 } : {}) });
+  const view = buildScene(engine, world, { aspect: W / H, ...(simulate ? { things: [], slots: CAPACITY, capacity: 1024 } : {}) });
   const live = simulate ? new SimulationView(view, world, makeSim()) : null;
 
   const canvas = document.getElementById('view');
@@ -114,6 +114,7 @@ async function main() {
     geometries: view.batch.geometryCount,
     shapes: view.counts.shapes,
     agents: live ? live.figures.length : view.counts.agents,
+    kinds: live ? live.kinds.size : view.counts.kinds,
     ...(live ? { sim: { seed, time: live.sim.time } } : {}),
   });
   /** Looks at figure `i` at time `t`, close up: the tools check that it is drawn and that it moves. */
@@ -127,7 +128,28 @@ async function main() {
     return stats;
   };
 
+  /** Every kind of figure in two rows across the cell (x, y), facing the camera: the tools look at the models. */
+  const lineUp = async (x, y, zoom = 2) => {
+    if (live) live.clear();
+    const kinds = [...view.crowds.keys()];
+    const across = [Math.cos(Math.PI / 4), -Math.sin(Math.PI / 4)]; // a row runs across the view
+    const behind = [-Math.sin(Math.PI / 4), -Math.cos(Math.PI / 4)]; // and the second row stands behind the first
+    const perRow = Math.ceil(kinds.length / 2);
+    kinds.forEach((kind, i) => {
+      const entry = view.crowds.get(kind);
+      const row = Math.floor(i / perRow);
+      const d = ((i % perRow) - (perRow - 1) / 2) * 0.95;
+      const px = x + 0.5 + across[0] * d + behind[0] * row * 1.5;
+      const pz = y + 0.5 + across[1] * d + behind[1] * row * 1.5;
+      entry.crowd.setAgent(0, { position: [px, groundAt(world, px, pz), pz], yawRad: Math.PI / 4, color: 0xffffff, scale: entry.scale, clip: 'idle', phase: (i * 0.37) % 1 });
+      entry.crowd.count = 1;
+    });
+    view.setView([x + 0.5 + behind[0] * 0.75, 0.45, y + 0.5 + behind[1] * 0.75], zoom);
+    return draw();
+  };
+
   window.__world = describe();
+  window.__lineUp = lineUp;
   window.__renderFrame = renderFrame;
   window.__lookAt = lookAt;
   window.__lookAtFigure = lookAtFigure;
