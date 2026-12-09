@@ -10,12 +10,16 @@
 //    record's damage; a tower's shot lands after distance / speed; a hit on a record with modifyBack is answered.
 // 4. The battle island: three seeds for two minutes each — the same seed is the same run, nothing is NaN or out
 //    of bounds, the wave spawns one enemy per second at the portals, and the battle's bookkeeping holds.
+// 5. The player: the container's arithmetic and every player task against the bytecode's rules, on an empty
+//    map with one player; and the player on the real battle island, holding what the map's settings say.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readSheets } from '../src/world.js';
 import { GROUP, shares } from '../src/sim/dna.js';
+import { Container } from '../src/sim/container.js';
 import { Entity } from '../src/sim/entity.js';
+import { actionsFor, command, itemActionsFor, recipesFor } from '../src/sim/player.js';
 import { makeRng } from '../src/sim/rng.js';
 import { CastMovement } from '../src/sim/tasks.js';
 import { createSimulation, createWave } from '../src/sim/world.js';
@@ -694,6 +698,376 @@ function statics() {
   return { casts: casts.length, pool, towers: towers.length };
 }
 
+// ───────────────────────────── 6. the player ─────────────────────────────
+
+function player() {
+  const notes = [];
+  const make = (seed = 5) => createSimulation(sheets, 'battle_island', { seed, placed: false, groundRegen: false, player: true });
+  const run = (sim, seconds) => {
+    for (let i = 0; i < Math.round(seconds * 60); i++) sim.step(1 / 60);
+  };
+  /** Steps until the player's task is over (it walks first). */
+  const settle = (sim, seconds = 30) => {
+    for (let i = 0; i < seconds * 60 && sim.player.task !== null; i++) sim.step(1 / 60);
+    return sim.player.task === null;
+  };
+  const give = (sim, id, n = 1) => {
+    for (let i = 0; i < n; i++) sim.give(sim.player, sim.spawn(sim.registry.get(id), sim.player.x, sim.player.y));
+  };
+  const held = (sim, id) => sim.itemsOf(sim.player).filter((i) => i.dna.id === id);
+  const count = (sim, id) => held(sim, id).length;
+  const slotOf = (sim, id) => held(sim, id)[0]?.slot;
+  const expect = (what, got, want) => {
+    if (JSON.stringify(got) !== JSON.stringify(want)) fail(`player: ${what} — got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+  };
+  const ok = (what, result) => {
+    if (!result.ok) fail(`player: ${what} was refused (${result.reason})`);
+  };
+  const refused = (what, result) => {
+    if (result.ok) fail(`player: ${what} was not refused`);
+  };
+  const events = (sim, type) => sim.events.filter((e) => e.type === type);
+
+  // the container's arithmetic, against the bytecode's rules
+  {
+    const sim = make();
+    const plank = sim.registry.get('plank');
+    const stick = sim.registry.get('stick');
+    const stone = sim.registry.get('stone');
+    const stash = sim.spawn(sim.registry.get('stash'), 10, 10);
+    const c = new Container(stash);
+    stash.container = c;
+    expect('an empty slot takes one', c.room(0), 1);
+    const planks = Array.from({ length: 12 }, () => sim.spawn(plank, 0, 0));
+    for (const p of planks) c.put(p, 0);
+    expect('a stack of 12 planks has room for -2', c.room(0), -2);
+    expect('a full stack takes no more', [c.full(0), c.fits(0, 1, plank)], [true, false]);
+    const sticks = Array.from({ length: 5 }, () => sim.spawn(stick, 0, 0));
+    for (const s of sticks) c.put(s, 1);
+    expect('five sticks leave room for five', [c.room(1), c.fits(1, 5, stick), c.fits(1, 6, stick)], [5, true, false]);
+    expect('a slot holds one record', c.fits(1, 1, stone), false);
+    expect('a record goes to its own stack, then to the first empty slot', [c.find(stick), c.find(stone), c.find(plank)], [1, 2, 2]);
+    expect('the stack of 12 is one slot', [c.used(), c.hasEmpty()], [2, true]);
+    expect('take: the first n of a record, slot by slot', [c.take(plank.dnaId, 3), c.take(stick.dnaId, 9)].map((l) => l.length), [3, 5]);
+    expect('take: the first three are the first three put in', c.take(plank.dnaId, 3).every((p, i) => p === planks[i]), true);
+    expect('of: the first n of a slot', c.of(0, 2).map((p) => p === planks[0] || p === planks[1]), [true, true]);
+    c.remove(planks[0]);
+    expect('remove takes one out', [c.count(0), c.of(0, 1)[0] === planks[1]], [11, true]);
+    // a container that does not stack: one entity per slot
+    const krafteer = sim.spawn(sim.registry.get('battle_krafteer'), 12, 12);
+    const k = new Container(krafteer);
+    krafteer.container = k;
+    k.put(sim.spawn(stick, 0, 0), 0);
+    expect('a plain container holds one per slot', [k.room(0), k.find(stick), k.find(stone)], [0, -128, -128]);
+    // the hand of a stash container: one item whose record stacks to 1
+    const p = sim.player;
+    const bow = held(sim, 'bow')[0];
+    expect('the hand takes one', [p.container.room(-4), p.container.first(-4) === held(sim, 'machete')[0]], [0, true]);
+    void bow;
+    notes.push('container arithmetic');
+  }
+
+  // the player on the real map
+  {
+    const sim = createSimulation(sheets, 'battle_island', { seed: 3, player: true });
+    const p = sim.player;
+    const shelter = sim.entities.find((e) => e.dna.id === 'leaf_shelter');
+    const d = Math.max(Math.abs(p.cellX - shelter.cellX), Math.abs(p.cellY - shelter.cellY));
+    if (d > 3) fail(`player: starts ${d} cells from the shelter`);
+    expect('starts with what the map says', [count(sim, 'bow'), count(sim, 'arrow'), count(sim, 'machete'), count(sim, 'med_kit')], [1, 10, 1, 1]);
+    expect('ten arrows in one slot', new Set(held(sim, 'arrow').map((a) => a.slot)).size, 1);
+    expect('the machete is in the hand', slotOf(sim, 'machete'), -4);
+    const x = p.x;
+    const y = p.y;
+    run(sim, 0.1);
+    expect('the player counts for winning', sim.state.gameState & 1, 1);
+    run(sim, 20);
+    if (Math.hypot(p.x - x, p.y - y) > 1e-9) fail('player: wandered without a command');
+    if (!p.valid()) fail('player: died within 20 s of standing still');
+    notes.push('the player starts beside the shelter with the map\'s items');
+  }
+
+  // Entity.t: what a recipe needs
+  {
+    const sim = make();
+    const p = sim.player;
+    const table = sim.spawn(sim.registry.get('wood_table'), p.x + 1, p.y);
+    const plank = sim.registry.get('plank');
+    const cb = { instant: false, morph: false, consumed: [], tool: null };
+    give(sim, 'stick', 3);
+    expect('three sticks make no plank', p.recipeCheck(table, plank, 0, cb), false);
+    give(sim, 'stick', 1);
+    expect('four sticks make a plank', p.recipeCheck(table, plank, 0, cb), true);
+    expect('…out of the four sticks', cb.consumed.length, 4);
+    // a stone axe by hand: the recipe names the crafter, who is skipped
+    give(sim, 'flint', 1);
+    give(sim, 'vine', 1);
+    const axe = sim.registry.get('stone_axe');
+    expect('the hand recipe of the axe', [p.recipeCheck(p, axe, 0, cb), p.recipeCheck(p, axe, 1, cb), p.recipeCheck(p, axe, 2, cb)], [true, true, true]);
+    expect('…without using itself', cb.consumed.map((i) => i.dna.id).sort(), ['flint', 'stick', 'vine']);
+    // a wall out of a wall: the station is turned into the product
+    const wall = sim.spawn(sim.registry.get('wood_wall'), p.x + 1, p.y + 1);
+    give(sim, 'stone', 1);
+    expect('a wood wall and a stone make a stone wall', p.recipeCheck(wall, sim.registry.get('stone_wall'), 0, cb), true);
+    expect('…by turning the wall', [cb.morph, cb.consumed.map((i) => i.dna.id)], [true, ['stone']]);
+    // a tool wears: the campfire's flint
+    give(sim, 'straw', 1);
+    give(sim, 'wood_log', 1);
+    const flint = held(sim, 'flint')[0];
+    expect('a campfire from flint, straw and a log', p.recipeCheck(p, sim.registry.get('campfire'), 0, cb), true);
+    expect('…with the flint as the tool', [cb.tool === flint, cb.consumed.map((i) => i.dna.id).sort()], [true, ['straw', 'wood_log']]);
+    // instant: nothing is needed
+    cb.instant = true;
+    expect('an instant craft needs nothing', p.recipeCheck(table, sim.registry.get('bow'), 0, cb), true);
+    notes.push('recipe checks');
+  }
+
+  // the recipe lists
+  {
+    const sim = make();
+    const p = sim.player;
+    const ids = (e) => recipesFor(p, e).map((r) => r.product.id);
+    const hand = ids(p);
+    for (const id of ['wood_fence', 'wood_table', 'campfire', 'closed_door', 'med_kit', 'stone_axe', 'anvil', 'furnace']) if (!hand.includes(id)) fail(`player: the hand recipes lack ${id}`);
+    for (const id of ['plank', 'bow', 'wood_wall', 'arrow']) if (hand.includes(id)) fail(`player: the hand recipes list ${id}, which needs a station`);
+    const axe = recipesFor(p, p).filter((r) => r.product.id === 'stone_axe');
+    expect('one entry per product', axe.length, 1);
+    expect('…not craftable without flint, stick and vine', axe[0].craftable, 0);
+    const table = sim.spawn(sim.registry.get('wood_table'), p.x + 1, p.y);
+    const atTable = ids(table);
+    for (const id of ['plank', 'bow', 'arrow', 'stone_axe', 'stone_pick', 'hammer', 'club']) if (!atTable.includes(id)) fail(`player: the table's recipes lack ${id}`);
+    if (atTable.includes('wood_table')) fail('player: the table lists itself');
+    const fence = sim.spawn(sim.registry.get('wood_fence'), p.x + 1, p.y + 1);
+    give(sim, 'plank', 3);
+    const wall = recipesFor(p, fence).find((r) => r.product.id === 'wood_wall');
+    expect('a fence lists the wall it can become', [wall?.morph, wall?.craftable], [true, 1]);
+    give(sim, 'stick', 9);
+    expect('nine sticks make two planks', recipesFor(p, table).find((r) => r.product.id === 'plank').craftable, 2);
+    expect('a crate lists nothing', recipesFor(p, sim.spawn(sim.registry.get('crate'), p.x - 1, p.y)), []);
+    notes.push('recipe lists');
+  }
+
+  // crafting
+  {
+    const sim = make();
+    const p = sim.player;
+    const table = sim.spawn(sim.registry.get('wood_table'), p.x + 1, p.y);
+    give(sim, 'stick', 8);
+    ok('crafting two planks', command(p, { type: 'craft', stationId: table.id, productId: sim.registry.get('plank').dnaId, recipeIndex: 0, count: 2, pick: true, x: table.x, y: table.y }));
+    settle(sim);
+    expect('two planks out of eight sticks', [count(sim, 'plank'), count(sim, 'stick')], [2, 0]);
+    expect('the table is told, and each plank', [events(sim, 'crafted').length, events(sim, 'crafted')[0]?.a === table.id, events(sim, 'craft').length], [2, true, 2]);
+    // a bow: made at the table, picked up, and put straight into the hand
+    give(sim, 'stick', 1);
+    give(sim, 'vine', 1);
+    ok('crafting a bow', command(p, { type: 'craft', stationId: table.id, productId: sim.registry.get('bow').dnaId, recipeIndex: 0, count: 1, pick: true, x: table.x, y: table.y }));
+    settle(sim);
+    const bows = held(sim, 'bow');
+    expect('the new bow is in the hand, the old one in the backpack, the machete in a slot', [bows.length, bows.filter((b) => b.slot === -4).length, slotOf(sim, 'bow'), slotOf(sim, 'machete') >= 0], [2, 1, 1, true]);
+    const mixed = sim.entities.filter((e) => e.container).flatMap((e) => [...e.container.slots].filter(([, l]) => new Set(l.map((x) => x.dna)).size > 1).map(([slot]) => `${e.dna.id}#${slot}`));
+    expect('no slot holds two records', mixed, []);
+    // by hand, placed on a cell: a fence out of a stick
+    give(sim, 'stick', 1);
+    const cx = p.cellX + 1;
+    const cy = p.cellY + 1;
+    ok('placing a fence', command(p, { type: 'craft', stationId: p.id, productId: sim.registry.get('wood_fence').dnaId, recipeIndex: 0, count: 1, pick: false, x: cx, y: cy }));
+    settle(sim);
+    const fence = sim.entities.find((e) => e.dna.id === 'wood_fence');
+    expect('the fence stands on the cell', [fence?.cellX, fence?.cellY, fence?.parent, count(sim, 'stick')], [cx, cy, -1, 0]);
+    // a wall out of the fence: the fence becomes the wall
+    give(sim, 'plank', 1);
+    ok('upgrading the fence', command(p, { type: 'craft', stationId: fence.id, productId: sim.registry.get('wood_wall').dnaId, recipeIndex: 0, count: 1, pick: false, x: cx, y: cy }));
+    settle(sim);
+    expect('the fence is now a wall', [fence.dna.id, fence.cellX, fence.cellY, count(sim, 'plank')], ['wood_wall', cx, cy, 2]);
+    // refused without the materials
+    refused('a plank without sticks', command(p, { type: 'craft', stationId: table.id, productId: sim.registry.get('plank').dnaId, recipeIndex: 0, count: 1, pick: true, x: table.x, y: table.y }));
+    // a full backpack: the product is put down where it was made
+    // A full backpack, and materials that stay in their slot: the product cannot be stowed and is put down where
+    // it was made. (Materials that leave the backpack free their slots first, so a craft like that still fits.)
+    const sim4 = make();
+    const u = sim4.player;
+    const bench = sim4.spawn(sim4.registry.get('wood_table'), u.x + 1, u.y);
+    give(sim4, 'stick', 10);
+    while (u.container.hasEmpty()) sim4.give(u, sim4.spawn(sim4.registry.get('medicine'), u.x, u.y));
+    expect('the backpack is full', [u.container.hasEmpty(), count(sim4, 'medicine') > 20], [false, true]);
+    ok('a plank with a full backpack', command(u, { type: 'craft', stationId: bench.id, productId: sim4.registry.get('plank').dnaId, recipeIndex: 0, count: 1, pick: true, x: bench.x, y: bench.y }));
+    settle(sim4);
+    const loose = sim4.entities.filter((e) => e.dna.id === 'plank' && e.parent < 0);
+    expect('…lies at the table; four sticks were used', [loose.length, loose[0]?.cellX, loose[0]?.cellY, count(sim4, 'stick'), count(sim4, 'plank')], [1, bench.cellX, bench.cellY, 6, 0]);
+    // a tool wears by its health
+    const sim2 = make();
+    const q = sim2.player;
+    give(sim2, 'flint', 1);
+    give(sim2, 'straw', 1);
+    give(sim2, 'wood_log', 1);
+    const flint = held(sim2, 'flint')[0];
+    ok('lighting a campfire', command(q, { type: 'craft', stationId: q.id, productId: sim2.registry.get('campfire').dnaId, recipeIndex: 0, count: 1, pick: false, x: q.cellX, y: q.cellY }));
+    settle(sim2);
+    expect('the flint wears by one', [flint.health, count(sim2, 'flint'), sim2.entities.filter((e) => e.dna.id === 'campfire').length], [flint.dna.maxHealth - 1, 1, 1]);
+    notes.push('crafting');
+  }
+
+  // picking up, equipping, eating, using, dropping
+  {
+    const sim = make();
+    const p = sim.player;
+    const stick = sim.spawn(sim.registry.get('stick'), p.x + 2, p.y);
+    const far = sim.spawn(sim.registry.get('stone'), p.x, p.y);
+    void far;
+    ok('picking up a stick', command(p, { type: 'pick', entityId: stick.id }));
+    settle(sim);
+    expect('the stick is in the backpack', [count(sim, 'stick'), stick.parent === p.id, events(sim, 'pick').length], [1, true, 1]);
+    const bow = held(sim, 'bow')[0];
+    const machete = held(sim, 'machete')[0];
+    ok('taking the bow', command(p, { type: 'equip', itemId: bow.id }));
+    settle(sim);
+    expect('the bow is in the hand, the machete where the bow was', [bow.slot, machete.slot, events(sim, 'equip').length], [-4, 1, 1]);
+    ok('putting the bow away', command(p, { type: 'unequip', itemId: bow.id }));
+    settle(sim);
+    expect('the bow is back in the backpack', bow.slot >= 0, true);
+    // a full backpack refuses a pickup and says so
+    for (let i = 0; i < 20; i++) sim.give(p, sim.spawn(sim.registry.get('club'), p.x, p.y));
+    const before = events(sim, 'inventoryFull').length;
+    refused('a pickup into a full backpack', command(p, { type: 'pick', entityId: far.id }));
+    expect('…and the player is told', events(sim, 'inventoryFull').length, before + 1);
+    // eat: cooked meat gives 50 stamina, scaled by how fed the eater is
+    const sim2 = make();
+    const q = sim2.player;
+    give(sim2, 'cooked_meat', 1);
+    q.stamina = 50;
+    ok('eating cooked meat', command(q, { type: 'consume', itemId: held(sim2, 'cooked_meat')[0].id }));
+    settle(sim2);
+    expect('stamina +50 x (50/200 x 2)', [q.stamina.toFixed(3), count(sim2, 'cooked_meat'), events(sim2, 'heal').length], ['75.000', 0, 1]);
+    // use: a med kit heals 250
+    q.health = 100;
+    ok('using a med kit', command(q, { type: 'apply', itemId: held(sim2, 'med_kit')[0].id, entityId: q.id }));
+    settle(sim2);
+    expect('health back to full', [Math.round(q.health), count(sim2, 'med_kit')], [250, 0]);
+    expect('using a med kit on oneself is nobody\'s kill', q.lastAttacker === null, true);
+    // drop three arrows and a water
+    const arrows = held(sim2, 'arrow')[0].slot;
+    ok('dropping three arrows', command(q, { type: 'drop', slot: arrows, count: 3, x: q.cellX + 1, y: q.cellY }));
+    settle(sim2);
+    const onGround = sim2.entities.filter((e) => e.dna.id === 'arrow' && e.parent < 0);
+    expect('seven left, three on the ground', [count(sim2, 'arrow'), onGround.length, onGround.every((a) => Math.abs(a.x - (q.cellX + 1)) <= 1 && Math.abs(a.y - q.cellY) <= 1)], [7, 3, true]);
+    give(sim2, 'water', 1);
+    ok('pouring water out', command(q, { type: 'drop', slot: slotOf(sim2, 'water'), count: 1, x: q.cellX + 1, y: q.cellY }));
+    settle(sim2);
+    expect('water turns into a splash', [count(sim2, 'water'), sim2.entities.filter((e) => e.dna.id === 'water_splash').length], [0, 1]);
+    notes.push('pick up, equip, eat, use, drop');
+  }
+
+  // drag, switch, rotate, view, transfer
+  {
+    const sim = make();
+    const p = sim.player;
+    const table = sim.spawn(sim.registry.get('wood_table'), p.x + 1, p.y);
+    const toX = p.cellX + 2;
+    const toY = p.cellY + 1;
+    ok('dragging the table', command(p, { type: 'drag', entityId: table.id, x: toX, y: toY }));
+    settle(sim);
+    expect('the table is on its new cell', [table.cellX, table.cellY, events(sim, 'drag').length], [toX, toY, 1]);
+    const door = sim.spawn(sim.registry.get('closed_door'), p.x + 1, p.y + 1);
+    ok('opening the door', command(p, { type: 'switch', entityId: door.id }));
+    settle(sim);
+    expect('the door is open', [door.dna.id, events(sim, 'switch').length], ['open_door', 1]);
+    const fence = sim.spawn(sim.registry.get('wood_fence'), p.x - 1, p.y);
+    ok('turning a fence', command(p, { type: 'rotate', entityId: fence.id }));
+    settle(sim);
+    expect('a quarter turn', [fence.rotation.toFixed(4), events(sim, 'rotate').length], [(Math.PI / 2).toFixed(4), 1]);
+    const stash = sim.spawn(sim.registry.get('stash'), p.x + 1, p.y - 1);
+    for (let i = 0; i < 5; i++) sim.give(stash, sim.spawn(sim.registry.get('stick'), stash.x, stash.y));
+    ok('looking into the stash', command(p, { type: 'view', containerId: stash.id }));
+    settle(sim);
+    expect('the stash is open', [p.viewing, events(sim, 'view').length], [stash.id, 1]);
+    refused('five sticks at once into an empty slot', command(p, { type: 'transfer', sourceId: stash.id, slot: 0, count: 5, targetId: p.id }));
+    ok('one stick', command(p, { type: 'transfer', sourceId: stash.id, slot: 0, count: 1, targetId: p.id }));
+    settle(sim);
+    ok('the other four', command(p, { type: 'transfer', sourceId: stash.id, slot: 0, count: 4, targetId: p.id }));
+    settle(sim);
+    expect('five sticks in the backpack, none in the stash', [count(sim, 'stick'), sim.itemsOf(stash).length, p.viewing], [5, 0, stash.id]);
+    command(p, { type: 'view', containerId: -1 });
+    expect('closing it', p.viewing, -1);
+    // the actions a record offers
+    expect('a table offers attack (a fist acts on wood), craft and drag', actionsFor(p, table).map((a) => a.id), ['attack', 'craft', 'drag']);
+    expect('a door offers attack, switch, rotate, drag', actionsFor(p, door).map((a) => a.id), ['attack', 'switch', 'rotate', 'drag']);
+    expect('a stick on the ground offers pick', actionsFor(p, sim.spawn(sim.registry.get('stick'), p.x + 3, p.y)).map((a) => a.id), ['pick']);
+    expect('the player offers craft and the backpack', actionsFor(p, p).map((a) => a.id), ['craft', 'view']);
+    expect('a machete in the hand offers unequip and drop', itemActionsFor(p, held(sim, 'machete')[0]).map((a) => a.id), ['unequip', 'drop']);
+    expect('a med kit offers eat, use and drop', itemActionsFor(p, held(sim, 'med_kit')[0]).map((a) => a.id), ['consume', 'apply', 'drop']);
+    notes.push('drag, switch, rotate, view, transfer');
+  }
+
+  // fighting: the bow shoots arrows out of the backpack, the machete strikes
+  {
+    const sim = make();
+    const p = sim.player;
+    const enemyDna = sim.wavePool[0];
+    const enemy = sim.spawn(enemyDna, p.x + 4, p.y);
+    enemy.hasAI = false;
+    enemy.health = enemyDna.maxHealth;
+    const bow = held(sim, 'bow')[0];
+    ok('taking the bow', command(p, { type: 'equip', itemId: bow.id }));
+    settle(sim);
+    ok('shooting', command(p, { type: 'attack', entityId: enemy.id }));
+    run(sim, 3.5);
+    expect('two arrows left the backpack and flew (the first at once, then every 2 s)', [count(sim, 'arrow'), events(sim, 'shoot').length, events(sim, 'shoot')[0]?.a === bow.id], [8, 2, true]);
+    expect('…and hit', [events(sim, 'attack').some((e) => e.a !== bow.id && e.a !== p.id), events(sim, 'hit').some((e) => e.a === enemy.id)], [true, true]);
+    if (!(enemy.health < enemyDna.maxHealth)) fail('player: the enemy was not hurt');
+    // no arrows: the shot is refused and the player is told
+    for (const a of held(sim, 'arrow')) sim.remove(a);
+    const sim2 = make();
+    const q = sim2.player;
+    const target = sim2.spawn(enemyDna, q.x + 4, q.y);
+    target.hasAI = false;
+    const bow2 = held(sim2, 'bow')[0];
+    command(q, { type: 'equip', itemId: bow2.id });
+    settle(sim2);
+    for (const a of held(sim2, 'arrow')) sim2.remove(a);
+    ok('shooting without arrows', command(q, { type: 'attack', entityId: target.id }));
+    run(sim2, 4);
+    expect('…is denied and ends', [events(sim2, 'noAmmo').length, events(sim2, 'denied').length, q.task === null, events(sim2, 'shoot').length], [1, 1, true, 0]);
+    // the machete: one blow a second, 40 damage each at full stamina
+    const sim3 = make();
+    const r = sim3.player;
+    const dummy = sim3.spawn(enemyDna, r.x + 1, r.y);
+    dummy.hasAI = false;
+    dummy.health = 1000;
+    dummy.dna = { ...dummy.dna, modifyBack: false };
+    const machete = held(sim3, 'machete')[0];
+    ok('striking', command(r, { type: 'attack', entityId: dummy.id }));
+    run(sim3, 5.5);
+    const blows = events(sim3, 'attack').filter((e) => e.a === machete.id).length;
+    expect('a blow at once and then every second', [blows, Math.round(1000 - dummy.health)], [6, 240]);
+    notes.push('bow and machete');
+  }
+
+  // death, and the same script twice
+  {
+    const sim = make();
+    const p = sim.player;
+    p.health = 0;
+    run(sim, 0.2);
+    expect('the dead player is gone', [p.removed, sim.player.valid()], [true, false]);
+    const loose = (id) => sim.entities.filter((e) => e.dna.id === id && e.parent < 0 && !e.removed).length;
+    expect('…the items are on the ground', [loose('arrow'), loose('bow'), loose('machete'), loose('med_kit'), loose('blood_splatter')], [10, 1, 1, 1, 1]);
+    const script = (sim) => {
+      const q = sim.player;
+      const table = sim.spawn(sim.registry.get('wood_table'), q.x + 1, q.y);
+      for (let i = 0; i < 6; i++) sim.give(q, sim.spawn(sim.registry.get('stick'), q.x, q.y));
+      command(q, { type: 'craft', stationId: table.id, productId: sim.registry.get('plank').dnaId, recipeIndex: 0, count: 1, pick: true, x: table.x, y: table.y });
+      command(q, { type: 'move', x: q.cellX + 4, y: q.cellY + 2 });
+      run(sim, 12);
+      return sim.digest();
+    };
+    const a = script(make(9));
+    const b = script(make(9));
+    if (a !== b) fail('player: the same script gave two different runs');
+    notes.push('death and determinism');
+  }
+  return notes;
+}
+
 // ───────────────────────────── run ─────────────────────────────
 
 const t0 = Date.now();
@@ -715,6 +1089,7 @@ const w = attempt('paths', paths) ?? { walks: 0, reached: 0 };
 const d = attempt('duels', duels) ?? { melee: 0, shots: 0, hitsPerShot: 0, retaliation: 0, burst: 0 };
 const b = attempt('battles', battles) ?? [];
 const st = attempt('data', statics) ?? { casts: 0, pool: 0, towers: 0 };
+const pl = attempt('player', player) ?? [];
 
 if (problems.length) {
   console.log(`\n${problems.length} problem(s):`);
@@ -727,7 +1102,7 @@ if (problems.length) {
   }
   for (const [kind, list] of kinds) {
     console.log(`  ${kind}: ${list.length}`);
-    for (const msg of list.slice(0, 2)) console.log(`    - ${msg}`);
+    for (const msg of list.slice(0, 14)) console.log(`    - ${msg}`);
   }
   process.exit(1);
 }
@@ -737,5 +1112,6 @@ console.log(
     `a soldier lands a hit every 2 s (${d.melee} in 30 s), a tower's shot lands ${d.hitsPerShot} times on its way in (${d.shots} shots), ` +
     `the krafteer answers ${d.retaliation} hits, an iceball bursts over ${d.burst} enemies; ` +
     b.map((x) => `seed ${x.seed}: ${x.spawned} spawned, ${x.dead} dead, ${x.shots} shots, ${x.hits} hits, krafteer ${x.krafteer}${x.krafteer === 'dead' ? '' : '/500'}`).join('; ') +
-    `; ${st.casts} casting records, ${st.pool} in the wave pool, ${st.towers} towers — the simulation holds (${Date.now() - t0} ms)`,
+    `; ${st.casts} casting records, ${st.pool} in the wave pool, ${st.towers} towers; ` +
+    `the player: ${pl.join(', ')} — the simulation holds (${Date.now() - t0} ms)`,
 );

@@ -680,10 +680,14 @@ E(Δhealth, Δstamina, Δinfection, Δtemp); if health dropped → event 10  0x0
     crafter's rotation; a picked product whose `equip` is the hand slot is auto-equipped (event 8)
     (`->b · 0x008b–0x00a2`); event 18 to the station, event 1 on the product and objective event 1 (craft) for the
     crafter `0x0174–0x018f`.
-- **Which recipes the client lists** (`RecipeHolder.a(crafter, container)`, client only): every recipe of every DNA
-  for which **at least one ingredient DNA has the `craft` action bit** is listed, with
-  `craftable = min over ingredients of floor(have/count)` against the crafter's container (1 when only tools are
-  required, 0 when something is missing); the list is de-duplicated per product and sorted by `recipePriority`.
+- **Which recipes the client lists** (`RecipeHolder.a(crafter, container)`, client only; re-read with `this` = the
+  first parameter register, `research/krafteers/dump/play/RecipeHolder.a.txt`): for every recipe of every DNA,
+  against the crafter's container (the entity looked at counts as one of its own DNA), with
+  `craftable = min over ingredients of floor(have/count)` (0 when something is missing; 1 when only tools are
+  required and present). A recipe is listed when **the entity looked at is the crafter and no ingredient DNA has
+  the `craft` action bit** (so the hand recipes: no station in them), or when **the recipe names the entity's
+  DNA** (the station recipes: `0 station` tools and `N station` upgrades). The list is de-duplicated per product
+  (the recipe that can be made most often stays) and sorted by `recipePriority`.
   `RecipeHolder.java · Lk7/f;->a(Lp6/a;, Ljava/util/List;)Ljava/util/ArrayList; · 0x007c–0x012f`;
   `PlayerAction.java · Ls6/o;->y(Lp6/a;)Ljava/util/List; · 0x0012–0x007d`.
 - **`instantCraft`** (`Lo7/e;->C0:Z`): `g.a = dna.instantCraft && (requestFlags & 1) != 0`; when set, `Entity.t` skips

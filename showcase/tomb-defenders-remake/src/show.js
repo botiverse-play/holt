@@ -68,7 +68,70 @@ export class SimulationView {
     this.acc = 0;
     this.runs = new Set();
     this.sim = sim;
+    // effects: the particles, the flash of a figure that is hit, the wobble of what is struck, the fall of the dead
+    this.effects = null;
+    this.particles = null;
+    this.seen = -1; // the last simulation event looked at
+    this.flash = new Map(); // entity id -> when it was hit
+    this.wobbles = new Map(); // entity id -> { at, amount }
+    this.ghosts = []; // figures that died: { figure, scale, pose, at }
+    this.shake = 0; // how hard the camera is shaking, and for how long
+    this.shakeLeft = 0;
+    this.shakeX = 0;
+    this.shakeZ = 0;
+    this.playerAt = null;
     this.sync();
+  }
+
+  /** The effects of game.dl: `particles` draws them, `effects` decides from the simulation's events what plays. */
+  attachEffects(effects, particles) {
+    this.effects = effects;
+    this.particles = particles;
+    this.effects.hooks = {
+      place: (e) => [e.x + 0.5, groundAt(this.world, e.x + 0.5, e.y + 0.5) + this.bodyHeight(e), e.y + 0.5],
+      shake: (amount) => {
+        this.shake = Math.max(this.shake, amount);
+        this.shakeLeft = 0.35;
+      },
+      wobble: (e, amount) => this.wobbles.set(e.id, { at: this.sim.time, amount }),
+      vibrate: (seconds) => {
+        if (typeof navigator === 'undefined' || !navigator.vibrate) return;
+        // a browser lets a page vibrate only after the user has touched it; before that it refuses and logs the call
+        if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+        navigator.vibrate(Math.round(seconds * 1000));
+      },
+    };
+    this.effects.onEvent = (ev) => this.onEvent(ev);
+  }
+
+  /** How high above the ground an effect on this entity starts. */
+  bodyHeight(e) {
+    if (e.projectile) return 0.4;
+    return lookOf(e.dna.id, e.dna.record)?.shape === 'figure' ? 0.45 : 0.3;
+  }
+
+  /** One simulation event, for what only the picture reacts to. */
+  onEvent(ev) {
+    const t = this.sim.time;
+    if (ev.type === 'hit') this.flash.set(ev.a, t);
+    else if (ev.type === 'death') {
+      const e = this.sim.entity(ev.a);
+      const look = e && e.dna ? lookOf(e.dna.id, e.dna.record) : null;
+      if (look?.shape === 'figure' && e.parent < 0) this.ghosts.push({ figure: look.figure, scale: this.view.crowds.get(look.figure)?.scale ?? 1, pose: this.pose(e), at: t });
+    }
+  }
+
+  /** How far a struck thing is pushed aside at time `t`: 0.35 s of decaying shake. */
+  wobbleOf(e) {
+    const w = this.wobbles.get(e.id);
+    if (!w) return null;
+    const age = this.sim.time - w.at;
+    if (age > 0.35) {
+      this.wobbles.delete(e.id);
+      return null;
+    }
+    const k = (1 - age / 0.35) * w.amount;
+    return [Math.sin(age * 70) * 0.05 * k, Math.cos(age * 53) * 0.05 * k, Math.sin(age * 61) * 0.3 * k];
   }
 
   /** Shows another simulation (a new battle) in the same scene. */
@@ -78,6 +141,12 @@ export class SimulationView {
     this.acc = 0;
     this.sim = sim;
     this.heroAt = null;
+    this.playerAt = null;
+    this.flash.clear();
+    this.wobbles.clear();
+    this.ghosts = [];
+    this.seen = -1;
+    this.effects?.reset();
     this.sync();
   }
 
@@ -95,14 +164,38 @@ export class SimulationView {
   advance(seconds) {
     this.acc += seconds;
     while (this.acc >= STEP - 1e-9) {
-      this.sim.step(STEP);
+      this.stepOnce();
       this.acc -= STEP;
     }
   }
 
   /** Runs the simulation up to the time `t`: the frame of a clip at `t` is the state after this many steps. */
-  advanceTo(t) {
-    while (this.sim.time < t - 1e-9) this.sim.step(STEP);
+  advanceTo(t, afterStep = null) {
+    while (this.sim.time < t - 1e-9) {
+      this.stepOnce();
+      afterStep?.();
+    }
+  }
+
+  /** One step of the simulation, and what the effects make of it. */
+  stepOnce() {
+    this.sim.step(STEP);
+    if (!this.effects) return;
+    for (const ev of this.sim.events) {
+      if (ev.seq <= this.seen) continue;
+      this.seen = ev.seq;
+      this.onEvent(ev);
+    }
+    this.effects.consume(this.sim);
+    this.effects.update(STEP, this.sim);
+    this.particles.update(STEP);
+    if (this.shakeLeft > 0) {
+      this.shakeLeft -= STEP;
+      const k = this.shake * 0.09 * Math.max(0, this.shakeLeft / 0.35);
+      this.shakeX = Math.sin(this.sim.time * 91) * k;
+      this.shakeZ = Math.cos(this.sim.time * 77) * k;
+      if (this.shakeLeft <= 0) this.shake = 0;
+    }
   }
 
   /** Brings the picture up to date with the simulation. */
@@ -112,16 +205,27 @@ export class SimulationView {
     const seen = new Set();
     this.loose.clear();
     this.hero = null;
+    this.player = null;
+    const t = sim.time;
+    this.ghosts = this.ghosts.filter((g) => t - g.at < 0.7);
+    for (const g of this.ghosts) {
+      const k = (t - g.at) / 0.7;
+      g.pose.position[1] -= k * k * 0.55; // the dead sink into the ground
+      g.pose.scale = g.scale * (1 - k * 0.5);
+      g.pose.phase = 0;
+      figures.push({ e: g, look: { shape: 'figure', figure: g.figure }, pose: g.pose });
+    }
     this.runs = runCells(sim.entities, (e) => e.dna.id);
     for (const e of sim.entities) {
       if (!shown(e)) continue;
       if (e.dna.id === 'battle_krafteer') this.hero = e;
-      const look = lookOf(e.dna.id);
+      if (e.player) this.player = e;
+      const look = lookOf(e.dna.id, e.dna.record);
       if (!look) {
         this.loose.add(e.dna.id);
         continue;
       }
-      if (look.shape === 'figure') figures.push(e);
+      if (look.shape === 'figure') figures.push({ e, look });
       else this.draw(e, look, seen);
     }
     for (const [id, d] of this.drawn) {
@@ -132,26 +236,29 @@ export class SimulationView {
     // one crowd per kind of figure: each kind's agents take the next slots of its crowd
     const used = new Map();
     const drawn = [];
-    for (const e of figures) {
-      const entry = view.crowds.get(lookOf(e.dna.id).figure);
+    for (const { e, look, pose: ghostPose } of figures) {
+      const entry = view.crowds.get(look.figure);
       if (!entry) continue;
       const slot = used.get(entry) ?? 0;
       if (slot >= entry.crowd.capacity) continue;
       used.set(entry, slot + 1);
-      entry.crowd.setAgent(slot, { ...this.pose(e), color: 0xffffff, scale: entry.scale });
-      drawn.push(e);
+      const pose = ghostPose ?? this.pose(e);
+      const hit = !ghostPose && t - (this.flash.get(e.id) ?? -100) < 0.16;
+      entry.crowd.setAgent(slot, { ...pose, color: hit ? [1, 0.45, 0.45] : 0xffffff, scale: ghostPose ? pose.scale : entry.scale });
+      if (!ghostPose) drawn.push(e);
     }
     for (const entry of view.crowds.values()) entry.crowd.count = used.get(entry) ?? 0;
     this.figures = drawn;
-    this.kinds = new Set(drawn.map((e) => lookOf(e.dna.id).figure)); // the kinds on screen, one crowd draw each
+    this.kinds = new Set(drawn.map((e) => lookOf(e.dna.id, e.dna.record).figure)); // the kinds on screen, one crowd draw each
     this.heroAt = this.hero ? this.pose(this.hero).position : this.heroAt;
+    this.playerAt = this.player ? this.pose(this.player).position : null;
   }
 
   /** One figure: where it stands, which way it faces and what it plays. */
   pose(e) {
     const t = this.sim.time;
-    const x = e.x + 0.5;
-    const z = e.y + 0.5;
+    let x = e.x + 0.5;
+    let z = e.y + 0.5;
     let fx = e.facingX;
     let fy = e.facingY;
     let clip = 'idle';
@@ -168,15 +275,25 @@ export class SimulationView {
       clip = 'walk';
       phase = ((t + e.id * 0.37) / durationOf('walk')) % 1;
     }
-    return { position: [x, groundAt(this.world, x, z), z], yaw: Math.atan2(fx, fy), clip, phase };
+    const wobble = this.wobbleOf(e);
+    if (wobble) {
+      x += wobble[0];
+      z += wobble[1];
+    }
+    return { position: [x, groundAt(this.world, x, z), z], yaw: Math.atan2(fx, fy) + (wobble ? wobble[2] : 0), clip, phase };
   }
 
   /** One thing that is not a figure: an instance per layer of its shape, moved when the entity moves. */
   draw(e, look, seen) {
     seen.add(e.id);
     const { view, world } = this;
-    const x = e.x + 0.5;
-    const z = e.y + 0.5;
+    let x = e.x + 0.5;
+    let z = e.y + 0.5;
+    const wobble = this.wobbleOf(e);
+    if (wobble) {
+      x += wobble[0];
+      z += wobble[1];
+    }
     const base = look.shape === 'deck' ? WATER_LEVEL + 0.02 : groundAt(world, x, z);
     let yaw = 0;
     if (look.shape === 'arrow') {
@@ -201,9 +318,9 @@ export class SimulationView {
     d.yaw = yaw;
   }
 
-  /** Where the camera's subject is: the krafteer, or where it last stood. */
+  /** Where the camera's subject is: the player when there is one, else the krafteer, or where it last stood. */
   subject() {
-    return this.heroAt;
+    return this.playerAt ?? this.heroAt;
   }
 
   /** The state of the battle in one line. */

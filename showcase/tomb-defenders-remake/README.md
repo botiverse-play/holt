@@ -9,7 +9,8 @@ A remake of Krafteers: Tomb Defenders on the web, built on `@holtjs/stage` and d
   them back.
 
 The game itself is being built in steps: the rendering base (done), a simulation that reads the sheets and
-nothing else (its first step, the battle, is done), then players, rigid-body collision and multiplayer.
+nothing else (its first step, the battle, is done), then the player with an inventory, crafting and hit
+feedback (done), then links and guards, rigid-body collision and multiplayer.
 
 ## What runs today
 
@@ -44,14 +45,37 @@ ground grows in the batched draw — and the line at the bottom is the wave, the
 the enemies left. A finished battle starts the next one with the next seed. A few records the simulation can
 create have no stand-in shape yet; they are simulated but not drawn.
 
-`tools/sim-check.mjs` recomputes every formula of the combat, vitals, movement and wave code independently and
-compares it with the simulation on random inputs, then walks paths and runs duels and three seeded battles.
-`tools/render-check.mjs` runs the same simulation in Node and requires the page to hold what Node holds after
-20 s of battle, and again in the next battle.
+On the battle map the battle is also *played* (`src/play.js`, `src/hud.js`; `?play=0` only watches it). The
+player — `player_male`, beside the shelter its record names, holding what the map's settings say (a bow, ten
+arrows, a machete, a med kit) — walks where the ground is tapped, and what is tapped offers what its record
+allows: strike or shoot it, pick it up, craft at it, look into it, switch it, turn it, drag it. The backpack
+(20 slots that stack as the records say, plus the hand) is always on screen; an item in it can be equipped,
+eaten, used on a target or dropped. Every one of these is the original's own task (`src/sim/tasks.js`), run by
+the original's rules: `EntityContainer`, `Entity.t` (what a recipe needs), `CraftTask`, `PickTask`, `EquipTask`,
+`ApplyTask`, `ConsumeTask`, `DropTask`, `DragTask`, `SwitchTask`, `RotateTask`, `ViewTask`, `TransferTask`. A
+station lists the recipes its record takes part in, the player the ones that need no station; a product that
+names the station with a count above 0 turns the station into the product (a wood fence and a plank make a wood
+wall). When the player and the krafteer are both dead the battle is lost; the player does not come back.
 
-What the remake does not do yet: players and their inventory, crafting, containers and their contents, links
-and guards, the story, survival and tower-defense modes, the world generator, and the original's network
-protocol.
+What happens when something happens is the sheet's too (`src/fx.js`, `src/particles.js`): `game.dl`'s 39
+particle records and 188 effect lists. A hit, a death, a shot, a craft, a step on grass show the particles the
+record names, with its camera shake, its wobble of what was struck and its phone vibration; a campfire smokes,
+a portal fogs, a burning or frozen or infected body shows it. A figure that is hit flashes, one that dies
+sinks into the ground. The original's sounds are not used, so the remake is silent.
+
+`tools/sim-check.mjs` recomputes every formula of the combat, vitals, movement and wave code independently and
+compares it with the simulation on random inputs, then walks paths and runs duels and three seeded battles, and
+checks the container's arithmetic and every player task against the bytecode's rules.
+`tools/fx-check.mjs` requires every particle record to spawn and age, and every effect the battle island can
+reach to play (an enemy's blood, a fence's wood chips and wobble, a campfire's smoke, a portal's fog, the
+burning and freezing of bodies, a fireball's four seconds of fire).
+`tools/render-check.mjs` runs the same simulation in Node and requires the page to hold what Node holds after
+20 s of battle, and again in the next battle; then it plays a scripted stretch (`tools/play-scenario.mjs`)
+through the page's own taps and HUD clicks and requires the same of it, second by second, with the HUD, the
+menus, the recipe panel, the particles and the shake there when the script says so.
+
+What the remake does not do yet: links and guards, armour and extraction, the story, survival and tower-defense
+modes, the world generator, and the original's network protocol.
 
 Where the simulation is known to differ from the original's code, and why:
 
@@ -68,7 +92,16 @@ Where the simulation is known to differ from the original's code, and why:
   `ConsumeTask` and `EvadeTask` start from the behaviour document rather than from the bytecode;
 - a projectile that a `modifyBack` target would retaliate against calls a three-argument `G0` that the
   original's dex does not define; the remake answers with the two-argument one, and no record on the battle
-  island reaches that branch.
+  island reaches that branch;
+- what a tap on an entity offers is the remake's reading of the record's `actions` (plus an attack when the
+  player's weapon acts on its group); `PlayerAction.x`, which builds the original's list, was not read;
+- `World.h.m` / `n` (may this record be put on that cell?) was not read: the remake asks the walk grid;
+- how the original turns a particle record's numbers into motion was not read: the particle motion is this
+  remake's reading of the field names (units per second), and `light` is ignored;
+- the conditions of the status emitters were read (temperature > 50 burns, < −1 freezes, infection > 0 infects);
+  the Injured emitter needs an entity with health ≤ 0 that is still shown, and is not shown;
+- the player does not respawn (the record names where it would); and it has no stand-in for the hand item in
+  the picture — what is held is in the backpack bar, not on the figure.
 
 The page is published like nightfall: `node build.mjs --publish` copies the built page to
 `public/showcase/tomb-defenders-remake/index.html`, which the site serves at

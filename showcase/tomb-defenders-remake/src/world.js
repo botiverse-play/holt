@@ -88,7 +88,7 @@ export function buildWorld(sheets, key) {
   const loose = [];
   for (const add of map.adds) {
     for (const id of [add.dna].flat()) {
-      const look = lookOf(id);
+      const look = lookOf(id, byId.get(id));
       if (!look) {
         loose.push(id);
         continue;

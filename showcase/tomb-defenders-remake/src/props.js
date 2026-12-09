@@ -283,6 +283,8 @@ export const SHAPES = {
   gem: [ball(0.1, 1.2, 0, 0.12, 0), ball(0.05, 1, 0.03, 0.19, 0.03)],
   plank: [box(0.5, 0.05, 0.14, 0, 0.03, 0, 0x825118)],
   medicine: [box(0.17, 0.16, 0.12, 0, 0.08, 0, C.white), box(0.1, 0.05, 0.08, 0, 0.185, 0, C.grey), box(0.09, 0.03, 0.125, 0, 0.08, 0, 0xc0392b)],
+  // anything that can be picked up and has no shape of its own: a small bundle in the colour its record gives it
+  pouch: [ball(0.13, 0.75, 0, 0.1, 0), cyl(0.035, 0.06, 0.07, 0, 0.21, 0, undefined, 6)],
   coconut: [ball(0.14, 0.92, 0, 0.13, 0, C.coconut)],
   stone: [ball(0.17, 0.7, 0, 0.1, 0, 0xa79557)],
   bush: [ball(0.3, 0.75, 0, 0.2, 0, 0x74640a), ball(0.22, 0.75, 0.22, 0.16, 0.08, 0x7b6c0e), ball(0.2, 0.75, -0.2, 0.15, -0.1, 0x5d500a)],
@@ -303,6 +305,7 @@ const SHAPE_OF = {
   arrow_tower: 'towerWood', poison_arrow_tower: 'towerWood', stone_arrow_tower: 'towerStone', stone_poison_arrow_tower: 'towerStone',
   fire_tower: 'towerWoodFire', stone_fire_tower: 'towerStoneFire', ice_tower: 'towerWoodIce', stone_ice_tower: 'towerStoneIce',
   player_1: 'figure', player_2: 'figure', player_3: 'figure', player_4: 'figure', krafteer: 'figure', battle_krafteer: 'figure',
+  player_male: 'figure', player_female: 'figure', // the player of a Battle map (the maps that are not battles place player_1..4)
   enemy_soldier: 'figure', placed_undead: 'figure', placed_archer: 'figure',
   // the rest of the wave pool: the simulation spawns them at the portals
   enemy_soldier_equipped: 'figure', enemy_archer: 'figure', enemy_leader: 'figure', fire_enemy_leader: 'figure',
@@ -316,6 +319,7 @@ const LOOSE = { CampFire: 'campfire', Castaway: 'figure', CastawayFollow: 'figur
 /** record id -> the kind of figure (src/figure.js) that is drawn for it. */
 const FIGURE_OF = {
   player_1: 'castaway1', player_2: 'castaway2', player_3: 'castaway3', player_4: 'castaway4',
+  player_male: 'castaway1', player_female: 'castaway2',
   krafteer: 'krafteer', battle_krafteer: 'krafteer',
   enemy_soldier: 'skeleton', enemy_soldier_equipped: 'skeleton', placed_undead: 'skeleton',
   enemy_archer: 'archer', placed_archer: 'archer',
@@ -345,13 +349,19 @@ const GROWN = {
  * shape has all of them; a figure carries its kind instead, and is painted from that kind's palette), or null
  * when nothing is drawn for the record.
  */
-export function lookOf(id) {
+export function lookOf(id, record = null) {
   if (SHOT[id]) return { shape: SHOT[id][1], colors: [SHOT[id][0]] };
   if (GROWN[id]) return { shape: GROWN[id][0], colors: GROWN[id].slice(1) };
   const shape = SHAPE_OF[id] ?? LOOSE[id];
-  if (!shape) return null;
   if (shape === 'figure') return { shape, figure: FIGURE_OF[id] ?? 'castaway1', colors: [] };
-  return { shape, colors: [] };
+  if (shape) return { shape, colors: [] };
+  // A record that can be picked up is always seen: with no shape of its own it is drawn as a small bundle in
+  // the colour its record gives it (the sheet writes colours as ARGB, "#ffrrggbb").
+  if (record?.actions?.includes('pick')) {
+    const argb = parseInt(String(record.color ?? '#ff9aa5b1').slice(1), 16);
+    return { shape: 'pouch', colors: [((argb >>> 16) & 255) << 16 | ((argb >>> 8) & 255) << 8 | (argb & 255)] };
+  }
+  return null;
 }
 
 /** The records that run in a line: which way they run is read from the ones next to them. */

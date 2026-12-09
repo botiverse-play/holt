@@ -96,6 +96,9 @@ export function buildDnas(records) {
     d.splash = r.splash ? resolve(r.splash) : null;
     d.switchTo = r.switch ? resolve(r.switch) : null;
     d.morphConsumerTo = r.morphConsumerTo ? resolve(r.morphConsumerTo) : null;
+    // recipe: [[{ count, item }…]…] — a count of 0 is a tool or the station itself
+    d.recipe = (r.recipe ?? []).map((pairs) => pairs.map((p) => ({ count: num(p.count), dna: resolve(p.item) })));
+    d.fx = r.fx ?? [];
   }
   return { dnas, byName, byDnaId, get: (id) => resolve(id) };
 }
@@ -154,6 +157,9 @@ function makeDna(record) {
     container: record.container ? { size: num(record.container.size), stash: flag(record.container.stash) } : null,
     sprite: record.sprite ?? null,
     flags: record.flags ?? [],
+    stack: num(record.stack, 1),
+    instantCraft: flag(record.instantCraft),
+    recipePriority: num(record.recipePriority),
   };
   return d;
 }

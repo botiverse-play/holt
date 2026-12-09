@@ -1,6 +1,6 @@
 // Renders every map in headless Chromium (WebGPU on SwiftShader) and checks what came out.
 //
-//   node tools/render-check.mjs [--shots <dir>] [--w 1280 --h 720]
+//   node tools/render-check.mjs [--shots <dir>] [--w 1280 --h 720] [--only play]
 //
 // Needs dist/index.html: run `node build.mjs` first. Three looks at each map:
 //   1. the clip's opening frame — the page must start, the frame must not be blank, the engine must report no
@@ -12,12 +12,16 @@
 // On a Battle map the page shows the simulation instead of the patrol, so there the check also runs the same
 // simulation in Node: what the page draws at the start must be the simulation's entities, and what the page
 // holds after 20 s of battle, and two seconds after the krafteer's first strike in the next battle, must be
-// what Node holds, entity for entity.
+// what Node holds, entity for entity. (That is the battle watched, `play=0`.)
+// Then the battle is played (`play=1`): a scripted stretch of play (tools/play-scenario.mjs) is run through the
+// page's own taps and HUD clicks, and at every second the page must hold what Node holds for the same script —
+// and the HUD, the menus, the recipe panel, the particles and the shake must be there when the script says so.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { SHAPES, lookOf } from '../src/props.js';
+import { direct } from './play-scenario.mjs';
 import { Simulation } from '../src/sim/world.js';
 import { buildWorld, readSheets } from '../src/world.js';
 
@@ -27,6 +31,7 @@ const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) +
 const W = Number(opt('--w', 1280));
 const H = Number(opt('--h', 720));
 const shots = opt('--shots', null);
+const only = opt('--only', null); // 'play': only the scripted play on the battle island
 const page0 = path.join(root, 'dist/index.html');
 if (!existsSync(page0)) throw new Error('dist/index.html is missing: run `node build.mjs` first');
 if (shots) mkdirSync(shots, { recursive: true });
@@ -68,7 +73,7 @@ function battleOf(key, from) {
   let instances = 0;
   for (const e of sim.entities) {
     if (!e.active || e.removed || e.parent >= 0 || e.inContainer) continue; // held or stored things are not drawn
-    const look = lookOf(e.dna.id);
+    const look = lookOf(e.dna.id, e.dna.record);
     if (!look) continue;
     if (look.shape === 'figure') figures.push(e);
     else instances += SHAPES[look.shape].length;
@@ -103,19 +108,114 @@ const browser = await chromium.launch({
   ],
 });
 const problems = [];
+let played = null;
+let page = null;
+const consoleErrors = [];
+/** Opens a map in the page (capture mode, so the tools drive the frames) and waits for its first frame. */
+const open = async (key, extra = '') => {
+  consoleErrors.length = 0;
+  await page.goto(`${pathToFileURL(page0).href}?capture=1&map=${key}&w=${W}&h=${H}${extra}`);
+  await page.waitForFunction(() => window.__RENDER_DONE__ || window.__RENDER_ERROR__, null, { timeout: 180000 });
+  const result = await page.evaluate(() => ({ done: window.__RENDER_DONE__ ?? null, error: window.__RENDER_ERROR__ ?? null }));
+  if (result.error) throw new Error(`${key}: the page did not start: ${result.error.split('\n')[0]}`);
+  return result.done;
+};
+
+/** The battle played: one script, run by the page's own taps and clicks, against Node running the same moves. */
+async function play(key) {
+  const seed = 6;
+  const from = 36;
+  const seconds = 20;
+  const sim = new Simulation(sheets, key, { seed, player: true });
+  while (sim.time < from - 1e-9) sim.step(1 / 60);
+  const plan = direct(sim, { seconds });
+  const before = problems.length;
+  const { stats } = await open(key, `&play=1&seed=${seed}&from=${from}`);
+  if (stats.blank) problems.push('play: the first frame is blank');
+  await page.evaluate((steps) => window.__play.script(steps), plan.steps);
+  const states = [];
+  for (let s = 1; s <= seconds; s++) {
+    const state = await page.evaluate(async (t) => {
+      const frame = await window.__renderFrame(t, 20);
+      return { ...window.__play.state(), digest: window.__sim.digest(t).digest, blank: frame.blank };
+    }, s);
+    states.push(state);
+    if (state.blank) problems.push(`play: the frame at ${s} s is blank`);
+    if (state.digest !== plan.marks[s - 1]) problems.push(`play: at ${s} s the page holds ${state.digest} where Node holds ${plan.marks[s - 1]} for the same script`);
+    if (shots && [2, 5, 9, 13, 19].includes(s)) await page.screenshot({ path: path.join(shots, `play-${String(s).padStart(2, '0')}s.png`) });
+  }
+  const at = (s) => states[s - 1];
+  const has = (s, item) => at(s).items.filter((x) => x.startsWith(`${item}@`)).length;
+  // the map's 13 (bow, ten arrows, machete, med kit) and the ten the script puts into the backpack at 0.5 s
+  if (!at(1).player || at(1).items.length !== 23 || !at(1).items.includes('bow@1') || !at(1).items.includes('machete@-4')) problems.push(`play: at 1 s the backpack holds ${at(1).items.length} items (${at(1).items}), not the map's 13 and the script's 10`);
+  if (at(2).panel !== 'recipes' || !(at(2).recipes > 5)) problems.push(`play: at 2 s the recipe panel is ${at(2).panel} with ${at(2).recipes} rows`);
+  if (has(4, 'plank') !== 2 || has(4, 'stick') !== 0) problems.push(`play: at 4 s the backpack holds ${has(4, 'plank')} planks and ${has(4, 'stick')} sticks, not 2 and 0`);
+  if (at(5).menu !== 'entity' || !at(5).menuItems.includes('attack')) problems.push(`play: at 5 s the crate's menu is ${at(5).menu} with ${at(5).menuItems}`);
+  if (plan.notes.loot && !at(20).items.some((x) => x.startsWith(`${plan.notes.loot}@`))) problems.push(`play: the ${plan.notes.loot} the crate dropped was not picked up (${at(20).items})`);
+  if (!at(20).items.includes('bow@-4')) problems.push(`play: at the end the bow is not in the hand (${at(20).items})`);
+  if (!(plan.notes.shots > 0) || at(20).player.arrows >= 10) problems.push(`play: the script took ${plan.notes.shots} shots and ${at(20).player.arrows} arrows are left`);
+  if (!states.every((x) => x.playerDrawn)) problems.push(`play: the player's figure is not drawn (${states.map((x) => x.playerDrawn).join(', ')})`);
+  if (states.some((x) => x.loose.includes('player_male'))) problems.push('play: the player has no look');
+  if (!(at(20).reactions > 20) || !states.some((x) => x.particles > 0)) problems.push(`play: ${at(20).reactions} reactions played, ${Math.max(...states.map((x) => x.particles))} particles at most`);
+  if (consoleErrors.length) problems.push(`play: the console shows ${consoleErrors[0].slice(0, 200)}`);
+  const errors = states.flatMap((x) => x.errors);
+  if (errors.length) problems.push(`play: WebGPU reported ${errors[0]}`);
+  // a smaller window: the canvas is scaled down and the HUD with it — the same taps must land on the same things
+  await page.setViewportSize({ width: 800, height: 450 });
+  await open(key, `&play=1&seed=${seed}&from=${from}`);
+  await page.evaluate((steps) => window.__play.script(steps), plan.steps);
+  for (let s = 1; s <= 5; s++) {
+    const state = await page.evaluate(async (t) => {
+      const frame = await window.__renderFrame(t, 20);
+      return { ...window.__play.state(), digest: window.__sim.digest(t).digest, blank: frame.blank };
+    }, s);
+    if (state.blank) problems.push(`play: the frame at ${s} s in the small window is blank`);
+    if (state.digest !== plan.marks[s - 1]) problems.push(`play: in the 800 x 450 window at ${s} s the page holds ${state.digest} where Node holds ${plan.marks[s - 1]}`);
+    if (s === 5 && (state.menu !== 'entity' || !state.menuItems.includes('attack'))) problems.push(`play: in the small window at 5 s the crate's menu is ${state.menu} with ${state.menuItems}`);
+  }
+  // a particle's colour: a red chip over the player must show red (colours are 0..1; above 1 the renderer clips to white)
+  const red = await page.evaluate(async () => {
+    const play = window.__play;
+    const fx = play.fx();
+    const at = [play.state().player.x + 0.5, 1.3, play.state().player.y + 0.5];
+    // a red chip, put through the game's own particle code (so that the colour it hands the renderer is what is read)
+    fx.particles.live.push({
+      def: { throw: false, minOffset: [0, 0], maxOffset: [0, 0], minDirection: [0, 0], maxDirection: [0, 0], speed: [0, 0], maxSpeed: [0, 0], startSize: 0.6, endSize: 0.6, startColor: [1, 0, 0, 1], endColor: [1, 0, 0, 1], time: [100, 100], delay: [0, 0], fadeInTime: 0, pow4: false, sprite: 'Shrapnel', gravity: 0 },
+      x: at[0], y: at[1], z: at[2], age: 0, life: 100, tile: 1, scale: 1, follow: null, fx: 0, fy: 0, rgb: [255, 0, 0], alpha: 1, size: 0.6, size0: 0.6, size1: 0.6, ox: 0, oz: 0, dx: 0, dz: 0,
+    });
+    await window.__renderFrame(6, 20);
+    const [x, y] = play.project(at);
+    const c = document.getElementById('view');
+    const d = c.getContext('2d').getImageData(Math.round(x), Math.round(y), 1, 1).data;
+    return [d[0], d[1], d[2]];
+  });
+  if (!(red[0] > 150 && red[1] < 100 && red[2] < 100)) problems.push(`play: a red particle shows as rgb(${red})`);
+  const box = await page.evaluate(() => {
+    const c = document.getElementById('view').getBoundingClientRect();
+    const u = document.getElementById('ui').getBoundingClientRect();
+    return { canvas: [c.left, c.top, c.width, c.height], ui: [u.left, u.top, u.width, u.height] };
+  });
+  if (box.canvas.some((v, i) => Math.abs(v - box.ui[i]) > 1)) problems.push(`play: the HUD sits at ${box.ui} where the canvas is ${box.canvas}`);
+  await page.setViewportSize({ width: W, height: H });
+  const ui = await page.evaluate(() => ({
+    tiles: document.querySelectorAll('[data-part="hotbar"] .tile').length,
+    bars: document.querySelector('[data-part="bars"]').textContent,
+    wave: document.querySelector('[data-part="wave"]').textContent,
+    hint: document.querySelector('[data-part="hint"]').textContent,
+  }));
+  if (ui.tiles !== 25) problems.push(`play: the hotbar shows ${ui.tiles} tiles, not 5 equipment slots and 20 backpack slots`);
+  if (!/生命 \d+\/250/.test(ui.bars) || !/耐力 \d+\/200/.test(ui.bars)) problems.push(`play: the bars read "${ui.bars}"`);
+  if (!/第 \d+ 波/.test(ui.wave)) problems.push(`play: the wave line reads "${ui.wave}"`);
+  if (problems.length === before) {
+    console.log(`play: ${plan.steps.length} scripted steps through the page's taps and clicks; ${plan.notes.crafted} planks crafted, a crate opened, ${plan.notes.picked} item picked up, ${plan.notes.shots} arrows shot, ${plan.notes.kills} kills; ${at(20).reactions} reactions, up to ${Math.max(...states.map((x) => x.particles))} particles; the page holds what Node holds at every second`);
+  }
+  return { plan, states, ui };
+}
+
 try {
-  const page = await browser.newPage({ viewport: { width: W, height: H } });
-  const consoleErrors = [];
+  page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   page.on('pageerror', (e) => consoleErrors.push(String(e)));
-  const open = async (key) => {
-    consoleErrors.length = 0;
-    await page.goto(`${pathToFileURL(page0).href}?capture=1&map=${key}&w=${W}&h=${H}`);
-    await page.waitForFunction(() => window.__RENDER_DONE__ || window.__RENDER_ERROR__, null, { timeout: 180000 });
-    const result = await page.evaluate(() => ({ done: window.__RENDER_DONE__ ?? null, error: window.__RENDER_ERROR__ ?? null }));
-    if (result.error) throw new Error(`${key}: the page did not start: ${result.error.split('\n')[0]}`);
-    return result.done;
-  };
   /** What the frame shows: how many different colours, and how much of it is neither black nor the page background. */
   const look = () => page.evaluate(() => {
     const c = document.getElementById('view');
@@ -144,8 +244,9 @@ try {
   });
 
   for (const key of Object.keys(sheets.maps).filter((k) => sheets.maps[k]?.terrain)) {
+    if (only === 'play') break;
     const world = buildWorld(sheets, key);
-    const { stats, world: seen } = await open(key);
+    const { stats, world: seen } = await open(key, '&play=0');
     const frame = await look();
     if (stats.blank) problems.push(`${key}: the frame is blank`);
     if (stats.errors?.length) problems.push(`${key}: WebGPU reported ${stats.errors[0]}`);
@@ -217,11 +318,14 @@ try {
     const want = sheetRgb(recordOf.get(patch.terrain.id).color);
     const off = centre.map((c, i) => Math.abs(c - want[i]));
     if (Math.max(...off) > 10) problems.push(`${key}: ${patch.terrain.id} shows as rgb(${centre}) where the sheet says rgb(${want})`);
+    if (key === 'battle_island') played = await play(key);
     console.log(`${key}: ${seen.size}x${seen.size}, ${seen.things} things in ${seen.instances} instances and ${seen.geometries} geometries, one draw; ${seen.agents} figures in one crowd draw${swing === null ? '' : `, swing changes ${(swing * 100).toFixed(1)} % of the frame around it`}; ${frame.colours} colours, ${(frame.lit * 100).toFixed(0)} % lit; ${patch.terrain.id} at ${patch.x},${patch.y} shows rgb(${centre}) for the sheet's rgb(${want})`);
   }
+  if (only === 'play' && sheets.maps.battle_island?.terrain) await play('battle_island');
 } finally {
   await browser.close();
 }
+void played;
 if (problems.length) {
   console.log(`\n${problems.length} problem(s):`);
   for (const p of problems.slice(0, 20)) console.log(`  - ${p}`);

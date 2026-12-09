@@ -2,6 +2,7 @@
 //
 //   ?map=<key>       which map of maps.dl (default battle_island)
 //   ?sim=0           show motion.js's patrol instead of the simulation (the simulation runs on Battle maps)
+//   ?play=0          watch the battle from outside instead of playing it (the player is then not in the battle)
 //   ?seed=<n>        the simulation's seed (default 1)
 //   ?from=<seconds>  where in the battle a clip starts (default 0): the simulation is run to that time first
 //   ?capture=1       no loop: the tools drive frames with window.__renderFrame(t) and read window.__RENDER_DONE__
@@ -11,6 +12,9 @@ import contentDl from '../data/content.dl';
 import gameDl from '../data/game.dl';
 import mapsDl from '../data/maps.dl';
 import rulesDl from '../data/rules.dl';
+import { Effects, readEffects } from './fx.js';
+import { Particles } from './particles.js';
+import { Play } from './play.js';
 import { VIEW, buildScene, focusOf } from './render.js';
 import { CAPACITY, SimulationView, groundAt } from './show.js';
 import { Simulation } from './sim/world.js';
@@ -21,6 +25,7 @@ const capture = params.get('capture') === '1';
 const from = Number(params.get('from') ?? 0);
 const W = Number(params.get('w') ?? 1280);
 const H = Number(params.get('h') ?? 720);
+const playable = params.get('play') !== '0';
 
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
@@ -30,8 +35,9 @@ async function main() {
   const world = buildWorld(sheets, key);
   // The battle is the simulation's: the map says Battle, so its entities are what the page draws.
   const simulate = params.get('sim') !== '0' && world.settings?.mode === 'Battle';
+  const play = simulate && playable;
   let seed = Number(params.get('seed') ?? 1);
-  const makeSim = () => new Simulation(sheets, key, { seed });
+  const makeSim = () => new Simulation(sheets, key, { seed, player: play });
 
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) throw new Error('WebGPU is not available in this browser');
@@ -42,6 +48,13 @@ async function main() {
   const engine = await createEngine({ width: W, height: H, device, msaaSamples: 4 });
   const view = buildScene(engine, world, { aspect: W / H, ...(simulate ? { things: [], slots: CAPACITY, capacity: 1024 } : {}) });
   const live = simulate ? new SimulationView(view, world, makeSim()) : null;
+  // What the sheet says happens when something happens: particles, camera shake, wobble.
+  let effects = null;
+  if (live) {
+    const particles = new Particles(view.scene);
+    effects = new Effects(readEffects(sheets.game), particles, {});
+    live.attachEffects(effects, particles);
+  }
 
   const canvas = document.getElementById('view');
   canvas.width = W;
@@ -49,16 +62,27 @@ async function main() {
   const ctx = canvas.getContext('2d');
   const blit = (rgba) => ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
   const hud = document.getElementById('hud');
+  let game = null; // the Play, when the page is played rather than watched
+  const restart = () => {
+    seed += 1;
+    live.restart(makeSim());
+    game?.reset();
+  };
+  if (play) {
+    game = new Play({ canvas, ui: document.getElementById('ui'), view, world, live, restart });
+    hud.style.display = 'none';
+  }
 
   const focus = live ? live.subject() : focusOf(world);
   const middle = [world.size / 2, 0, world.size / 2];
   const wide = VIEW.tilesAcross / (world.size * 1.25); // far enough to see the whole map
   /**
-   * The camera's path for a clip of `seconds` length: the whole map from above, then down to the original's
-   * framing on what the map places, then a push in on the first figure — the krafteer, around which a battle is
-   * fought. The target drifts in a small circle while the camera is far, so the overview is not a still.
-   * The simulation starts slower than the patrol did (its first enemies need twenty seconds to reach the fort),
-   * so a battle takes the overview for its first fifth and is close on the krafteer from three fifths on.
+   * The camera's path for a clip of `seconds` length (when the battle is watched, not played): the whole map
+   * from above, then down to the original's framing on what the map places, then a push in on the first figure —
+   * the krafteer, around which a battle is fought. The target drifts in a small circle while the camera is far,
+   * so the overview is not a still. The simulation starts slower than the patrol did (its first enemies need
+   * twenty seconds to reach the fort), so a battle takes the overview for its first fifth and is close on the
+   * krafteer from three fifths on.
    */
   const path = (t, seconds = 12) => {
     const k = smooth((t - seconds * (live ? 0.13 : 0.3)) / (seconds * (live ? 0.2 : 0.35)));
@@ -83,17 +107,20 @@ async function main() {
   /** Puts the figures where they are at time `t`: the simulation is run up to `t`, motion.js is asked. */
   const setFigures = (t) => {
     if (live) {
-      live.advanceTo(from + t);
+      live.advanceTo(from + t, () => game?.runDue());
       live.sync();
     } else view.setFigures(t);
   };
   /** One frame of the clip at `t` seconds. */
   const renderFrame = async (t, seconds) => {
     setFigures(t);
-    const { target, zoom } = path(t, seconds);
-    view.setView(target, zoom);
+    if (game) game.frame();
+    else {
+      const { target, zoom } = path(t, seconds);
+      view.setView(target, zoom);
+    }
     const stats = await draw();
-    if (live) hud.textContent = `${caption} · ${live.line()}`;
+    if (live && !game) hud.textContent = `${caption} · ${live.line()}`;
     return stats;
   };
   /** Looks straight at a cell, at the original's framing: the tools read the colour of the ground there. */
@@ -115,7 +142,8 @@ async function main() {
     shapes: view.counts.shapes,
     agents: live ? live.figures.length : view.counts.agents,
     kinds: live ? live.kinds.size : view.counts.kinds,
-    ...(live ? { sim: { seed, time: live.sim.time } } : {}),
+    ...(live ? { sim: { seed, time: live.sim.time, player: live.sim.player !== null } } : {}),
+    ...(effects ? { effects: { particles: effects.tables.particles.size, lists: effects.tables.fx.size } } : {}),
   });
   /** Looks at figure `i` at time `t`, close up: the tools check that it is drawn and that it moves. */
   const lookAtFigure = async (i, t, zoom = 3) => {
@@ -124,7 +152,7 @@ async function main() {
     if (!p) throw new Error(`there is no figure ${i} at ${t} s`);
     view.setView([p.position[0], p.position[1] + 0.45, p.position[2]], zoom);
     const stats = await draw();
-    if (live) hud.textContent = `${caption} · ${live.line()}`;
+    if (live && !game) hud.textContent = `${caption} · ${live.line()}`;
     return stats;
   };
 
@@ -167,9 +195,46 @@ async function main() {
           return live.sim.time;
         },
         restart() {
-          seed += 1;
-          live.restart(makeSim());
+          restart();
           return seed;
+        },
+      }
+    : null;
+  /** The game as the tools drive it: a script of taps and clicks, and what the player and the HUD hold. */
+  window.__play = game
+    ? {
+        script: (list) => game.setScript(list),
+        click: (x, y) => game.clickCell(x, y),
+        press: (data) => game.press(data),
+        command: (message) => game.run(message),
+        fx: () => effects,
+        project: (point) => game.project(point),
+        give: (id, n = 1) => {
+          const dna = live.sim.registry.get(id);
+          for (let i = 0; i < n; i++) live.sim.give(game.player, live.sim.spawn(dna, game.player.x, game.player.y));
+        },
+        state() {
+          const p = game.player;
+          const ui = document.getElementById('ui');
+          return {
+            time: live.sim.time,
+            player: p ? { x: p.x, y: p.y, health: p.health, stamina: p.stamina, dead: !p.valid(), task: p.task?.constructor.name ?? null } : null,
+            items: p ? p.container.all().map((i) => `${i.dna.id}@${i.slot}`) : [],
+            menu: game.menu?.kind ?? null,
+            menuItems: game.menu?.kind === 'entity' ? game.menu.items.map((a) => a.id) : game.menu?.kind === 'item' ? ui.querySelectorAll('[data-part="menu"] button').length : [],
+            panel: game.panel?.kind ?? null,
+            recipes: ui.querySelectorAll('[data-part="panel"] .row').length,
+            viewing: p?.viewing ?? -1,
+            toasts: game.toasts.map((x) => x.text),
+            particles: effects.particles.live.length,
+            reactions: effects.shown,
+            shake: live.shake,
+            ghosts: live.ghosts.length,
+            playerDrawn: live.figures.includes(game.player),
+            loose: [...live.loose],
+            figures: live.figures.length,
+            errors,
+          };
         },
       }
     : null;
@@ -179,31 +244,31 @@ async function main() {
     : `${world.name} · ${world.size}×${world.size} · ${world.things.length} things · ${view.counts.agents} figures`;
   if (capture) {
     const stats = await renderFrame(Number(params.get('t') ?? 0), Number(params.get('seconds') ?? 12));
-    hud.textContent = live ? `${caption} · ${live.line()}` : caption;
+    hud.textContent = live && !game ? `${caption} · ${live.line()}` : caption;
     window.__RENDER_DONE__ = { stats, world: describe() };
     return;
   }
 
   if (live && from > 0) live.advanceTo(from); // the page can start a battle at any point in it, as a clip does
-  const controls = new OrbitControls3D({ camera: view.camera, target: focus, minDistance: 6, maxDistance: 900 });
+  const controls = game ? null : new OrbitControls3D({ camera: view.camera, target: focus, minDistance: 6, maxDistance: 900 });
   hud.textContent = `${caption} · drag to orbit, wheel to zoom`;
   let last = performance.now();
   let overFor = 0;
   const loop = async (now) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    controls.update(dt);
+    controls?.update(dt);
     if (live) {
       live.advance(dt);
       live.sync();
-      // a finished battle starts the next one, with the next seed, after a few seconds
+      // a finished battle starts the next one, with the next seed, after a few seconds (when it is watched)
       overFor = live.sim.over ? overFor + dt : 0;
-      if (overFor > 8) {
+      if (!game && overFor > 8) {
         overFor = 0;
-        seed += 1;
-        live.restart(makeSim());
+        restart();
       }
-      hud.textContent = `${caption} · ${live.line()} · drag to orbit, wheel to zoom`;
+      if (game) game.frame();
+      else hud.textContent = `${caption} · ${live.line()} · drag to orbit, wheel to zoom`;
     } else view.setFigures(now / 1000);
     engine.update(dt);
     blit(await engine.renderFrameAsync());
