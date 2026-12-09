@@ -456,7 +456,7 @@ function keys(p, ks) {
 
 const THIGH = 0.2; // hip to knee
 const SHIN = 0.22; // knee to the point of the sole under it
-const STRIDE = 0.34; // how far a planted foot travels under the body
+export const STRIDE = 0.46; // how far a planted foot travels under the body
 
 /**
  * The thigh and shin angles that put the point of the sole at `[z, y]` (z forward of the hip, y above the
@@ -504,7 +504,7 @@ function footAt(pf) {
   const u3 = u2 * u;
   // forward through the air, leaving and meeting the ground at the speed of the planted foot
   const z = (2 * u3 - 3 * u2 + 1) * (-STRIDE / 2) + (u3 - 2 * u2 + u) * (-STRIDE) + (-2 * u3 + 3 * u2) * (STRIDE / 2) + (u3 - u2) * (-STRIDE);
-  return [z, 0.1 * Math.sin(Math.PI * u)];
+  return [z, 0.13 * Math.sin(Math.PI * u)];
 }
 
 /**
@@ -530,12 +530,12 @@ export const CLIPS = [
     pose(p) {
       const c = Math.cos(TAU * p);
       // lowest when both feet are apart (phase 0 and 0.5), highest as one passes under the body
-      const pose = stance(0.35 + 0.01 * (1 - Math.cos(2 * TAU * p)), [footAt(p), footAt((p + 0.5) % 1)]);
-      pose.set('chest', 0.1, 0.14 * c);
-      pose.set('head', 0, -0.1 * c);
-      pose.set('armL', 0.45 * c, 0, 0.07);
-      pose.set('foreL', -0.25 - 0.25 * Math.max(0, -c));
-      pose.set('armR', -0.25 - 0.3 * c, 0, -0.07);
+      const pose = stance(0.35 + 0.02 * (1 - Math.cos(2 * TAU * p)), [footAt(p), footAt((p + 0.5) % 1)]);
+      pose.set('chest', 0.1, 0.2 * c);
+      pose.set('head', 0, -0.12 * c);
+      pose.set('armL', 0.6 * c, 0, 0.07);
+      pose.set('foreL', -0.3 - 0.3 * Math.max(0, -c));
+      pose.set('armR', -0.25 - 0.3 * c, 0, -0.07); // less than the left arm: what the right hand carries must clear the ground
       pose.set('foreR', -0.55 - 0.1 * c);
       return pose;
     },
@@ -556,8 +556,13 @@ export const CLIPS = [
   },
 ];
 
-/** How far the walk clip carries the figure in a second: a planted foot covers STRIDE in half a cycle. */
+/**
+ * How far the walk clip carries the figure in a second: a planted foot covers STRIDE in half a cycle, and
+ * one cycle of the clip is two steps. The figure's phase follows the ground it covers (src/show.js), so a
+ * foot that is planted stays where it is whatever the figure's speed.
+ */
 export const WALK_SPEED = STRIDE / (CLIPS[1].duration / 2);
+export const WALK_CYCLE = STRIDE * 2;
 
 /** The skinning matrix of bone `joint` at `phase` of `clip`, written into `out` (16 column-major floats). */
 export function evaluateJointMatrix(clip, _timeSec, phase, joint, out) {

@@ -12,7 +12,9 @@ import contentDl from '../data/content.dl';
 import gameDl from '../data/game.dl';
 import mapsDl from '../data/maps.dl';
 import rulesDl from '../data/rules.dl';
+import { WALK_CYCLE } from './figure.js';
 import { Effects, readEffects } from './fx.js';
+import { Markers } from './markers.js';
 import { Particles } from './particles.js';
 import { Play } from './play.js';
 import { VIEW, buildScene, focusOf } from './render.js';
@@ -69,8 +71,9 @@ async function main() {
     game?.reset();
   };
   if (play) {
-    game = new Play({ canvas, ui: document.getElementById('ui'), view, world, live, restart });
+    game = new Play({ canvas, ui: document.getElementById('ui'), view, world, live, restart, markers: new Markers(view.scene, world) });
     hud.style.display = 'none';
+    window.__game = game; // what the page's own probes read (tools/, scratch/)
   }
 
   const focus = live ? live.subject() : focusOf(world);
@@ -209,6 +212,7 @@ async function main() {
         command: (message) => game.run(message),
         fx: () => effects,
         project: (point) => game.project(point),
+        ground: (x, z) => groundAt(world, x, z),
         give: (id, n = 1) => {
           const dna = live.sim.registry.get(id);
           for (let i = 0; i < n; i++) live.sim.give(game.player, live.sim.spawn(dna, game.player.x, game.player.y));
@@ -231,6 +235,14 @@ async function main() {
             shake: live.shake,
             ghosts: live.ghosts.length,
             playerDrawn: live.figures.includes(game.player),
+            markers: game.markers?.state() ?? null,
+            // the player's walk: what the view plays, where in the cycle, and the ground it has covered
+            walk: (() => {
+              const q = game.player;
+              if (!q) return null;
+              const pose = live.pose(q);
+              return { clip: pose.clip, phase: pose.phase, dist: live.walked.get(q.id)?.dist ?? 0, cycle: WALK_CYCLE };
+            })(),
             loose: [...live.loose],
             figures: live.figures.length,
             errors,

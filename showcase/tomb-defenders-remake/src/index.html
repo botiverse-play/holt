@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>卡塔尔坟墓守卫者重制版</title>
+<script type="importmap">/*__IMPORT_MAP__*/</script>
 <style>
   html, body { margin: 0; height: 100%; background: #0b1622; overflow: hidden; touch-action: manipulation; }
   #view { position: absolute; inset: 0; margin: auto; width: min(100vw, calc(100vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; display: block; }
@@ -14,6 +15,9 @@
   #ui > * { position: absolute; }
   #ui > *:empty { display: none; }
   #ui button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; }
+  #ui button { transition: transform .06s, filter .06s; }
+  #ui button:hover { filter: brightness(1.18); }
+  #ui button:active { transform: scale(.9); filter: brightness(1.45); }
   .tile { position: relative; box-sizing: border-box; width: 40px; height: 40px; padding: 0; border: 1px solid #000a; border-radius: 6px; background: var(--c, #0006); color: #fff; font-size: 12px; text-shadow: 0 1px 2px #000; }
   .tile b { position: absolute; right: 3px; bottom: 0; font-size: 11px; }
   .tile.empty { display: inline-grid; place-items: center; color: #fff8; }
@@ -59,6 +63,6 @@
 <canvas id="view" width="1280" height="720"></canvas>
 <div id="hud"></div>
 <div id="ui"></div>
-<script>/*__BUNDLE__*/</script>
+<script type="module">/*__BUNDLE__*/</script>
 </body>
 </html>

@@ -19,8 +19,10 @@ const norm = (a) => {
 const REFUSED = { dead: '你已经倒下了', gone: '它已经不在了', refused: '现在做不了', unknown: '现在做不了' };
 
 export class Play {
-  constructor({ canvas, ui, view, world, live, restart }) {
+  constructor({ canvas, ui, view, world, live, restart, markers = null }) {
     this.canvas = canvas;
+    this.markers = markers; // the ripple of a tap, the brackets round what is selected, the mark on what is attacked (src/markers.js)
+    this.aimId = -1; // what the player was last told to attack
     this.view = view;
     this.world = world;
     this.live = live;
@@ -75,6 +77,8 @@ export class Play {
     this.seen = -1;
     this.cam = null;
     this.script = [];
+    this.aimId = -1;
+    this.markers?.reset();
   }
 
   toast(text) {
@@ -84,6 +88,7 @@ export class Play {
 
   /** Runs a command; says why when the simulation refuses it. */
   run(message) {
+    if (message.type === 'attack') this.aimId = message.entityId;
     const result = command(this.player, message);
     if (!result.ok) this.toast(REFUSED[result.reason] ?? '现在做不了');
     return result;
@@ -169,6 +174,7 @@ export class Play {
     this.queue.length = 0;
     const ground = this.ground(cx, cy);
     if (!ground) return;
+    this.markers?.tap(ground[0], ground[2], this.sim.time);
     const cellX = Math.floor(ground[0]);
     const cellY = Math.floor(ground[2]);
     const hit = this.pick(cx, cy, ground);
@@ -349,6 +355,14 @@ export class Play {
     }
     if (this.menu?.kind === 'entity' && !this.sim.entity(this.menu.entityId)?.valid()) this.menu = null;
     if (this.menu?.kind === 'item' && this.sim.entity(this.menu.itemId)?.parent !== this.player?.id) this.menu = null;
+    if (this.markers) {
+      // brackets round what the open menu is for; the mark and arrow on what the player is attacking, until that is over
+      const selected = this.menu?.kind === 'entity' ? this.sim.entity(this.menu.entityId) : null;
+      const aimed = this.aimId >= 0 && this.player?.task !== null ? this.sim.entity(this.aimId) : null;
+      if (this.aimId >= 0 && (this.player?.task === null || !aimed?.valid())) this.aimId = -1;
+      this.markers.show(selected, aimed);
+      this.markers.update(this.sim);
+    }
     this.hud.render(this);
   }
 
