@@ -106,6 +106,13 @@ export default defineConfig({
             href: 'https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;600;700;800;900&family=Rubik+Bubbles&display=swap',
           },
         },
+        {
+          tag: 'script',
+          attrs: {
+            src: 'https://rum.botiverse.build/rum.js',
+            defer: true,
+          },
+        },
       ],
       components: {
         Head: './src/components/Head.astro',

@@ -65,9 +65,13 @@ if (fs.existsSync(examples3dSrc)) {
     if (!fs.statSync(srcPath).isFile()) continue;
     if (file.endsWith('.html')) {
       const rawHtml = fs.readFileSync(srcPath, 'utf8');
-      const rewrittenHtml = rawHtml
+      const rumTag = '<script src="https://rum.botiverse.build/rum.js" defer></script>';
+      let rewrittenHtml = rawHtml
         .replaceAll('../../.pack/dist/', '/stage/assets/')
         .replaceAll('../../node_modules/@holtjs/craft/dist/', '/craft/assets/');
+      if (!rewrittenHtml.includes('rum.botiverse.build/rum.js')) {
+        rewrittenHtml = rewrittenHtml.replace('</head>', `  ${rumTag}\n</head>`);
+      }
       fs.writeFileSync(path.join(examples3dOut, file), rewrittenHtml);
       if (file !== 'index.html') example3dCount++;
     } else {

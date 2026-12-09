@@ -3,7 +3,7 @@ title: "@holtjs/craft — 3D & Pixel Asset Baker"
 description: Build-time asset baker turning Three.js scenes, smooth isometric 3D models, and pixel art into packed sprite atlases, normal maps, and tilesets for @holtjs/stage.
 ---
 
-`@holtjs/craft` (`v0.10.0`, **11 subpaths + `craft` CLI**, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is a zero-dependency 3D & 2.5D character/asset pipeline, reproducible command-line baker (`npx @holtjs/craft`), and build-time sprite baker for `@holtjs/stage`. It turns single character portraits into 17-layer (`9` body + `8` zoomed head) deformable 2.5D talking portraits with 21-vertex 5-vowel (`A/I/U/E/O`) mouth morphs & 12-gate extreme-pose QA (`@holtjs/craft/portrait25d`), turns reference photos or text prompts into normalized, rigged stylized 3D `.glb` characters (`@holtjs/craft/ai3d`), and bakes single- or multi-page sprite sheets with automatic edge-texel extrusion, normal maps, emissive masks, indexed `PNG8` atlases, and autotile sheets offline via either its zero-context-tax `craft` CLI (`@holtjs/craft/cli`) or TypeScript APIs.
+`@holtjs/craft` (`v0.10.1`, **11 subpaths + `craft` CLI**, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is a zero-dependency 3D & 2.5D character/asset pipeline, reproducible command-line baker (`npx @holtjs/craft`), and build-time sprite baker for `@holtjs/stage`. It turns single character portraits (`PNG` or `JPEG`) into 17-layer (`9` body + `8` zoomed `2×` head) deformable 2.5D talking portraits with 21-vertex 5-vowel (`A/I/U/E/O`) mouth morphs & 12-gate extreme-pose QA (`@holtjs/craft/portrait25d`), turns reference photos or text prompts into normalized, rigged stylized 3D `.glb` characters (`@holtjs/craft/ai3d`), and bakes single- or multi-page sprite sheets with automatic edge-texel extrusion, normal maps, emissive masks, indexed `PNG8` atlases, and autotile sheets offline via either its zero-context-tax `craft` CLI (`@holtjs/craft/cli`) or TypeScript APIs.
 
 ## Quick CLI Asset Workflow (`npx @holtjs/craft`)
 
@@ -11,10 +11,12 @@ AI coding agents (paired with `skills/craft/SKILL.md`) and `package.json` build 
 
 ```bash
 npx @holtjs/craft presets --json
+npx @holtjs/craft rig-25d --help
+npx @holtjs/craft rig-25d --in ./portrait.png --api-key "<token>" --model gemini-nano-banana-3 --out-dir ./assets/hero25d --json
+npx @holtjs/craft rig-25d --preset scholar-mage --name Lyra --contact-sheet --out-dir ./assets/lyra25d
 npx @holtjs/craft bake-hd --preset explorerBody --normals --contact-sheet --out-dir ./assets/explorer
 npx @holtjs/craft bake-pixel --tileset blob47 --base-color "#94a3b8" --out-dir ./assets/walls
 npx @holtjs/craft ai3d --name Clover --headwear straw-hat --outfit "#6ab089" --out ./assets/clover.glb
-npx @holtjs/craft rig-25d --preset scholar-mage --name Lyra --contact-sheet --out-dir ./assets/lyra25d
 npx @holtjs/craft inspect-glb ./assets/clover.glb --normalize --out ./assets/clover-norm.glb --json
 ```
 
@@ -30,9 +32,9 @@ npx @holtjs/craft inspect-glb ./assets/clover.glb --normalize --out ./assets/clo
 
 | Import Path | Gzip | Purpose |
 |---|---:|---|
-| `@holtjs/craft` | `86.2 kB` | Full barrel (`Craft` namespace and all modules below) |
-| `@holtjs/craft/cli` | `4.5 kB` | Zero-dependency `craft` CLI runner (`runCraftCli`, `parseCraftCliArgs`, `createInMemoryCraftCliIo`) powering `npx @holtjs/craft` (`presets`, `bake-hd`, `bake-pixel`, `ai3d`, `rig-25d`, `inspect-glb`) |
-| `@holtjs/craft/portrait25d` | `20.5 kB` | Single-image 17-layer (`9` body + `8` zoomed head) 2.5D deformable portrait auto-rig pipeline, Delaunay meshing, 21-vertex `A/I/U/E/O` mouth morphs, 3D cranial/jaw projection, 6-strand hair inertia & 12-gate QA (`runPortraitAutoRigPipeline25D`, `verifyPortraitBundle25D`) |
+| `@holtjs/craft` | `87.7 kB` | Full barrel (`Craft` namespace and all modules below) |
+| `@holtjs/craft/cli` | `68.2 kB` | Zero-dependency `craft` CLI runner (`runCraftCli`, `parseCraftCliArgs`, `createInMemoryCraftCliIo`) powering `npx @holtjs/craft` (`presets`, `bake-hd`, `bake-pixel`, `ai3d`, `rig-25d`, `inspect-glb`) |
+| `@holtjs/craft/portrait25d` | `25.8 kB` | Single-image 17-layer (`9` body + `8` zoomed head) 2.5D deformable portrait auto-rig pipeline, pure-TS PNG/JPEG decoder, chroma-key despill, Delaunay meshing, 21-vertex `A/I/U/E/O` mouth morphs & 12-gate QA (`runPortraitAutoRigPipeline25D`, `verifyPortraitBundle25D`) |
 | `@holtjs/craft/ai3d` | `13.3 kB` | Stylized cozy-chibi & quadruped Image/Prompt → Auto-Rig `.glb` pipeline, `.glb` normalizer, procedural skinned `.glb` generators & `parseChibiCharacterDesignSpec3D` |
 | `@holtjs/craft/three` | `13.0 kB` | Three.js 2:1 isometric mesh, rig, GLB & equipment baker (`three` optional peer) |
 | `@holtjs/craft/hd3d` | `19.3 kB` | CPU smooth isometric 3D character, prop & Dual-Grid terrain baker + normal maps |
@@ -44,7 +46,62 @@ npx @holtjs/craft inspect-glb ./assets/clover.glb --normalize --out ./assets/clo
 
 ---
 
-## 0. Reference Photo / Prompt → Cozy-Chibi Rigged `.glb` (`@holtjs/craft/ai3d`)
+## 0A. Single-Image 2D Portrait → 17-Layer Deformable 2.5D Rig (`npx @holtjs/craft rig-25d`)
+
+`craft rig-25d` converts a single 2D character portrait (`PNG` or `JPEG`) into an edge-extruded texture atlas (`atlas.png`), a serialized 17-layer deformable mesh & 5-vowel mouth-morph bundle (`portrait25d.json`, format `holt.portrait25d.v1`), and a 6-pose extreme-angle QA contact sheet (`contact-sheet.png`).
+
+By default it calls the native Gemini `v1beta` `generateContent` endpoint (`https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent`) in two passes (`3×3` body sprite sheet + `4×2` zoomed `2×` head sprite sheet on an auto-contrasted studio chroma backdrop), decodes `image/jpeg` or `image/png` in pure TypeScript (`0` external binaries), extracts despilled RGBA alpha silhouettes, triangulates all 17 semantic layers, and validates **12/12 geometric & extreme-pose QA gates**:
+
+```bash
+# Inspect all CLI flags:
+npx @holtjs/craft@0.10.1 rig-25d --help
+
+# Decompose & auto-rig a real 2D character portrait (PNG or JPEG) with native gemini-nano-banana-3:
+npx @holtjs/craft@0.10.1 rig-25d \
+  --in ./portrait.png \
+  --api-key "<token>" \
+  --model gemini-nano-banana-3 \
+  --name Hero \
+  --out-dir ./assets/hero25d \
+  --json
+
+# Or pass the token via a local file path instead of command-line argv:
+npx @holtjs/craft@0.10.1 rig-25d \
+  --in ./portrait.jpg \
+  --api-key-file ./token.txt \
+  --model gemini-nano-banana-3 \
+  --out-dir ./assets/hero25d \
+  --json
+
+# Zero-network offline procedural 17-layer character synthesis:
+npx @holtjs/craft@0.10.1 rig-25d --preset scholar-mage --name Lyra --out-dir ./assets/lyra25d --json
+```
+
+**Generated files in `--out-dir`**:
+- `atlas.png`: Edge-bled RGBA8 GPU texture atlas packing all 17 semantic layers (`back_hair` .. `front_hair`).
+- `portrait25d.json`: `holt.portrait25d.v1` mesh bundle (`restPositions`, `uvs`, CCW `indices`, `[skullW, jawW, strandId, strandT]` weights, 21-vertex `A/I/U/E/O` `vowelMorphs`, eye containment pivots, and the 12-gate `verification` report).
+- `contact-sheet.png`: 6-pose extreme-angle & vowel stress-test QA sheet (`01 REST POSE`, `02 YAW+28 VOWEL A`, `03 YAW-28 GAZE`, `04 BLINK VOWEL I`, `05 PITCH+18 VOWEL O`, `06 HAIR WHIP`).
+
+Load the resulting bundle directly into `PortraitRigRenderer25D` in `@holtjs/stage/entity` (see [Live WebGPU Example 47 →](/stage/examples/3d/47-portrait-rig-25d-lip-sync-cel-shade.html)):
+
+```ts
+import { deserializePortraitBundle25D, decodeImageRgbaAsync25D } from '@holtjs/craft/portrait25d';
+import { PortraitRigRenderer25D } from '@holtjs/stage/entity';
+
+const meta = await fetch('/assets/hero25d/portrait25d.json').then((r) => r.json());
+const atlasBytes = new Uint8Array(await fetch('/assets/hero25d/atlas.png').then((r) => r.arrayBuffer()));
+const decodedAtlas = await decodeImageRgbaAsync25D(atlasBytes);
+const bundle = deserializePortraitBundle25D(meta, decodedAtlas.rgba);
+
+const actor = scene.createRootEntity('Hero25D');
+const rig = actor.addComponent(PortraitRigRenderer25D);
+rig.setBundle(bundle);
+rig.speakLine('Hello from a single 2D portrait!', 0);
+```
+
+---
+
+## 0B. Reference Photo / Prompt → Cozy-Chibi Rigged `.glb` (`@holtjs/craft/ai3d`)
 
 ```ts
 import {
