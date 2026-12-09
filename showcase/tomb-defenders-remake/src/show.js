@@ -3,7 +3,7 @@
 //
 // Nothing in here decides anything. Where a figure stands, which way it faces, what it plays and what is drawn
 // are read from the simulation's entities every frame; the simulation itself is src/sim/.
-import { CLIPS } from './figure.js';
+import { CLIPS, WALK_CYCLE } from './figure.js';
 import { lookOf, runCells, runYaw } from './props.js';
 import { WATER_LEVEL } from './world.js';
 
@@ -80,6 +80,7 @@ export class SimulationView {
     this.shakeX = 0;
     this.shakeZ = 0;
     this.playerAt = null;
+    this.walked = new Map(); // entity id -> { x, y, dist }: how far each figure has walked, which its walk phase follows
     this.sync();
   }
 
@@ -146,6 +147,7 @@ export class SimulationView {
     this.wobbles.clear();
     this.ghosts = [];
     this.seen = -1;
+    this.walked.clear();
     this.effects?.reset();
     this.sync();
   }
@@ -158,6 +160,7 @@ export class SimulationView {
     this.figures = [];
     this.kinds = new Set();
     this.heroAt = null;
+    this.walked.clear();
   }
 
   /** Runs the simulation forward by `seconds`, in steps of 1/60 s. */
@@ -250,6 +253,10 @@ export class SimulationView {
     for (const entry of view.crowds.values()) entry.crowd.count = used.get(entry) ?? 0;
     this.figures = drawn;
     this.kinds = new Set(drawn.map((e) => lookOf(e.dna.id, e.dna.record).figure)); // the kinds on screen, one crowd draw each
+    if (this.walked.size > 256) {
+      const here = new Set(drawn.map((e) => e.id));
+      for (const id of this.walked.keys()) if (!here.has(id)) this.walked.delete(id);
+    }
     this.heroAt = this.hero ? this.pose(this.hero).position : this.heroAt;
     this.playerAt = this.player ? this.pose(this.player).position : null;
   }
@@ -273,7 +280,7 @@ export class SimulationView {
       }
     } else if (t - e.movedAt < WALK_SHOWN) {
       clip = 'walk';
-      phase = ((t + e.id * 0.37) / durationOf('walk')) % 1;
+      phase = this.stridePhase(e);
     }
     const wobble = this.wobbleOf(e);
     if (wobble) {
@@ -281,6 +288,21 @@ export class SimulationView {
       z += wobble[1];
     }
     return { position: [x, groundAt(this.world, x, z), z], yaw: Math.atan2(fx, fy) + (wobble ? wobble[2] : 0), clip, phase };
+  }
+
+  /**
+   * Where a figure is in its walk cycle: the ground it has covered, one cycle per two strides. A foot that is
+   * planted then stays where it is whatever the figure's speed (the player walks at 1.2 tiles a second, the
+   * clip's own pace is WALK_SPEED).
+   */
+  stridePhase(e) {
+    const w = this.walked.get(e.id) ?? { x: e.x, y: e.y, dist: 0 };
+    const d = Math.hypot(e.x - w.x, e.y - w.y);
+    if (d < 1) w.dist += d; // a step, not a jump to another place
+    w.x = e.x;
+    w.y = e.y;
+    this.walked.set(e.id, w);
+    return (w.dist / WALK_CYCLE) % 1;
   }
 
   /** One thing that is not a figure: an instance per layer of its shape, moved when the entity moves. */

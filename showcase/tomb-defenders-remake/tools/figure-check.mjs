@@ -133,6 +133,8 @@ for (const [name, from] of [['L', 0], ['R', STEPS / 2]]) {
 speed /= carried;
 if (Math.abs(speed - WALK_SPEED) / WALK_SPEED > 0.03) fail(`walk: the planted foot carries the body at ${speed.toFixed(3)} tiles/s, not ${WALK_SPEED.toFixed(3)}`);
 if (slip > 0.1) fail(`walk: a planted foot moves at up to ${(slip * 100).toFixed(0)} % off the walk's speed, so it slides`);
+const swing = Math.max(...foot.L.map((p) => p.z)) - Math.min(...foot.L.map((p) => p.z));
+if (swing < 0.4) fail(`walk: a foot swings ${swing.toFixed(3)} tiles, too short to read as a walk at the game's distance`);
 
 // attack: the axe goes up over the head and comes down in front
 const rest = at(attack, 0, axe);
@@ -181,7 +183,7 @@ for (const kind of FIGURE_KINDS) {
 }
 
 console.log(`${vertexCount} vertices, ${indices.length / 3} triangles, ${N} bones; ${crowd.clips.map((c) => `${c.name} ${c.frameCount} frames`).join(', ')}`);
-console.log(`palette parity ${parity.toExponential(1)}; walk swings a foot ${(Math.max(...foot.L.map((p) => p.z)) - Math.min(...foot.L.map((p) => p.z))).toFixed(3)} tiles, planted foot ${speed.toFixed(3)} tiles/s (declared ${WALK_SPEED.toFixed(3)}), worst slip ${(slip * 100).toFixed(1)} %`);
+console.log(`palette parity ${parity.toExponential(1)}; walk swings a foot ${swing.toFixed(3)} tiles, planted foot ${speed.toFixed(3)} tiles/s (declared ${WALK_SPEED.toFixed(3)}), worst slip ${(slip * 100).toFixed(1)} %`);
 console.log(`attack lifts the axe from ${rest[1].toFixed(3)} to ${top.toFixed(3)} and strikes at ${strike.map((v) => v.toFixed(3))}`);
 if (problems.length) {
   console.log(`\n${problems.length} problem(s):`);

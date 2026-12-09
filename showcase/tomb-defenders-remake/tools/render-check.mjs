@@ -2,7 +2,8 @@
 //
 //   node tools/render-check.mjs [--shots <dir>] [--w 1280 --h 720] [--only play]
 //
-// Needs dist/index.html: run `node build.mjs` first. Three looks at each map:
+// Needs dist/index.html: run `node build.mjs` first; the page is served with the engine it imports (tools/serve.mjs).
+// Three looks at each map:
 //   1. the clip's opening frame — the page must start, the frame must not be blank, the engine must report no
 //      WebGPU error, and everything the map places must be in the scene;
 //   2. close on the first figure, standing and attacking — two moments of the same swing must show different
@@ -18,10 +19,11 @@
 // and the HUD, the menus, the recipe panel, the particles and the shake must be there when the script says so.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { SHAPES, lookOf } from '../src/props.js';
 import { direct } from './play-scenario.mjs';
+import { servePage } from './serve.mjs';
 import { Simulation } from '../src/sim/world.js';
 import { buildWorld, readSheets } from '../src/world.js';
 
@@ -99,6 +101,7 @@ function battleOf(key, from) {
   };
 }
 
+const site = await servePage();
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN ?? `${process.env.HOME}/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome`,
   args: [
@@ -114,10 +117,13 @@ const consoleErrors = [];
 /** Opens a map in the page (capture mode, so the tools drive the frames) and waits for its first frame. */
 const open = async (key, extra = '') => {
   consoleErrors.length = 0;
-  await page.goto(`${pathToFileURL(page0).href}?capture=1&map=${key}&w=${W}&h=${H}${extra}`);
+  site.requests.length = 0;
+  await page.goto(`${site.url}?capture=1&map=${key}&w=${W}&h=${H}${extra}`);
   await page.waitForFunction(() => window.__RENDER_DONE__ || window.__RENDER_ERROR__, null, { timeout: 180000 });
   const result = await page.evaluate(() => ({ done: window.__RENDER_DONE__ ?? null, error: window.__RENDER_ERROR__ ?? null }));
   if (result.error) throw new Error(`${key}: the page did not start: ${result.error.split('\n')[0]}`);
+  // the engine is not in the page: it was fetched from where the import map sends it
+  for (const module of ['/stage/assets/entity.js', '/stage/assets/pbr3d.js']) if (!site.requests.includes(module)) problems.push(`${key}: the page did not load ${module} (it asked for ${site.requests.join(', ')})`);
   return result.done;
 };
 
@@ -155,6 +161,8 @@ async function play(key) {
   if (!at(20).items.includes('bow@-4')) problems.push(`play: at the end the bow is not in the hand (${at(20).items})`);
   if (!(plan.notes.shots > 0) || at(20).player.arrows >= 10) problems.push(`play: the script took ${plan.notes.shots} shots and ${at(20).player.arrows} arrows are left`);
   if (!states.every((x) => x.playerDrawn)) problems.push(`play: the player's figure is not drawn (${states.map((x) => x.playerDrawn).join(', ')})`);
+  // the mark on what the player attacks: the script shoots, and while a shot is being aimed the mark and arrow show
+  if (!states.some((x) => x.markers?.shown.reticle && x.markers?.shown.arrow && x.markers.aimed !== null && x.player.task !== null)) problems.push(`play: the mark on what the player attacks never shows (${states.map((x) => x.markers?.shown.reticle).join(', ')})`);
   if (states.some((x) => x.loose.includes('player_male'))) problems.push('play: the player has no look');
   if (!(at(20).reactions > 20) || !states.some((x) => x.particles > 0)) problems.push(`play: ${at(20).reactions} reactions played, ${Math.max(...states.map((x) => x.particles))} particles at most`);
   if (consoleErrors.length) problems.push(`play: the console shows ${consoleErrors[0].slice(0, 200)}`);
@@ -172,6 +180,94 @@ async function play(key) {
     if (state.blank) problems.push(`play: the frame at ${s} s in the small window is blank`);
     if (state.digest !== plan.marks[s - 1]) problems.push(`play: in the 800 x 450 window at ${s} s the page holds ${state.digest} where Node holds ${plan.marks[s - 1]}`);
     if (s === 5 && (state.menu !== 'entity' || !state.menuItems.includes('attack'))) problems.push(`play: in the small window at 5 s the crate's menu is ${state.menu} with ${state.menuItems}`);
+  }
+  // what a tap shows, read from the picture: brackets round what the open menu is for (the crate, at 5 s), a
+  // ripple where the ground is tapped, and the player's walk — two frames a quarter of a cycle apart
+  const marks = await page.evaluate(async ([from]) => {
+    const play = window.__play;
+    const g = window.__game;
+    const canvas = document.getElementById('view');
+    const px = (point) => {
+      const [x, y] = play.project(point);
+      const d = canvas.getContext('2d').getImageData(Math.round(x), Math.round(y), 1, 1).data;
+      return [d[0], d[1], d[2]];
+    };
+    const frame = async (time) => {
+      await window.__renderFrame(time - from, 20);
+      return play.state();
+    };
+    // the four corners of the brackets (the middle of each corner's bars), and eight points of the ripple's ring.
+    // A mark that is not shown has never been placed, so "without" is read where the thing it marks stands:
+    // the same spot of the picture with the mark taken off, not a spot off the screen.
+    const at = (m, x, z, scale) => (m.entity.isActive ? { p: m.entity.transform.position, s: m.entity.transform.scale[0] } : { p: [x, play.ground(x, z) + 0.05, z], s: scale });
+    const corners = () => {
+      // what the open menu is for: what the brackets are round, or (if they are not shown) what the menu names
+      const e = g.sim.entity(open.markers.selected ?? g.menu?.entityId);
+      if (!e) return [];
+      const { p, s } = at(g.markers.brackets, e.x + 0.5, e.y + 0.5, 1.4);
+      const o = 0.4625 * s;
+      return [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => px([p[0] + a * o, p[1], p[2] + b * o]));
+    };
+    const ring = () => {
+      const { p, s } = at(g.markers.ripple, cell.x + 0.5, cell.y + 0.5, 0.552);
+      const r = 0.9 * s;
+      return Array.from({ length: 8 }, (_, i) => px([p[0] + Math.cos((i / 8) * Math.PI * 2) * r, p[1], p[2] + Math.sin((i / 8) * Math.PI * 2) * r]));
+    };
+    const region = () => {
+      const pose = g.live.pose(g.player);
+      const [x, y] = play.project(pose.position);
+      const left = Math.max(0, Math.round(x) - 70);
+      const top = Math.max(0, Math.round(y) - 110);
+      return canvas.getContext('2d').getImageData(left, top, 140, 140).data;
+    };
+    const open = await frame(5);
+    const withBrackets = corners();
+    g.menu = null; // the same frame with the menu closed: nothing but the brackets is gone
+    await frame(5);
+    const withoutBrackets = corners();
+    // an empty cell near the player to tap: walkable, and nothing standing within a tile and a fifth of it (a
+    // tap picks what is within 0.8 tiles of the ground point). Nothing but this probe's own taps from here on.
+    const p = g.player;
+    g.setScript([]);
+    let cell = null;
+    for (const d of [2, 3, 4, 5]) {
+      for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, -d], [d, -d], [-d, d]]) {
+        const x = Math.floor(p.x) + dx;
+        const y = Math.floor(p.y) + dy;
+        if (!g.sim.grid.walkable(p.dna, x, y)) continue;
+        const clear = g.sim.entities.every((e) => !e.active || e.removed || e.parent >= 0 || e.dna === null || Math.hypot(e.x - x, e.y - y) > 1.2);
+        if (clear) { cell = { x, y }; break; }
+      }
+      if (cell) break;
+    }
+    if (!cell) return { open, cell };
+    play.click(cell.x, cell.y);
+    const tapped = play.state().time;
+    const rippling = await frame(tapped + 0.22);
+    const withRipple = ring();
+    g.markers.reset(); // the same frame with the marks taken off
+    await frame(tapped + 0.22);
+    const withoutRipple = ring();
+    // the walk: a quarter of a cycle apart (0.2 s at the player's speed), the figure's own pixels
+    const first = await frame(tapped + 0.4);
+    const a = region();
+    const second = await frame(tapped + 0.6);
+    const b = region();
+    let moved = 0;
+    for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) moved++;
+    return { open, cell, withBrackets, withoutBrackets, rippling: rippling.markers, withRipple, withoutRipple, walk: [first.walk, second.walk], moved: moved / (a.length / 4) };
+  }, [from]);
+  const apart = (a, b) => Math.max(0, ...a.map((c, i) => (b[i] ? Math.abs(c[0] - b[i][0]) + Math.abs(c[1] - b[i][1]) + Math.abs(c[2] - b[i][2]) : 0)));
+  if (marks.open.markers?.selected === null || !marks.open.markers?.shown.brackets) problems.push(`play: the crate's menu is open and the brackets are ${JSON.stringify(marks.open.markers?.shown)}`);
+  if (!(apart(marks.withBrackets ?? [], marks.withoutBrackets ?? []) > 60)) problems.push(`play: the brackets round the selected crate do not show in the picture (${marks.withBrackets} against ${marks.withoutBrackets})`);
+  if (!marks.cell) problems.push('play: there is no empty cell near the player to tap');
+  else {
+    if (!marks.rippling?.shown.ripple || !marks.rippling?.ripple) problems.push(`play: after a tap on the ground the ripple is ${JSON.stringify(marks.rippling)}`);
+    if (!(apart(marks.withRipple, marks.withoutRipple) > 40)) problems.push(`play: the ripple of a tap does not show in the picture (${marks.withRipple} against ${marks.withoutRipple})`);
+    const [w1, w2] = marks.walk;
+    if (w1.clip !== 'walk' || w2.clip !== 'walk') problems.push(`play: the player is walking and plays ${w1.clip} then ${w2.clip}`);
+    else if (Math.abs(w1.phase - (w1.dist / w1.cycle) % 1) > 1e-9 || Math.abs(w2.phase - (w2.dist / w2.cycle) % 1) > 1e-9) problems.push(`play: the walk is at phase ${w1.phase} and ${w2.phase} where the ground covered says ${(w1.dist / w1.cycle) % 1} and ${(w2.dist / w2.cycle) % 1}`);
+    if (!(marks.moved > 0.015)) problems.push(`play: a quarter of a walk cycle changes ${(marks.moved * 100).toFixed(2)} % of the picture around the player, so the walk does not read`);
   }
   // a particle's colour: a red chip over the player must show red (colours are 0..1; above 1 the renderer clips to white)
   const red = await page.evaluate(async () => {
@@ -324,6 +420,7 @@ try {
   if (only === 'play' && sheets.maps.battle_island?.terrain) await play('battle_island');
 } finally {
   await browser.close();
+  await site.close();
 }
 void played;
 if (problems.length) {

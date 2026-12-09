@@ -31,8 +31,9 @@ The figures are skeletal: `src/figure.js` builds fifteen kinds of figure in code
 bones with three clips (idle, walk, attack) — four castaways, the krafteer, the skeleton soldier and archer, the
 three undead leaders, the healer, the heavy and its boss, the spectre and the fire golem. Each kind is painted
 from its own palette, which its mesh points at and its crowd's material carries. The page draws one crowd per
-kind, each figure with its own heading and place in its clip. The walk keeps the planted foot on the ground at
-the speed the figure moves. On the three maps that are not battles, `src/motion.js` moves them: each figure patrols a
+kind, each figure with its own heading and place in its clip. Where a figure is in its walk follows the ground
+it has covered (one cycle per two strides), so the planted foot stays where it is at any speed, the player's
+1.2 tiles a second included. On the three maps that are not battles, `src/motion.js` moves them: each figure patrols a
 short clear line out from its cell and back, then stands and attacks.
 
 On `battle_island` — the one Battle map — the page runs the simulation instead. `src/sim/` is the original's
@@ -57,6 +58,11 @@ station lists the recipes its record takes part in, the player the ones that nee
 names the station with a count above 0 turns the station into the product (a wood fence and a plank make a wood
 wall). When the player and the krafteer are both dead the battle is lost; the player does not come back.
 
+A tap shows in the world (`src/markers.js`): a ripple where the ground was tapped, four brackets round what the
+open menu is for, and a mark with an arrow on what the player is attacking. They follow the shape and colour of
+the original's `AssetSelection`, `AssetTargetMark` and `AssetTargetArrow`, as the models follow its sprites: the
+marks are the remake's own meshes and none of the original's pictures are used.
+
 What happens when something happens is the sheet's too (`src/fx.js`, `src/particles.js`): `game.dl`'s 39
 particle records and 188 effect lists. A hit, a death, a shot, a craft, a step on grass show the particles the
 record names, with its camera shake, its wobble of what was struck and its phone vibration; a campfire smokes,
@@ -72,7 +78,9 @@ burning and freezing of bodies, a fireball's four seconds of fire).
 `tools/render-check.mjs` runs the same simulation in Node and requires the page to hold what Node holds after
 20 s of battle, and again in the next battle; then it plays a scripted stretch (`tools/play-scenario.mjs`)
 through the page's own taps and HUD clicks and requires the same of it, second by second, with the HUD, the
-menus, the recipe panel, the particles and the shake there when the script says so.
+menus, the recipe panel, the particles and the shake there when the script says so; then it reads the picture
+for the marks of a tap and for the walk. The page is served the way the site serves it (`tools/serve.mjs`), so
+the checks run against the engine the page loads from its import map, not one bundled into it.
 
 What the remake does not do yet: links and guards, armour and extraction, the story, survival and tower-defense
 modes, the world generator, and the original's network protocol.
@@ -102,6 +110,13 @@ Where the simulation is known to differ from the original's code, and why:
   the Injured emitter needs an entity with health ≤ 0 that is still shown, and is not shown;
 - the player does not respawn (the record names where it would); and it has no stand-in for the hand item in
   the picture — what is held is in the backpack bar, not on the figure.
+
+The engine is not bundled into the page. `node build.mjs` leaves `@holtjs/stage` and `@holtjs/stage/*` external
+and writes an import map that sends them to `/stage/assets/*.js` — the ESM modules the site's build copies out
+of the installed engine (`scripts/build-demos.mjs` at the repository root). The page therefore runs whatever
+engine version the site serves, and no engine version is pinned in it (artin, 2026-12-09: always the latest).
+The tools serve the page the same way: `tools/serve.mjs` answers `/stage/assets/` from the engine Node
+resolves here.
 
 The page is published like nightfall: `node build.mjs --publish` copies the built page to
 `public/showcase/tomb-defenders-remake/index.html`, which the site serves at

@@ -4,7 +4,8 @@
 //   node tools/record.mjs [--map battle_island] [--seconds 12] [--fps 24] [--w 1280 --h 720] [--out <file.mp4>]
 //                         [--seed <n>] [--from <seconds>] [--play 0|1]
 //
-// Needs dist/index.html (`node build.mjs`) and ffmpeg (FFMPEG, or ~/.local/bin/ffmpeg, or ffmpeg on PATH).
+// Needs dist/index.html (`node build.mjs`; tools/serve.mjs serves it with the engine it imports) and ffmpeg
+// (FFMPEG, or ~/.local/bin/ffmpeg, or ffmpeg on PATH).
 // On a Battle map the clip is played by default (--play 1): the player is in the battle, the camera follows,
 // the HUD is on, and tools/play-scenario.mjs scripts the taps and clicks of the stretch that is recorded
 // (it starts the player with eight sticks and two vines, which the map has no source of near the fort).
@@ -13,12 +14,13 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { Simulation } from '../src/sim/world.js';
 import { buildWorld, readSheets } from '../src/world.js';
 import { direct } from './play-scenario.mjs';
+import { servePage } from './serve.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -35,6 +37,7 @@ const page0 = path.join(root, 'dist/index.html');
 if (!existsSync(page0)) throw new Error('dist/index.html is missing: run `node build.mjs` first');
 mkdirSync(path.dirname(out), { recursive: true });
 
+const site = await servePage();
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN ?? `${process.env.HOME}/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome`,
   args: [
@@ -44,7 +47,7 @@ const browser = await chromium.launch({
   ],
 });
 const page = await browser.newPage({ viewport: { width: W, height: H } });
-await page.goto(`${pathToFileURL(page0).href}?capture=1&map=${key}&w=${W}&h=${H}&seconds=${seconds}&seed=${seed}&from=${from}`);
+await page.goto(`${site.url}?capture=1&map=${key}&w=${W}&h=${H}&seconds=${seconds}&seed=${seed}&from=${from}`);
 await page.waitForFunction(() => window.__RENDER_DONE__ || window.__RENDER_ERROR__, null, { timeout: 180000 });
 const error = await page.evaluate(() => window.__RENDER_ERROR__ ?? null);
 if (error) throw new Error(error);
@@ -80,5 +83,6 @@ try {
   await encoded;
 } finally {
   await browser.close();
+  await site.close();
 }
 console.log(`${out}: ${frames} frames, ${seconds} s at ${fps} fps`);
