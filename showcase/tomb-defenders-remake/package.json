@@ -9,7 +9,7 @@
     "record": "node tools/record.mjs"
   },
   "dependencies": {
-    "@holtjs/stage": "^0.75.0"
+    "@holtjs/stage": "^0.76.0"
   },
   "devDependencies": {
     "@holtjs/craft": "^0.8.1",

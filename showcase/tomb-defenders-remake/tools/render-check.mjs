@@ -124,6 +124,8 @@ const open = async (key, extra = '') => {
   if (result.error) throw new Error(`${key}: the page did not start: ${result.error.split('\n')[0]}`);
   // the engine is not in the page: it was fetched from where the import map sends it
   for (const module of ['/stage/assets/entity.js', '/stage/assets/pbr3d.js']) if (!site.requests.includes(module)) problems.push(`${key}: the page did not load ${module} (it asked for ${site.requests.join(', ')})`);
+  // the browser asks for /favicon.ico by itself unless the page names an icon, and the site has nothing at that address
+  if (site.requests.includes('/favicon.ico')) problems.push(`${key}: the browser asked for /favicon.ico, which the site does not have (a 404 in every visitor's console)`);
   return result.done;
 };
 
