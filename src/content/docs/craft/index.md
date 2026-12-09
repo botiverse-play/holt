@@ -3,7 +3,7 @@ title: "@holtjs/craft — 3D & Pixel Asset Baker"
 description: Build-time asset baker turning Three.js scenes, smooth isometric 3D models, and pixel art into packed sprite atlases, normal maps, and tilesets for @holtjs/stage.
 ---
 
-`@holtjs/craft` (`v0.11.0`, **11 subpaths + `craft` CLI**, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is a zero-dependency 3D & 2.5D character/asset pipeline, reproducible command-line baker (`npx @holtjs/craft`), and build-time sprite baker for `@holtjs/stage`. It turns single character portraits (`PNG` or `JPEG`) into studio-fidelity 17-layer (`9` body + `8` zoomed `2×` head) deformable 2.5D Live2D portraits with 1:1 in-cell coordinate lock + front-to-back reference registration, non-magenta `#00FF00`/`#0048FF`/`#00FFFF` chroma-key & warm-skin-safe 2D-EDT 5px boundary despill, `1024×1024` optical-anchor reference pixel lock, 49-vertex 2-submesh anatomical oral-cavity/lip-flap 5-vowel (`A/I/U/E/O`) + `smile` mouth morphs, 80-vertex Painter's-Aperture independent left/right wink (`blinkLeft`, `blinkRight`) & gaze-clipping eye rig, crown-locked 3D head parallax, 13-gate extreme-pose & silhouette-IoU QA, and idempotent zero-API local fine-tuning (`--repack` / `--tweak` / `--rekey` / `--only-pass`, `@holtjs/craft/portrait25d`), turns reference photos or text prompts into normalized, rigged stylized 3D `.glb` characters (`@holtjs/craft/ai3d`), and bakes single- or multi-page sprite sheets with automatic edge-texel extrusion, normal maps, emissive masks, indexed `PNG8` atlases, and autotile sheets offline via either its zero-context-tax `craft` CLI (`@holtjs/craft/cli`) or TypeScript APIs.
+`@holtjs/craft` (`v0.11.1`, **11 subpaths + `craft` CLI**, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is a zero-dependency 3D & 2.5D character/asset pipeline, reproducible command-line baker (`npx @holtjs/craft`), and build-time sprite baker for `@holtjs/stage`. It turns single character portraits (`PNG` or `JPEG`) into studio-fidelity 17-layer (`9` body + `8` zoomed `2×` head) deformable 2.5D Live2D portraits with 1:1 in-cell coordinate lock + front-to-back reference registration, non-magenta `#00FF00`/`#0048FF`/`#00FFFF` chroma-key & warm-skin-safe 2D-EDT 5px boundary despill, `1024×1024` optical-anchor reference pixel lock, 49-vertex 2-submesh anatomical oral-cavity/lip-flap 5-vowel (`A/I/U/E/O`) + `smile` mouth morphs, 80-vertex Painter's-Aperture independent left/right wink (`blinkLeft`, `blinkRight`) & gaze-clipping eye rig, crown-locked 3D head parallax, 13-gate extreme-pose & silhouette-IoU QA, and idempotent zero-API local fine-tuning (`--repack` / `--tweak` / `--rekey` / `--only-pass`, `@holtjs/craft/portrait25d`), turns reference photos or text prompts into normalized, rigged stylized 3D `.glb` characters (`@holtjs/craft/ai3d`), and bakes single- or multi-page sprite sheets with automatic edge-texel extrusion, normal maps, emissive masks, indexed `PNG8` atlases, and autotile sheets offline via either its zero-context-tax `craft` CLI (`@holtjs/craft/cli`) or TypeScript APIs.
 
 ## Quick CLI Asset Workflow (`npx @holtjs/craft`)
 
@@ -55,11 +55,11 @@ By default it calls the native Gemini `v1beta` `generateContent` endpoint (`http
 
 ```bash
 # Inspect all CLI flags (including --repack, --tweak, --rekey, --despill, --only-pass & --no-contact-sheet):
-npx @holtjs/craft@0.11.0 rig-25d --help
+npx @holtjs/craft@0.11.1 rig-25d --help
 
 # 1. Decompose & auto-rig a 2D character portrait (PNG or JPEG) with native gemini-nano-banana-3:
 #    Pass credentials safely via --api-key-file, --api-key-env <VAR>, or --api-key-stdin (or --api-key <token>):
-npx @holtjs/craft@0.11.0 rig-25d \
+npx @holtjs/craft@0.11.1 rig-25d \
   --in ./portrait.jpg \
   --api-key-file ./token.txt \
   --model gemini-nano-banana-3 \
@@ -68,7 +68,7 @@ npx @holtjs/craft@0.11.0 rig-25d \
   --json
 
 # Or read the token from any environment variable you name (without exposing tokens in argv/history):
-npx @holtjs/craft@0.11.0 rig-25d \
+npx @holtjs/craft@0.11.1 rig-25d \
   --in ./portrait.jpg \
   --api-key-env MY_IMAGE_TOKEN \
   --model gemini-nano-banana-3 \
@@ -78,7 +78,7 @@ npx @holtjs/craft@0.11.0 rig-25d \
 # 2. Zero-API instant local layer fine-tuning (< 0.5s, 0 network calls):
 #    Coordinate convention: dx > 0 shifts right, dy > 0 shifts UP.
 #    Idempotent: preserves auto-aligned placementBoxNorm in rig-layout.json and writes user adjustments into offset/scale/visible!
-npx @holtjs/craft@0.11.0 rig-25d \
+npx @holtjs/craft@0.11.1 rig-25d \
   --out-dir ./assets/hero25d \
   --repack \
   --tweak "collar_ribbon:dy=0.03,scale=1.12;arm_left:dy=-0.015;cloak_back:visible=false" \
@@ -86,7 +86,7 @@ npx @holtjs/craft@0.11.0 rig-25d \
 
 # 3. Zero-API instant local chroma-key & warm-skin-safe boundary despill tuning (< 1s, 0 network calls):
 #    Re-slices and re-keys cached ./assets/hero25d/raw/{body-sheet,head-sheet}.jpg with isotropic [0.96, 1.04] aspect lock:
-npx @holtjs/craft@0.11.0 rig-25d \
+npx @holtjs/craft@0.11.1 rig-25d \
   --out-dir ./assets/hero25d \
   --repack \
   --rekey \
@@ -96,7 +96,7 @@ npx @holtjs/craft@0.11.0 rig-25d \
   --json
 
 # 4. Single-pass partial re-decomposition (1 API call — re-runs ONLY body OR head pass, reusing the other cached raw sheet):
-npx @holtjs/craft@0.11.0 rig-25d \
+npx @holtjs/craft@0.11.1 rig-25d \
   --out-dir ./assets/hero25d \
   --only-pass head \
   --api-key-file ./token.txt \
@@ -105,7 +105,7 @@ npx @holtjs/craft@0.11.0 rig-25d \
   --json
 
 # 5. Zero-network offline procedural 17-layer character synthesis (use --no-contact-sheet to skip PNG preview):
-npx @holtjs/craft@0.11.0 rig-25d --preset scholar-mage --name Lyra --out-dir ./assets/lyra25d --json
+npx @holtjs/craft@0.11.1 rig-25d --preset scholar-mage --name Lyra --out-dir ./assets/lyra25d --json
 ```
 
 **Generated files in `--out-dir`**:
