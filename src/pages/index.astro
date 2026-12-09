@@ -6,7 +6,7 @@ import '../styles/kaplay-home.css';
 
 const require = createRequire(import.meta.url);
 const stagePkgPath = path.join(path.dirname(path.dirname(require.resolve('@holtjs/stage'))), 'package.json');
-const stageVersion = JSON.parse(fs.readFileSync(stagePkgPath, 'utf8')).version || '0.82.0';
+const stageVersion = JSON.parse(fs.readFileSync(stagePkgPath, 'utf8')).version || '0.83.0';
 const rawBase = import.meta.env.BASE_URL;
 const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 const url = (path: string) => `${base}${path.replace(/^\/+/, '')}`;
