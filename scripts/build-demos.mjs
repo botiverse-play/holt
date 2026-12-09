@@ -11,31 +11,38 @@ const require = createRequire(path.join(root, 'package.json'));
 const stage2dIndex = require.resolve('@holtjs/stage');
 const distDir = path.dirname(stage2dIndex);
 const stage2dPkgDir = path.dirname(distDir);
+const stageVer = JSON.parse(fs.readFileSync(path.join(stage2dPkgDir, 'package.json'), 'utf8')).version || 'latest';
 const assetsOut = path.join(root, 'public/stage/assets');
+const assetsVersionedOut = path.join(assetsOut, `v${stageVer}`);
 
 fs.rmSync(assetsOut, { recursive: true, force: true });
-fs.mkdirSync(assetsOut, { recursive: true });
+fs.mkdirSync(assetsVersionedOut, { recursive: true });
 
 let jsCount = 0;
 for (const file of fs.readdirSync(distDir)) {
   if (!file.endsWith('.js')) continue;
   fs.copyFileSync(path.join(distDir, file), path.join(assetsOut, file));
+  fs.copyFileSync(path.join(distDir, file), path.join(assetsVersionedOut, file));
   jsCount++;
 }
 if (jsCount === 0) throw new Error('build-demos: no .js files found in @holtjs/stage/dist');
 
 // Sync @holtjs/craft pure-ESM browser modules & Craft Agent Skill into public/craft/
 let craftJsCount = 0;
+let craftVer = 'latest';
 try {
   const craftIndex = require.resolve('@holtjs/craft');
   const craftDistDir = path.dirname(craftIndex);
   const craftPkgDir = path.dirname(craftDistDir);
+  craftVer = JSON.parse(fs.readFileSync(path.join(craftPkgDir, 'package.json'), 'utf8')).version || 'latest';
   const craftAssetsOut = path.join(root, 'public/craft/assets');
+  const craftAssetsVersionedOut = path.join(craftAssetsOut, `v${craftVer}`);
   fs.rmSync(craftAssetsOut, { recursive: true, force: true });
-  fs.mkdirSync(craftAssetsOut, { recursive: true });
+  fs.mkdirSync(craftAssetsVersionedOut, { recursive: true });
   for (const file of fs.readdirSync(craftDistDir)) {
     if (!file.endsWith('.js')) continue;
     fs.copyFileSync(path.join(craftDistDir, file), path.join(craftAssetsOut, file));
+    fs.copyFileSync(path.join(craftDistDir, file), path.join(craftAssetsVersionedOut, file));
     craftJsCount++;
   }
   const craftSkillSrc = path.join(craftPkgDir, 'skills/craft/SKILL.md');
@@ -67,8 +74,9 @@ if (fs.existsSync(examples3dSrc)) {
       const rawHtml = fs.readFileSync(srcPath, 'utf8');
       const rumTag = '<script src="https://rum.botiverse.build/rum.js" defer></script>';
       let rewrittenHtml = rawHtml
-        .replaceAll('../../.pack/dist/', '/stage/assets/')
-        .replaceAll('../../node_modules/@holtjs/craft/dist/', '/craft/assets/');
+        .replaceAll('../../.pack/dist/', `/stage/assets/v${stageVer}/`)
+        .replaceAll('../../node_modules/@holtjs/craft/dist/', `/craft/assets/v${craftVer}/`)
+        .replace('src="./example-shell.js"', `src="./example-shell.js?v=${stageVer}"`);
       if (!rewrittenHtml.includes('rum.botiverse.build/rum.js')) {
         rewrittenHtml = rewrittenHtml.replace('</head>', `  ${rumTag}\n</head>`);
       }
