@@ -34,7 +34,7 @@ npx @holtjs/craft inspect-glb ./assets/clover.glb --json
 |---|---|---|
 | `@holtjs/craft` | Full barrel (`Craft` namespace + all subpaths) | Yes |
 | `@holtjs/craft/cli` | `craft` CLI engine (`runCraftCli`, `parseCraftCliArgs`, `createInMemoryCraftCliIo`) powering `npx @holtjs/craft` (`presets`, `bake-hd`, `bake-pixel`, `ai3d`, `rig-25d`, `inspect-glb`) | Yes |
-| `@holtjs/craft/portrait25d` | Single-image 17-layer (`9` body + `8` 2× head) studio 2.5D Live2D portrait auto-rig pipeline, warm-skin-safe chroma-key despill, `1024×1024` optical-anchor pixel lock, 49-vertex 2-submesh `A/I/U/E/O` + `smile` mouth morphs, 80-vertex Painter's-Aperture wink/smile eye rig, crown-locked 3D head parallax & 13-gate extreme-pose + reference-IoU QA verifier (`runPortraitAutoRigPipeline25D`, `verifyPortraitBundle25D`, `renderPortraitQaSheet25D`) | Yes |
+| `@holtjs/craft/portrait25d` | Single-image 17..19-layer native-alpha `RGBA PNG` (`POST /v1beta/interactions`, `2K` body + `1K` zoomed face, `0.0px` registration offset, `ears` & `nose` 3D parallax) 2.5D Live2D auto-rig pipeline, real-artist `upper_lashes`/`lower_lashes`/`mouth` preservation, 49-vertex 2-submesh `A/I/U/E/O` + `smile` mouth rig, 80-vertex Painter's-Aperture wink/blink (`blinkLeft`, `blinkRight`, `smile`) eye rig, crown-locked 3D skull/jaw projection, hair inertia & 13-gate extreme-pose + reference-IoU QA verifier (`runPortraitAutoRigPipeline25D`, `verifyPortraitBundle25D`, `renderPortraitQaSheet25D`) | Yes |
 | `@holtjs/craft/ai3d` | Reference photo / prompt -> `'cozy-island-chibi'` & quadruped auto-rigged `.glb` (`prepareReferenceImageFor3D`, `createTripo3DClient`, `runStylizedCharacterPipeline3D`, `normalizeGlbBytes3D`, `createCozyChibiVillagerGlb`, `createStylizedQuadrupedGlb`, `parseChibiCharacterDesignSpec3D`) | Yes |
 | `@holtjs/craft/three` | Three.js `45°/30°` 2:1 isometric mesh/rig/GLB baker, `createThreeKit`, `createThreeCharKit`, tight alpha trim, GPU normal & emissive atlases (`three` optional peer) | Yes |
 | `@holtjs/craft/hd3d` | Pure-CPU `45°/30°` 2:1 isometric 3×3 SSAA HD 3D characters, props, painted Dual-Grid terrain, true 3D normal maps & `HD_ISO_PRESETS` | Yes |
@@ -83,32 +83,42 @@ const turfHd = bakeHdDualGridSheet({ id: 'turf', tileSize: 64, baseColor: '#22c5
 const keeperPx = bakeDirectionalCharacterSheet(PIXEL_FANTASY_PRESETS.keeperBody, { dirs: 4 });
 ```
 
-## 4. Single-Image 17-Layer 2.5D Auto-Rig (`craft rig-25d` & `@holtjs/craft/portrait25d`)
+## 4. Single-Image Native-Alpha 2.5D Auto-Rig & Zero-API Local Fine-Tuning (`craft rig-25d` & `@holtjs/craft/portrait25d`)
 
-Turn any single 2D character portrait (`PNG` or `JPEG`) into a 17-layer (`9` body + `8` zoomed `2×` head) deformable 2.5D character bundle (`atlas.png` + `portrait25d.json`) and 6-pose extreme-angle QA contact sheet (`contact-sheet.png`) using native Gemini `generateContent` image decomposition (`--model gemini-nano-banana-3`, default endpoint `https://generativelanguage.googleapis.com/v1beta`), or run offline procedural mode (`--preset` / `--offline`):
+Turn any single 2D character portrait (`PNG` or `JPEG`) into a 17..19-layer deformable 2.5D character bundle (`atlas.png` + `portrait25d.json`), editable layer workspace (`layers/*.png` + `raw/*` + `rig-layout.json`), and `384×384` `2×`-supersampled 6-pose extreme-angle QA contact sheet (`contact-sheet.png`). By default (`--api-mode interactions`), `craft rig-25d` calls the native Gemini `Interactions API` (`POST /v1beta/interactions`, `Api-Revision: 2026-05-20`, `--model gemini-nano-banana-3`, `360s` timeout) to extract **10 full-canvas registered transparent `RGBA PNG` body layers (`2K`)** and **10 zoomed `1024×1024` (`1K`) facial `RGBA PNG` layers** with `0.0px` registration error, zero chroma backdrop fringes, real-artist upper/lower eyelashes, and 3D `ears`/`nose` parallax (`13/13` automated QA gates):
 
 ```bash
-# Native Gemini generateContent decomposition (accepts PNG or JPEG input, decodes JPEG/PNG grid sheets & extracts chroma-key alpha automatically):
+# 1. Auto-rig from a single PNG or JPEG portrait (prefer --api-key-file, --api-key-env <VAR>, or --api-key-stdin over raw CLI tokens):
 npx @holtjs/craft rig-25d --help
 npx @holtjs/craft rig-25d \
-  --in ./portrait.png \
-  --api-key "<token>" \
+  --in ./portrait.jpg \
+  --api-key-file ./token.txt \
   --model gemini-nano-banana-3 \
   --name Hero \
   --out-dir ./assets/hero25d \
   --json
 
-# Or read the token from a file or caller-specified environment variable without placing it on argv:
+# 2. Zero-API instant local fine-tuning (< 0.5s, 0 network calls; idempotent: dx > 0 = right, dy > 0 = up, supports all 19 layer IDs incl. ears & nose):
 npx @holtjs/craft rig-25d \
-  --in ./portrait.jpg \
+  --out-dir ./assets/hero25d \
+  --repack \
+  --tweak "collar_ribbon:dy=0.03,scale=1.12;ears:dx=-0.008;cloak_back:visible=false"
+
+# 3. Zero-API local alpha-floor re-assembly from cached raw/interactions-*.png (< 1s, 0 network calls, 0.0px registration drift):
+npx @holtjs/craft rig-25d \
+  --out-dir ./assets/hero25d \
+  --repack \
+  --rekey \
+  --alpha-trim 1.1
+
+# 4. Single-pass partial redo (re-runs ONLY body OR head pass, reusing the 10 cached native PNG layers for the other half):
+npx @holtjs/craft rig-25d \
+  --out-dir ./assets/hero25d \
+  --only-pass head \
   --api-key-file ./token.txt \
-  --model gemini-nano-banana-3 \
-  --out-dir ./assets/hero25d
+  --hint "clean oval face skin without bangs or side-hair"
 
-# Zero-API instant local fine-tuning (< 0.5s, dx > 0 = right, dy > 0 = up, idempotent):
-npx @holtjs/craft rig-25d --out-dir ./assets/hero25d --repack --tweak "collar_ribbon:dy=0.03,scale=1.12" --json
-
-# Zero-network offline procedural character bundle:
+# 5. Zero-network offline procedural character bundle:
 npx @holtjs/craft rig-25d --preset scholar-mage --name Lyra --out-dir ./assets/lyra25d
 ```
 

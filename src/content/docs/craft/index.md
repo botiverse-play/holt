@@ -3,7 +3,7 @@ title: "@holtjs/craft — 3D & Pixel Asset Baker"
 description: Build-time asset baker turning Three.js scenes, smooth isometric 3D models, and pixel art into packed sprite atlases, normal maps, and tilesets for @holtjs/stage.
 ---
 
-`@holtjs/craft` (`v0.11.1`, **11 subpaths + `craft` CLI**, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is a zero-dependency 3D & 2.5D character/asset pipeline, reproducible command-line baker (`npx @holtjs/craft`), and build-time sprite baker for `@holtjs/stage`. It turns single character portraits (`PNG` or `JPEG`) into studio-fidelity 17-layer (`9` body + `8` zoomed `2×` head) deformable 2.5D Live2D portraits with 1:1 in-cell coordinate lock + front-to-back reference registration, non-magenta `#00FF00`/`#0048FF`/`#00FFFF` chroma-key & warm-skin-safe 2D-EDT 5px boundary despill, `1024×1024` optical-anchor reference pixel lock, 49-vertex 2-submesh anatomical oral-cavity/lip-flap 5-vowel (`A/I/U/E/O`) + `smile` mouth morphs, 80-vertex Painter's-Aperture independent left/right wink (`blinkLeft`, `blinkRight`) & gaze-clipping eye rig, crown-locked 3D head parallax, 13-gate extreme-pose & silhouette-IoU QA, and idempotent zero-API local fine-tuning (`--repack` / `--tweak` / `--rekey` / `--only-pass`, `@holtjs/craft/portrait25d`), turns reference photos or text prompts into normalized, rigged stylized 3D `.glb` characters (`@holtjs/craft/ai3d`), and bakes single- or multi-page sprite sheets with automatic edge-texel extrusion, normal maps, emissive masks, indexed `PNG8` atlases, and autotile sheets offline via either its zero-context-tax `craft` CLI (`@holtjs/craft/cli`) or TypeScript APIs.
+`@holtjs/craft` (`v0.12.0`, **11 subpaths + `craft` CLI**, [npm `@holtjs/craft`](https://www.npmjs.com/package/@holtjs/craft) · [GitHub `botiverse-play/craft`](https://github.com/botiverse-play/craft)) is a zero-dependency 3D & 2.5D character/asset pipeline, reproducible command-line baker (`npx @holtjs/craft`), and build-time sprite baker for `@holtjs/stage`. It turns single character portraits (`PNG` or `JPEG`) into studio-fidelity 17..19-layer (`10` full-canvas `2K` native-alpha `RGBA PNG` body layers + `10` zoomed `1K` native-alpha `RGBA PNG` facial layers via Gemini `POST /v1beta/interactions` with `0.0px` registration error, `alpha < 16` noise floor, real-artist `upper_lashes`/`lower_lashes`/`mouth`, and 3D `ears` `-0.02` & `nose` `+0.215` parallax) deformable 2.5D Live2D portraits with 49-vertex 2-submesh anatomical oral-cavity/lip-flap 5-vowel (`A/I/U/E/O`) + `smile` mouth morphs, 80-vertex Painter's-Aperture independent left/right wink (`blinkLeft`, `blinkRight`) & gaze-clipping eye rig, crown-locked 3D head parallax, 13-gate extreme-pose & silhouette-IoU QA, and idempotent zero-API local fine-tuning (`--repack` / `--tweak` / `--rekey` / `--only-pass`, `@holtjs/craft/portrait25d`), turns reference photos or text prompts into normalized, rigged stylized 3D `.glb` characters (`@holtjs/craft/ai3d`), and bakes single- or multi-page sprite sheets with automatic edge-texel extrusion, normal maps, emissive masks, indexed `PNG8` atlases, and autotile sheets offline via either its zero-context-tax `craft` CLI (`@holtjs/craft/cli`) or TypeScript APIs.
 
 ## Quick CLI Asset Workflow (`npx @holtjs/craft`)
 
@@ -23,7 +23,7 @@ npx @holtjs/craft inspect-glb ./assets/clover.glb --normalize --out ./assets/clo
 
 ## Five Asset Workflows
 
-1. **Single-Image → 17-Layer Studio Live2D Auto-Rigged Portrait, Wink/Smile & 5-Vowel Lip-Sync (`@holtjs/craft/portrait25d`)**: Orchestrates dual-scale 2-request multimodal layer decomposition (`9` body layers + `8` zoomed `2×` head layers via `createMultimodalPortraitDecomposer25D` with 1:1 in-frame coordinate lock, non-magenta `#00FF00`/`#0048FF`/`#00FFFF` backdrop selection, and deterministic offline `createProceduralPortraitLayers25D` fallback), warm-skin-safe 2D Euclidean Distance Transform alpha & boundary despill cleanup (`extractChromaKeyAlpha25D`, `cleanPortraitLayerAlpha25D`), `1024×1024` optical-anchor reference pixel lock, adaptive Bowyer-Watson Delaunay triangulation (`triangulatePortraitLayer25D`), 49-vertex 2-submesh anatomical `A/I/U/E/O` + `smile` mouth morph synthesis (`synthesizeMouthVowelMorphs25D`), 80-vertex Painter's-Aperture independent left/right wink & gaze-clipping eye rig, crown-locked `C^1` 3D cranial-dome & jaw perspective projection, 6-strand spring-pendulum hair inertia, and a **13-gate** extreme-pose & reference-IoU QA verifier (`verifyPortraitBundle25D`, `renderPortraitQaSheet25D`) outputting `holt.portrait25d.v1` bundles directly playable by `PortraitRigRenderer25D` + `WebcamMocapController25D` in `@holtjs/stage/entity`.
+1. **Single-Image → 17..19-Layer Native-Alpha Studio Live2D Auto-Rigged Portrait, Wink/Smile & 5-Vowel Lip-Sync (`@holtjs/craft/portrait25d`)**: Orchestrates 2-pass native transparent `RGBA PNG` layer decomposition via the Gemini `Interactions API` (`POST /v1beta/interactions`, `Api-Revision: 2026-05-20`, `response_format: { type: "image", mime_type: "image/png", background: "transparent" }` — `10` full-canvas `2K` registered body layers + `10` zoomed `1K` `1024×1024` facial layers with `0.0px` registration offset, `alpha < 16` noise floor, real-artist `upper_lashes`/`lower_lashes`/`mouth` preservation, 3D `ears` `-0.02` & `nose` `+0.215` depth parallax, and deterministic offline `createProceduralPortraitLayers25D` / legacy `--api-mode grid` support), adaptive Bowyer-Watson Delaunay triangulation (`triangulatePortraitLayer25D`), 49-vertex 2-submesh anatomical `A/I/U/E/O` + `smile` mouth morph synthesis (`synthesizeMouthVowelMorphs25D`), 80-vertex Painter's-Aperture independent left/right wink & gaze-clipping eye rig, crown-locked `C^1` 3D cranial-dome & jaw perspective projection, 6-strand spring-pendulum hair inertia, and a **13-gate** extreme-pose & reference-IoU QA verifier (`verifyPortraitBundle25D`, `renderPortraitQaSheet25D`) outputting `holt.portrait25d.v1` bundles directly playable by `PortraitRigRenderer25D` + `WebcamMocapController25D` in `@holtjs/stage/entity`.
 2. **Reference Photo / Prompt → Stylized Cozy-Chibi & Quadruped Rigged 3D `.glb` Pipeline (`@holtjs/craft/ai3d`)**: Prepares user reference portraits (`prepareReferenceImageFor3D` auto-cropping, `1:1` square studio padding & 5-region palette extraction), builds A-pose Auto-Rig-ready prompts (`STYLE_PRESETS_3D['cozy-island-chibi']`, `'stylized-quadruped-companion'`), parses multimodal character design JSON cleanly (`parseChibiCharacterDesignSpec3D`), orchestrates OpenAPI `v3`/`v2` Image/Text-to-3D + Auto-Rig + Retarget tasks (`createTripo3DClient`, `runStylizedCharacterPipeline3D`), normalizes binary `.glb` height/grounding/matte-clay PBR without disturbing skin `inverseBindMatrices` (`inspectGlbBytes3D`, `normalizeGlbBytes3D`), and synthesizes instant offline 19-bone cozy chibi villager & 16-bone quadruped companion `.glb` models (`createCozyChibiVillagerGlb`, `createStylizedQuadrupedGlb`).
 3. **Three.js Isometric Mesh, Equipment & GLB Baker (`@holtjs/craft/three`)**: Renders polygon meshes, `.glb` models, and rigged characters from a 2:1 isometric camera (`45°` yaw / `30°` pitch, matching `@holtjs/stage/projection`), including depth-masked equipment layers (`baker.bakeEquipment`) so held weapons never clip through hands or torsos, tight transparent-border cropping, camera-space normal maps, and night emissive glow masks (`three` is an optional peer dependency).
 4. **Pure-CPU Smooth Isometric 3D (`@holtjs/craft/hd3d`)**: Renders anti-aliased `96×96` characters, 4-direction props, painted `64×64` Dual-Grid terrain tiles, dark ink outlines, and camera-space normal maps in Node.js without a GPU or browser.
@@ -35,7 +35,7 @@ npx @holtjs/craft inspect-glb ./assets/clover.glb --normalize --out ./assets/clo
 |---|---:|---|
 | `@holtjs/craft` | `87.7 kB` | Full barrel (`Craft` namespace and all modules below) |
 | `@holtjs/craft/cli` | `68.2 kB` | Zero-dependency `craft` CLI runner (`runCraftCli`, `parseCraftCliArgs`, `createInMemoryCraftCliIo`) powering `npx @holtjs/craft` (`presets`, `bake-hd`, `bake-pixel`, `ai3d`, `rig-25d`, `inspect-glb`) |
-| `@holtjs/craft/portrait25d` | `29.4 kB` | Single-image 17-layer (`9` body + `8` zoomed head) studio 2.5D Live2D auto-rig pipeline, pure-TS PNG/JPEG codec, warm-skin-safe chroma-key despill, `1024×1024` optical-anchor pixel lock, 49-vertex 2-submesh `A/I/U/E/O` + `smile` mouth morphs, 80-vertex Painter's-Aperture wink/blink eye rig & 13-gate QA (`runPortraitAutoRigPipeline25D`, `verifyPortraitBundle25D`) |
+| `@holtjs/craft/portrait25d` | `31.8 kB` | Single-image 17..19-layer native-alpha `RGBA PNG` (`POST /v1beta/interactions`, `2K` body + `1K` zoomed face, `0.0px` registration offset, `ears` & `nose` 3D parallax) studio 2.5D Live2D auto-rig pipeline, real-artist `upper_lashes`/`lower_lashes`/`mouth` preservation, 49-vertex 2-submesh `A/I/U/E/O` + `smile` mouth morphs, 80-vertex Painter's-Aperture wink/blink eye rig & 13-gate QA (`runPortraitAutoRigPipeline25D`, `verifyPortraitBundle25D`) |
 | `@holtjs/craft/ai3d` | `13.3 kB` | Stylized cozy-chibi & quadruped Image/Prompt → Auto-Rig `.glb` pipeline, `.glb` normalizer, procedural skinned `.glb` generators & `parseChibiCharacterDesignSpec3D` |
 | `@holtjs/craft/three` | `13.0 kB` | Three.js 2:1 isometric mesh, rig, GLB & equipment baker (`three` optional peer) |
 | `@holtjs/craft/hd3d` | `19.3 kB` | CPU smooth isometric 3D character, prop & Dual-Grid terrain baker + normal maps |
@@ -47,19 +47,19 @@ npx @holtjs/craft inspect-glb ./assets/clover.glb --normalize --out ./assets/clo
 
 ---
 
-## 0A. Single-Image 2D Portrait → 17-Layer Deformable 2.5D Rig & Zero-API Local Fine-Tuning (`npx @holtjs/craft rig-25d`)
+## 0A. Single-Image 2D Portrait → 17..19-Layer Native-Alpha Deformable 2.5D Rig & Zero-API Local Fine-Tuning (`npx @holtjs/craft rig-25d`)
 
-`craft rig-25d` converts a single 2D character portrait (`PNG` or `JPEG`) into an edge-extruded texture atlas (`atlas.png`), a serialized 17-layer deformable mesh & 5-vowel mouth-morph bundle (`portrait25d.json`, format `holt.portrait25d.v1`), an editable layer workspace (`layers/*.png` + `raw/*` + `rig-layout.json`), and a `2×`-supersampled `384×384` 6-pose extreme-angle QA contact sheet (`contact-sheet.png`).
+`craft rig-25d` converts a single 2D character portrait (`PNG` or `JPEG`) into an edge-extruded texture atlas (`atlas.png`), a serialized 17..19-layer deformable mesh & 5-vowel mouth-morph bundle (`portrait25d.json`, format `holt.portrait25d.v1`), an editable layer workspace (`layers/*.png` + `raw/*` + `rig-layout.json`), and a `2×`-supersampled `384×384` 6-pose extreme-angle QA contact sheet (`contact-sheet.png`).
 
-By default it calls the native Gemini `v1beta` `generateContent` endpoint (`https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent`) in two compact JPEG passes (`3×3` body sprite sheet + `4×2` zoomed `2×` head sprite sheet with 75s per-request timeout, automatic retries, and live `stderr` stage timing logs), runs 2D-EDT `5.0px` boundary chroma despill, aligns all 17 layers to the reference portrait via front-to-back occlusion-aware multi-scale registration, and validates **13/13 geometric, extreme-pose & reference-silhouette-IoU QA gates**:
+By default (`--api-mode interactions`) it calls the native Gemini `Interactions API` (`POST https://generativelanguage.googleapis.com/v1beta/interactions` with `Api-Revision: 2026-05-20`, `response_format: { type: "image", mime_type: "image/png", background: "transparent" }`, `thinking_level: "high"`, `360s` timeout, automatic retries, and live `stderr` stage timing logs) in two registered native-transparent passes (**Pass 1**: `10` full-canvas `2K` `RGBA PNG` body & hair layers stacked directly at `(0, 0)` with `0.0px` registration error; **Pass 2**: `10` zoomed `1K` `1024×1024` `RGBA PNG` facial layers mapped back via the exact measured head bounding box, preserving real artist `upper_lashes`, `lower_lashes`, `mouth`, `ears`, and `nose`), applies an `alpha < 16` transparency noise floor, derives every joint/eye/jaw pivot directly from real foreground alpha bounds, and validates **13/13 geometric, extreme-pose & reference-silhouette-IoU QA gates**:
 
 ```bash
-# Inspect all CLI flags (including --repack, --tweak, --rekey, --despill, --only-pass & --no-contact-sheet):
-npx @holtjs/craft@0.11.1 rig-25d --help
+# Inspect all CLI flags (including --api-mode, --repack, --tweak, --rekey, --alpha-trim, --only-pass & --no-contact-sheet):
+npx @holtjs/craft@0.12.0 rig-25d --help
 
-# 1. Decompose & auto-rig a 2D character portrait (PNG or JPEG) with native gemini-nano-banana-3:
+# 1. Decompose & auto-rig a 2D character portrait (PNG or JPEG) via native Interactions API transparent RGBA PNGs:
 #    Pass credentials safely via --api-key-file, --api-key-env <VAR>, or --api-key-stdin (or --api-key <token>):
-npx @holtjs/craft@0.11.1 rig-25d \
+npx @holtjs/craft@0.12.0 rig-25d \
   --in ./portrait.jpg \
   --api-key-file ./token.txt \
   --model gemini-nano-banana-3 \
@@ -68,7 +68,7 @@ npx @holtjs/craft@0.11.1 rig-25d \
   --json
 
 # Or read the token from any environment variable you name (without exposing tokens in argv/history):
-npx @holtjs/craft@0.11.1 rig-25d \
+npx @holtjs/craft@0.12.0 rig-25d \
   --in ./portrait.jpg \
   --api-key-env MY_IMAGE_TOKEN \
   --model gemini-nano-banana-3 \
@@ -76,43 +76,40 @@ npx @holtjs/craft@0.11.1 rig-25d \
   --json
 
 # 2. Zero-API instant local layer fine-tuning (< 0.5s, 0 network calls):
-#    Coordinate convention: dx > 0 shifts right, dy > 0 shifts UP.
+#    Coordinate convention: dx > 0 shifts right, dy > 0 shifts UP (supports all 19 layer IDs including ears & nose).
 #    Idempotent: preserves auto-aligned placementBoxNorm in rig-layout.json and writes user adjustments into offset/scale/visible!
-npx @holtjs/craft@0.11.1 rig-25d \
+npx @holtjs/craft@0.12.0 rig-25d \
   --out-dir ./assets/hero25d \
   --repack \
-  --tweak "collar_ribbon:dy=0.03,scale=1.12;arm_left:dy=-0.015;cloak_back:visible=false" \
+  --tweak "collar_ribbon:dy=0.03,scale=1.12;ears:dx=-0.008;cloak_back:visible=false" \
   --json
 
-# 3. Zero-API instant local chroma-key & warm-skin-safe boundary despill tuning (< 1s, 0 network calls):
-#    Re-slices and re-keys cached ./assets/hero25d/raw/{body-sheet,head-sheet}.jpg with isotropic [0.96, 1.04] aspect lock:
-npx @holtjs/craft@0.11.1 rig-25d \
+# 3. Zero-API instant local alpha-floor re-assembly (< 1s, 0 network calls, 0.0px registration drift):
+#    Re-crops cached ./assets/hero25d/raw/interactions-{body,head}-*.png (or legacy raw sheets) without disturbing coordinate lock:
+npx @holtjs/craft@0.12.0 rig-25d \
   --out-dir ./assets/hero25d \
   --repack \
   --rekey \
-  --despill 1.45 \
-  --chroma-tolerance 1.1 \
   --alpha-trim 1.1 \
   --json
 
-# 4. Single-pass partial re-decomposition (1 API call — re-runs ONLY body OR head pass, reusing the other cached raw sheet):
-npx @holtjs/craft@0.11.1 rig-25d \
+# 4. Single-pass partial re-decomposition (1 API call — re-runs ONLY body OR head pass, reusing the 10 cached native PNG layers of the other pass):
+npx @holtjs/craft@0.12.0 rig-25d \
   --out-dir ./assets/hero25d \
   --only-pass head \
   --api-key-file ./token.txt \
-  --head-crop 0.18,0.04,0.82,0.54 \
   --hint "bare oval face skin without side-hair or scarf" \
   --json
 
-# 5. Zero-network offline procedural 17-layer character synthesis (use --no-contact-sheet to skip PNG preview):
-npx @holtjs/craft@0.11.1 rig-25d --preset scholar-mage --name Lyra --out-dir ./assets/lyra25d --json
+# 5. Zero-network offline procedural character synthesis (use --no-contact-sheet to skip PNG preview):
+npx @holtjs/craft@0.12.0 rig-25d --preset scholar-mage --name Lyra --out-dir ./assets/lyra25d --json
 ```
 
 **Generated files in `--out-dir`**:
-- `atlas.png`: Edge-bled RGBA8 GPU texture atlas packing all 17 semantic layers (`back_hair` .. `front_hair`), including optical-anchor sharp visible pixels, dual-zone oral-cavity/lip-flap mouth, and Painter's-Aperture upper-eyelash/eyelid wink curtain.
-- `portrait25d.json`: `holt.portrait25d.v1` mesh bundle (`preset: "custom"` for `--in` portraits, `restPositions`, `uvs`, CCW `indices`, `[skullW, jawW, strandId, strandT]` weights, 49-vertex `A/I/U/E/O` `vowelMorphs` + `smileMorph`, 80-vertex `eyeMorphs: { blinkLeft, blinkRight, smile }`, eye containment pivots, and the 13-gate `verification` report).
+- `atlas.png`: Edge-bled RGBA8 GPU texture atlas packing all 17..19 semantic layers (`back_hair` .. `front_hair`, plus `ears` at `Z = -0.02` and `nose` at `Z = +0.215` when detected), preserving crisp native RGBA alpha, real-artist upper/lower eyelashes, dual-zone oral-cavity/lip-flap mouth, and Painter's-Aperture wink curtains.
+- `portrait25d.json`: `holt.portrait25d.v1` mesh bundle (`preset: "custom"` for `--in` portraits, `restPositions`, `uvs`, CCW `indices`, `[skullW, jawW, strandId, strandT]` weights, 49-vertex `A/I/U/E/O` `vowelMorphs` + `smileMorph`, 80-vertex `eyeMorphs: { blinkLeft, blinkRight, smile }`, alpha-measured eye/jaw pivots, and the 13-gate `verification` report).
 - `rig-layout.json` & `layers/<layerId>.png`: Editable per-layer PNGs and normalized manifest (`placementBoxNorm` immutable base alignment + idempotent `offset` / `scale` / `visible` user tweaks where `dx > 0 = right, dy > 0 = up`) for `< 0.5s` zero-API `--repack` fine-tuning.
-- `raw/{reference,body-sheet,head-sheet}.jpg`: Cached `1024×1024` normalized reference and raw model sprite sheets enabling `< 1s` zero-API `--repack --rekey` despill tuning and single-pass `--only-pass body|head` partial re-runs.
+- `raw/interactions-body-00..09.png`, `raw/interactions-head-00..09.png` & `raw/reference.png`: Cached native-transparent `RGBA PNG` decomposition layers enabling `< 1s` zero-API `--repack --rekey` alpha-trim adjustments (`0.0px` drift) and single-pass `--only-pass body|head` partial re-runs.
 - `contact-sheet.png`: `2×`-supersampled `384×384` per-cell 6-pose extreme-angle & vowel stress-test QA sheet (`01 REST POSE`, `02 YAW+28 VOWEL A`, `03 YAW-28 GAZE`, `04 BLINK VOWEL I`, `05 PITCH+18 VOWEL O`, `06 HAIR WHIP`; disable via `--no-contact-sheet`).
 
 Load the resulting bundle directly into `PortraitRigRenderer25D` + `WebcamMocapController25D` in `@holtjs/stage/entity` — or drag-and-drop `portrait25d.json` + `atlas.png` directly onto **[Live WebGPU Example 49: Browser Webcam → Live2D Motion Capture →](/stage/examples/3d/49-webgpu-live2d-webcam-mocap.html)** (and see [Example 47 →](/stage/examples/3d/47-portrait-rig-25d-lip-sync-cel-shade.html)):
