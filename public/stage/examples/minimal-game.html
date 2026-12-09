@@ -67,12 +67,23 @@
     <div class="hint">Click empty water to move Goal Flag + shockwave · Drag to place or clear stone reefs</div>
     <button type="button" class="reset-btn" id="reset-maze">Reset Reefs</button>
   </div>
+  <script type="importmap">
+    {
+      "imports": {
+        "@holtjs/stage": "/stage/assets/index.js",
+        "@holtjs/stage/ecs": "/stage/assets/ecs.js",
+        "@holtjs/stage/hit": "/stage/assets/hit.js",
+        "@holtjs/stage/nav": "/stage/assets/nav.js",
+        "@holtjs/stage/particles": "/stage/assets/particles.js"
+      }
+    }
+  </script>
   <script type="module">
-    import { AUTO, Game, Scene, Scale, WEBGL } from '../assets/index.js';
-    import { SoaWorld, defineComponent, sortSlotsByDepth } from '../assets/ecs.js';
-    import { knockbackDecay, stepKnockback } from '../assets/hit.js';
-    import { FlowFieldGrid } from '../assets/nav.js';
-    import { ParticlePool, JuiceController, drawParticlePool, PARTICLE_SPARKLE, FADE_PUNCH } from '../assets/particles.js';
+    import { AUTO, Game, Scene, Scale, WEBGL } from '@holtjs/stage';
+    import { SoaWorld, defineComponent, sortSlotsByDepth } from '@holtjs/stage/ecs';
+    import { knockbackDecay, stepKnockback } from '@holtjs/stage/hit';
+    import { FlowFieldGrid } from '@holtjs/stage/nav';
+    import { ParticlePool, JuiceController, drawParticlePool, PARTICLE_SPARKLE, FADE_PUNCH } from '@holtjs/stage/particles';
 
     const Pos = defineComponent('Pos', { x: 'f32', y: 'f32', depth: 'f32' });
     const Vel = defineComponent('Vel', { vx: 'f32', vy: 'f32', kx: 'f32', ky: 'f32' });
