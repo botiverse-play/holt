@@ -9,10 +9,16 @@
 //      pictures, so the skeleton is really driving what is drawn;
 //   3. looking straight at a patch of one terrain — the ground must show in the colour the sheet gives that
 //      terrain (within 10 of each channel), which is what keeps the renderer honest about the data.
+// On a Battle map the page shows the simulation instead of the patrol, so there the check also runs the same
+// simulation in Node: what the page draws at the start must be the simulation's entities, and what the page
+// holds after 20 s of battle, and two seconds after the krafteer's first strike in the next battle, must be
+// what Node holds, entity for entity.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
+import { SHAPES, lookOf } from '../src/props.js';
+import { Simulation } from '../src/sim/world.js';
 import { buildWorld, readSheets } from '../src/world.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -51,6 +57,41 @@ function flatPatch(world) {
     }
   }
   return null;
+}
+
+const seed = Number(opt('--seed', 1));
+
+/** The simulation of a Battle map as Node runs it, and what the page must draw of it. */
+function battleOf(key, from) {
+  const sim = new Simulation(sheets, key, { seed: from });
+  const figures = [];
+  let instances = 0;
+  for (const e of sim.entities) {
+    if (!e.active || e.removed || e.parent >= 0 || e.inContainer) continue; // held or stored things are not drawn
+    const look = lookOf(e.dna.id);
+    if (!look) continue;
+    if (look.shape === 'figure') figures.push(e);
+    else instances += SHAPES[look.shape].length;
+  }
+  const hero = sim.entities.find((e) => e.dna.id === 'battle_krafteer');
+  return {
+    agents: figures.length,
+    instances,
+    hero: figures.indexOf(hero),
+    at(t) {
+      while (sim.time < t - 1e-9) sim.step(1 / 60);
+      return sim.digest();
+    },
+    /** The simulation's time when the krafteer first attacks at or after `after` seconds. */
+    firstStrike(after) {
+      let last = hero.attackAt;
+      while (sim.time < 120) {
+        sim.step(1 / 60);
+        if (hero.attackAt !== last && sim.time >= after) return sim.time;
+      }
+      return null;
+    },
+  };
 }
 
 const browser = await chromium.launch({
@@ -110,25 +151,56 @@ try {
     if (stats.errors?.length) problems.push(`${key}: WebGPU reported ${stats.errors[0]}`);
     if (consoleErrors.length) problems.push(`${key}: the console shows ${consoleErrors[0].slice(0, 200)}`);
     if (frame.colours < 24 || frame.lit < 0.5) problems.push(`${key}: the frame has ${frame.colours} colours, ${(frame.lit * 100).toFixed(0)} % lit`);
-    if (seen.instances + seen.agents < seen.things) problems.push(`${key}: ${seen.things} things became ${seen.instances} instances and ${seen.agents} agents`);
-    if (shots) await page.screenshot({ path: path.join(shots, `${key}.png`) });
-
     // the figures: one crowd draw, and the swing of the axe shows in the picture
     const figures = world.things.filter((t) => t.shape === 'figure');
-    if (seen.agents !== figures.length) problems.push(`${key}: ${figures.length} figures became ${seen.agents} agents`);
-    if (figures.length && stats.crowdBatches !== 1) problems.push(`${key}: the figures are drawn in ${stats.crowdBatches} crowd draws, not one`);
+    const battle = seen.sim ? battleOf(key, seen.sim.seed) : null;
     let swing = null;
-    if (figures.length) {
-      await page.evaluate(() => window.__lookAtFigure(0, 8)); // the attack clip starts at 8 s, with the figure standing still
-      await changed();
-      const raised = await page.evaluate(() => window.__lookAtFigure(0, 8.48));
-      swing = await changed();
-      if (raised.blank) problems.push(`${key}: the frame on the figure is blank`);
-      if (raised.errors?.length) problems.push(`${key}: WebGPU reported ${raised.errors[0]} while drawing the figure`);
-      if (consoleErrors.length) problems.push(`${key}: the console shows ${consoleErrors[0].slice(0, 200)} while drawing the figure`);
-      if (!(swing > 0.02)) problems.push(`${key}: the figure's swing changes ${(swing * 100).toFixed(2)} % of the frame around it, so it is not moving`);
-      if (shots) await page.screenshot({ path: path.join(shots, `${key}-figure.png`) });
+    let same = null;
+    if (battle) {
+      if (seen.agents !== battle.agents) problems.push(`${key}: the simulation has ${battle.agents} figures at the start, the page drew ${seen.agents}`);
+      if (seen.instances !== battle.instances) problems.push(`${key}: the simulation's things take ${battle.instances} instances at the start, the page drew ${seen.instances}`);
+      // 20 s of battle in the page is 20 s of battle in Node
+      const shown = await page.evaluate(() => window.__sim.digest(20));
+      const held = battle.at(20);
+      if (shown.digest !== held) problems.push(`${key}: after 20 s the page holds ${shown.digest} where the simulation holds ${held}`);
+      // the next battle: the krafteer's swing shows in the picture, and two seconds after that strike the page
+      // holds what Node holds
+      const nextSeed = await page.evaluate(() => window.__sim.restart());
+      const next = battleOf(key, nextSeed);
+      const strike = next.firstStrike(6);
+      if (strike === null) problems.push(`${key}: the krafteer never attacks in the first 120 s of battle ${nextSeed}`);
+      else {
+        await page.evaluate(([i, t]) => window.__lookAtFigure(i, t), [next.hero, strike + 0.1]);
+        await changed();
+        const raised = await page.evaluate(([i, t]) => window.__lookAtFigure(i, t), [next.hero, strike + 0.5]);
+        swing = await changed();
+        if (raised.blank) problems.push(`${key}: the frame on the krafteer is blank`);
+        if (raised.errors?.length) problems.push(`${key}: WebGPU reported ${raised.errors[0]} while drawing the krafteer`);
+        if (!(swing > 0.02)) problems.push(`${key}: the krafteer's swing changes ${(swing * 100).toFixed(2)} % of the frame around it, so it is not moving`);
+      }
+      const after = (strike ?? 0) + 2;
+      const later = await page.evaluate((t) => window.__sim.digest(t), after);
+      const heldLater = next.at(after);
+      same = later.digest === heldLater;
+      if (!same) problems.push(`${key}: ${after.toFixed(1)} s into battle ${nextSeed} the page holds ${later.digest} where the simulation holds ${heldLater}`);
+      if (shots) await page.screenshot({ path: path.join(shots, `${key}-battle.png`) });
+    } else {
+      if (seen.instances + seen.agents < seen.things) problems.push(`${key}: ${seen.things} things became ${seen.instances} instances and ${seen.agents} agents`);
+      if (seen.agents !== figures.length) problems.push(`${key}: ${figures.length} figures became ${seen.agents} agents`);
+      if (figures.length) {
+        await page.evaluate(() => window.__lookAtFigure(0, 8)); // the attack clip starts at 8 s, with the figure standing still
+        await changed();
+        const raised = await page.evaluate(() => window.__lookAtFigure(0, 8.48));
+        swing = await changed();
+        if (raised.blank) problems.push(`${key}: the frame on the figure is blank`);
+        if (raised.errors?.length) problems.push(`${key}: WebGPU reported ${raised.errors[0]} while drawing the figure`);
+        if (!(swing > 0.02)) problems.push(`${key}: the figure's swing changes ${(swing * 100).toFixed(2)} % of the frame around it, so it is not moving`);
+      }
     }
+    if ((figures.length || battle) && stats.crowdBatches !== 1) problems.push(`${key}: the figures are drawn in ${stats.crowdBatches} crowd draws, not one`);
+    if (consoleErrors.length) problems.push(`${key}: the console shows ${consoleErrors[0].slice(0, 200)} while drawing the figure`);
+    if (shots) await page.screenshot({ path: path.join(shots, `${key}.png`) });
+    if (shots && figures.length) await page.screenshot({ path: path.join(shots, `${key}-figure.png`) });
 
     const patch = flatPatch(world);
     if (!patch) {

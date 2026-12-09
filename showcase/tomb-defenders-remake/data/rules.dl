@@ -49,7 +49,7 @@ combat :
     reach :
       "a still attacker (speed 0: towers, traps) is always in reach; a guard link counts as in reach"
     timer :
-      "rate seconds, counted while in reach; reset after each hit"
+      "rate seconds, counted while in reach; the timer starts full, so the first hit lands as the attack starts; reset after each hit"
   clamps :
     health : "[0, maxHealth]"
     infection : "[0, 100]"
@@ -90,7 +90,7 @@ combat :
     flight :
       "straight line from the shooter to where the target was, duration = distance / cast.b"
     hit :
-      "on arrival, if the projectile is within the target's own actionRange of the target; then damage with the projectile as attacker and modifier"
+      "on every frame of the flight while the projectile is within the target's own actionRange of the target; each frame is a full hit with the projectile as attacker and modifier"
     removal : "removed on arrival only when cast.c"
 crafting :
   durability :
@@ -270,7 +270,7 @@ units :
       "max(0.1, speed * slowFactor * (100 - groundDensity) / 100)"
   pathfindRange :
     note :
-      "A* cost limit for flying attackers; walkers have none"
+      "search limit for walking attackers (node depth, and twice that many pops); flyers fly straight"
     unit : "tiles"
   range :
     test : "Euclidean, compared squared"
@@ -285,8 +285,10 @@ units :
       "the first candidate; a strictly closer one replaces it on a coin flip"
   slowFactor :
     below : 0.3
-    coldAbove : 0.01
     default : 1
+    note :
+      "both tests read the stamina ratio, so the factor is 0.3 after the first vitals tick"
+    staminaAbove : 0.01
     staminaBelow : 0.2
   speed :
     floor : 0.1
@@ -327,7 +329,7 @@ vitals :
   resists :
     "the record's value plus the equipped items over head, torso, legs, feet, each capped at 1"
   slowFactor :
-    "stamina / maxStamina < 0.2 || cold > 0.01 ? 0.3 : 1"
+    "stamina / maxStamina < 0.2 || stamina / maxStamina > 0.01 ? 0.3 : 1"
   spawn :
     "records with starve start at rand(max / 2, max) health and stamina; others start full"
   stamina : "healStamina - cold * 0.01 * maxStamina"
@@ -336,7 +338,7 @@ vitals :
   temperature :
     "(ambient * (ambient < 0 ? 1 - resistCold : 1) - temperature) * 0.05"
   walking :
-    "per step, for records with starve: ground.modifyStamina * 0.01 stamina"
+    "per step, for records with starve: stamina += ground.modifyStamina * 0.01 (signed)"
 waves :
   battle :
     "waveLevel = levels.start; difficulty and minions random in their ranges"
