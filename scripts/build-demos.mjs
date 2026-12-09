@@ -24,11 +24,12 @@ for (const file of fs.readdirSync(distDir)) {
 }
 if (jsCount === 0) throw new Error('build-demos: no .js files found in @holtjs/stage/dist');
 
-// Sync @holtjs/craft pure-ESM browser modules into public/craft/assets/
+// Sync @holtjs/craft pure-ESM browser modules & Craft Agent Skill into public/craft/
 let craftJsCount = 0;
 try {
   const craftIndex = require.resolve('@holtjs/craft');
   const craftDistDir = path.dirname(craftIndex);
+  const craftPkgDir = path.dirname(craftDistDir);
   const craftAssetsOut = path.join(root, 'public/craft/assets');
   fs.rmSync(craftAssetsOut, { recursive: true, force: true });
   fs.mkdirSync(craftAssetsOut, { recursive: true });
@@ -36,6 +37,16 @@ try {
     if (!file.endsWith('.js')) continue;
     fs.copyFileSync(path.join(craftDistDir, file), path.join(craftAssetsOut, file));
     craftJsCount++;
+  }
+  const craftSkillSrc = path.join(craftPkgDir, 'skills/craft/SKILL.md');
+  const craftSubpathsSrc = path.join(craftPkgDir, 'skills/craft/references/subpaths.md');
+  if (fs.existsSync(craftSkillSrc)) {
+    fs.copyFileSync(craftSkillSrc, path.join(root, 'public/craft/SKILL.md'));
+  }
+  if (fs.existsSync(craftSubpathsSrc)) {
+    fs.copyFileSync(craftSubpathsSrc, path.join(root, 'public/craft/subpaths.md'));
+    fs.mkdirSync(path.join(root, 'public/craft/references'), { recursive: true });
+    fs.copyFileSync(craftSubpathsSrc, path.join(root, 'public/craft/references/subpaths.md'));
   }
 } catch {
   // Optional if @holtjs/craft is not installed
