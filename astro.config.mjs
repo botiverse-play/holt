@@ -8,6 +8,11 @@ const BASE = '/';
 export default defineConfig({
   site: 'https://holt.js.org',
   base: BASE,
+  vite: {
+    build: {
+      target: 'chrome78',
+    },
+  },
   image: {
     service: passthroughImageService(),
   },

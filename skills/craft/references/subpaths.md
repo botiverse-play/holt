@@ -1,6 +1,6 @@
 # `@holtjs/craft` Subpath API Reference
 
-All symbols verified against `src/*.ts` (`@holtjs/craft@0.12.1`, 11 subpaths + `craft` CLI binary, 0 forced runtime dependencies).
+All symbols verified against `src/*.ts` (`@holtjs/craft@0.12.0`, 11 subpaths + `craft` CLI binary, 0 forced runtime dependencies).
 
 ## `@holtjs/craft` (Barrel)
 - Default & named `Craft` namespace + all exports from `./hd3d`, `./three`, `./pixel`, `./rig3d`, `./tilemap`, `./atlas`, `./inspect`, `./ai3d`, `./portrait25d`, and `./cli`.
@@ -13,7 +13,7 @@ All symbols verified against `src/*.ts` (`@holtjs/craft@0.12.1`, 11 subpaths + `
 - Schema & Presets: `PORTRAIT_LAYERS_25D`, `PORTRAIT_EXTENDED_LAYERS_25D`, `PORTRAIT_PRESETS_25D`, `PORTRAIT_VOWELS_25D`, `GEMINI_INTERACTIONS_API_REVISION_25D`, `NATIVE_ALPHA_NOISE_FLOOR_25D`, `INTERACTIONS_ASPECT_RATIOS_25D`, `buildInteractionsDecompositionPrompts25D`, `buildDualScaleDecompositionPrompts25D`, `selectOptimalChromaKey25D`, `detectHeadCropBoxNorm25D`
 - Multimodal Decomposer, Native Interactions Assembler, Image Codecs & Tweaks: `createMultimodalPortraitDecomposer25D`, `chooseInteractionsFrame25D`, `frameImageOnWhitePage25D`, `cropReturnedLayerFromPage25D`, `zeroTransparentNoiseAlpha25D`, `computeReferenceSquareFrameNorm25D`, `detectInteractionsHeadBoxPixels25D`, `ensureNativeNeckSeamOverlap25D`, `assembleInteractionsLayers25D`, `decodeImageRgbaAsync25D`, `decodeJpegRgba25D`, `encodeJpegRgba25D`, `decodePngRgbaAsync25D`, `extractChromaKeyAlpha25D`, `normalizeReferencePortrait25D`, `registerExtractedLayersToReference25D`, `decomposeCompositeSheetsToLayers25D`, `parsePortraitLayerTweaks25D`, `applyPortraitLayoutTweaks25D`, `createProceduralPortraitLayers25D`, `runPortraitAutoRigPipeline25D`
 - CV, Meshing & Packing: `compute2dEdtSq25D`, `cleanPortraitLayerAlpha25D`, `bowyerWatsonDelaunay25D`, `triangulatePortraitLayer25D`, `synthesizeMouthVowelMorphs25D`, `packPortraitBundle25D`, `serializePortraitBundleJson25D`, `deserializePortraitBundle25D`
-- Real-Time Deformer, 12-Knob Fine-Tuning, Hair Inertia, Visemes & 13-Gate QA: `DEFAULT_PORTRAIT_DEFORM_TUNE_25D`, `PORTRAIT_DEFORM_TUNE_KEYS_25D`, `parsePortraitDeformTune25D`, `resolvePortraitDeformTune25D`, `createPortraitRigState25D`, `resetPortraitRigState25D`, `stepPortraitPhysics25D`, `evaluateVisemeWeights25D`, `evaluatePortraitPoseDeform25D`, `verifyPortraitBundle25D`, `renderPortraitPoseRgba25D`, `renderPortraitQaSheet25D`, `type PortraitDeformTune25D`
+- Real-Time Deformer, Hair Inertia, Visemes & 13-Gate QA: `createPortraitRigState25D`, `resetPortraitRigState25D`, `stepPortraitPhysics25D`, `evaluateVisemeWeights25D`, `evaluatePortraitPoseDeform25D`, `verifyPortraitBundle25D`, `renderPortraitPoseRgba25D`, `renderPortraitQaSheet25D`
 
 ## `@holtjs/craft/ai3d` (Stylized Auto-Rigged 3D `.glb` Pipeline)
 - Presets & Image Prep: `STYLE_PRESETS_3D`, `buildStylized3DPrompt`, `prepareReferenceImageFor3D`, `extractReferenceImagePalette`, `parseChibiCharacterDesignSpec3D`
