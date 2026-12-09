@@ -34,7 +34,7 @@ npx @holtjs/craft inspect-glb ./assets/clover.glb --json
 |---|---|---|
 | `@holtjs/craft` | Full barrel (`Craft` namespace + all subpaths) | Yes |
 | `@holtjs/craft/cli` | `craft` CLI engine (`runCraftCli`, `parseCraftCliArgs`, `createInMemoryCraftCliIo`) powering `npx @holtjs/craft` (`presets`, `bake-hd`, `bake-pixel`, `ai3d`, `rig-25d`, `inspect-glb`) | Yes |
-| `@holtjs/craft/portrait25d` | Single-image 17-layer (`9` body + `8` 2× head) 2.5D deformable portrait auto-rig pipeline, Delaunay meshing, 21-vertex `A/I/U/E/O` mouth morphs, 3D skull/jaw projection, hair inertia & 12-gate extreme-pose QA verifier (`runPortraitAutoRigPipeline25D`, `verifyPortraitBundle25D`, `renderPortraitQaSheet25D`) | Yes |
+| `@holtjs/craft/portrait25d` | Single-image 17-layer (`9` body + `8` 2× head) studio 2.5D Live2D portrait auto-rig pipeline, warm-skin-safe chroma-key despill, `1024×1024` optical-anchor pixel lock, 49-vertex 2-submesh `A/I/U/E/O` + `smile` mouth morphs, 80-vertex Painter's-Aperture wink/smile eye rig, crown-locked 3D head parallax & 13-gate extreme-pose + reference-IoU QA verifier (`runPortraitAutoRigPipeline25D`, `verifyPortraitBundle25D`, `renderPortraitQaSheet25D`) | Yes |
 | `@holtjs/craft/ai3d` | Reference photo / prompt -> `'cozy-island-chibi'` & quadruped auto-rigged `.glb` (`prepareReferenceImageFor3D`, `createTripo3DClient`, `runStylizedCharacterPipeline3D`, `normalizeGlbBytes3D`, `createCozyChibiVillagerGlb`, `createStylizedQuadrupedGlb`, `parseChibiCharacterDesignSpec3D`) | Yes |
 | `@holtjs/craft/three` | Three.js `45°/30°` 2:1 isometric mesh/rig/GLB baker, `createThreeKit`, `createThreeCharKit`, tight alpha trim, GPU normal & emissive atlases (`three` optional peer) | Yes |
 | `@holtjs/craft/hd3d` | Pure-CPU `45°/30°` 2:1 isometric 3×3 SSAA HD 3D characters, props, painted Dual-Grid terrain, true 3D normal maps & `HD_ISO_PRESETS` | Yes |
@@ -98,12 +98,15 @@ npx @holtjs/craft rig-25d \
   --out-dir ./assets/hero25d \
   --json
 
-# Or read the token from a file without placing it on argv:
+# Or read the token from a file or caller-specified environment variable without placing it on argv:
 npx @holtjs/craft rig-25d \
   --in ./portrait.jpg \
   --api-key-file ./token.txt \
   --model gemini-nano-banana-3 \
   --out-dir ./assets/hero25d
+
+# Zero-API instant local fine-tuning (< 0.5s, dx > 0 = right, dy > 0 = up, idempotent):
+npx @holtjs/craft rig-25d --out-dir ./assets/hero25d --repack --tweak "collar_ribbon:dy=0.03,scale=1.12" --json
 
 # Zero-network offline procedural character bundle:
 npx @holtjs/craft rig-25d --preset scholar-mage --name Lyra --out-dir ./assets/lyra25d
@@ -111,4 +114,4 @@ npx @holtjs/craft rig-25d --preset scholar-mage --name Lyra --out-dir ./assets/l
 
 ## 5. Visually Inspect Every Atlas (`@holtjs/craft/inspect`)
 
-**Golden Rule for AI Agents**: Always render a `renderContactSheet()` or `renderPortraitQaSheet25D()` PNG (`scale: 1` for `/three`, `/hd3d` & `/portrait25d`, `scale: 3` or `4` for `/rig3d` pixel art) and inspect `ax/ay`, `anchors.hand`, normals, emissive masks, and 12/12 2.5D QA gates before shipping!
+**Golden Rule for AI Agents**: Always render a `renderContactSheet()` or `renderPortraitQaSheet25D()` PNG (`scale: 1` for `/three`, `/hd3d` & `/portrait25d`, `scale: 3` or `4` for `/rig3d` pixel art) and inspect `ax/ay`, `anchors.hand`, normals, emissive masks, and 13/13 2.5D QA gates before shipping!
