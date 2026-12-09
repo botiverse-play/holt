@@ -11,21 +11,15 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WALK_SPEED } from '../src/figure.js';
+import { FIGURES, WALK_SPEED } from '../src/figure.js';
 import { LOOP, WALK_UNTIL, patrolOf, poseAt } from '../src/motion.js';
 import { WATER_LEVEL, buildWorld, readSheets } from '../src/world.js';
-import { PALETTE, SHAPES } from '../src/props.js';
+import { SHAPES, isRunning, runCells, runYaw } from '../src/props.js';
 
 const data = path.join(path.dirname(fileURLToPath(import.meta.url)), '../data');
 const sheets = readSheets(Object.fromEntries(['content', 'maps', 'game', 'rules'].map((n) => [n, readFileSync(path.join(data, `${n}.dl`), 'utf8')])));
 const problems = [];
 const fail = (msg) => problems.push(msg);
-
-// A tower's roof is the colour of its element, and its body wood or stone.
-const ROOF_OF = {
-  arrow_tower: 'arrow', stone_arrow_tower: 'arrow', fire_tower: 'fire', stone_fire_tower: 'fire',
-  ice_tower: 'ice', stone_ice_tower: 'ice', poison_arrow_tower: 'poison', stone_poison_arrow_tower: 'poison',
-};
 
 const keys = Object.keys(sheets.maps).filter((k) => sheets.maps[k]?.terrain);
 for (const bad of ['meta', 'no_such_map']) {
@@ -53,17 +47,31 @@ for (const key of keys) {
     const bad = t.colors.some((c) => !Number.isInteger(c) || c < 0 || c > 0xffffff);
     if (bad) fail(`${key}: ${t.id} (${t.shape}) has a colour that is not 0xRRGGBB: ${t.colors.join(', ')}`);
     if (t.shape === 'figure') {
-      // drawn by the crowd renderer, tinted with one colour
-      if (t.colors.length !== 1) fail(`${key}: ${t.id} has ${t.colors.length} colours, a figure has one`);
+      // drawn by the crowd renderer, in the crowd of its kind, painted from that kind's palette
+      if (!FIGURES[t.figure]) fail(`${key}: ${t.id} has the unknown kind of figure ${t.figure}`);
     } else {
-      const layers = SHAPES[t.shape];
-      if (!layers) fail(`${key}: ${t.id} has the unknown shape ${t.shape}`);
-      else if (t.colors.length !== layers.length) fail(`${key}: ${t.id} (${t.shape}) has ${t.colors.length} colours for ${layers.length} layers`);
-      else if (t.shape === 'tower' && t.colors[1] !== PALETTE[ROOF_OF[t.id]]) fail(`${key}: ${t.id} has the roof 0x${t.colors[1].toString(16)}, not the ${ROOF_OF[t.id]} colour`);
-      shapes.set(t.shape, (shapes.get(t.shape) ?? 0) + 1);
+      const parts = SHAPES[t.shape];
+      if (!parts) fail(`${key}: ${t.id} has the unknown shape ${t.shape}`);
+      else {
+        // every part of a shape has a colour: the one the shape fixes for it, or the one the record's look gives
+        const bare = parts.filter((part, i) => part[part.length - 1]?.color === undefined && t.colors[i] === undefined).length;
+        if (bare) fail(`${key}: ${t.id} (${t.shape}) has ${bare} of ${parts.length} parts without a colour`);
+        if (t.colors.length > parts.length) fail(`${key}: ${t.id} (${t.shape}) has ${t.colors.length} colours for ${parts.length} parts`);
+        shapes.set(t.shape, (shapes.get(t.shape) ?? 0) + 1);
+      }
     }
     if (!Number.isFinite(t.base)) fail(`${key}: ${t.id} at ${t.x},${t.y} has no ground height`);
   }
+  // walls, fences and doors run along their neighbours: each has a neighbour to run along, and on a map with
+  // walls on both axes some run each way
+  const runs = runCells(world.things);
+  const straight = world.things.filter((t) => isRunning(t.id));
+  const alone = straight.filter((t) => ![[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => runs.has(`${t.x + dx},${t.y + dy}`)));
+  if (alone.length) fail(`${key}: ${alone.length} wall, fence or door pieces have no neighbour to run along (${alone[0].id} at ${alone[0].x},${alone[0].y})`);
+  const turned = straight.filter((t) => runYaw(t.id, t.x, t.y, runs) !== 0).length;
+  const alongX = straight.some((t) => runYaw(t.id, t.x, t.y, runs) === 0);
+  if (alongX && turned === 0) fail(`${key}: none of the ${straight.length} wall, fence or door pieces runs north-south, though some have neighbours only to the north and south`);
+
   // the scripted motion of the figures, until the simulation drives them
   const figures = world.things.filter((t) => t.shape === 'figure');
   const STEP = 0.05;

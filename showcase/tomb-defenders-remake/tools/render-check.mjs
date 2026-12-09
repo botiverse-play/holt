@@ -43,7 +43,7 @@ const sheetRgb = (hex) => {
 
 /** A square of one land terrain with nothing standing on it or near it: flat ground of one colour to read. */
 function flatPatch(world) {
-  for (const span of [9, 7, 5, 3]) {
+  for (const span of [15, 11, 9, 7, 5, 3]) {
     for (let y = 0; y <= world.size - span; y++) {
       for (let x = 0; x <= world.size - span; x++) {
         const t = world.terrainAt(x, y);
@@ -197,7 +197,7 @@ try {
         if (!(swing > 0.02)) problems.push(`${key}: the figure's swing changes ${(swing * 100).toFixed(2)} % of the frame around it, so it is not moving`);
       }
     }
-    if ((figures.length || battle) && stats.crowdBatches !== 1) problems.push(`${key}: the figures are drawn in ${stats.crowdBatches} crowd draws, not one`);
+    if ((figures.length || battle) && stats.crowdBatches !== seen.kinds) problems.push(`${key}: the figures are drawn in ${stats.crowdBatches} crowd draws, not one for each of the ${seen.kinds} kinds`);
     if (consoleErrors.length) problems.push(`${key}: the console shows ${consoleErrors[0].slice(0, 200)} while drawing the figure`);
     if (shots) await page.screenshot({ path: path.join(shots, `${key}.png`) });
     if (shots && figures.length) await page.screenshot({ path: path.join(shots, `${key}-figure.png`) });
@@ -207,6 +207,11 @@ try {
       problems.push(`${key}: no flat patch of one land terrain to read a colour from`);
       continue;
     }
+    // every kind of figure in a row: the models themselves, at the original's framing
+    const row = await page.evaluate(([x, y]) => window.__lineUp(x, y), [patch.x, patch.y]);
+    if (row.blank) problems.push(`${key}: the line-up of figures is blank`);
+    if (row.errors?.length) problems.push(`${key}: WebGPU reported ${row.errors[0]} while drawing the line-up`);
+    if (shots) await page.screenshot({ path: path.join(shots, `${key}-lineup.png`) });
     await page.evaluate(([x, y]) => window.__lookAt(x, y), [patch.x, patch.y]);
     const { centre } = await look();
     const want = sheetRgb(recordOf.get(patch.terrain.id).color);

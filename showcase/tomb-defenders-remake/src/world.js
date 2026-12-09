@@ -101,6 +101,7 @@ export function buildWorld(sheets, key) {
         x,
         y,
         shape: look.shape,
+        figure: look.figure,
         colors: look.colors,
         // a deck floats on the water; everything else stands on the ground, or on the water if its cell is under it
         base: look.shape === 'deck' ? WATER_LEVEL + 0.02 : Math.max(ground, WATER_LEVEL),
