@@ -6,7 +6,7 @@
 //
 // Arithmetic is done in double precision; the original uses 32-bit floats for positions and vitals, so the last
 // digits can differ.
-import { filterMatches, shares } from './dna.js';
+import { ACTION, filterMatches, shares } from './dna.js';
 import { ConsumeTask, EvadeTask, ModifyTask } from './tasks.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -65,6 +65,10 @@ export class Entity {
     this.parent = -1; // PickState.o
     this.slot = 0; // PickState.p
     this.countdownTimer = 0; // Y
+    // containers and the player (the remake's own bookkeeping)
+    this.container = null; // EntityContainer (Lp7/d;)
+    this.player = false; // driven by commands, not by the AI
+    this.viewing = -1; // PlayerState.p: the container being looked into
     // for the view only
     this.attackAt = -100;
     this.attackKind = '';
@@ -184,9 +188,114 @@ export class Entity {
     return null;
   }
 
-  /** Entity.K: damage resistance, capped at 1. (Equipment slots are not simulated: no player wears anything.) */
+  /** Entity.K: damage resistance — my record's, plus what is worn on the head, torso, legs and feet — capped at 1. */
   resist() {
-    return Math.min(1, this.dna.resistDamage);
+    let r = this.dna.resistDamage;
+    if (this.container) {
+      for (const slot of [-1, -2, -3, -5]) {
+        const item = this.container.first(slot);
+        if (item) r += item.dna.resistDamage;
+      }
+    }
+    return Math.min(1, r);
+  }
+
+  /** Entity.x(item, slot): may I take that item into that slot? */
+  canTake(item, slot) {
+    if ((item.dna.actions & ACTION.pick) === 0) return false;
+    if (!this.container || slot === -128) return false;
+    return this.container.fits(slot, 1, item.dna);
+  }
+
+  /** Entity.q(item): the item goes into the slot its record finds for it. */
+  stow(item) {
+    const slot = this.container.find(item.dna);
+    return slot !== -128 && this.putItem(item, slot);
+  }
+
+  /** Entity.r(item, slot): the item goes into my container, out of whoever held it. */
+  putItem(item, slot) {
+    const from = item.holder();
+    if (from?.container) from.container.remove(item);
+    this.container.put(item, slot);
+    item.x = this.x;
+    item.y = this.y;
+    this.world.grid.leave(item);
+    return true;
+  }
+
+  /**
+   * Entity.V(item, slot): equip. What was in the slot goes where the item came from (when it came from my
+   * container), else into a slot of its own; with no slot left it is dropped at my feet.
+   */
+  equipItem(item, slot) {
+    const old = this.container.first(slot);
+    const from = item.parent === this.id && item.slot !== slot ? item.slot : -128;
+    if (from !== -128) this.container.remove(item); // its slot is free before the old item goes into it
+    if (old && old !== item) {
+      const target = from !== -128 ? from : this.container.find(old.dna);
+      if (target === -128) this.dropItem(old, this.x, this.y);
+      else this.putItem(old, target);
+    }
+    return this.putItem(item, slot);
+  }
+
+  /** Entity.v(item, slot): is that the slot the item's record equips to? */
+  fitsSlot(item, slot) {
+    return item.dna.equip === slot;
+  }
+
+  /** Entity.R(item, x, y): the item leaves my container and lies at (x, y); a record with `splash` turns into it. */
+  dropItem(item, x, y) {
+    const world = this.world;
+    if (!world.canPlace(item.dna, x, y)) return false;
+    const splash = item.dna.splash;
+    world.detach(item, x, y);
+    if (splash) {
+      if (splash.dnaId === 0) world.remove(item);
+      else world.morph(item, splash);
+    } else world.emit('dropItem', this.id, item.id);
+    return true;
+  }
+
+  /** Entity.N(n, item): a tool wears by its health; at zero it is put down at its holder's feet. */
+  wear(n, item) {
+    item.health -= n;
+    if (item.health > 0) return;
+    item.health = 0;
+    const holder = item.holder() ?? this;
+    if (!holder.dropItem(item, holder.x, holder.y)) this.world.remove(item);
+    this.world.emit('toolBroken', holder.id, item.dna.dnaId);
+  }
+
+  /**
+   * Entity.t(station, product, index, cb): may I make that product from that recipe of its record, here and now?
+   * `cb` = { instant, morph, consumed, tool } is filled with what the craft will use.
+   */
+  recipeCheck(station, product, index, cb) {
+    const recipe = product.recipe?.[index];
+    if (!recipe || !this.container) return false;
+    cb.morph = false;
+    cb.consumed.length = 0;
+    cb.tool = null;
+    for (const { count, dna } of recipe) {
+      if (dna.dnaId === this.dna.dnaId) continue; // the crafter itself
+      if (dna.dnaId === station.dna.dnaId) {
+        if (count > 0) cb.morph = true; // the station becomes the product
+        continue;
+      }
+      if (cb.instant) continue;
+      const list = this.container.take(dna.dnaId, Math.max(count, 1));
+      if (list.length < count) return false;
+      if (count > 0) cb.consumed.push(...list);
+      else {
+        for (const item of list) {
+          cb.tool = item;
+          if (item.equipped) break; // a tool already in the hand is the one used
+        }
+      }
+    }
+    return true;
   }
 
   /** Entity.M: this frame's distance. */
@@ -240,7 +349,7 @@ export class Entity {
     const dInfection = m.modifyInfection * k;
     const dTemperature = m.modifyTemperature * k;
     target.awake = true;
-    target.lastAttacker = credit;
+    if (credit !== target) target.lastAttacker = credit; // what one does to oneself is nobody's kill
     return target.applyDeltas(dHealth, dStamina, dInfection, dTemperature);
   }
 
@@ -347,6 +456,7 @@ export class Entity {
     this.x = q.movement.x;
     this.y = q.movement.y;
     if (target.valid() && this.canTouch(target) && this.hit(target, this)) {
+      this.world.emit('attack', this.id, target.id);
       this.world.emit('hit', target.id, this.id);
     }
     if (target.dna.modifyBack && shares(target.dna.modify, this.dna.group)) {
@@ -418,13 +528,8 @@ export class Entity {
     const rng = world.rng;
     const d = this.dna;
     for (const item of world.itemsOf(this)) {
-      if (d.split && rng.d(100) < d.split.dropItemsChance) {
-        item.parent = -1;
-        item.slot = 0;
-        item.x = this.x + rng.e(-0.6, 0.6);
-        item.y = this.y + rng.e(-0.6, 0.6);
-        item.settle();
-      } else world.remove(item);
+      if (d.split && rng.d(100) < d.split.dropItemsChance) world.detach(item, this.x + rng.e(-0.6, 0.6), this.y + rng.e(-0.6, 0.6));
+      else world.remove(item);
     }
     for (const entry of d.drop) {
       if (rng.d(100) < entry.chance) {

@@ -2,7 +2,12 @@
 // EvadeTask (run). Read off ReachTask.a/d/b, ModifyTask.e/b/f/g/d, ConsumeTask.b, EvadeTask.b, TaskManager.u/q.
 // See research/krafteers/dump/verify-tick.md.
 
+import { ACTION } from './dna.js';
+
 const round = (v) => Math.floor(v + 0.5);
+
+/** B0: the reach task is still there. */
+const onTheWay = (actor) => !!actor.reach && actor.reach.valid();
 
 /** CastMovement (Lz7/a;): a straight flight from one point to another at constant speed. */
 export class CastMovement {
@@ -163,8 +168,8 @@ export class ModifyTask {
     attacker.attackAt = world.time;
     attacker.attackKind = 'melee';
     if (modifier.dna.modifyHealth < 0) {
+      world.emit('attack', modifier.id, target.id);
       world.emit('hit', target.id, modifier.id);
-      world.emit('hitBy', modifier.id, attacker.id);
       return !(target.health > 0);
     }
     world.emit('heal', target.id, modifier.id);
@@ -183,6 +188,7 @@ export class ModifyTask {
       if (!projectile) {
         if (!attacker.dna.cast) {
           world.emit('noAmmo', attacker.id, target.id);
+          world.emit('denied', attacker.id, target.id);
           return true;
         }
         cast = attacker.dna.cast;
@@ -281,5 +287,439 @@ export class EvadeTask {
       }
     }
     return true;
+  }
+}
+
+// ───────────────────────────── the player's tasks ─────────────────────────────
+// PickTask, EquipTask, ApplyTask, ConsumeTask, DropTask, DragTask, SwitchTask, RotateTask, ViewTask, TransferTask
+// and CraftTask, read off the bytecode (research/krafteers/dump/play/*.txt). They all share one shape: start
+// checks what the task needs and starts walking (B0: is the walk still on? C0: have we arrived?); step acts on
+// arrival. A start that returns false refuses the command, and the player's current task goes on.
+
+/** PickTask (Ln8/n;): walk to an item and put it into the backpack. */
+export class PickTask {
+  constructor() {
+    this.item = null;
+  }
+
+  start(player, message) {
+    const item = player.world.entity(message.itemId);
+    this.item = item;
+    if (!item || !item.valid()) return false;
+    const slot = player.container.find(item.dna);
+    if (slot === -128) {
+      player.world.emit('inventoryFull', player.id, item.id);
+      return false;
+    }
+    if (!player.canTake(item, slot)) return false;
+    return player.world.startReach(player, player, item);
+  }
+
+  end() {}
+
+  step(player) {
+    if (!onTheWay(player)) return true;
+    if (!player.reach.inReach()) return false;
+    const item = this.item;
+    const event = item.equipped ? 'strip' : 'pick';
+    if (!player.stow(item)) return true;
+    player.world.emit(event, player.id, item.id);
+    return true;
+  }
+}
+
+/** EquipTask (Ln8/g;): a slot ≥ 0 takes an equipped item off at once; a slot < 0 puts an item on. */
+export class EquipTask {
+  constructor() {
+    this.item = null;
+    this.slot = 0;
+  }
+
+  start(player, message) {
+    const item = player.world.entity(message.itemId);
+    const slot = message.slot;
+    this.item = item;
+    this.slot = slot;
+    if (!item || item.parent !== player.id) return false;
+    if (slot >= 0 || slot === -128) {
+      if (!item.equipped) return false;
+      if (slot === -128) return player.stow(item);
+      if (!player.canTake(item, slot)) return false;
+      return player.putItem(item, slot);
+    }
+    if (!player.fitsSlot(item, slot)) return false;
+    return player.world.startReach(player, player, item);
+  }
+
+  end() {}
+
+  step(player) {
+    if (!onTheWay(player)) return true;
+    if (!player.reach.inReach()) return false;
+    const item = this.item;
+    if (item.parent !== player.id) return true;
+    if (!player.equipItem(item, this.slot)) return true;
+    player.world.emit('equip', player.id, item.id);
+    return true;
+  }
+}
+
+/** ApplyTask (Ln8/a;): use an item of the backpack on an entity — the item's modify values act on the target. */
+export class ApplyTask {
+  constructor() {
+    this.target = null;
+    this.item = null;
+  }
+
+  start(player, message) {
+    const world = player.world;
+    const target = world.entity(message.entityId);
+    const item = world.entity(message.itemId);
+    this.target = target;
+    this.item = item;
+    if (!target || !item || target === item) return false;
+    if (!target.valid() || item.parent !== player.id) return false;
+    return world.startReach(player, item, target); // O0(b, a): the reach is the item's
+  }
+
+  end() {}
+
+  step(player) {
+    if (!onTheWay(player)) return true;
+    if (!player.reach.inReach()) return false;
+    const { target, item } = this;
+    if (!target.valid() || item.parent !== player.id) return true;
+    target.hit(target, item);
+    player.world.emit(item.dna.modifyHealth > 0 ? 'heal' : 'consume', target.id, item.id);
+    player.world.remove(item); // the item is used up
+    return true;
+  }
+}
+
+/** ConsumeTask (Ln8/b;), the player's: eat something in the backpack. */
+export class EatTask {
+  constructor() {
+    this.food = null;
+  }
+
+  start(player, message) {
+    const food = player.world.entity(message.itemId);
+    this.food = food;
+    if (!food || food.parent !== player.id) return false;
+    if ((food.dna.actions & ACTION.consume) === 0) return false;
+    return player.world.startReach(player, player, food);
+  }
+
+  end() {}
+
+  step(player) {
+    if (!onTheWay(player)) return true;
+    if (!player.reach.inReach()) return false;
+    const food = this.food;
+    if (food.parent !== player.id) return true;
+    const changed = player.hit(player, food);
+    player.world.emit(changed ? 'heal' : 'consume', player.id, food.id);
+    player.world.remove(food);
+    return true;
+  }
+}
+
+/** DropTask (Ln8/e;): walk to a cell and put what a slot holds on the ground around it. */
+export class DropTask {
+  constructor() {
+    this.holder = null;
+    this.slot = 0;
+    this.count = 1;
+    this.x = 0;
+    this.y = 0;
+  }
+
+  start(player, message) {
+    const world = player.world;
+    const holder = message.holderId === undefined || message.holderId < 0 ? player : world.entity(message.holderId);
+    this.holder = holder;
+    this.slot = message.slot;
+    this.count = message.count ?? 1;
+    this.x = message.x;
+    this.y = message.y;
+    if (!holder?.container) return false;
+    const items = holder.container.of(this.slot, this.count);
+    if (items.length === 0) return false;
+    for (const item of items) if (!world.canPlace(item.dna, this.x, this.y)) return false;
+    return world.walkTo(player, this.x, this.y);
+  }
+
+  end() {}
+
+  step(player) {
+    if (!onTheWay(player)) return true;
+    if (!player.reach.inReach()) return false;
+    const world = player.world;
+    const rng = world.rng;
+    for (const item of this.holder.container.of(this.slot, this.count)) {
+      const x = this.x + Math.sin(rng.float() * Math.PI * 2) * 0.5;
+      const y = this.y + Math.cos(rng.float() * Math.PI * 2) * 0.5;
+      if (this.holder.dropItem(item, x, y)) world.emit('dropItem', this.holder.id, item.id);
+      else world.emit('denied', this.holder.id, item.id);
+    }
+    return true;
+  }
+}
+
+/** DragTask (Ln8/d;): walk to a cell and move an entity that is in the world onto it. */
+export class DragTask {
+  constructor() {
+    this.entity = null;
+    this.x = 0;
+    this.y = 0;
+  }
+
+  start(player, message) {
+    const world = player.world;
+    const e = world.entity(message.entityId);
+    this.entity = e;
+    this.x = message.x;
+    this.y = message.y;
+    if (!e || !e.valid() || e.inContainer) return false;
+    if ((e.dna.actions & ACTION.drag) === 0) return false;
+    if (!world.canPlace(e.dna, this.x, this.y)) return false;
+    return world.walkTo(player, this.x, this.y);
+  }
+
+  end() {}
+
+  step(player) {
+    if (!onTheWay(player)) return true;
+    if (!player.reach.inReach()) return false;
+    const e = this.entity;
+    if (!e.valid() || e.inContainer) return true;
+    player.world.moveTo(e, this.x, this.y);
+    player.world.emit('drag', e.id, e.id);
+    return true;
+  }
+}
+
+/** SwitchTask (Ln8/q;): walk to an entity and change it into the record its `switch` names. */
+export class SwitchTask {
+  constructor() {
+    this.entity = null;
+  }
+
+  start(player, message) {
+    const e = player.world.entity(message.entityId);
+    this.entity = e;
+    if (!e || !e.valid() || !e.dna.switchTo) return false;
+    return player.world.startReach(player, player, e);
+  }
+
+  end() {}
+
+  step(player) {
+    if (!onTheWay(player)) return true;
+    if (!player.reach.inReach()) return false;
+    const e = this.entity;
+    if (!e.valid() || !e.dna.switchTo) return true;
+    player.world.morph(e, e.dna.switchTo);
+    player.world.emit('switch', e.id, e.id);
+    return true;
+  }
+}
+
+/** RotateTask (Ln8/p;): walk to an entity and turn it a quarter turn. */
+export class RotateTask {
+  constructor() {
+    this.entity = null;
+  }
+
+  start(player, message) {
+    const e = player.world.entity(message.entityId);
+    this.entity = e;
+    if (!e || !e.valid() || (e.dna.actions & ACTION.rotate) === 0) return false;
+    return player.world.startReach(player, player, e);
+  }
+
+  end() {}
+
+  step(player) {
+    if (!onTheWay(player)) return true;
+    if (!player.reach.inReach()) return false;
+    const e = this.entity;
+    if (!e.valid()) return true;
+    e.rotation = ((e.rotation ?? 0) + Math.PI / 2) % (Math.PI * 2);
+    player.world.emit('rotate', e.id, e.id);
+    return true;
+  }
+}
+
+/** ViewTask (Ln8/u;): walk to a container and look into it. A negative id closes what is open. */
+export class ViewTask {
+  constructor() {
+    this.entity = null;
+  }
+
+  start(player, message) {
+    const id = message.containerId;
+    if (id < 0) {
+      player.viewing = -1;
+      return true;
+    }
+    if (id === player.id) {
+      player.viewing = id;
+      return true;
+    }
+    const e = player.world.entity(id);
+    this.entity = e;
+    if (!e || !e.valid() || !e.container) return false;
+    return player.world.startReach(player, player, e);
+  }
+
+  end() {}
+
+  step(player) {
+    const e = this.entity;
+    if (!onTheWay(player) || player.reach.target !== e) {
+      player.viewing = -1;
+      return true;
+    }
+    if (!player.reach.inReach()) return false;
+    if (!e.valid()) {
+      player.viewing = -1;
+      return true;
+    }
+    player.viewing = e.id;
+    player.world.emit('view', player.id, e.id);
+    return true;
+  }
+}
+
+/** TransferTask (Ln8/t;): walk to the source container and move what one of its slots holds into a stash container. */
+export class TransferTask {
+  constructor() {
+    this.source = null;
+    this.sourceSlot = 0;
+    this.target = null;
+    this.items = [];
+    this.slot = 0;
+  }
+
+  start(player, message) {
+    const world = player.world;
+    const source = world.entity(message.sourceId);
+    const target = message.targetId === undefined || message.targetId < 0 ? player : world.entity(message.targetId);
+    if (!source?.container || !target?.container || !target.container.stash) return false;
+    const items = source.container.of(message.slot, message.count ?? 1);
+    if (items.length === 0) return false;
+    const dna = items[0].dna;
+    if ((dna.actions & ACTION.pick) === 0) return false;
+    const wanted = message.targetSlot ?? -128;
+    const slot = wanted < 0 ? target.container.find(dna) : wanted;
+    if (slot === -128 || !target.container.fits(slot, items.length, dna)) return false;
+    this.source = source;
+    this.sourceSlot = message.slot;
+    this.target = target;
+    this.items = items;
+    this.slot = slot;
+    return world.startReach(player, player, source);
+  }
+
+  end() {}
+
+  step(player) {
+    if (!onTheWay(player)) return true;
+    if (!player.reach.inReach()) return false;
+    const moved = this.items.filter((item) => this.source.container.list(this.sourceSlot).includes(item) && item.dna === this.items[0].dna);
+    for (const item of moved) this.target.putItem(item, this.slot);
+    if (moved.length > 0) player.world.emit('pick', this.target.id, moved[0].id);
+    return true;
+  }
+}
+
+/**
+ * CraftTask (Ln8/c;): make a product from a recipe of its record.
+ * message = { stationId, productId, recipeIndex, count, pick, x, y, flags } — the station is the entity whose
+ * record the recipe names (or the crafter), (x, y) the cell the product goes to, `pick` whether it goes into
+ * the backpack instead. A recipe that names the station with a count above 0 turns the station into the product.
+ */
+export class CraftTask {
+  constructor() {
+    this.station = null;
+    this.product = null;
+    this.index = 0;
+    this.count = 1;
+    this.pick = false;
+    this.x = 0;
+    this.y = 0;
+    this.cb = { instant: false, morph: false, consumed: [], tool: null };
+    this.last = null;
+  }
+
+  /** CraftTask.e */
+  start(crafter, message) {
+    const world = crafter.world;
+    const station = world.entity(message.stationId);
+    const product = world.registry.byDnaId.get(message.productId);
+    if (!station || !product) return false;
+    const cb = this.cb;
+    cb.instant = product.instantCraft && (message.flags & 1) !== 0;
+    if (!crafter.recipeCheck(station, product, message.recipeIndex ?? 0, cb)) return false;
+    if (!cb.morph && !message.pick && !world.canPlace(product, message.x, message.y)) return false;
+    this.station = station;
+    this.product = product;
+    this.index = message.recipeIndex ?? 0;
+    this.count = message.count ?? 1;
+    this.pick = message.pick === true;
+    this.x = message.x;
+    this.y = message.y;
+    if (station.id === crafter.id) return world.startReach(crafter, crafter, station); // N0(a): the crafter is the station
+    return world.walkTo(crafter, message.x, message.y); // M0(x, y)
+  }
+
+  end() {}
+
+  /** CraftTask.b */
+  step(crafter) {
+    if (!onTheWay(crafter)) return true;
+    if (!crafter.reach.inReach()) return false;
+    const cb = this.cb;
+    let made = 0;
+    if (cb.morph) this.make(crafter);
+    else {
+      for (let i = 0; i < this.count; i++) {
+        if (!crafter.recipeCheck(this.station, this.product, this.index, cb)) break; // checked again for every one
+        this.make(crafter);
+        made++;
+      }
+      if (made === 0) return true;
+    }
+    const product = this.last;
+    if (product?.valid() && product.dna.equip === -4 && crafter.fitsSlot(product, -4)) {
+      crafter.equipItem(product, -4);
+      crafter.world.emit('equip', crafter.id, product.id);
+    }
+    return true;
+  }
+
+  /** CraftTask.d: one product. */
+  make(crafter) {
+    const world = crafter.world;
+    const cb = this.cb;
+    const station = this.station;
+    let product;
+    if (cb.morph) {
+      world.morph(station, this.product); // I0: the station becomes the product
+      for (const item of cb.consumed) world.remove(item);
+      product = station;
+    } else {
+      product = world.spawn(this.product, this.x, this.y);
+      if (cb.tool) {
+        if (!cb.tool.equipped) crafter.equipItem(cb.tool, -4);
+        crafter.wear(1, cb.tool);
+      }
+      for (const item of cb.consumed) world.remove(item);
+      if (this.pick && !crafter.stow(product)) crafter.dropItem(product, this.x, this.y);
+    }
+    if (product !== station) world.emit('crafted', station.id, product.id);
+    world.emit('craft', product.id, product.id);
+    this.last = product;
   }
 }

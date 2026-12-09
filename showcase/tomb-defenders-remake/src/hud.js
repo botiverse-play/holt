@@ -1,0 +1,163 @@
+// The player's interface, as plain DOM over the canvas: life and stamina, the wave, the backpack, the recipe
+// and container panels, the small menus a tap opens, and the end of a battle.
+//
+// The HUD only shows what it is given and reports clicks by `data-kind`; what a click means is src/play.js.
+import { ACTION } from './sim/dna.js';
+import { itemActionsFor, recipesFor } from './sim/player.js';
+
+/** Names for the records a player meets on the battle map; anything else shows the sheet's own name. */
+const NAMES = {
+  player_male: '漂流者', battle_krafteer: '守夜者', crate: '木箱', portal: '传送门', monolith: '方尖碑',
+  bow: '弓', arrow: '箭', poison_arrow: '毒箭', machete: '砍刀', med_kit: '急救包', medicine: '药', stone_axe: '石斧', stone_pick: '石镐',
+  stone_spear: '石矛', club: '木棒', hammer: '锤子', iron_axe: '铁斧', iron_pick: '铁镐', iron_hammer: '铁锤', fire_sword: '火剑',
+  morning_star: '晨星', power_bow: '能量弓', fire_bow: '火弓', ice_bow: '冰弓', torch: '火把', lighted_torch: '点燃的火把',
+  stick: '木棍', flint: '燧石', vine: '藤蔓', palm_leaf: '棕榈叶', plank: '木板', wood_log: '原木', stone: '石头', charcoal: '木炭',
+  iron_ingot: '铁锭', iron_ore: '铁矿石', bamboo: '竹子', straw: '稻草', coconut: '椰子', apple: '苹果', corn: '玉米', foliage: '树叶',
+  meat: '生肉', cooked_meat: '熟肉', dead_fish: '死鱼', cooked_fish: '熟鱼', water: '水', bones: '骨头', fur: '兽皮', dead_spider: '死蜘蛛',
+  power_gem: '能量宝石', fire_gem: '火焰宝石', ice_gem: '冰霜宝石', diamond_star: '钻石星', ember: '余烬', corn_bread: '玉米面包',
+  map: '地图', fish_net: '渔网', leather_bag: '皮袋', bucket: '水桶', rabbit_trap: '捕兔夹', pit_trap: '陷坑', land_mine: '地雷',
+  raft: '木筏', stash: '储物箱', water_well: '水井', wood_table: '木桌', anvil: '铁砧', furnace: '熔炉', campfire: '营火',
+  wood_fence: '木栅栏', corner_wood_fence: '木栅栏拐角', wood_wall: '木墙', corner_wood_wall: '木墙拐角', stone_wall: '石墙',
+  corner_stone_wall: '石墙拐角', closed_door: '关着的门', open_door: '开着的门', stone_paving: '石板路', wood_floor: '木地板', deck: '木台',
+  leaf_shelter: '叶棚', wood_tent: '木帐篷', stone_house: '石屋', gravel: '碎石地', plantation: '耕地',
+  arrow_tower: '箭塔', stone_arrow_tower: '石箭塔', fire_tower: '火塔', stone_fire_tower: '石火塔', ice_tower: '冰塔', stone_ice_tower: '石冰塔',
+  poison_arrow_tower: '毒箭塔', stone_poison_arrow_tower: '石毒箭塔', tree: '树', dead_tree: '枯树', boulder: '巨石', blood_splatter: '血迹',
+};
+export const labelOf = (dna) => NAMES[dna.id] ?? dna.name;
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/** An item's tile: the colour its record gives it, the first characters of its name, and how many there are. */
+function tile(dna, count = 1, attrs = '', cls = '') {
+  const color = dna.record.color ? `#${String(dna.record.color).slice(3)}` : '#7b8794';
+  return `<button class="tile ${cls}" ${attrs} style="--c:${color}" title="${esc(labelOf(dna))}">${esc(labelOf(dna).slice(0, 2))}${count > 1 ? `<b>${count}</b>` : ''}</button>`;
+}
+
+const TEMPLATE = `
+<div class="bars" data-part="bars"></div>
+<div class="wave" data-part="wave"></div>
+<div class="panel" data-part="panel"></div>
+<div class="menu" data-part="menu"></div>
+<div class="toasts" data-part="toasts"></div>
+<div class="hint" data-part="hint"></div>
+<div class="hotbar" data-part="hotbar"></div>
+<div class="banner" data-part="banner"></div>`;
+
+const EQUIP = [[-4, '手'], [-1, '头'], [-2, '身'], [-3, '腿'], [-5, '脚']];
+
+export class Hud {
+  /** @param on  called with the `data-*` of every clicked button */
+  constructor(root, on) {
+    this.root = root;
+    this.keys = {};
+    root.innerHTML = TEMPLATE;
+    root.addEventListener('click', (ev) => {
+      const el = ev.target.closest('[data-kind]');
+      if (!el || el.disabled) return;
+      on({ ...el.dataset });
+    });
+  }
+
+  /** Replaces a part of the HUD when its content changed. */
+  set(part, html) {
+    if (this.keys[part] === html) return;
+    this.keys[part] = html;
+    this.root.querySelector(`[data-part="${part}"]`).innerHTML = html;
+  }
+
+  /** Shows the state `play` holds (src/play.js). */
+  render(play) {
+    const { sim } = play;
+    const p = play.player;
+    if (!p) {
+      for (const part of ['bars', 'wave', 'panel', 'menu', 'toasts', 'hint', 'hotbar', 'banner']) this.set(part, '');
+      return;
+    }
+    const pct = (v, max) => `${Math.max(0, Math.min(100, (v / max) * 100)).toFixed(1)}%`;
+    this.set(
+      'bars',
+      `<div class="bar hp"><i style="width:${pct(p.health, p.dna.maxHealth)}"></i><span>生命 ${Math.max(0, Math.round(p.health))}/${p.dna.maxHealth}</span></div>
+       <div class="bar st"><i style="width:${pct(p.stamina, p.dna.maxStamina)}"></i><span>耐力 ${Math.round(p.stamina)}/${p.dna.maxStamina}</span></div>`,
+    );
+    const s = sim.state;
+    const t = Math.floor(sim.time);
+    const enemies = sim.entities.filter((e) => e.waveFlag && e.valid()).length;
+    const hero = sim.entities.find((e) => e.dna.id === 'battle_krafteer' && e.valid());
+    this.set(
+      'wave',
+      `<b>第 ${s.waveIndex} 波</b> · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · 敌人 ${enemies}${hero ? ` · 守夜者 ${Math.round(hero.health)}/${hero.dna.maxHealth}` : ' · 守夜者已倒下'}`,
+    );
+    this.set('hotbar', this.hotbar(p, play));
+    this.set('panel', this.panel(play, p));
+    this.set('menu', this.menu(play, p));
+    this.set('toasts', play.toasts.filter((x) => x.until > sim.time).map((x) => `<div class="toast">${esc(x.text)}</div>`).join(''));
+    const hint = play.pending ? (play.pending.kind === 'apply' ? '点一个目标来使用' : '点地面上的一个格子') : '点地面移动 · 点目标选动作 · 点背包里的物品装备、使用或丢弃';
+    this.set('hint', `<span>${hint}</span>`);
+    if (sim.over) {
+      const won = s.gameState === 1;
+      this.set('banner', `<div class="card ${won ? 'win' : 'lose'}"><h2>${won ? '守住了' : '失守了'}</h2><p>${won ? `第 ${s.waveIndex} 波打完` : '守夜者和漂流者都倒下了'}</p><button data-kind="restart">再来一局</button></div>`);
+    } else this.set('banner', '');
+  }
+
+  hotbar(p, play) {
+    const c = p.container;
+    let html = '<div class="equip">';
+    for (const [slot, name] of EQUIP) {
+      const item = c.first(slot);
+      html += item ? tile(item.dna, 1, `data-kind="item" data-slot="${slot}"`, 'worn') : `<span class="tile empty">${name}</span>`;
+    }
+    html += '</div><div class="bag">';
+    for (let slot = 0; slot < c.size; slot++) {
+      const list = c.list(slot);
+      html += list.length > 0 ? tile(list[0].dna, list.length, `data-kind="item" data-slot="${slot}"`) : '<span class="tile empty"></span>';
+    }
+    html += '</div><button class="craft" data-kind="hand">合成</button>';
+    return html;
+  }
+
+  panel(play, p) {
+    const panel = play.panel;
+    if (panel?.kind === 'recipes') {
+      const station = play.sim.entity(panel.stationId);
+      if (!station?.valid()) return '';
+      const have = new Map();
+      for (const item of p.container.all()) have.set(item.dna.dnaId, (have.get(item.dna.dnaId) ?? 0) + 1);
+      const hand = station.id === p.id;
+      const title = hand ? `合成（随身）<small>放在 ${panel.x},${panel.y} · 点地面换一格</small>` : `合成 · ${labelOf(station.dna)}`;
+      let html = `<h3>${esc(title)}<button data-kind="close">关闭</button></h3>`;
+      for (const r of recipesFor(p, station)) {
+        const needs = r.recipe
+          .map(({ count, dna }) => {
+            const held = have.get(dna.dnaId) ?? 0;
+            if (dna.dnaId === station.dna.dnaId) return `<em class="${count > 0 ? 'ok' : 'tool'}">${esc(labelOf(dna))}${count > 0 ? ` ${count > 0 && station.id !== p.id ? '→' : ''}` : ' ✓'}</em>`;
+            if (count === 0) return `<em class="${held > 0 ? 'tool' : 'no'}">${esc(labelOf(dna))} ✓</em>`;
+            return `<em class="${held >= count ? 'ok' : 'no'}">${esc(labelOf(dna))} ${held}/${count}</em>`;
+          })
+          .join('');
+        const can = r.craftable > 0;
+        const attrs = `data-kind="craft" data-product="${r.product.dnaId}" data-index="${r.index}"`;
+        html += `<div class="row${can ? '' : ' off'}">${tile(r.product, 1, '', 'static')}<div class="what"><b>${esc(labelOf(r.product))}</b><span>${needs}</span></div>
+          <button ${attrs} data-all="0" ${can ? '' : 'disabled'}>${r.morph ? '升级' : (r.product.actions & ACTION.pick) !== 0 ? '合成' : '放置'}</button>
+          ${r.craftable > 1 ? `<button ${attrs} data-all="1">×${r.craftable}</button>` : ''}</div>`;
+      }
+      return html;
+    }
+    const viewed = p.viewing >= 0 ? play.sim.entity(p.viewing) : null;
+    if (viewed?.container && viewed.id !== p.id) {
+      let html = `<h3>查看 · ${esc(labelOf(viewed.dna))}<button data-kind="close">关闭</button></h3><div class="bag">`;
+      for (let slot = 0; slot < viewed.container.size; slot++) {
+        const list = viewed.container.list(slot);
+        html += list.length > 0 ? tile(list[0].dna, list.length, `data-kind="take" data-slot="${slot}"`) : '<span class="tile empty"></span>';
+      }
+      return `${html}</div><p class="note">点一格，把里面的东西全部拿进背包</p>`;
+    }
+    return '';
+  }
+
+  menu(play, p) {
+    const m = play.menu;
+    if (!m) return '';
+    const items = m.kind === 'entity' ? m.items.map((a) => `<button data-kind="action" data-id="${a.id}">${esc(a.label)}</button>`).join('') : itemActionsFor(p, play.sim.entity(m.itemId)).map((a) => `<button data-kind="itemAction" data-action="${a.id}" data-item="${m.itemId}">${esc(a.label)}</button>`).join('');
+    return `<div class="card" style="left:${m.x}px;top:${m.y}px"><b>${esc(m.title)}</b>${items}</div>`;
+  }
+}

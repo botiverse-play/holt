@@ -9,6 +9,7 @@ import { GROUP, buildDnas, filterMatches, parseCreateWith, shares } from './dna.
 import { Entity } from './entity.js';
 import { makeGrid, makePathFinder } from './path.js';
 import { makeRange, makeRng } from './rng.js';
+import { Container } from './container.js';
 import { CastMovement, ReachTask } from './tasks.js';
 import { recordsOf } from '../world.js';
 
@@ -77,6 +78,7 @@ export class Simulation {
     this.paths = makePathFinder(this.grid);
     this.entities = [];
     this.byId = new Map();
+    this.justRemoved = new Map(); // what the last step removed — the view reads it for effects and last poses
     this.nextId = 0;
     this.time = 0;
     this.frames = 0;
@@ -91,9 +93,13 @@ export class Simulation {
     this.battle = { started: false, timer: 0 };
     this.over = false;
     this.events = [];
+    this.eventSeq = 0;
+    this.player = null;
     this.wavePool = [...this.registry.dnas.values()].filter((d) => shares(d.group, GROUP.WAVE));
 
     if (options.placed !== false) for (const add of map.adds ?? []) this.placeAdd(add);
+    // The player is not in the map's add list: the remake puts one beside the first shelter its record names.
+    if (options.player) this.spawnPlayer();
     // World.k(): the first wave
     this.state.nextWave = this.state.total + this.config.firstWaveCountdown;
     this.state.waveIndex = this.config.levels.start;
@@ -149,41 +155,98 @@ export class Simulation {
     if (e.removed) return;
     e.removed = true;
     e.active = false;
+    this.justRemoved.set(e.id, e);
     e.reach = null;
     e.task = null;
     this.grid.leave(e);
-    for (const item of this.itemsOf(e)) this.remove(item);
+    const holder = e.holder();
+    if (holder?.container) holder.container.remove(e);
+    e.parent = -1;
+    for (const item of this.itemsOf(e)) {
+      e.container?.remove(item);
+      this.remove(item);
+    }
+  }
+
+  /**
+   * The map's player: beside the first shelter its record names (respawn), holding what the map's settings start
+   * with. Its record's `gameState` makes it one of the entities whose death loses the battle.
+   */
+  spawnPlayer() {
+    const dna = this.registry.get('player_male');
+    const home = this.entities.find((e) => e.valid() && dna.respawn?.includes(e.dna)) ?? null;
+    const cell = this.freeCellNear(home ? home.cellX : round(this.size / 2), home ? home.cellY : round(this.size / 2), dna);
+    if (!cell) throw new Error(`${this.mapKey}: there is no free cell for the player`);
+    const startWith = this.map.settings?.startWith ? parseCreateWith(this.map.settings.startWith, this.registry.byName) : null;
+    const e = this.create(dna, cell.x, cell.y, startWith);
+    e.player = true;
+    e.hasAI = false; // a person decides for the player
+    this.player = e;
+    return e;
+  }
+
+  /** The nearest cell around (x, y) that a record can stand on and that nothing else occupies. */
+  freeCellNear(x, y, dna) {
+    for (let r = 1; r < 12; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const nx = x + dx;
+          const ny = y + dy;
+          if (!this.grid.walkable(dna, nx, ny)) continue;
+          const node = this.grid.node(nx, ny);
+          if (!node.ground && !node.upper) return { x: nx, y: ny };
+        }
+      }
+    }
+    return null;
+  }
+
+  /** An item leaves its holder and lies at (x, y). */
+  detach(item, x, y) {
+    const holder = item.holder();
+    if (holder?.container) holder.container.remove(item);
+    item.parent = -1;
+    item.slot = 0;
+    item.x = x;
+    item.y = y;
+    item.settle();
+    this.grid.place(item);
+  }
+
+  /** An entity that is in the world is moved to (x, y). */
+  moveTo(e, x, y) {
+    this.grid.leave(e);
+    e.x = x;
+    e.y = y;
+    e.settle();
+    this.grid.place(e);
+  }
+
+  /**
+   * World.h.m / n: may a record be put on that cell? The original's checks were not read; this asks the grid:
+   * the cell is inside the map, nothing solid stands on it, and the record can stand on its surface.
+   */
+  canPlace(dna, x, y) {
+    return this.grid.walkable(dna, round(x), round(y));
   }
 
   entity(id) {
-    return this.byId.get(id) ?? null;
+    return this.byId.get(id) ?? this.justRemoved.get(id) ?? null;
   }
 
   itemsOf(e) {
-    return this.entities.filter((x) => x.parent === e.id && !x.removed);
+    return e.container ? e.container.all() : [];
   }
 
-  /** K0 / V: an item goes into a holder's hand (when its record says `equip`) or into a free inventory slot. */
+  /**
+   * K0 / V: an item goes into a holder's hand (when its record says `equip`) or into the slot its record finds.
+   * An equip slot that is taken swaps, as Entity.V does: the old item goes to a slot of its own or to the feet.
+   */
   give(holder, item) {
-    let slot = item.dna.equip;
-    if (slot === 0) {
-      const size = holder.dna.container?.size ?? 0;
-      const used = new Set(this.itemsOf(holder).map((x) => x.slot));
-      slot = -1;
-      for (let s = 0; s < size; s++) {
-        if (!used.has(s)) {
-          slot = s;
-          break;
-        }
-      }
-      if (slot < 0) return false;
-    }
-    item.parent = holder.id;
-    item.slot = slot;
-    item.x = holder.x;
-    item.y = holder.y;
-    this.grid.leave(item);
-    return true;
+    if (!holder.container) holder.container = new Container(holder);
+    if (item.dna.equip !== 0) return holder.equipItem(item, item.dna.equip);
+    return holder.stow(item);
   }
 
   /** Entity.Z: an item of the caster (or of its holder) becomes a projectile. */
@@ -191,8 +254,7 @@ export class Simulation {
     const owner = e.holder() ?? e;
     for (const item of this.itemsOf(owner)) {
       if (dnas.includes(item.dna)) {
-        item.parent = -1;
-        item.slot = 0;
+        this.detach(item, e.x, e.y);
         return item;
       }
     }
@@ -361,6 +423,7 @@ export class Simulation {
 
   /** World.r(delta): one frame. */
   step(delta) {
+    this.justRemoved.clear();
     this.time += delta;
     this.frames++;
     // Entities.s
@@ -580,8 +643,9 @@ export class Simulation {
 
   // ───────────────────────────── bookkeeping ─────────────────────────────
 
+  /** An event: `a` is the entity it happens to, `b` the other entity involved (or a record id). */
   emit(type, a, b) {
-    this.events.push({ type, a, b, t: this.time });
+    this.events.push({ seq: this.eventSeq++, type, a, b, t: this.time });
     if (this.events.length > 20000) this.events.splice(0, 10000);
   }
 

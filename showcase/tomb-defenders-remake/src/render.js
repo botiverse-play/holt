@@ -236,8 +236,9 @@ export function buildScene(engine, world, { aspect, things = world.things, slots
   sun.castShadow = true;
   scene.shadows = { enabled: true, cascades: 2, frustumSize: 48, near: 1, far: 220, focusTarget: [0, 0, 0] };
 
+  let pose = null; // where the camera stands and what it looks at (the page's pointer maths reads it)
   const setView = (target, zoom = 1) => {
-    const pose = cameraPose(target, aspect, zoom);
+    pose = { ...cameraPose(target, aspect, zoom), target: [target[0], target[1], target[2]] };
     cameraEntity.transform.setPosition(pose.position[0], pose.position[1], pose.position[2]);
     camera.near = Math.max(1, pose.distance * 0.05); // far views need the near plane out, or the shore and the water fight for depth
     camera.lookAtTarget = [target[0], target[1], target[2]];
@@ -249,6 +250,9 @@ export function buildScene(engine, world, { aspect, things = world.things, slots
   return {
     scene,
     camera,
+    get pose() {
+      return pose;
+    },
     batch,
     crowds,
     sun,
