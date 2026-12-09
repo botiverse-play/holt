@@ -40,6 +40,9 @@ export async function servePage() {
     if (url.pathname === '/' || url.pathname === PAGE || url.pathname === `${PAGE}index.html`) {
       file = path.join(root, 'dist', 'index.html');
       type = 'text/html; charset=utf-8';
+    } else if (url.pathname === '/favicon.svg') {
+      file = path.join(root, '..', '..', 'public', 'favicon.svg'); // the site's own icon, which the page names
+      type = 'image/svg+xml';
     } else if (url.pathname.startsWith('/stage/assets/')) {
       const name = path.basename(url.pathname);
       if (/^[\w.-]+\.js$/.test(name)) file = path.join(dist, name);
