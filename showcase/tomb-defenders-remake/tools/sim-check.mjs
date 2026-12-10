@@ -190,8 +190,10 @@ function probes() {
     const chase = d.chase;
     const wantW = (d.modify & t.dna.group) !== 0 || (!chase.empty && (chase.exclude & t.dna.group) === 0 && !chase.excludeDnas.includes(t.dna.id) && ((chase.include & t.dna.group) !== 0 || chase.includeDnas.includes(t.dna.id)));
     if (e.actsOn(t) !== wantW) fail('w: the modify mask / chase filter test');
-    e.ground = dnaOf(sim, 'fields', { surface: pick([0, GROUP.field, GROUP.water, GROUP.ground]) });
-    const wantZ = t.dna.mobility <= 0 || e.ground.surface <= 0 || (e.ground.surface & t.dna.mobility) > 0;
+    // Entity.z(other): this entity's mobility against the ground the OTHER is on (ModifyTask.b 0x006d: attacker.z(target))
+    t.ground = pick([null, dnaOf(sim, 'fields', { surface: pick([0, GROUP.field, GROUP.water, GROUP.ground, GROUP.land]) })]);
+    e.ground = dnaOf(sim, 'fields', { surface: GROUP.water }); // what the asker stands on has no say
+    const wantZ = d.mobility <= 0 || t.ground === null || t.ground.surface <= 0 || (t.ground.surface & d.mobility) > 0;
     if (e.surfaceAllows(t) !== wantZ) fail('z: the surface test');
   }
 

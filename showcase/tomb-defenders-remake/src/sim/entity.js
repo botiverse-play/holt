@@ -22,6 +22,7 @@ export class Entity {
     this.active = true;
     this.removed = false;
     this.dead = false;
+    this.moveGoal = null; // the cell a player's walk ends on (see arrive)
     this.respawnHold = 0; // Entity.Z: seconds after a respawn in which it takes no movement order
     // position state (Lt7/j;): p, q, r (ground height), s (facing), t (terrain level), v, w (this frame's step)
     this.x = x;
@@ -153,9 +154,9 @@ export class Entity {
     return shares(this.dna.modify, target.dna.group) || (!this.dna.chase.empty && filterMatches(this.dna.chase, target.dna));
   }
 
-  /** Entity.z: can I reach a target that moves on that surface from where I stand? */
+  /** Entity.z: may I, with my mobility, go on the ground that entity is on? (Mine against its ground — not its against mine.) */
   surfaceAllows(target) {
-    return target.dna.mobility <= 0 || this.ground === null || this.ground.surface <= 0 || (this.ground.surface & target.dna.mobility) > 0;
+    return this.dna.mobility <= 0 || target.ground === null || target.ground.surface <= 0 || (target.ground.surface & this.dna.mobility) > 0;
   }
 
   /** Entity.y: is the cell reachable for my mobility? */
@@ -449,12 +450,45 @@ export class Entity {
       this.settle();
       return;
     }
+    if (this.moveGoal && !this.hasPath()) return this.arrive(dt);
     if (!this.hasPath() || this.inReach) return;
     if (this.path.advance(this.stepDistance(), dt, this)) {
       this.movedAt = this.world.time;
       this.walkStamina();
       this.settle();
     }
+  }
+
+  /**
+   * The end of a player's walk to a tapped cell: a path counts cell-to-cell distances, so one that started off a
+   * cell's middle ends as far off the goal; the last stretch goes straight to the goal cell's middle. (The remake's:
+   * the original's client moves its player itself and tells the world where it is, Entity.J.)
+   */
+  arrive(dt) {
+    const g = this.moveGoal;
+    const dx = g.x - this.x;
+    const dy = g.y - this.y;
+    const length = Math.sqrt(dx * dx + dy * dy);
+    const reach = this.stepDistance() * dt;
+    if (length <= reach || Math.max(Math.abs(dx), Math.abs(dy)) > 1.5 || !this.world.grid.walkable(this.dna, g.x, g.y)) {
+      if (length <= reach) {
+        this.x = g.x;
+        this.y = g.y;
+      }
+      this.moveGoal = null;
+      this.vx = 0;
+      this.vy = 0;
+    } else {
+      this.facingX = dx / length;
+      this.facingY = dy / length;
+      this.vx = this.facingX * reach;
+      this.vy = this.facingY * reach;
+      this.x += this.vx;
+      this.y += this.vy;
+      this.movedAt = this.world.time;
+      this.walkStamina();
+    }
+    this.settle();
   }
 
   /** Entity.k0: a projectile's flight. Every frame it hits while the target is within its own reach. */
@@ -494,6 +528,7 @@ export class Entity {
 
   /** Entity.g1: drop the reach task and the path. */
   endReach() {
+    this.moveGoal = null;
     this.inReach = false;
     this.reach = null;
     if (this.path) this.path.clear();

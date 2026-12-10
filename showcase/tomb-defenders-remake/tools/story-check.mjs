@@ -11,7 +11,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lookOf } from '../src/props.js';
 import { ON, Objectives } from '../src/sim/objectives.js';
-import { command } from '../src/sim/player.js';
+import { bracketSize } from '../src/markers.js';
+import { command, tappable } from '../src/sim/player.js';
 import { createSimulation } from '../src/sim/world.js';
 import { readSheets } from '../src/world.js';
 
@@ -125,6 +126,46 @@ const p = sim.player;
     expect(!down.down && down.health > 0, 'the medicine puts the krafteer back on its feet');
     return r;
   });
+  // what a tap takes (EntityPicker.b, Entity.O): the selectable and alive, and the krafteer who is down; not blood, not a body
+  {
+    const one = (id, f = () => true) => sim.entities.find((e) => !e.removed && e.parent < 0 && e.dna.id === id && f(e));
+    const k = sim.registry.get('krafteer');
+    expect(k.selectable && k.savable, 'a krafteer who is down can still be tapped: the record is selectable and savable');
+    for (const id of ['blood_splatter', 'dead_enemy_soldier']) {
+      const e = one(id);
+      expect(e !== undefined, `there is a ${id} after the first fight`);
+      if (e) expect(!tappable(p, e), `a ${id} cannot be tapped`);
+    }
+    for (const id of ['medicine', 'flower', 'monolith']) {
+      const e = one(id);
+      if (e) expect(tappable(p, e), `a ${id} can be tapped`);
+    }
+    expect(!tappable(p, p), 'the player does not tap itself');
+    // the brackets are as wide as the sprite, plus 0.1 (EntityRenderer.i)
+    const size = (id) => Math.round(bracketSize(sim.registry.get(id)) * 100) / 100;
+    expect(size('medicine') === 0.6 && size('flower') === 1.1, `the brackets round a medicine are 0.6 wide and round a flower 1.1 (${size('medicine')}, ${size('flower')})`);
+  }
+  // a tap on the cell beside the player walks there (InputActions.c: the tapped point, rounded, is where to go)
+  {
+    const from = [p.cellX, p.cellY];
+    const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => sim.grid.walkable(p.dna, from[0] + dx, from[1] + dy) && !sim.entities.some((e) => !e.removed && e.parent < 0 && e.cellX === from[0] + dx && e.cellY === from[1] + dy));
+    expect(side !== undefined, 'there is an empty cell beside the player');
+    if (side) {
+      const r = command(p, { type: 'move', x: from[0] + side[0], y: from[1] + side[1] });
+      run(2);
+      expect(r.ok && p.cellX === from[0] + side[0] && p.cellY === from[1] + side[1], `a move to the next cell goes there (from ${from} by ${side} to ${p.cellX},${p.cellY}; ${JSON.stringify(r)}; path ${p.path?.steps?.length}; task ${p.task?.constructor.name})`);
+    }
+  }
+  // bare hands break a flower: the attacker's mobility is held against the ground the target is on (Entity.z)
+  {
+    const flower = nearest('flower');
+    expect(flower !== null, 'there is a flower on the map');
+    if (flower) {
+      const r = command(p, { type: 'attack', entityId: flower.id });
+      for (let t = 0; t < dist(flower) + 20 && !flower.removed; t++) run(1);
+      expect(r.ok && flower.removed, `the player breaks a flower by hand (health ${flower.health})`);
+    }
+  }
   step('Pick.FirstStick', 'picking up a stick', () => pick('stick'));
   step('Pick.Flint', 'picking up a flint', () => pick('flint'));
   step('Pick.Vine', 'picking up a vine', () => pick('vine'));

@@ -160,6 +160,7 @@ function makeDna(record) {
     sprite: record.sprite ?? null,
     flags: record.flags ?? [],
     savable: (record.flags ?? []).includes('savable'), // DnaFlags.a: bit 4
+    selectable: (record.flags ?? []).includes('selectable'), // DnaFlags.b: bit 1
     stack: num(record.stack, 1),
     instantCraft: flag(record.instantCraft),
     recipePriority: num(record.recipePriority),

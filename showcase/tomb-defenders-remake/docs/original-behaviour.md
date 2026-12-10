@@ -473,7 +473,7 @@ target.E(Δhealth, Δstamina, Δinfection, Δtemperature)                       
   ends if the reach task is invalid (`!B0()`), the target's health ≤ 0, or `!modifier.w(target)` `0x0000–0x0025`;
   for players sets the current target id `0x0027–0x003b`; if not in reach: remembers the blocker
   (`ReachTask.h`) and ends when there is one, otherwise waits `0x003c–0x004f`; `J += delta`, fires when `J ≥ rate`,
-  `J = 0` `0x0050–0x0063`; if the attacker's `speed > 0` and `!z(target)` (target mobility vs the ground surface)
+  `J = 0` `0x0050–0x0063`; if the attacker's `speed > 0` and `!z(target)` (`Entity.java · Lk8/d;->z(Lk8/d;)Z · 0x0000–0x0017`: the **attacker's** mobility `D.z` against the surface of the ground the **target** is on, `target.V.y`; true when either is 0 or they share a bit)
   → stops `0x0065–0x00a2`; then `f(attacker)` `0x00a3–0x00a7`.
 - `ModifyTask.f(attacker)` — `ModifyTask.java · Ln8/k;->f(Lk8/d;)Z`:
   if the modifier has `cast` and the target's DNA lacks the `consume` action → `g(attacker)` `0x0000–0x001a`;
@@ -786,6 +786,23 @@ E(Δhealth, Δstamina, Δinfection, Δtemp); if health dropped → event 10  0x0
   reaches 0 the effect plays once and the countdown starts again. With a `duration > 0` the emission is dropped once
   it has run longer than that. The state lists (`Burning`, `Freezing`, …; `Effects.java · Lq6/h;->e`) keep one
   countdown per emission for all entities in that state.
+- **Which lists a record takes** (`DnaEffects.java · Lq6/e;-><init>(Lo7/e;)V · 0x000f–0x006d`): the `<fx>` whose id is
+  the record's own **name** (`Lo7/e;->n`), when there is one, then every `<fx>` its `fx` attribute names
+  (`Lo7/e;->K0`; a name with no list only logs a warning). Nothing else — not the sprite's name, and no list for a
+  record with `modifyExplode` (234 of the 235 records have it; only the record named `Explosion` takes the
+  `Explosion` list, whose `Dead` shakes the camera). A reaction plays, for each of those lists, the emission the
+  list has for that event (`->a(Lp6/a;, B)V · 0x0000–0x0015`).
+- **What a tap takes** (`EntityPicker.java · Lr6/b;->b(F, F, F, Lr6/b$a;)Lp6/a; · 0x0000–0x005c`, called with 1.0 by
+  `->a(F, F)`): of the entities the client holds — not the player's own, active, with a record, not in a container —
+  those that `Entity.O()` allows (`Lp6/a;->O()Z`: the record is `selectable`, and the entity has health or the
+  record is `savable`); the one whose position is nearest the tapped point of the world, if the squared distance
+  is at most 1. `InputActions.java · Lr6/j;->b(F, F)V` adds 30 px to the tap's y before it is turned into a point
+  of the world; `->c()V · 0x0000–0x0040`: the tap selects (`->e()`), and — unless the HUD holds the tap, or what was
+  selected is a record with `modifyHealth < 0` and `speed > 0` — asks to move to the tapped point with both
+  coordinates **rounded** (message 20), wherever that is; `->d(F, F)V`: a second tap within 200 ms on something
+  selected does its first action (`PlayerAction.x`), unless that is the recipe action.
+- **The selection mark** (`EntityRenderer.java · Lc7/b;->i(Lp6/a;)V · 0x00c2–0x0100`): `AssetSelection`, at the
+  selected entity's position, as large as that entity's sprite plus 0.1 on each axis.
 - **Camera shake** (`Effect.java · Lq6/f;->a · 0x0079–0x0091`, `GameCamera.java · Lr6/d;->i · 0x0035–0x009a`): an effect's
   `shake` is a **time in seconds** written to one global; while it is above 0 the camera gets a new random offset
   every 0.03 s, each axis within ±10 (scaled by the time left when that is under 1 s — it is 0.03 after the first

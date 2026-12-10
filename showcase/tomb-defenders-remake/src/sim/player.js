@@ -27,6 +27,14 @@ const has = (dna, action) => (dna.actions & ACTION[action]) !== 0;
  * The actions the player may take on an entity, in the order the page shows them:
  * [{ id, label, cast? }]. `cast` tells a shooting attack from a striking one.
  */
+/**
+ * May a tap take that entity? EntityPicker.b (Lr6/b;) with Entity.O (Lp6/a;): not the player's own, active, with a
+ * record, not in a container; its record is selectable, and it has health — or can be saved (a krafteer who is down).
+ */
+export function tappable(player, e) {
+  return e !== player && e.active && !e.removed && e.dna !== null && e.parent < 0 && e.dna.selectable && (e.health > 0 || e.dna.savable);
+}
+
 export function actionsFor(player, entity) {
   if (!player?.valid() || !entity?.valid()) return [];
   const dna = entity.dna;
@@ -131,7 +139,14 @@ export function command(player, message) {
       if (player.respawnHold > 0) return { ok: false, reason: 'refused' }; // Entity.J: none for a second after a respawn
       player.task = null;
       player.viewing = -1;
-      world.walkTo(player, message.x, message.y);
+      // InputActions.c (Lr6/j;): the tap's point, rounded, is where the player walks — the cell itself, the one
+      // beside the player too. (A reach stops as soon as the goal is within the action range, a cell short.)
+      player.endReach();
+      const gx = Math.round(message.x);
+      const gy = Math.round(message.y);
+      if (!player.cellReachable(gx, gy)) return { ok: false, reason: 'refused' };
+      const walked = gx === player.cellX && gy === player.cellY ? true : world.paths.walk(player, player.cellX, player.cellY, gx, gy, player.dna.pathfindRange, player.dna.pathfindMode === 1);
+      if (walked && world.grid.walkable(player.dna, gx, gy)) player.moveGoal = { x: gx, y: gy };
       return { ok: true };
     }
     case 'stop':
