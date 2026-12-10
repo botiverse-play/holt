@@ -89,8 +89,9 @@ menus, the recipe panel, the particles and the shake there when the script says 
 for the marks of a tap and for the walk. The page is served the way the site serves it (`tools/serve.mjs`), so
 the checks run against the engine the page loads from its import map, not one bundled into it.
 
-What the remake does not do yet: links and guards, armour and extraction, the story, survival and tower-defense
-modes, the world generator, and the original's network protocol.
+What the remake does not do yet: links and guards, armour and extraction, survival and tower-defense modes,
+saving a world, and the original's network protocol. The story maps are played (below); what they still lack
+is listed there.
 
 Where the simulation is known to differ from the original's code, and why:
 
@@ -139,6 +140,36 @@ As the original codes it, a battle with a player in it is not lost when the kraf
 counts for the winning side, down or not. The battle ends with its last wave. `tools/respawn-check.mjs` checks
 all of this in Node, and `tools/render-check.mjs` the card and the figure in the page.
 
+### The story maps
+
+`?map=archipelago` (the menu's「生存模式」entry), `?map=coast` and `?map=bridge` are played like the battle.
+
+- **The world is generated**, as the original's `World.f` does it (`docs/original-behaviour.md`, "A new world"): three
+  times over every cell in a shuffled order the terrain's `generate` list gives one standing thing, up to each
+  record's population cap; the world then lives a thousand minutes (seeds grow, trees spread); twice over
+  every cell the same for what moves; then the map's own things are placed. The Archipelago starts with about
+  9000 things on its 512 × 512 cells. One seed gives one world (`?seed=`). The battle map is not generated
+  here, though the original generates every new world: its battles were tuned and checked without.
+- **The start is the map's**: the player stands at `startPosition`; on the Archipelago beside a fenced camp
+  with a monolith, three krafteers and a fourth who is down (the sheet places it with no health — a record that
+  is `savable` stays down), and wounded soldiers around it. Medicine puts the krafteer back up: the story's
+  second objective.
+- **Only what is near the player is drawn** and heard: 28 cells on each axis (`src/show.js`). The simulation
+  runs the whole map; its searches go through a grid of 8-cell squares (`World.near`, the remake's own — the
+  results are those of a search over everything, checked).
+- **Stand-ins**: the animals, most plants and a few built things had no model. They are drawn with simple
+  ones made for this (`src/props.js`: `beast`, `critter`, `lizard`, `snake`, `spider`, `bird`, `pine`,
+  `cactus`…), told apart by outline and colour; the animals are not animated.
+- **Not there yet**: a world is not saved (a reload starts it again, and the chain of objectives with it);
+  there is no day and night in the picture, no map, no button to call a wave early; trees do not give fruit
+  into a container and nothing is extracted from a carcass, so the chain stops where it asks for meat; the
+  Coast's `Castaway` and the Bridge's `CastawayFollow` are names the content sheet has no record for, and are
+  not placed; an objective's icon is a letter tile when its record has no icon.
+
+`tools/story-check.mjs` checks the generator, the start, the first eleven objectives played through the
+player's commands, the search grid and that every record a terrain grows has something to draw;
+`tools/render-check.mjs` opens the Archipelago played in the page.
+
 ### The objectives (the story)
 
 What the original tells as a story while playing is its objective panel: one sentence at a time, with an icon,
@@ -171,10 +202,9 @@ on one opens its dialog. The remake does the same, from the same sheet:
 - **the player** (the original writes the player's name over it and opens the character editor): a dialog that
   says the editor is not remade;
 - **Play Survival** over the stone house (`StartLevelDialog`: the level `menu.world` names, Archipelago, in
-  Story mode): the description, a start button that is disabled because Story mode is not remade, and a way to
-  look at the map;
+  Story mode): the description and a start button that opens that map, played;
 - **Quick Battle** over the active portal (`StartBattleDialog`: the levels whose mode is Battle, shuffled, the
-  first one): starts the battle island, which is the game that is playable today;
+  first one): starts the battle island;
 - **Join Game** over the raft (`HostsDialog`): a dialog that says multiplayer is not remade.
 
 A battle has a "主菜单" button (and one on its end card) that comes back. The menu starts a game by opening the

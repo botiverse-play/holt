@@ -14,6 +14,9 @@ import { Container } from './container.js';
 import { CastMovement, ReachTask } from './tasks.js';
 import { recordsOf } from '../world.js';
 
+/** The side of a square of the search grid (World.near), in cells. */
+const BUCKET = 8;
+
 export const MODE = { Story: 1, TowerDefense: 2, Sandbox: 3, Survival: 4, TeamArena: 5, Arena: 6, Battle: 7 };
 const round = (v) => Math.floor(v + 0.5);
 const num = (v, fallback) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? fallback : Number(v));
@@ -44,7 +47,13 @@ function readConfig(settings, rng, registry) {
     difficulty: range(settings.difficulty, [0, 0], [1, 1]),
     minions: range(settings.minions, [1, 10], [1, 10]),
     startTime: time.d(rng),
-    exclude: (settings.excludeDnas ?? []).map((id) => registry.get(id).dnaId),
+    // `excludeDnas` is a line of record names ("Kreep"); a name the content sheet does not have excludes nothing
+    exclude: (Array.isArray(settings.excludeDnas) ? settings.excludeDnas : String(settings.excludeDnas ?? '').split(/\s+/).filter(Boolean))
+      .map((name) => registry.find(name))
+      .filter(Boolean)
+      .map((d) => d.dnaId),
+    // WorldConfig.b: where a player starts, and respawns when no shelter stands (World.e 0x006a–0x0078)
+    startPosition: settings.startPosition ? { x: num(settings.startPosition.x, 0), y: num(settings.startPosition.y, 0) } : null,
   };
 }
 
@@ -99,6 +108,15 @@ export class Simulation {
     this.player = null;
     this.wavePool = [...this.registry.dnas.values()].filter((d) => shares(d.group, GROUP.WAVE));
 
+    this.counts = new Map(); // record -> how many entities of it are in the world (allowed)
+    this.bucketSpan = Math.ceil(this.size / BUCKET);
+    this.buckets = Array.from({ length: this.bucketSpan * this.bucketSpan }, () => []);
+    this.bucketFrame = -1;
+    this.missing = []; // names of records the map places and the content sheet does not have
+    // World.f: a new world is first filled from its terrains, then the map's own things are placed. The story
+    // maps are generated; the battle map still starts with what its add list places (see the README).
+    this.generated = null;
+    if (options.generate ?? this.config.mode === MODE.Story) this.generateWorld();
     if (options.placed !== false) for (const add of map.adds ?? []) this.placeAdd(add);
     // The player is not in the map's add list: the remake puts one beside the first shelter its record names.
     if (options.player) this.spawnPlayer();
@@ -119,6 +137,8 @@ export class Simulation {
     e.settle();
     this.entities.push(e);
     this.byId.set(e.id, e);
+    this.counts.set(dna, (this.counts.get(dna) ?? 0) + 1);
+    if (this.bucketFrame === this.frames) this.bucketOf(e.x, e.y).push(e);
     this.grid.place(e);
     return e;
   }
@@ -142,11 +162,17 @@ export class Simulation {
     const rng = this.rng;
     if (rng.e(0, 100) > num(add.chance, 100)) return null;
     const ids = Array.isArray(add.dna) ? add.dna : [add.dna];
-    const dna = this.registry.get(ids[rng.g(0, ids.length - 1)]);
+    const name = ids[rng.g(0, ids.length - 1)];
+    // a record the content sheet does not have (the Coast's Castaway, the Bridge's CastawayFollow) is not placed
+    const dna = this.registry.find(name);
+    if (dna === null) {
+      this.missing.push(name);
+      return null;
+    }
     if (!this.allowed(dna)) return null;
     const e = this.create(dna, add.x, add.y, add.createWith ? parseCreateWith(add.createWith, this.registry.byName) : null);
     // `health` and `stamina` are fractions of the record's maxima
-    if (add.health !== undefined && add.health >= e.x) e.health = Math.round(dna.maxHealth * add.health);
+    if (add.health !== undefined && add.health >= 0) e.health = Math.round(dna.maxHealth * add.health);
     if (add.stamina !== undefined && add.stamina >= 0) e.stamina = Math.round(dna.maxStamina * add.stamina);
     if (add.rotation) e.rotation = add.rotation;
     if (add.deployed) e.waveFlag = true;
@@ -157,6 +183,7 @@ export class Simulation {
     if (e.removed) return;
     e.removed = true;
     e.active = false;
+    this.counts.set(e.dna, (this.counts.get(e.dna) ?? 1) - 1);
     this.justRemoved.set(e.id, e);
     e.reach = null;
     e.task = null;
@@ -178,14 +205,18 @@ export class Simulation {
   spawnPlayer() {
     const dna = this.registry.get('player_male');
     const home = this.entities.find((e) => e.valid() && dna.respawn?.includes(e.dna)) ?? null;
-    const cell = this.freeCellNear(home ? home.cellX : round(this.size / 2), home ? home.cellY : round(this.size / 2), dna);
+    // the map's start position when it gives one (the story maps); else beside the first shelter (the battle map
+    // gives no start position: the original then looks for a shore, this remake starts at the shelter)
+    const start = this.config.startPosition;
+    const cell = start && this.grid.walkable(dna, start.x, start.y) ? start : this.freeCellNear(start ? start.x : home ? home.cellX : round(this.size / 2), start ? start.y : home ? home.cellY : round(this.size / 2), dna);
     if (!cell) throw new Error(`${this.mapKey}: there is no free cell for the player`);
     const startWith = this.map.settings?.startWith ? parseCreateWith(this.map.settings.startWith, this.registry.byName) : null;
     const e = this.create(dna, cell.x, cell.y, startWith);
     e.player = true;
+    if (!e.container && dna.container) e.container = new Container(e); // a player has its backpack, even an empty one
     e.hasAI = false; // a person decides for the player
     this.player = e;
-    this.playerStart = { x: cell.x, y: cell.y };
+    this.playerStart = start ?? { x: cell.x, y: cell.y };
     return e;
   }
 
@@ -292,6 +323,8 @@ export class Simulation {
   /** Entity.I0: the record is replaced. */
   morph(e, dna) {
     this.grid.leave(e);
+    this.counts.set(e.dna, (this.counts.get(e.dna) ?? 1) - 1);
+    this.counts.set(dna, (this.counts.get(dna) ?? 0) + 1);
     e.dna = dna;
     e.applyDna();
     e.health = dna.maxHealth;
@@ -307,10 +340,65 @@ export class Simulation {
     if (this.config.exclude.includes(dna.dnaId)) return false;
     if (this.entities.length >= 50000) return false;
     if (dna.populationRatio <= 0) return true;
-    let count = 0;
-    for (const e of this.entities) if (!e.removed && e.dna === dna) count++;
+    const count = this.counts.get(dna) ?? 0; // kept by spawn, remove and morph: the entities of that record not removed
     const n = this.size;
     return count < Math.trunc(((0.002 * n * n + n) / 80) * dna.populationRatio);
+  }
+
+  /**
+   * World.f, the part before the map's own things (WorldEntityGenerator, Lq8/e;):
+   *   1. three times over every cell in a shuffled order, the things that do not move (`speed` 0);
+   *   2. the world evolves 1000 minutes (Entities.m: every entity's minute comes round once in sixty);
+   *   3. twice over every cell, the things that move.
+   * A cell whose node holds something of density above 75 is skipped. On the others one record is drawn from
+   * the terrain's `generate` list and made (World.a) if the generator's own count of that record is under the
+   * record's population cap (DnaCounter.f; World.g asks nothing else — not whether the cell is free).
+   * (World.b, between 1 and 2, places a terrain's second list; no terrain of the shipped data has one.)
+   */
+  generateWorld() {
+    const size = this.size;
+    const cells = new Int32Array(size * size);
+    for (let i = 0; i < cells.length; i++) cells[i] = i;
+    const made = new Map(); // DnaCounter: what this generator has made of each record
+    const capOf = (dna) => (dna.populationRatio <= 0 ? Infinity : Math.trunc(((0.002 * size * size + size) / 80) * dna.populationRatio));
+    const rng = this.rng;
+    const pass = (moving) => {
+      for (let i = cells.length - 1; i > 0; i--) {
+        const j = rng.int(i + 1);
+        const t = cells[i];
+        cells[i] = cells[j];
+        cells[j] = t;
+      }
+      for (let i = 0; i < cells.length; i++) {
+        const x = cells[i] % size;
+        const y = (cells[i] - x) / size;
+        const list = this.terrain[cells[i]]?.generate?.dnas;
+        if (!list || list.length === 0) continue;
+        if (this.grid.node(x, y).dna.density > 75) continue;
+        const dna = list[rng.g(0, list.length - 1)];
+        if (moving ? dna.speed === 0 : dna.speed > 0) continue;
+        const n = made.get(dna) ?? 0;
+        if (n >= capOf(dna)) continue;
+        made.set(dna, n + 1);
+        this.create(dna, x, y);
+      }
+    };
+    for (let i = 0; i < 3; i++) pass(false);
+    const statics = this.entities.length;
+    let minute = 0;
+    for (let i = 0; i < 1000; i++) {
+      const all = this.entities;
+      for (let k = 0; k < all.length; k++) {
+        const e = all[k];
+        if (e.active && !e.removed && e.phase === minute) e.evolve();
+      }
+      this.purge();
+      minute = minute + 1 >= 59 ? -1 : minute + 1;
+    }
+    const evolved = this.entities.length;
+    for (let i = 0; i < 2; i++) pass(true);
+    this.generated = { statics, evolved, all: this.entities.length, made: new Map([...made].map(([dna, count]) => [dna.id, count])) };
+    this.events.length = 0; // what happened while the world was made is not news
   }
 
   /** Entity.e1: scatter one record within `radius` of an entity, on the first free cell. (First reading, not re-read.) */
@@ -329,6 +417,38 @@ export class Simulation {
 
   // ───────────────────────────── queries ─────────────────────────────
 
+  bucketOf(x, y) {
+    const n = this.bucketSpan;
+    const bx = Math.min(n - 1, Math.max(0, Math.floor(x / BUCKET)));
+    const by = Math.min(n - 1, Math.max(0, Math.floor(y / BUCKET)));
+    return this.buckets[by * n + bx];
+  }
+
+  /**
+   * The entities that can be within `radius` of (x, y), in the order of the whole list (the order they were
+   * made in), so that a search over them finds what a search over everything finds. Entities are sorted into
+   * squares of BUCKET cells once a frame (where they stood when the frame's first search ran; one made later
+   * in the frame is added). A square more is taken on every side than the radius asks for, which covers what
+   * anything walks in a frame. This is the remake's: the original walks a grid of its own.
+   */
+  near(x, y, radius) {
+    const n = this.bucketSpan;
+    if (!(radius < this.size) || n <= 3) return this.entities;
+    if (this.bucketFrame !== this.frames) {
+      this.bucketFrame = this.frames;
+      for (const b of this.buckets) b.length = 0;
+      for (const e of this.entities) if (!e.removed) this.bucketOf(e.x, e.y).push(e);
+    }
+    const x0 = Math.max(0, Math.floor((x - radius) / BUCKET) - 1);
+    const x1 = Math.min(n - 1, Math.floor((x + radius) / BUCKET) + 1);
+    const y0 = Math.max(0, Math.floor((y - radius) / BUCKET) - 1);
+    const y1 = Math.min(n - 1, Math.floor((y + radius) / BUCKET) + 1);
+    if (x0 === 0 && y0 === 0 && x1 === n - 1 && y1 === n - 1) return this.entities;
+    const out = [];
+    for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) for (const e of this.buckets[by * n + bx]) out.push(e);
+    return out.sort((a, b) => a.id - b.id);
+  }
+
   /**
    * Entities.q: the target of a query — `limit` 'range' (range²), 'greater' (2·range²) or 'all'; `ground` also
    * requires my mobility to match the ground the candidate stands on; `select` 0 closest, 1 first, 2 the original's
@@ -342,7 +462,7 @@ export class Simulation {
     const limit2 = limit === 'range' ? d.range * d.range : limit === 'greater' ? d.range * d.range * 2 : Infinity;
     let best = null;
     let bestD = Infinity;
-    for (const e of this.entities) {
+    for (const e of this.near(searcher.x, searcher.y, Math.sqrt(limit2))) {
       if (!e.canBeSeen()) continue;
       if (e.id === searcher.id) continue;
       if (e.dna.dnaId === d.dnaId) continue;
@@ -377,7 +497,7 @@ export class Simulation {
     const r2 = radius * radius;
     const m = modifier.dna;
     const out = [];
-    for (const e of this.entities) {
+    for (const e of this.near(modifier.x, modifier.y, radius)) {
       if (!e.canBeSeen()) continue;
       if (e.dna.dnaId === m.dnaId) continue;
       if (e.id === modifier.id) continue;

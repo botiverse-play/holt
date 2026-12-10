@@ -172,13 +172,14 @@ export class Effects {
       const on = ON[ev.type];
       if (!on) continue;
       const entity = sim.entity(ev.a);
-      if (entity && !entity.inContainer) this.react(entity, on, ev.type === 'attack' || ev.type === 'shoot' ? sim.entity(ev.b) : null);
+      // (the original's page only hears of what its session shows it: what is near its player)
+      if (entity && !entity.inContainer && (this.hooks.hears?.(entity) ?? true)) this.react(entity, on, ev.type === 'attack' || ev.type === 'shoot' ? sim.entity(ev.b) : null);
     }
   }
 
   /** Per frame: the emitters of everything that stands in the world, and what a cause left behind. */
   update(dt, sim) {
-    for (const e of sim.entities) {
+    for (const e of this.hooks.around?.(sim) ?? sim.entities) {
       if (e.removed || e.inContainer || e.dna === null) continue;
       const lists = this.listsOf(e.dna);
       let state = this.emitters.get(e.id);

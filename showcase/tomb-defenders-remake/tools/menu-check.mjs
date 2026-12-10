@@ -5,11 +5,11 @@
 // In Node: the menu names a map that maps.dl has; all it places are records, drawn as shapes whose parts all
 // have a colour; the four entries (player, fortress, battle, join) stand on dry land; the four players face
 // the campfire; the levels are the sheet's three with the Story chain of LevelManager.e; the battle entry
-// starts a Battle level and the Story entry cannot start yet; a map's own things are what they were.
+// starts a Battle level and the Story entry starts the level the menu's world names; a map's own things are what they were.
 // In the page: with no query the menu shows, lit and not blank, each label inside the frame and over its
 // thing; a tap on a thing opens its dialog and a tap on bare ground closes it; "开始游戏" in the battle dialog
-// opens the battle, which is played; the battle's "主菜单" comes back; the Story dialog's start is disabled
-// and its map can be looked at; a game's query opens the game and not the menu.
+// opens the battle, which is played; the battle's "主菜单" comes back; the Story dialog's start opens its
+// map; a game's query opens the game and not the menu.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,7 +89,7 @@ for (const pick of [(l) => l[0], (l) => l[l.length - 1]]) {
   if (a.length !== 1 || a[0].go !== '?map=battle_island') fail(`the battle entry does ${JSON.stringify(a)}`);
 }
 const story = actionsOf(entry('fortress'), sheets, menu);
-if (!story[0]?.disabled || story[1]?.go !== '?map=archipelago') fail(`the Story entry does ${JSON.stringify(story)}`);
+if (story.length !== 1 || story[0]?.disabled || story[0]?.go !== '?map=archipelago') fail(`the Story entry does ${JSON.stringify(story)}`);
 for (const tag of ['player', 'join']) if (actionsOf(entry(tag), sheets, menu).length !== 0) fail(`the ${tag} entry starts something`);
 console.log(`the menu: ${menu.adds.length} things on ${menu.mapName}, entries ${menu.entries.map((e) => e.tag).join(' ')}, ${levels.length} levels`);
 
@@ -182,7 +182,8 @@ if (!args.includes('--node')) {
     if (consoleErrors.length) fail(`the console shows ${consoleErrors[0].slice(0, 200)} between the menu and the battle`);
 
     // a game's query is a game: the map alone, without the menu's things
-    await page.goto(`${site.url}?capture=1&map=coast`);
+    // (`play=0`: the map as placed; played, a story map is generated and holds hundreds of things)
+    await page.goto(`${site.url}?capture=1&map=coast&play=0`);
     await started('__RENDER_DONE__');
     const plain = await page.evaluate(() => ({ menu: Boolean(window.__menu), things: window.__world.things }));
     if (plain.menu || plain.things !== own.things.length) fail(`?map=coast shows ${plain.things} things${plain.menu ? ' and the menu' : ''}, the map places ${own.things.length}`);

@@ -129,6 +129,52 @@ const open = async (key, extra = '') => {
   return result.done;
 };
 
+/**
+ * A story map played: the page starts it, draws what is near the player and nothing else, shows the story's
+ * objective, and the player walks when the ground is tapped.
+ */
+async function story(key) {
+  await open(key, '&seed=1');
+  const at = async (t) => page.evaluate(async (time) => {
+    const frame = await window.__renderFrame(time, 20);
+    const g = window.__game;
+    const p = g.player;
+    const near = g.sim.entities.filter((e) => !e.removed && e.parent < 0 && Math.abs(e.x - p.x) <= 28 && Math.abs(e.y - p.y) <= 28).length;
+    return { ...window.__play.state(), blank: frame.blank, gpu: frame.errors ?? [], things: g.sim.entities.length, drawn: g.live.drawn.size, near, generated: g.sim.generated ? { ...g.sim.generated, made: undefined } : null, start: g.sim.map.settings.startPosition };
+  }, t);
+  const first = await at(0.5);
+  if (first.blank) problems.push(`${key} played: the frame is blank`);
+  if (first.gpu.length) problems.push(`${key} played: WebGPU reported ${first.gpu[0]}`);
+  if (!first.generated || first.things < 3000) problems.push(`${key} played: the world was not generated (${first.things} things)`);
+  if (!first.player || Math.hypot(first.player.x - Number(first.start.x), first.player.y - Number(first.start.y)) > 1) problems.push(`${key} played: the player is at ${first.player?.x},${first.player?.y}, the map starts at ${first.start.x},${first.start.y}`);
+  if (!first.playerDrawn || first.figures < 2) problems.push(`${key} played: ${first.figures} figures are drawn, the player ${first.playerDrawn ? 'among them' : 'not'}`);
+  if (first.loose.length) problems.push(`${key} played: nothing is drawn for ${first.loose.join(', ')}`);
+  if (!(first.drawn > 20 && first.drawn <= first.near)) problems.push(`${key} played: ${first.drawn} things are drawn where ${first.near} stand near the player (${first.things} in all)`);
+  if (!first.objective?.shown) problems.push(`${key} played: no objective is shown`);
+  if (first.particles > 1500) problems.push(`${key} played: ${first.particles} particles at the start`);
+  // a tap three cells on: the player walks, and the page still draws only what is near
+  const walked = await page.evaluate(() => {
+    const g = window.__game;
+    const p = g.player;
+    for (const [dx, dy] of [[3, 0], [0, 3], [-3, 0], [0, -3], [3, 3], [-3, -3]]) {
+      const x = Math.floor(p.x) + dx;
+      const y = Math.floor(p.y) + dy;
+      if (!g.sim.grid.walkable(p.dna, x, y)) continue;
+      const node = g.sim.grid.node(x, y);
+      if (node.ground || node.upper) continue;
+      return window.__play.command({ type: 'move', x, y }).ok;
+    }
+    return false;
+  });
+  const later = await at(3.5);
+  if (!walked) problems.push(`${key} played: no free cell near the player to walk to`);
+  else if (Math.hypot(later.player.x - first.player.x, later.player.y - first.player.y) < 1.5) problems.push(`${key} played: the player was told to walk and stands at ${later.player.x},${later.player.y}`);
+  if (later.blank || later.gpu.length) problems.push(`${key} played: after three seconds the frame is ${later.blank ? 'blank' : later.gpu[0]}`);
+  if (consoleErrors.length) problems.push(`${key} played: the console shows ${consoleErrors[0].slice(0, 200)}`);
+  if (shots) await page.screenshot({ path: path.join(shots, `${key}-played.png`) });
+  return { things: first.things, drawn: first.drawn, figures: first.figures, objective: first.objective.shown, walked: Math.hypot(later.player.x - first.player.x, later.player.y - first.player.y) };
+}
+
 /** The battle played: one script, run by the page's own taps and clicks, against Node running the same moves. */
 async function play(key) {
   const seed = 6;
@@ -448,6 +494,10 @@ try {
     const off = centre.map((c, i) => Math.abs(c - want[i]));
     if (Math.max(...off) > 10) problems.push(`${key}: ${patch.terrain.id} shows as rgb(${centre}) where the sheet says rgb(${want})`);
     if (key === 'battle_island') played = await play(key);
+    if (key === 'archipelago') {
+      const s = await story(key);
+      console.log(`${key} played: ${s.things} things in the world, ${s.drawn} drawn near the player with ${s.figures} figures; the panel reads "${s.objective}"; the player walked ${s.walked.toFixed(1)} cells`);
+    }
     console.log(`${key}: ${seen.size}x${seen.size}, ${seen.things} things in ${seen.instances} instances and ${seen.geometries} geometries, one draw; ${seen.agents} figures in one crowd draw${swing === null ? '' : `, swing changes ${(swing * 100).toFixed(1)} % of the frame around it`}; ${frame.colours} colours, ${(frame.lit * 100).toFixed(0)} % lit; ${patch.terrain.id} at ${patch.x},${patch.y} shows rgb(${centre}) for the sheet's rgb(${want})`);
   }
   if (only === 'play' && sheets.maps.battle_island?.terrain) await play('battle_island');

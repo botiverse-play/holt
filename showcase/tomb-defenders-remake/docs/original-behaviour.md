@@ -74,6 +74,28 @@ Data examples come from the original's `assets/data/dna.dat` and `maps/*.xml`, w
   terrain DNA of that cell; if it has `generate`, spawn one random DNA of `generate.dnas` there if
   `DnaCounter.f(size, dna)` allows. `World.java · Lq8/c;->o(Lk8/b;)V · 0x0000–0x005e`.
   (The eleven terrain generators have `generate.interval 10`; the 3-second block ignores that interval.)
+- **A new world** — `World.java · Lq8/c;->f()V` ("Generating new world of size"), with
+  `WorldEntityGenerator.java · Lq8/e;`:
+  1. `generator.a(0, 3, …)` (0x0040–0x004a): **three passes** over every cell, the cells shuffled before each
+     (`Collections.shuffle` with a `Random` seeded from `nanoTime`). For a cell (`Lq8/e;->a · 0x0026–0x0059`): skip
+     when the path node's DNA has `density > 75`; else `World.d(x, y, terrainDna, 0, counter)`.
+  2. `World.d` (`Lq8/c;->d · 0x0000–0x003e`): when the terrain DNA has `generate` (`l0`), one DNA of its list at
+     `randint(0, n−1)` goes to `World.g`; otherwise, on kind 0 only, a terrain with the second list `k0` is noted
+     for `World.b` (no terrain of the shipped data has one).
+  3. `World.g(dna, x, y, kind, counter)` (`0x0000–0x0026`): kind 0 refuses a DNA whose `speed` (`K`) is above 0,
+     kind 1 one whose `speed` is 0; then `counter.f(size, dna)` — the generator's **own** `DnaCounter`, the
+     population cap of §2 — must allow it; `counter.b(dnaId)`; `World.a(dna, x, y)`. Nothing asks whether the cell
+     is free.
+  4. `World.a` (`Lq8/c;->a(Lo7/e;, F, F) · 0x0000–0x00e3`): the entity; a random phase `f(59)`; a DNA with
+     `starve` starts with health and stamina in `[max/2, max]`; one random item of its list `B0` (read as `createWith`) is put
+     on it; **and one random DNA of its own `generate` list is put into it** (a tree starts with a fruit).
+  5. `World.b()` (the noted `k0` cells), then **"Evolving the static world 1000 times"** (0x005c–0x0084):
+     `Entities.s(delta)` once, then `Entities.m()` a thousand times — each call evolves (`Entity.W`) the entities
+     whose phase is the minute counter and steps it (`Entities.java · Lk8/c;->m()V · 0x0034–0x0078`, wrapping at
+     59 to −1): every entity sixteen or seventeen times.
+  6. `generator.a(1, 2, …)` (0x00a1–0x00a9): **two passes** for what moves.
+  7. The map's own `add` list (0x00b4–0x0172: `chance`, `health` and `stamina` as fractions of the maxima when
+     ≥ 0, `createWith`), then `k()` (the first wave) and a save.
 - `Entities.s(delta)` — `Entities.java · Lk8/c;->s(F)V`:
   - `e += delta; if (e > 1.0) { e = 0; g++ }` (1-second counter) `0x0000–0x0013`; `f++` every tick (frame counter) `0x0015–0x0019`.
   - both wrap: `if (x >= 59) x = −1` → they cycle `−1, 0 … 58` (60 values) `0x012d–0x013a`.

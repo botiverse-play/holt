@@ -11,6 +11,8 @@ import { WATER_LEVEL } from './world.js';
 export const STEP = 1 / 60;
 /** How many figures the crowd draw can show at once. */
 export const CAPACITY = 128;
+/** On a map larger than twice this, how far from the player (in cells, on each axis) things are drawn. */
+export const DRAW_RADIUS = 28;
 /** How long the attack clip plays after a hit or a shot, and how recently a figure must have moved to be walking. */
 const ATTACK_SHOWN = 0.6;
 /** The lean into a blow: how near the target the striker stays, how far it leans at most, and for how long. */
@@ -19,7 +21,7 @@ const LUNGE_FROM = 2; // a blow from farther off is a shot: whoever shoots stand
 const LUNGE_MAX = 0.7;
 const LUNGE_TIME = 0.45;
 const WALK_SHOWN = 0.25;
-const NATURAL = new Set(['tree', 'deadTree', 'boulder', 'pebble', 'sprout', 'stick', 'straw', 'gravel', 'bush', 'stone', 'coconut', 'flower', 'palm', 'coral']);
+const NATURAL = new Set(['tree', 'deadTree', 'boulder', 'pebble', 'sprout', 'stick', 'straw', 'gravel', 'bush', 'stone', 'coconut', 'flower', 'palm', 'coral', 'pine', 'cactus', 'bamboo', 'corn', 'desertTree', 'sapling', 'stump', 'fern', 'ore']);
 
 const durationOf = (name) => CLIPS.find((c) => c.name === name).duration;
 
@@ -94,6 +96,9 @@ export class SimulationView {
     this.effects = effects;
     this.particles = particles;
     this.effects.hooks = {
+      // on a large map the page only shows, and only hears of, what is near the player (see sync)
+      around: (sim) => this.nearList ?? sim.entities,
+      hears: (e) => !this.nearCenter || (Math.abs(e.x - this.nearCenter.x) <= DRAW_RADIUS && Math.abs(e.y - this.nearCenter.y) <= DRAW_RADIUS),
       place: (e) => [e.x + 0.5, groundAt(this.world, e.x + 0.5, e.y + 0.5) + this.bodyHeight(e), e.y + 0.5],
       shake: (amount) => {
         this.shake = Math.max(this.shake, amount);
@@ -229,8 +234,14 @@ export class SimulationView {
       g.pose.phase = 0;
       figures.push({ e: g, look: { shape: 'figure', figure: g.figure }, pose: g.pose });
     }
-    this.runs = runCells(sim.entities, (e) => e.dna.id);
-    for (const e of sim.entities) {
+    // On a large map only what is near the one the camera follows is drawn (a story map holds thousands of
+    // things; the camera sees a few dozen cells). What leaves that square gives its instances back.
+    const center = sim.player ?? null;
+    const near = center && sim.size > 2 * DRAW_RADIUS ? sim.near(center.x, center.y, DRAW_RADIUS).filter((e) => Math.abs(e.x - center.x) <= DRAW_RADIUS && Math.abs(e.y - center.y) <= DRAW_RADIUS) : sim.entities;
+    this.nearList = near === sim.entities ? null : near;
+    this.nearCenter = near === sim.entities ? null : center;
+    this.runs = runCells(near.filter(shown), (e) => e.dna.id);
+    for (const e of near) {
       if (!shown(e)) continue;
       if (e.dna.id === 'battle_krafteer') this.hero = e;
       if (e.player) this.player = e;
@@ -244,7 +255,7 @@ export class SimulationView {
     }
     for (const [id, d] of this.drawn) {
       if (seen.has(id)) continue;
-      for (const instance of d.ids) view.batch.setVisibleAt(instance, false);
+      for (const instance of d.ids) view.batch.deleteInstance(instance);
       this.drawn.delete(id);
     }
     // one crowd per kind of figure: each kind's agents take the next slots of its crowd
@@ -344,7 +355,8 @@ export class SimulationView {
     if (look.shape === 'arrow') {
       const m = e.projectile?.movement;
       if (m) yaw = Math.atan2(m.x1 - m.x0, m.y1 - m.y0);
-    } else if (NATURAL.has(look.shape)) yaw = turn(Math.floor(e.x), Math.floor(e.y)) * Math.PI * 2;
+    } else if (e.dna.speed > 0) yaw = Math.atan2(e.facingX, e.facingY); // what walks, swims or flies faces where it goes
+    else if (NATURAL.has(look.shape)) yaw = turn(Math.floor(e.x), Math.floor(e.y)) * Math.PI * 2;
     else yaw = runYaw(e.dna.id, Math.floor(e.x), Math.floor(e.y), this.runs); // walls, fences and doors run with their neighbours
     const parts = view.parts(look.shape);
     let d = this.drawn.get(e.id);

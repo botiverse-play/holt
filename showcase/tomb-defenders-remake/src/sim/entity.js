@@ -521,7 +521,9 @@ export class Entity {
       this.world.emit('death', this.id, this.lastAttacker?.id ?? -1);
       this.endReach();
     }
-    this.world.grid.place(this);
+    // Taking its cell again only matters when it does not hold it: it moved, or something else took the cell.
+    const n = this.node;
+    if (n === null || (n.ground !== this && n.upper !== this) || n.x !== Math.round(this.x) || n.y !== Math.round(this.y)) this.world.grid.place(this);
   }
 
   /** Entity.X0: an objective event — only a player's deeds count, and they carry a record's number. */
