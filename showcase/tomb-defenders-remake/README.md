@@ -10,7 +10,7 @@ A remake of Krafteers: Tomb Defenders on the web, built on `@holtjs/stage` and d
 
 The game itself is being built in steps: the rendering base (done), a simulation that reads the sheets and
 nothing else (its first step, the battle, is done), then the player with an inventory, crafting and hit
-feedback (done), the main menu (done), then links and guards, rigid-body collision and multiplayer.
+feedback (done), the main menu (done), links and guards (done), then rigid-body collision and multiplayer.
 
 ## What runs today
 
@@ -98,7 +98,7 @@ menus, the recipe panel, the particles and the shake there when the script says 
 for the marks of a tap and for the walk. The page is served the way the site serves it (`tools/serve.mjs`), so
 the checks run against the engine the page loads from its import map, not one bundled into it.
 
-What the remake does not do yet: links and guards, armour and extraction, survival and tower-defense modes,
+What the remake does not do yet: entering and mounting, armour and extraction, survival and tower-defense modes,
 saving a world, and the original's network protocol. The story maps are played (below); what they still lack
 is listed there.
 
@@ -118,7 +118,7 @@ Where the simulation is known to differ from the original's code, and why:
 - a projectile that a `modifyBack` target would retaliate against calls a three-argument `G0` that the
   original's dex does not define; the remake answers with the two-argument one, and no record on the battle
   island reaches that branch;
-- of what a tap on an entity offers (`PlayerAction.x`, read), link, guard, enter, mount and label stand in their
+- of what a tap on an entity offers (`PlayerAction.x`, read), enter, mount and label stand in their
   place and refuse — the remake does not have them yet — and a double tap does the first action it has; Extract is
   not there; the buttons are words where the original has icons; the original's joypad and target joystick are not
   there (a drag looks elsewhere instead, the remake's own);
