@@ -23,6 +23,8 @@
   .tile b { position: absolute; right: 3px; bottom: 0; font-size: 11px; }
   .tile.empty { display: inline-grid; place-items: center; color: #fff8; }
   .tile.worn { outline: 2px solid #ffd166; }
+  .tile[data-drag] { touch-action: none; }
+  .tile.ghost { position: fixed; z-index: 99; margin: -20px 0 0 -20px; pointer-events: none; opacity: .85; }
   .bars { left: 12px; top: 10px; width: 220px; display: grid; gap: 4px; }
   .bar { position: relative; height: 16px; background: #000a; border-radius: 4px; overflow: hidden; }
   .bar i { position: absolute; inset: 0 auto 0 0; }
@@ -57,11 +59,11 @@
   .row.off { opacity: .55; }
   .row button, .menu button, .banner button, .panel h3 button { padding: 4px 8px; border: 1px solid #fff6; border-radius: 5px; background: #2b6cb0; }
   .row button:disabled { background: #444; cursor: default; }
-  .menu .card { position: absolute; display: grid; gap: 4px; min-width: 110px; padding: 6px; background: #0f172af5; border: 1px solid #fff4; border-radius: 8px; pointer-events: auto; }
-  .actions { left: 50%; bottom: 96px; transform: translateX(-50%); }
+  .actions { left: 50%; bottom: 128px; transform: translateX(-50%); } /* clear of the backpack bar, which is 119px tall with its margin */
   .actions .card { display: flex; gap: 6px; align-items: center; padding: 6px 8px; background: #0f172af5; border: 1px solid #fff4; border-radius: 8px; pointer-events: auto; white-space: nowrap; }
   .actions button { padding: 6px 10px; border: 1px solid #fff6; border-radius: 5px; background: #2b6cb0; }
   .actions button:first-of-type { background: #2f855a; }
+  .actions .card.cool button { opacity: .55; }
   .actions button.todo { background: #444; color: #cbd5e1; }
   .actions .link { font-style: normal; font-size: 12px; padding: 2px 6px; border-radius: 9px; background: #744210; color: #fefcbf; }
   .toasts { left: 50%; bottom: 190px; transform: translateX(-50%); display: grid; gap: 4px; justify-items: center; }

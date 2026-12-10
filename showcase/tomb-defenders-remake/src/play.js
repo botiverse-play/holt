@@ -3,18 +3,22 @@
 // Taps follow the original's InputActions (Lr6/j;), docs/original-behaviour.md "What a tap does": a tap selects
 // what is under it and walks to the tapped cell (not when it selected something that moves and does harm); what
 // can be done to the selected thing stands in a row at the bottom (PlayerAction.x, src/sim/player.js); a second
-// tap within 200 ms does the first of them. A tap on a backpack tile opens what can be done with the item.
+// tap within 200 ms does the first of them. The slots of the backpack follow src/slots.js: taps on a slot act on
+// what it holds, a drag moves it.
 // Every choice is one command to the simulation, which runs the original's task for it.
-import { ACTION } from './sim/dna.js';
+import { ACTION, SLOT } from './sim/dna.js';
 import { actionsFor, command, messageFor, recipesFor, tappable, toolFor } from './sim/player.js';
 import { Hud, labelOf } from './hud.js';
 import { basisOf, canvasPoint, fitOver, groundUnder, pickBody, projectTo } from './pointer.js';
 import { groundAt } from './show.js';
 import { PICK_REACH, Taps, nearestTo } from './taps.js';
+import { Slots, bagTap, dragTo, handTap, viewTap } from './slots.js';
 import { Objectives, highlightOf } from './sim/objectives.js';
 
 /** How thick a body is to a tap, in tiles from its middle: a figure is slim, a thing fills most of its cell. */
 const DRAG_PIXELS = 8; // a press that moves further than this is a drag, not a tap
+const ACTION_WAIT = 1; // ActionButton$a.l: a button of the row of actions takes no press for this long after one (Ld6/a;->S)
+const DROP_ABOVE = 10; // DropPanel.h: what is dragged out lands this many pixels above the finger
 const LOOK_REACH = 14; // how far from the player a drag can look, in cells (what is drawn reaches 28)
 export const FIGURE_RADIUS = 0.3;
 export const THING_RADIUS = 0.42;
@@ -30,8 +34,8 @@ export class Play {
     this.world = world;
     this.live = live;
     this.restart = restart;
-    this.hud = new Hud(ui, (data) => this.onUi(data));
-    this.menu = null; // { kind: 'item', x, y, title, itemId }: what can be done with an item of the backpack
+    this.hud = new Hud(ui, (data) => this.onUi(data), (from, slot) => this.canDrag(from, slot));
+    this.cool = 0; // seconds until the row of actions takes a press again
     this.scripted = false;
     this.now = () => performance.now(); // a script runs on the simulation's clock instead (setScript)
     // what a tap selects and when it acts (src/taps.js); a point is { x, y } on the ground and the pixel { cx, cy }
@@ -55,7 +59,19 @@ export class Play {
       },
     });
     this.panel = null; // { kind: 'recipes', stationId, x, y }
-    this.pending = null; // waiting for a tap: { kind: 'drag', entityId } | { kind: 'apply', itemId } | { kind: 'drop', slot, count }
+    // the taps on the slots of the backpack and of the container that is open (src/slots.js)
+    this.slots = new Slots({
+      now: () => this.sim.time, // the original counts frames' time; the simulation's clock repeats exactly
+      count: (where, slot) => this.holder(where)?.container?.count(Number(slot)) ?? 0,
+      fire: (where, slot, taps) => {
+        const p = this.player;
+        if (!p?.valid()) return;
+        const viewed = this.viewed();
+        const message = where === 'bag' ? bagTap(p, slot, taps, viewed) : viewed ? viewTap(p, viewed, slot, taps) : null;
+        if (message) this.run(message);
+      },
+    });
+    this.pending = null; // waiting for a tap: { kind: 'drag', entityId }
     this.toasts = [];
     this.queue = []; // commands that wait for the one before to finish (taking a stack out of a chest)
     this.seen = -1;
@@ -129,7 +145,8 @@ export class Play {
   }
 
   reset() {
-    this.menu = null;
+    this.cool = 0;
+    this.slots.reset();
     this.taps.reset();
     this.panel = null;
     this.pending = null;
@@ -235,15 +252,8 @@ export class Play {
       const pending = this.pending;
       this.pending = null;
       if (pending.kind === 'drag') this.run({ type: 'drag', entityId: pending.entityId, x: cellX, y: cellY });
-      else if (pending.kind === 'drop') this.run({ type: 'drop', slot: pending.slot, count: pending.count, x: cellX, y: cellY });
-      else if (pending.kind === 'apply') {
-        const hit = this.pick(cx, cy, ground);
-        if (hit) this.run({ type: 'apply', itemId: pending.itemId, entityId: hit.id });
-        else this.toast('点一个目标');
-      }
       return;
     }
-    this.menu = null;
     // The remake's own, until the placing rules are read (#115): with the hand recipes open, a tap on bare ground
     // says where a product that cannot be carried goes.
     if (this.panel?.kind === 'recipes' && this.panel.stationId === p.id && !this.pick(cx, cy, ground)) {
@@ -292,42 +302,34 @@ export class Play {
       case 'craft':
         this.craft(Number(d.product), Number(d.index), d.all === '1');
         break;
-      case 'item': {
-        const item = p.container.first(Number(d.slot));
-        if (!item) break;
-        this.menu = { kind: 'item', x: this.canvas.width / 2 - 90, y: this.canvas.height - 250, title: labelOf(item.dna), itemId: item.id };
+      case 'item': // a slot of the backpack
+        this.slots.tap('bag', Number(d.slot));
         break;
-      }
-      case 'itemAction':
-        this.itemAction(d.action, Number(d.item));
+      case 'take': // a slot of the container that is open
+        this.slots.tap('view', Number(d.slot));
         break;
-      case 'take': {
-        // Everything in the slot goes into the backpack, in as many transfers as the original's rule takes:
-        // an empty slot takes one entity, a stack takes what it has room for.
-        const viewed = this.sim.entity(p.viewing);
-        const list = viewed?.container.list(Number(d.slot)) ?? [];
-        this.queue.length = 0;
-        let left = list.length;
-        while (left > 0) {
-          const slot = p.container.find(list[0].dna);
-          if (slot === -128) break;
-          const n = Math.min(left, p.container.room(slot));
-          this.queue.push({ type: 'transfer', sourceId: viewed.id, slot: Number(d.slot), count: n, targetId: p.id });
-          left -= n;
+      case 'held': {
+        const message = handTap(p);
+        if (message) {
+          this.panel = null;
+          this.run(message);
         }
-        if (left > 0) this.toast('背包满了');
         break;
       }
+      case 'hold':
+        this.slots.hold(d.from, Number(d.slot));
+        break;
+      case 'drag':
+        this.drag(d);
+        break;
       case 'close':
         this.panel = null;
         if (p.viewing >= 0) this.run({ type: 'view', containerId: -1 });
         break;
       case 'hand':
         this.panel = { kind: 'recipes', stationId: p.id, x: p.cellX, y: p.cellY };
-        this.menu = null;
         break;
       case 'respawn':
-        this.menu = null;
         this.pending = null;
         this.queue.length = 0;
         this.run({ type: 'respawn' });
@@ -340,11 +342,56 @@ export class Play {
     }
   }
 
-  /** A button of the row of actions was pressed: the action at that place, if it is still the one the button showed. */
+  /** The entity whose slots those are: the player ('bag', 'hand') or the container that is open ('view'). */
+  holder(where) {
+    return where === 'view' ? this.viewed() : (this.player ?? null);
+  }
+
+  /** The container whose window is open (Hud.S): what the player looks into, when it is not the player. */
+  viewed() {
+    const p = this.player;
+    const e = p && p.viewing >= 0 && p.viewing !== p.id ? this.sim.entity(p.viewing) : null;
+    return e?.container ? e : null;
+  }
+
+  /** May a drag of that slot start? (the HUD asks before it lifts the tile) */
+  canDrag(from, slot) {
+    if (!this.player?.valid()) return false;
+    if (from === 'hand') return !!this.player.container.first(SLOT.hand); // EquippedItemButton$a.e: whenever it holds something
+    return this.slots.canDrag(from, Number(slot));
+  }
+
+  /**
+   * A tile was dragged and let go (src/slots.js, dragTo): onto a slot, onto the hand, or out into the world —
+   * there it lands on the ground under a point a little above the finger (DropPanel.h).
+   */
+  drag(d) {
+    const p = this.player;
+    if (!p?.valid()) return;
+    const holder = this.holder(d.from);
+    if (!holder) return;
+    const slot = d.from === 'hand' ? SLOT.hand : Number(d.slot);
+    const from = { holder, slot, count: d.from === 'hand' ? 1 : this.slots.dragCount(d.from, slot) };
+    let to = null;
+    if (d.to === 'world') {
+      const ground = this.ground(...canvasPoint(this.canvas, Number(d.clientX), Number(d.clientY) - DROP_ABOVE));
+      if (ground) to = { kind: 'world', x: ground[0], y: ground[2] };
+    } else if (d.to === 'hand') to = { kind: 'hand' };
+    else if (d.to === 'bag' || d.to === 'view') to = { kind: 'slot', holder: this.holder(d.to), slot: Number(d.toSlot) };
+    const message = dragTo(p, from, to);
+    if (message) this.run(message);
+  }
+
+  /**
+   * A button of the row of actions was pressed: the action at that place, if it is still the one the button
+   * showed. ActionButton$a.l: a press within a second of the one before is refused (the original plays a sound).
+   */
   choose(index, id) {
     const actions = this.actions();
     const action = actions?.items[index];
     if (!action || action.id !== id) return;
+    if (this.cool > 0) return;
+    this.cool = ACTION_WAIT;
     this.act(action, actions.entity);
   }
 
@@ -353,6 +400,7 @@ export class Play {
     const p = this.player;
     // (an action gets a point: the tap's for a double tap, the last tap's — Ld6/a;->z — for a button)
     const message = messageFor(action, e, point);
+    if (message && action.id === 'extract') this.cool = e.dna.rate; // ExtractAction.k: the wait is the tool's rate, a double tap's too
     if (message) {
       if (action.id === 'view') this.panel = null;
       this.run(message);
@@ -376,15 +424,6 @@ export class Play {
     const recipe = recipesFor(p, station).find((r) => r.product.dnaId === productId && r.index === index);
     const count = all && recipe ? Math.max(1, recipe.craftable) : 1;
     this.run({ type: 'craft', stationId: station.id, productId, recipeIndex: index, count, pick: (product.actions & ACTION.pick) !== 0, x: panel.x, y: panel.y });
-  }
-
-  itemAction(action, itemId) {
-    const item = this.sim.entity(itemId);
-    this.menu = null;
-    if (!item || item.parent !== this.player.id) return;
-    if (action === 'apply') this.pending = { kind: 'apply', itemId };
-    else if (action === 'drop') this.pending = { kind: 'drop', slot: item.slot, count: 1 };
-    else this.run({ type: action, itemId });
   }
 
   // ───────────────────────────── per frame ─────────────────────────────
@@ -453,6 +492,8 @@ export class Play {
     this.listen();
     this.aimPointer();
     if (this.player?.valid()) this.taps.tick();
+    this.slots.tick();
+    if (this.cool > 0) this.cool -= dt; // GameScreen.d 0x0045
     if (this.queue.length > 0 && this.player?.valid() && this.player.task === null) this.run(this.queue.shift());
     const subject = this.live.subject();
     if (subject) {
@@ -467,7 +508,6 @@ export class Play {
       }
       this.view.setView([this.cam[0] + this.look[0] + this.live.shakeX, this.cam[1] + 0.45, this.cam[2] + this.look[1] + this.live.shakeZ], this.zoom);
     }
-    if (this.menu?.kind === 'item' && this.sim.entity(this.menu.itemId)?.parent !== this.player?.id) this.menu = null;
     if (this.markers) {
       // brackets round what is selected; the mark and arrow on what the player is attacking, until that is over
       const selected = this.selected();
@@ -498,6 +538,7 @@ export class Play {
   /** Runs the scripted steps that are due. */
   runDue() {
     if (this.scripted && this.player?.valid()) this.taps.tick(); // a tap that waits settles at the step it is due, not at the next frame
+    if (this.scripted) this.slots.tick(); // …and so do the taps on a slot
     while (this.script.length > 0 && this.sim.time - this.scriptT0 >= this.script[0].t - 1e-9) {
       const step = this.script.shift();
       if (step.click) this.clickCell(step.click[0], step.click[1]);

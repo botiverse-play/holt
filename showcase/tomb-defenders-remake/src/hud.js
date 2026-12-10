@@ -1,9 +1,11 @@
 // The player's interface, as plain DOM over the canvas: life and stamina, the wave, the backpack, the recipe
-// and container panels, the small menus a tap opens, and the end of a battle.
+// and container panels, the row of actions, and the end of a battle.
 //
 // The HUD only shows what it is given and reports clicks by `data-kind`; what a click means is src/play.js.
+// A tile with `data-drag` can be dragged (the original's DragAndDrop, Lv6/a;): onto a tile with `data-drop`, or
+// out over the world. The HUD reports where it was let go; what that does is src/slots.js.
 import { ACTION } from './sim/dna.js';
-import { itemActionsFor, recipesFor } from './sim/player.js';
+import { recipesFor } from './sim/player.js';
 import { objectiveText } from './objective-text.js';
 
 /** Names for the records a player meets on the battle map; anything else shows the sheet's own name. */
@@ -41,7 +43,6 @@ const TEMPLATE = `
 <div class="wave" data-part="wave"></div>
 <div class="objective" data-part="objective"></div>
 <div class="panel" data-part="panel"></div>
-<div class="menu" data-part="menu"></div>
 <div class="actions" data-part="actions"></div>
 <div class="toasts" data-part="toasts"></div>
 <div class="hint" data-part="hint"></div>
@@ -50,17 +51,82 @@ const TEMPLATE = `
 
 const EQUIP = [[-4, '手'], [-1, '头'], [-2, '身'], [-3, '腿'], [-5, '脚']];
 
+// libGDX's ActorGestureListener, as the original's slots use it with its defaults: a press that stays within the
+// tap square for the long-press time is a long press; one that leaves the square is a pan (a drag).
+const TAP_SQUARE = 20; // pixels from where the press began
+const LONG_PRESS_MS = 1100;
+
 export class Hud {
   /** @param on  called with the `data-*` of every clicked button */
-  constructor(root, on) {
+  constructor(root, on, canDrag = () => false) {
     this.root = root;
     this.keys = {};
+    this.press = null; // the tile under a pointer that is down: { el, id, x, y, timer, ghost }
+    this.swallow = false; // the click that ends a drag is not a tap
     root.innerHTML = TEMPLATE;
     root.addEventListener('click', (ev) => {
+      if (this.swallow) {
+        this.swallow = false;
+        return;
+      }
       const el = ev.target.closest('[data-kind]');
       if (!el || el.disabled) return;
       on({ ...el.dataset });
     });
+    root.addEventListener('pointerdown', (ev) => {
+      const el = ev.target.closest?.('[data-drag]');
+      this.swallow = false;
+      if (!el || this.press) return;
+      const press = { el, id: ev.pointerId, from: el.dataset.drag, slot: el.dataset.slot, x: ev.clientX, y: ev.clientY, ghost: null, timer: null };
+      // InventoryButton$a.d: a long press on a slot makes its drag carry everything in it
+      if (press.from !== 'hand') {
+        press.timer = setTimeout(() => {
+          if (this.press === press && !press.ghost) on({ kind: 'hold', from: press.from, slot: press.slot });
+        }, LONG_PRESS_MS);
+      }
+      this.press = press;
+      el.setPointerCapture?.(ev.pointerId);
+    });
+    root.addEventListener('pointermove', (ev) => {
+      const press = this.press;
+      if (!press || press.id !== ev.pointerId) return;
+      if (!press.ghost) {
+        if (Math.hypot(ev.clientX - press.x, ev.clientY - press.y) <= TAP_SQUARE) return;
+        if (!canDrag(press.from, press.slot)) return this.release();
+        clearTimeout(press.timer);
+        press.ghost = press.el.cloneNode(true);
+        press.ghost.classList.add('ghost');
+        press.ghost.removeAttribute('data-kind');
+        document.body.appendChild(press.ghost);
+      }
+      press.ghost.style.left = `${ev.clientX}px`;
+      press.ghost.style.top = `${ev.clientY}px`;
+    });
+    const end = (ev, dropped) => {
+      const press = this.press;
+      if (!press || press.id !== ev.pointerId) return;
+      const dragged = !!press.ghost;
+      this.release();
+      if (!dragged) return;
+      this.swallow = true;
+      if (!dropped) return;
+      const under = document.elementFromPoint(ev.clientX, ev.clientY);
+      const slot = under?.closest?.('[data-drop]');
+      if (slot && slot !== press.el) on({ kind: 'drag', from: press.from, slot: press.slot, to: slot.dataset.drop, toSlot: slot.dataset.slot });
+      else if (under && !root.contains(under)) on({ kind: 'drag', from: press.from, slot: press.slot, to: 'world', clientX: ev.clientX, clientY: ev.clientY });
+    };
+    root.addEventListener('pointerup', (ev) => end(ev, true));
+    root.addEventListener('pointercancel', (ev) => end(ev, false));
+  }
+
+  /** The press is over: its timer and the tile that followed the pointer go. */
+  release() {
+    const press = this.press;
+    if (!press) return;
+    clearTimeout(press.timer);
+    press.ghost?.remove();
+    press.el.releasePointerCapture?.(press.id);
+    this.press = null;
   }
 
   /** Replaces a part of the HUD when its content changed. */
@@ -75,7 +141,7 @@ export class Hud {
     const { sim } = play;
     const p = play.player;
     if (!p) {
-      for (const part of ['bars', 'wave', 'objective', 'panel', 'menu', 'actions', 'toasts', 'hint', 'hotbar', 'banner']) this.set(part, '');
+      for (const part of ['bars', 'wave', 'objective', 'panel', 'actions', 'toasts', 'hint', 'hotbar', 'banner']) this.set(part, '');
       return;
     }
     const pct = (v, max) => `${Math.max(0, Math.min(100, (v / max) * 100)).toFixed(1)}%`;
@@ -101,10 +167,9 @@ export class Hud {
     this.set('objective', this.objective(play));
     this.set('hotbar', this.hotbar(p, play));
     this.set('panel', this.panel(play, p));
-    this.set('menu', this.menu(play, p));
     this.set('actions', this.actions(play));
     this.set('toasts', play.toasts.filter((x) => x.until > sim.time).map((x) => `<div class="toast">${esc(x.text)}</div>`).join(''));
-    const hint = play.pending ? (play.pending.kind === 'apply' ? '点一个目标来使用' : '点地面上的一个格子') : '点一下：选中并走过去 · 选中后底部是能做的事 · 快速点两下：直接做第一件';
+    const hint = play.pending ? '点地面上的一个格子' : '点一下：选中并走过去 · 选中后底部是能做的事 · 快速点两下：直接做第一件';
     this.set('hint', `<span>${hint}</span>`);
     if (sim.over) {
       const won = s.gameState === 1;
@@ -135,14 +200,19 @@ export class Hud {
     const point = play.pointer?.button ?? null; // what the objective points at on the HUD (Highlight, Ly6/q;)
     const c = p.container;
     let html = '<div class="equip">';
+    // the hand's slot is a button and a place to drop (EquippedItemButton); what else is worn is only shown
     for (const [slot, name] of EQUIP) {
       const item = c.first(slot);
-      html += item ? tile(item.dna, 1, `data-kind="item" data-slot="${slot}"`, 'worn') : `<span class="tile empty">${name}</span>`;
+      const hand = slot === -4;
+      if (item) html += tile(item.dna, 1, hand ? 'data-kind="held" data-drag="hand" data-drop="hand"' : '', hand ? 'worn' : 'worn static');
+      else html += `<span class="tile empty"${hand ? ' data-drop="hand"' : ''}>${name}</span>`;
     }
     html += `</div><div class="bag${point === 'bag' ? ' point' : ''}">`;
+    const shown = (where, slot, n) => play.slots?.shown(where, slot, n) ?? n;
     for (let slot = 0; slot < c.size; slot++) {
       const list = c.list(slot);
-      html += list.length > 0 ? tile(list[0].dna, list.length, `data-kind="item" data-slot="${slot}"`) : '<span class="tile empty"></span>';
+      const at = `data-slot="${slot}" data-drop="bag"`;
+      html += list.length > 0 ? tile(list[0].dna, shown('bag', slot, list.length), `data-kind="item" data-drag="bag" ${at}`) : `<span class="tile empty" ${at}></span>`;
     }
     html += `</div><button class="craft${point === 'craft' ? ' point' : ''}" data-kind="hand">合成</button>`;
     return html;
@@ -180,9 +250,10 @@ export class Hud {
       let html = `<h3>查看 · ${esc(labelOf(viewed.dna))}<button data-kind="close">关闭</button></h3><div class="bag">`;
       for (let slot = 0; slot < viewed.container.size; slot++) {
         const list = viewed.container.list(slot);
-        html += list.length > 0 ? tile(list[0].dna, list.length, `data-kind="take" data-slot="${slot}"`) : '<span class="tile empty"></span>';
+        const at = `data-slot="${slot}" data-drop="view"`;
+        html += list.length > 0 ? tile(list[0].dna, play.slots?.shown('view', slot, list.length) ?? list.length, `data-kind="take" data-drag="view" ${at}`) : `<span class="tile empty" ${at}></span>`;
       }
-      return `${html}</div><p class="note">点一格，把里面的东西全部拿进背包</p>`;
+      return `${html}</div><p class="note">点几下拿几个；点背包里的格子是放进来；也可以拖</p>`;
     }
     return '';
   }
@@ -200,13 +271,7 @@ export class Hud {
     const buttons = a.items.map((x, i) => `<button data-kind="action" data-index="${i}" data-id="${x.id}"${x.todo ? ' class="todo"' : ''}>${esc(text(x))}</button>`).join('');
     // EntityStats.S1 (Ly6/m;) 0x0048: what is linked shows it — one icon for what follows, another for the rest
     const link = a.entity.linked ? `<i class="link">${a.entity.following ? '同行中' : '驻守中'}</i>` : '';
-    return `<div class="card"><b>${esc(labelOf(a.entity.dna))}</b>${link}${buttons}</div>`;
+    return `<div class="card${play.cool > 0 ? ' cool' : ''}"><b>${esc(labelOf(a.entity.dna))}</b>${link}${buttons}</div>`;
   }
 
-  menu(play, p) {
-    const m = play.menu;
-    if (!m || m.kind !== 'item') return '';
-    const items = itemActionsFor(p, play.sim.entity(m.itemId)).map((a) => `<button data-kind="itemAction" data-action="${a.id}" data-item="${m.itemId}">${esc(a.label)}</button>`).join('');
-    return `<div class="card" style="left:${m.x}px;top:${m.y}px"><b>${esc(m.title)}</b>${items}</div>`;
-  }
 }

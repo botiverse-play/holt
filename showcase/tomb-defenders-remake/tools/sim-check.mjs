@@ -19,7 +19,8 @@ import { readSheets } from '../src/world.js';
 import { GROUP, makeFilter, shares } from '../src/sim/dna.js';
 import { Container } from '../src/sim/container.js';
 import { Entity } from '../src/sim/entity.js';
-import { actionsFor, command, itemActionsFor, messageFor, recipesFor, toolFor } from '../src/sim/player.js';
+import { actionsFor, command, messageFor, recipesFor, toolFor } from '../src/sim/player.js';
+import { Slots, TAP_LAST, TAP_WAIT, bagTap, dragTo, handTap, viewTap } from '../src/slots.js';
 import { makeRng } from '../src/sim/rng.js';
 import { CastMovement, ModifyTask } from '../src/sim/tasks.js';
 import { createSimulation, createWave } from '../src/sim/world.js';
@@ -1017,10 +1018,12 @@ function player() {
     ok('looking into the stash', command(p, { type: 'view', containerId: stash.id }));
     settle(sim);
     expect('the stash is open', [p.viewing, events(sim, 'view').length], [stash.id, 1]);
-    refused('five sticks at once into an empty slot', command(p, { type: 'transfer', sourceId: stash.id, slot: 0, count: 5, targetId: p.id }));
-    ok('one stick', command(p, { type: 'transfer', sourceId: stash.id, slot: 0, count: 1, targetId: p.id }));
+    // EntityContainer.c: an empty slot takes any number at the start; TransferTask.b then moves them one by one
+    ok('three sticks at once into an empty slot', command(p, { type: 'transfer', sourceId: stash.id, slot: 0, count: 3, targetId: p.id }));
     settle(sim);
-    ok('the other four', command(p, { type: 'transfer', sourceId: stash.id, slot: 0, count: 4, targetId: p.id }));
+    expect('three came', [count(sim, 'stick'), sim.itemsOf(stash).length], [3, 2]);
+    refused('onto a slot that holds something else', command(p, { type: 'transfer', sourceId: stash.id, slot: 0, count: 2, targetId: p.id, targetSlot: slotOf(sim, 'bow') }));
+    ok('the other two', command(p, { type: 'transfer', sourceId: stash.id, slot: 0, count: 2, targetId: p.id }));
     settle(sim);
     expect('five sticks in the backpack, none in the stash', [count(sim, 'stick'), sim.itemsOf(stash).length, p.viewing], [5, 0, stash.id]);
     command(p, { type: 'view', containerId: -1 });
@@ -1067,9 +1070,153 @@ function player() {
       for (let i = 0; i < 240 && q.task !== null; i++) s2.step(1 / 60);
       expect('…and it is gone, the player better', [kit.removed, q.health > 100], [true, true]);
     }
-    expect('a machete in the hand offers unequip and drop', itemActionsFor(p, held(sim, 'machete')[0]).map((a) => a.id), ['unequip', 'drop']);
-    expect('a med kit offers eat, use and drop', itemActionsFor(p, held(sim, 'med_kit')[0]).map((a) => a.id), ['consume', 'apply', 'drop']);
     notes.push('drag, switch, rotate, view, transfer');
+  }
+
+  // the slots of the backpack: InventoryButton (Ly6/s;), Hud$e.a / $f.a / $c.l, EquippedItemButton, DropPanel (src/slots.js)
+  {
+    const sim = make();
+    const p = sim.player;
+    const send = (what, message) => {
+      ok(what, command(p, message));
+      settle(sim);
+    };
+    const bow = held(sim, 'bow')[0];
+    const machete = held(sim, 'machete')[0];
+    const kit = held(sim, 'med_kit')[0];
+    const bowSlot = bow.slot;
+    // Hud$e.a with no window open: what equips goes to the hand, what can be eaten is eaten, the rest is dropped — all of it
+    expect('a tap on the bow: Equip to the hand', bagTap(p, bow.slot, 1), { type: 'equip', itemId: bow.id, slot: -4 });
+    expect('…whatever the taps were', bagTap(p, bow.slot, 3), { type: 'equip', itemId: bow.id, slot: -4 });
+    expect('a tap on the med kit: Consume', bagTap(p, kit.slot, 1), { type: 'consume', itemId: kit.id });
+    expect('a tap on an empty slot: nothing', bagTap(p, 19, 1), null);
+    send('the tap on the bow', bagTap(p, bow.slot, 1));
+    expect('the bow is in the hand, the machete in its slot', [bow.slot, machete.slot], [-4, bowSlot]);
+    give(sim, 'stone', 3);
+    const stones = slotOf(sim, 'stone');
+    expect('a tap on three stones: the whole slot dropped where the player stands', bagTap(p, stones, 1), { type: 'drop', slot: stones, count: 3, x: p.x, y: p.y });
+    send('the tap on the stones', bagTap(p, stones, 1));
+    const lying = sim.entities.filter((e) => e.dna.id === 'stone' && e.valid() && e.parent < 0);
+    expect('three stones lie within half a cell of the player', [count(sim, 'stone'), lying.length, lying.every((e) => Math.max(Math.abs(e.x - p.x), Math.abs(e.y - p.y)) <= 0.5 + 1e-9)], [0, 3, true]);
+    // a shirt equips, but not to the hand: the original sends Equip(item, −4) all the same, and the task refuses it
+    const shirt = sim.spawn(sim.registry.get('t_shirt'), p.x, p.y);
+    p.putItem(shirt, 18);
+    expect('a tap on a shirt: Equip to the hand', [shirt.dna.equip, bagTap(p, 18, 1)], [-2, { type: 'equip', itemId: shirt.id, slot: -4 }]);
+    refused('a shirt for the hand', command(p, bagTap(p, 18, 1)));
+    sim.remove(shirt);
+    // Hud$e.a with a stash open: the taps are how many go into it; Hud$f.a: how many come out
+    const stash = sim.spawn(sim.registry.get('stash'), p.x + 1, p.y);
+    for (let i = 0; i < 3; i++) sim.give(stash, sim.spawn(sim.registry.get('plank'), stash.x, stash.y));
+    send('looking into the stash', { type: 'view', containerId: stash.id });
+    const arrows = slotOf(sim, 'arrow');
+    expect('four taps on the arrows with the stash open: Transfer 4 into it', bagTap(p, arrows, 4, stash), { type: 'transfer', sourceId: p.id, slot: arrows, count: 4, targetId: stash.id, targetSlot: -1 });
+    expect('…and the bow is not equipped while a stash is open', bagTap(p, machete.slot, 1, stash).type, 'transfer');
+    send('the four taps', bagTap(p, arrows, 4, stash));
+    expect('six arrows stay, four are in the stash', [count(sim, 'arrow'), sim.itemsOf(stash).filter((i) => i.dna.id === 'arrow').length], [6, 4]);
+    expect('two taps on the stash\'s planks: Transfer 2 to the player', viewTap(p, stash, 0, 2), { type: 'transfer', sourceId: stash.id, slot: 0, count: 2, targetId: p.id, targetSlot: -1 });
+    expect('no taps: nothing', viewTap(p, stash, 0, 0), null);
+    send('the two taps', viewTap(p, stash, 0, 2));
+    expect('two planks came, one stayed', [count(sim, 'plank'), stash.container.count(0)], [2, 1]);
+    // what is not a stash is no window to put things into (Hud$e.b)
+    expect('a crate that is looked at is not a stash: the tap acts as with no window', bagTap(p, arrows, 1, { dna: { container: { stash: false } } }).type, 'drop');
+    send('closing', { type: 'view', containerId: -1 });
+    // drags. InventoryButton.n / .h: onto a slot; EquippedItemButton: onto the hand; DropPanel: into the world
+    const P = (slot, n = 1) => ({ holder: p, slot, count: n });
+    const free = 15;
+    expect('the hand\'s item onto an empty slot: Equip(item, that slot) — it comes off into it', dragTo(p, P(-4), { kind: 'slot', holder: p, slot: free }), { type: 'equip', itemId: bow.id, slot: free });
+    expect('…not onto a slot that holds something else', dragTo(p, P(-4), { kind: 'slot', holder: p, slot: machete.slot }), null);
+    send('the bow off', dragTo(p, P(-4), { kind: 'slot', holder: p, slot: free }));
+    expect('the bow is in that slot, the hand empty', [bow.slot, p.container.first(-4) === null], [free, true]);
+    expect('the bow dragged onto the hand: Equip to the hand', dragTo(p, P(free), { kind: 'hand' }), { type: 'equip', itemId: bow.id, slot: -4 });
+    expect('arrows dragged onto the hand: nothing', dragTo(p, P(arrows), { kind: 'hand' }), null);
+    expect('one arrow onto an empty slot: Transfer 1 into that slot', dragTo(p, P(arrows), { kind: 'slot', holder: p, slot: 16 }), { type: 'transfer', sourceId: p.id, slot: arrows, count: 1, targetId: p.id, targetSlot: 16 });
+    expect('a slot onto itself: nothing', dragTo(p, P(arrows), { kind: 'slot', holder: p, slot: arrows }), null);
+    send('one arrow apart', dragTo(p, P(arrows), { kind: 'slot', holder: p, slot: 16 }));
+    expect('five and one', [p.container.count(arrows), p.container.count(16)], [5, 1]);
+    expect('the five onto the one: the same record, with room', dragTo(p, P(arrows, 5), { kind: 'slot', holder: p, slot: 16 })?.count, 5);
+    const full = sim.registry.get('arrow').stack - 1;
+    expect('…but not more than the slot has room for (EntityContainer.c)', [dragTo(p, P(arrows, 5), { kind: 'slot', holder: { ...p, container: { first: () => p.container.first(16), room: () => 4 }, dna: p.dna }, slot: 16 }), full > 0], [null, true]);
+    expect('an arrow onto the planks, which have room: nothing — the slot holds something else', [p.container.room(slotOf(sim, 'plank')) > 0, dragTo(p, P(arrows), { kind: 'slot', holder: p, slot: slotOf(sim, 'plank') })], [true, null]);
+    expect('a slot of the stash dragged out: dropped from the stash', dragTo(p, { holder: stash, slot: 0, count: 1 }, { kind: 'world', x: 3, y: 4 }), { type: 'drop', holderId: stash.id, slot: 0, count: 1, x: 3, y: 4 });
+    expect('a slot of the stash onto a slot of the backpack: Transfer', dragTo(p, { holder: stash, slot: 0, count: 1 }, { kind: 'slot', holder: p, slot: 17 }), { type: 'transfer', sourceId: stash.id, slot: 0, count: 1, targetId: p.id, targetSlot: 17 });
+    expect('onto a slot of what is not a stash: nothing', dragTo(p, P(arrows), { kind: 'slot', holder: { container: p.container, dna: { container: { stash: false } } }, slot: 17 }), null);
+    const out = { x: p.x + 2.25, y: p.y + 0.5 };
+    expect('five arrows dragged out: dropped at that point', dragTo(p, P(arrows, 5), { kind: 'world', ...out }), { type: 'drop', holderId: p.id, slot: arrows, count: 5, ...out });
+    send('the arrows out', dragTo(p, P(arrows, 5), { kind: 'world', ...out }));
+    const shafts = sim.entities.filter((e) => e.dna.id === 'arrow' && e.valid() && e.parent < 0);
+    expect('five arrows lie within half a cell of the point, one is kept', [shafts.length, shafts.every((e) => Math.max(Math.abs(e.x - out.x), Math.abs(e.y - out.y)) <= 0.5 + 1e-9), count(sim, 'arrow')], [5, true, 1]);
+    // Hud$c.l: a tap on the hand looks into what is held — a cup, not a machete; and its water comes out by a tap
+    expect('a tap on an empty hand, or on a bow in it: nothing', [handTap(p), (command(p, dragTo(p, P(free), { kind: 'hand' })), settle(sim), bow.slot), handTap(p)], [null, -4, null]);
+    send('the bow off again', dragTo(p, P(-4), { kind: 'slot', holder: p, slot: free }));
+    give(sim, 'bamboo_cup');
+    const cup = held(sim, 'bamboo_cup')[0];
+    sim.give(cup, sim.spawn(sim.registry.get('water'), p.x, p.y));
+    expect('the cup is in the hand, with water', [cup.slot, cup.container.count(0)], [-4, 1]);
+    expect('a tap on the hand: View the cup', handTap(p), { type: 'view', containerId: cup.id });
+    send('looking into the cup', handTap(p));
+    expect('the cup is open', p.viewing, cup.id);
+    send('a tap on its water', viewTap(p, cup, 0, 1));
+    expect('the water is in the backpack', [count(sim, 'water'), cup.container.count(0)], [1, 0]);
+    const water = slotOf(sim, 'water');
+    send('a tap on the water with the cup open puts it back', bagTap(p, water, 1, cup));
+    expect('…into the cup', [count(sim, 'water'), cup.container.count(0)], [0, 1]);
+    send('out again', viewTap(p, cup, 0, 1));
+    send('closing the cup', { type: 'view', containerId: -1 });
+    p.stamina = 50;
+    expect('with no window a tap on the water drinks it', bagTap(p, slotOf(sim, 'water'), 1)?.type, 'consume');
+    send('drinking', bagTap(p, slotOf(sim, 'water'), 1));
+    expect('the water is gone, the player less thirsty', [count(sim, 'water'), p.stamina > 50], [0, true]);
+
+    // InventoryButton: taps add up, and act when none has come for 0.5 s — 0.01 s when nothing is left to ask for
+    let now = 0;
+    let n = 3;
+    const fired = [];
+    const slots = new Slots({ now: () => now, count: () => n, fire: (where, slot, taps) => fired.push([where, slot, taps, now]) });
+    const pass = (dt) => {
+      now = Math.round((now + dt) * 1000) / 1000;
+      slots.tick();
+    };
+    slots.tap('bag', 2);
+    expect('after one tap the slot shows its count, and cannot be dragged', [slots.shown('bag', 2, 3), slots.canDrag('bag', 2)], [3, false]);
+    pass(TAP_WAIT - 0.01);
+    expect('nothing before half a second', fired.length, 0);
+    pass(0.01);
+    expect('one tap acts after half a second, with 1', fired, [['bag', 2, 1, 0.5]]);
+    expect('…and the slot can be dragged again, one item of it', [slots.canDrag('bag', 2), slots.dragCount('bag', 2)], [true, 1]);
+    fired.length = 0;
+    slots.tap('view', 0);
+    pass(0.3);
+    slots.tap('view', 0);
+    expect('after two taps the slot shows one less', slots.shown('view', 0, 3), 2);
+    pass(0.49);
+    expect('the wait starts again with every tap', fired.length, 0);
+    pass(0.01);
+    expect('two taps act with 2', fired, [['view', 0, 2, 1.3]]);
+    fired.length = 0;
+    for (let i = 0; i < 5; i++) slots.tap('bag', 2);
+    pass(TAP_LAST);
+    expect('no more taps than the slot holds; the tap for the last item acts at once', fired, [['bag', 2, 3, 1.31]]);
+    fired.length = 0;
+    n = 1;
+    slots.tap('bag', 7);
+    pass(TAP_LAST);
+    expect('a slot of one acts at once', fired.map((f) => f[2]), [1]);
+    // a long press: the drag carries the whole slot; a slot whose content changed starts again
+    n = 6;
+    slots.reset();
+    slots.hold('bag', 4);
+    expect('after a long press a drag carries all six', slots.dragCount('bag', 4), 6);
+    n = 5;
+    slots.tick();
+    expect('…until the slot changes', slots.dragCount('bag', 4), 1);
+    fired.length = 0;
+    slots.tap('bag', 4);
+    n = 4;
+    pass(1);
+    expect('taps on a slot that changed meanwhile are forgotten', fired.length, 0);
+    n = 0;
+    expect('an empty slot is not dragged', slots.canDrag('bag', 9), false);
+    notes.push('the slots of the backpack: taps, drags, the hand');
   }
 
   // fighting: the bow shoots arrows out of the backpack, the machete strikes

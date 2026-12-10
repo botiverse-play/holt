@@ -182,18 +182,6 @@ function canModify(modifier, target) {
   return true;
 }
 
-/** The actions an item in the player's backpack offers. */
-export function itemActionsFor(player, item) {
-  if (!item || item.parent !== player.id) return [];
-  const out = [];
-  if (item.equipped) out.push({ id: 'unequip', label: '卸下' });
-  else if (item.dna.equip !== 0) out.push({ id: 'equip', label: '装备' });
-  if (has(item.dna, 'consume')) out.push({ id: 'consume', label: '吃' });
-  if (has(item.dna, 'apply')) out.push({ id: 'apply', label: '使用' });
-  out.push({ id: 'drop', label: '丢弃' });
-  return out;
-}
-
 /**
  * The recipes the player sees for an entity: every recipe of every record that the entity's record takes part
  * in (as the station), or — for the player itself — every recipe no ingredient of which is itself a station.
@@ -248,7 +236,7 @@ export function recipeHolders(player, entity) {
 
 /**
  * One command for the player. Returns { ok, reason } — `reason` is what the page says when it is refused.
- *   move { x, y } · stop · cancel · attack { entityId } · modify { itemId, entityId } · pick { entityId } · equip / unequip { itemId } ·
+ *   move { x, y } · stop · cancel · attack { entityId } · modify { itemId, entityId } · pick { entityId } · equip { itemId, slot? } · unequip { itemId } ·
  *   consume { itemId } · apply { itemId, entityId } · drop { slot, count?, x, y, holderId? } ·
  *   drag { entityId, x, y } · switch / rotate { entityId } · view { containerId } ·
  *   transfer { sourceId, slot, count?, targetId?, targetSlot? } ·
@@ -313,7 +301,9 @@ export function command(player, message) {
     case 'equip': {
       const item = entity(message.itemId);
       if (!item) return { ok: false, reason: 'gone' };
-      return begin(new EquipTask(), { itemId: item.id, slot: item.dna.equip });
+      // EquipAction (Ls6/g;) names the slot: −4 from a slot of the backpack or onto the hand, a slot of the backpack
+      // (≥ 0) to take the item off into; an action on a thing of the world equips it where its record says
+      return begin(new EquipTask(), { itemId: item.id, slot: message.slot ?? item.dna.equip });
     }
     case 'unequip':
       return begin(new EquipTask(), { itemId: message.itemId, slot: -128 });

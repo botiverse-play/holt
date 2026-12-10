@@ -729,6 +729,10 @@ E(Δhealth, Δstamina, Δinfection, Δtemp); if health dropped → event 10  0x0
   (`container.stash == true`, the player's inventory); otherwise 1 per slot. Free capacity of a slot =
   `stack − itemsInSlot` (stash) or 1 (empty) / 0 (non-stash, occupied). Placement (`l(dna)`) scans inventory slots
   and prefers an existing stack of the same DNA, then the first empty slot; `s(dnaId, n)` returns up to n matching items.
+  `c(slot, n, dna)` — "would n of that record go into the slot?" — says yes to **any n for an empty slot** (0x0004),
+  and for a slot that holds the same record when its free capacity is at least n. `TransferTask.d` asks it once for
+  the whole lot (0x00f5); `TransferTask.b` then moves the items one by one through `Entity.L0`, each only while the
+  slot is not full (`Entity.x` 0x0054–0x0064), and what does not go stays where it was.
   `EntityContainer.java · Lp7/d;->e(B)I · 0x0000–0x001b`, `->l(Lo7/e;)B · 0x0000–0x002b`, `->c(B, I, Lo7/e;)Z · 0x0000–0x001f`,
   `->m()I · 0x0000–0x000a`, `->r()Z · 0x0000–0x000f`, `->o()Z · 0x0000–0x0014`, `->s(I, I)Ljava/util/List; · 0x0000–0x002a`.
 - **Extraction** (`extract`, `Lo7/h;`: `a` the records it brings up, `b` the chance, `c` the terrain it works on —
@@ -749,8 +753,8 @@ E(Δhealth, Δstamina, Δinfection, Δtemp); if health dropped → event 10  0x0
     nothing; on success the tool's event 5 and the player's objective event 5 (`Extract`) with the tool's
     record. Otherwise it is created on the ground at the player ± 0.5 if `Entities.l(record)` allows (else
     event 24), with the tool's event 5 and no objective event.
-  - The remake: `src/sim/tasks.js` `ExtractTask`, `src/sim/player.js` `toolFor`. The button's cool-down is not
-    there. The page says in a line of text what came up, that nothing did, or that the tool is full.
+  - The remake: `src/sim/tasks.js` `ExtractTask`, `src/sim/player.js` `toolFor`. The button's cool-down is §7f.
+    The page says in a line of text what came up, that nothing did, or that the tool is full.
 - `expire` on food = minutes until it disappears (§5).
 
 ---
@@ -996,6 +1000,60 @@ Two rules of this section were already in the remake and were written the wrong 
 it. The query kept **only** what the searcher breeds, so every record with an `interval` — hog, wolf, puma, snake,
 alligator, shark, crab, rabbit — found no target but its own young and attacked nothing of its own accord. And the
 `range·0.5` rule of following was applied to a follow target that stands, the `range` rule to one that moves.
+
+## 7f. The slots of the backpack
+
+`InventoryButton.java · Ly6/s;` is one slot of a container on the HUD (fields: `J0` the entity whose container it
+is, `K0` the slot, `S0` how many the slot holds, `Q0` the number shown, `P0` the taps not acted on yet, `R0` how many
+a drag carries, `O0` the wait). `n2()` (the slot's content changed) sets `P0 = 0`, `R0 = 1`, `Q0 = S0`.
+
+- **A tap** (`Ly6/s$a;->h · 0x0014–0x005c`): while `P0 < Q0`, the wait `O0` becomes 0.5 s when more than one item
+  is still left to ask for (`Q0 − P0 > 1`) and 0.01 s otherwise, `P0` goes up by one, and the label shows what was
+  left before the tap. Every frame (`Ly6/s;->y · 0x0000–0x0034`) the wait runs down; when it is over, the window's
+  handler is called with the slot — `k2()` is `P0`, the number of taps. So taps add up: n taps move n items, half
+  a second after the last one.
+- **A long press** (`Ly6/s$a;->d · 0x002d–0x0040`): `R0 = Q0` — a drag of the slot now carries everything in it
+  (a sound when that is more than one). **A pan** (`->e`) starts a drag when the slot holds something and no taps
+  wait (`O0 ≤ 0`). The gesture listener is libGDX's `ActorGestureListener` with its default times (tap square 20
+  px, long press 1.1 s — libGDX's values, not read from this file).
+- **Taps on a slot of the player's backpack** (`Hud.java · Ly6/r$e;->a · 0x0000–0x006a`), in this order:
+  1. the entity whose window is open (`Hud.S`) has a stash container (`Ly6/r$e;->b`) → `TransferAction(player,
+     slot, that entity, −1, taps)` — message 27;
+  2. the item's record equips with `(equip & −4) == −4` (any slot from −1 to −4) → `EquipAction(item, −4)` —
+     message 24. (`EquipTask.d` asks `Entity.v(item, −4)`, so of these only what equips to the hand goes on.)
+  3. the record can be consumed (`actions & 32`) → `ConsumeAction(item)`;
+  4. else `player.w(player.x, player.y, S0, slot)` — message 25: the **whole slot** is dropped where the player
+     stands.
+  There is no menu for an item.
+- **Taps on a slot of the container that is open** (`Ly6/r$f;->a · 0x0000–0x0019`): with at least one tap,
+  `TransferAction(that entity, slot, player, −1, taps)`.
+- **A tap on the slot of the hand** (`Ly6/r$c;->l · 0x0000–0x002f`, `EquippedItemButton.java · Ly6/n;`): when the
+  record of what is held has a stash container, `ViewAction(item)` — this is how the water in a cup or a bucket is
+  reached. Otherwise nothing.
+- **Something dragged onto a slot** (`Ly6/s;->n · 0x0000–0x0031`, `->h · 0x0000–0x0036`): accepted when that
+  container is a stash and `c(slot, count, record)` holds. From the hand's slot: `EquipAction(item, slot)` — a slot
+  ≥ 0 takes the item off into it (`EquipTask.d · 0x0019–0x002c`). From another slot: `TransferAction(its entity,
+  its slot, this entity, this slot, count)`.
+- **Onto the slot of the hand** (`Ly6/n;->c2`, `->h · 0x0000–0x0010`): a record with `(equip & O0) == O0` →
+  `EquipAction(item, −4)`.
+- **Out into the world** (`DropPanel.java · Ly6/k;->h · 0x0007–0x003b`): the point of the ground under the screen
+  point 10 pixels above the finger; a slot → `its entity.w(x, y, count, slot)` (message 25, a drop at that point).
+- `BackPackButton.h`: the hand's item dragged onto the backpack's button → `EquipAction(item, 0)`; a slot of an
+  open container dragged there → a Transfer to the player when it has room.
+- **The row of actions waits** (`ActionButton.java · Ly6/a$a;->l · 0x0006–0x0013`): a press while `Ld6/a;->S > 0`
+  only plays a sound; else `S = 1.0` and the action runs. `ExtractAction.k` (0x0000–0x0006) sets `S` to the tool's
+  `rate` instead — from a double tap too. `GameScreen.d` (0x0045) takes the frame's time off `S`.
+
+### The remake
+
+`src/slots.js` holds these rules; the page (`src/play.js`, `src/hud.js`) and the checks run the same code. The
+remake's own differences:
+
+- the backpack is always open at the bottom of the screen (the original opens it with a button), so there is no
+  backpack button to drop things on: the hand's item comes off by dragging it onto a slot;
+- the waits run on the simulation's clock, not the frame's;
+- the head, torso, legs and feet slots are shown and are not buttons (nothing in the table can be worn in play);
+- a refused press of the row of actions makes no sound; the row is dimmed while it waits.
 
 ## 8. Unknown / not established
 

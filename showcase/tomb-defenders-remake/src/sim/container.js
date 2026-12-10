@@ -48,10 +48,14 @@ export class Container {
     return this.room(slot) <= 0;
   }
 
-  /** c(B, n, dna): would n entities of that record go into the slot? */
+  /**
+   * c(B, n, dna): would n entities of that record go into the slot? An empty slot says yes to any number (0x0004);
+   * one that holds the same record, to as many as it has room for.
+   */
   fits(slot, n, dna) {
     const list = this.list(slot);
-    return (list.length === 0 || list[0].dna === dna) && this.room(slot) >= n;
+    if (list.length === 0) return true;
+    return list[0].dna === dna && this.room(slot) >= n;
   }
 
   /**
