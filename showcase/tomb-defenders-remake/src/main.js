@@ -1,5 +1,9 @@
 // 卡塔尔坟墓守卫者重制版 — the page. Reads the four sheets, builds the world of one map and shows it in 3D.
 //
+// With no query the page opens on the main menu (src/menu.js, src/menu-screen.js); the menu opens a game by its
+// query. Any of the parameters below except the size opens a game directly.
+//
+//   ?screen=menu     the main menu (with ?capture=1, for the tools)
 //   ?map=<key>       which map of maps.dl (default battle_island)
 //   ?sim=0           show motion.js's patrol instead of the simulation (the simulation runs on Battle maps)
 //   ?play=0          watch the battle from outside instead of playing it (the player is then not in the battle)
@@ -15,6 +19,8 @@ import rulesDl from '../data/rules.dl';
 import { WALK_CYCLE } from './figure.js';
 import { Effects, readEffects } from './fx.js';
 import { Markers } from './markers.js';
+import { readMenu } from './menu.js';
+import { MenuScreen } from './menu-screen.js';
 import { Particles } from './particles.js';
 import { Play } from './play.js';
 import { VIEW, buildScene, focusOf } from './render.js';
@@ -28,15 +34,23 @@ const from = Number(params.get('from') ?? 0);
 const W = Number(params.get('w') ?? 1280);
 const H = Number(params.get('h') ?? 720);
 const playable = params.get('play') !== '0';
+// the menu, unless the query asks for a game (or for a frame of one, as the tools do)
+const GAME_PARAMS = ['map', 'sim', 'play', 'seed', 'from', 'capture', 't'];
+const onMenu = params.has('screen') ? params.get('screen') === 'menu' : !GAME_PARAMS.some((k) => params.has(k));
+/** Opens the page with another query: the menu starts a game this way, and a game goes back to the menu. */
+const go = (query) => {
+  location.search = query;
+};
 
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
 async function main() {
   const sheets = readSheets({ content: contentDl, maps: mapsDl, game: gameDl, rules: rulesDl });
-  const key = params.get('map') ?? 'battle_island';
-  const world = buildWorld(sheets, key);
+  const menu = onMenu ? readMenu(sheets) : null;
+  const key = menu ? menu.mapKey : (params.get('map') ?? 'battle_island');
+  const world = buildWorld(sheets, key, menu?.adds);
   // The battle is the simulation's: the map says Battle, so its entities are what the page draws.
-  const simulate = params.get('sim') !== '0' && world.settings?.mode === 'Battle';
+  const simulate = !menu && params.get('sim') !== '0' && world.settings?.mode === 'Battle';
   const play = simulate && playable;
   let seed = Number(params.get('seed') ?? 1);
   const makeSim = () => new Simulation(sheets, key, { seed, player: play });
@@ -71,9 +85,20 @@ async function main() {
     game?.reset();
   };
   if (play) {
-    game = new Play({ canvas, ui: document.getElementById('ui'), view, world, live, restart, markers: new Markers(view.scene, world) });
+    game = new Play({ canvas, ui: document.getElementById('ui'), view, world, live, restart, toMenu: () => go(''), markers: new Markers(view.scene, world) });
     hud.style.display = 'none';
     window.__game = game; // what the page's own probes read (tools/, scratch/)
+  }
+
+  const menuScreen = menu ? new MenuScreen({ canvas, ui: document.getElementById('ui'), view, world, sheets, menu, go }) : null;
+  if (menuScreen) {
+    hud.style.display = 'none';
+    window.__menu = {
+      state: () => menuScreen.state(),
+      tap: (tag) => menuScreen.tapEntry(tag),
+      press: (data) => menuScreen.press(data),
+      menu,
+    };
   }
 
   const focus = live ? live.subject() : focusOf(world);
@@ -118,6 +143,7 @@ async function main() {
   const renderFrame = async (t, seconds) => {
     setFigures(t);
     if (game) game.frame();
+    else if (menuScreen) menuScreen.frame();
     else {
       const { target, zoom } = path(t, seconds);
       view.setView(target, zoom);
@@ -146,6 +172,7 @@ async function main() {
     agents: live ? live.figures.length : view.counts.agents,
     kinds: live ? live.kinds.size : view.counts.kinds,
     ...(live ? { sim: { seed, time: live.sim.time, player: live.sim.player !== null } } : {}),
+    ...(menu ? { menu: { map: menu.mapKey, entries: menu.entries.map((e) => e.tag) } } : {}),
     ...(effects ? { effects: { particles: effects.tables.particles.size, lists: effects.tables.fx.size } } : {}),
   });
   /** Looks at figure `i` at time `t`, close up: the tools check that it is drawn and that it moves. */
@@ -262,7 +289,7 @@ async function main() {
   }
 
   if (live && from > 0) live.advanceTo(from); // the page can start a battle at any point in it, as a clip does
-  const controls = game ? null : new OrbitControls3D({ camera: view.camera, target: focus, minDistance: 6, maxDistance: 900 });
+  const controls = game || menuScreen ? null : new OrbitControls3D({ camera: view.camera, target: focus, minDistance: 6, maxDistance: 900 });
   hud.textContent = `${caption} · drag to orbit, wheel to zoom`;
   let last = performance.now();
   let overFor = 0;
@@ -281,7 +308,10 @@ async function main() {
       }
       if (game) game.frame();
       else hud.textContent = `${caption} · ${live.line()} · drag to orbit, wheel to zoom`;
-    } else view.setFigures(now / 1000);
+    } else {
+      view.setFigures(now / 1000);
+      menuScreen?.frame();
+    }
     engine.update(dt);
     blit(await engine.renderFrameAsync());
     requestAnimationFrame(loop);

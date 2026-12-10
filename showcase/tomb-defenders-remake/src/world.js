@@ -29,8 +29,11 @@ export function argb(hex) {
  * Cells are (x, y) with y the row of the grid; the renderer puts x on the world's X and y on its Z.
  * `heights` holds one height per grid corner ((size + 1) x (size + 1)), the mean of the cells that meet there, so
  * a shore slopes instead of stepping. A placed thing stands in the middle of its cell, on the cell's own height.
+ *
+ * `extra` is more to place, after what the map places itself: `{ dna, x, y }` like the map's own list, and
+ * whatever else an entry carries (the menu scene's `tag`, `h` and `rotation`, src/menu.js) stays on its thing.
  */
-export function buildWorld(sheets, key) {
+export function buildWorld(sheets, key, extra = []) {
   const map = sheets.maps[key];
   if (!map?.terrain) throw new Error(`maps.dl has no map "${key}"`); // the sheet also holds a `meta` section
   const byId = new Map(recordsOf(sheets.content).map((r) => [r.id, r]));
@@ -86,7 +89,9 @@ export function buildWorld(sheets, key) {
 
   const things = [];
   const loose = [];
-  for (const add of map.adds) {
+  for (const add of [...map.adds, ...extra]) {
+    // only what `extra` carries stays on the thing: the maps' own lists have keys of their own (rotation, health, …)
+    const { dna: _dna, x: _x, y: _y, ...rest } = extra.includes(add) ? add : {};
     for (const id of [add.dna].flat()) {
       const look = lookOf(id, byId.get(id));
       if (!look) {
@@ -97,6 +102,7 @@ export function buildWorld(sheets, key) {
       const y = Math.floor(add.y);
       const ground = terrainAt(x, y).height;
       things.push({
+        ...rest,
         id,
         x,
         y,

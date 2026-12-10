@@ -11,10 +11,13 @@ import {
 } from '@holtjs/stage/entity';
 import { computeVertexNormals } from '@holtjs/stage/pbr3d';
 import { BONES, CLIPS, FIGURE_KINDS, SAMPLE_FPS, buildFigure, evaluateJointMatrix } from './figure.js';
+import { yawOf } from './menu.js';
 import { patrolOf, poseAt } from './motion.js';
 import { runCells, runYaw } from './props.js';
 import { buildShapes } from './shapes.js';
 import { WATER_LEVEL } from './world.js';
+
+const IDLE = CLIPS.find((c) => c.name === 'idle').duration;
 
 /**
  * The original's camera: perspective, an 18.18° vertical field of view with 18.18 tiles across the view. The
@@ -181,8 +184,12 @@ export function buildScene(engine, world, { aspect, things = world.things, slots
   // The figures: one crowd draw for each kind of figure, every agent posed by motion.js (or by the simulation,
   // through src/show.js). A kind's mesh is painted from its own palette, which its crowd's material carries.
   const figures = world.things.filter((t) => t.shape === 'figure');
-  const patrols = figures.map((f) => patrolOf(world, f));
-  const figurePose = (i, t) => poseAt(world, figures[i], patrols[i], t + i * 2.3);
+  const patrols = figures.map((f) => (f.rotation === undefined ? patrolOf(world, f) : null));
+  // a thing the sheet turns (the menu scene's players) stands where it is, turned that way; the rest patrol
+  const figurePose = (i, t) =>
+    figures[i].rotation === undefined
+      ? poseAt(world, figures[i], patrols[i], t + i * 2.3)
+      : { position: [figures[i].x + 0.5, figures[i].base, figures[i].y + 0.5], yaw: yawOf(figures[i].rotation), clip: 'idle', phase: ((t + i * 0.9) / IDLE) % 1 };
   const crowds = new Map(); // kind -> { crowd, scale, slots }
   for (const kind of FIGURE_KINDS) {
     const figure = buildFigure(kind);

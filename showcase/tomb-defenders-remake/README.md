@@ -10,7 +10,7 @@ A remake of Krafteers: Tomb Defenders on the web, built on `@holtjs/stage` and d
 
 The game itself is being built in steps: the rendering base (done), a simulation that reads the sheets and
 nothing else (its first step, the battle, is done), then the player with an inventory, crafting and hit
-feedback (done), then links and guards, rigid-body collision and multiplayer.
+feedback (done), the main menu (done), then links and guards, rigid-body collision and multiplayer.
 
 ## What runs today
 
@@ -75,6 +75,9 @@ checks the container's arithmetic and every player task against the bytecode's r
 `tools/fx-check.mjs` requires every particle record to spawn and age, and every effect the battle island can
 reach to play (an enemy's blood, a fence's wood chips and wobble, a campfire's smoke, a portal's fog, the
 burning and freezing of bodies, a fireball's four seconds of fire).
+`tools/menu-check.mjs` reads the menu from the sheet in Node (the map, the 21 things and their shapes, the four
+entries, the levels and what each entry starts), then opens the page: the menu shows with no query, every
+dialog opens and closes, the battle starts from the menu and its button comes back.
 `tools/render-check.mjs` runs the same simulation in Node and requires the page to hold what Node holds after
 20 s of battle, and again in the next battle; then it plays a scripted stretch (`tools/play-scenario.mjs`)
 through the page's own taps and HUD clicks and requires the same of it, second by second, with the HUD, the
@@ -111,6 +114,36 @@ Where the simulation is known to differ from the original's code, and why:
 - the player does not respawn (the record names where it would); and it has no stand-in for the hand item in
   the picture — what is held is in the backpack bar, not on the figure.
 
+### The main menu
+
+With no query the page opens on the main menu (`src/menu.js` reads it, `src/menu-screen.js` shows it). The
+original (4.0.3, `MainMenuScreen`) has no list of buttons and no level select: it shows a corner of the Coast
+map with a camp on it — `game.dl`'s `menu` places 21 things there — and writes a label over four of them; a tap
+on one opens its dialog. The remake does the same, from the same sheet:
+
+- **the player** (the original writes the player's name over it and opens the character editor): a dialog that
+  says the editor is not remade;
+- **Play Survival** over the stone house (`StartLevelDialog`: the level `menu.world` names, Archipelago, in
+  Story mode): the description, a start button that is disabled because Story mode is not remade, and a way to
+  look at the map;
+- **Quick Battle** over the active portal (`StartBattleDialog`: the levels whose mode is Battle, shuffled, the
+  first one): starts the battle island, which is the game that is playable today;
+- **Join Game** over the raft (`HostsDialog`): a dialog that says multiplayer is not remade.
+
+A battle has a "主菜单" button (and one on its end card) that comes back. The menu starts a game by opening the
+page with that game's query, so every game also has an address of its own.
+
+Read from the bytecode: the scene's camera follows the `player` thing with the sheet's `cameraX`/`cameraY` as
+its offset, at zoom 0.6 while the labels show; a label stands `h` tiles over its thing; `levels` lists three
+levels (BattleIsland in Battle mode, Archipelago and Coast in Story mode), the Story levels open one after the
+other as the one before is completed; Coast is in that list but nothing in the 4.0.3 menu opens it, and Bridge
+is not in the list at all. Not remade: the scene's time of day (`time` 1200) and weather, the three other
+players' labels (they show the hosts found on the local network), "Continue" and "Restart" (they need the
+original's saved world), and that the camera moves closer when the menu's interface is hidden. The way the
+sheet's `rotation` turns a figure (0° faces +x, 90° +y) is inferred from the scene — with it the four players
+face the fire between them — not read. The house, the active portal, the apple tree, the skull, the bones and
+the raft are new models; the original's package has no sprite named for the raft, so that one follows nothing.
+
 The engine is not bundled into the page. `node build.mjs` leaves `@holtjs/stage` and `@holtjs/stage/*` external
 and writes an import map that sends them to `/stage/assets/*.js` — the ESM modules the site's build copies out
 of the installed engine (`scripts/build-demos.mjs` at the repository root). The page therefore runs whatever
@@ -128,13 +161,15 @@ node build.mjs            # bundles src/ and the sheets into dist/index.html
 node build.mjs --publish  # …and copies it to public/showcase/tomb-defenders-remake/index.html for the site
 npm run check             # reads every map, checks the figure and the simulation (Node), then renders every map in headless Chromium (WebGPU)
 node tools/record.mjs --map battle_island --seconds 16 --seed 3 --from 57 --out clip.mp4   # frames → ffmpeg
+node tools/record.mjs --screen menu --seconds 10 --out menu.mp4   # the menu, its dialogs, and the battle it starts
 ```
 
-Open `dist/index.html?map=<key>` in a WebGPU browser to look around (`battle_island` by default; the keys are
-the ones in `data/maps.dl`). On a Battle map `?seed=<n>` picks the simulation's seed and `?from=<seconds>`
+The page is served, not opened from a file (`tools/serve.mjs`). With no query it is the main menu; `?map=<key>`
+opens a map directly (the keys are the ones in `data/maps.dl`). On a Battle map `?seed=<n>` picks the simulation's seed and `?from=<seconds>`
 starts a clip that many seconds into the battle (the first enemies need about twenty seconds to reach the
 fort); `?sim=0` shows the patrol instead. `?capture=1` turns the loop off so the tools can drive frames. The
-render check needs a Chromium with WebGPU (`CHROME_BIN`) and `playwright-core`; the clip also needs ffmpeg
+render and menu checks need a Chromium with WebGPU (`CHROME_BIN`, else the newest one Playwright installed) and
+`playwright-core`; the clip also needs ffmpeg
 (`FFMPEG`).
 
 ## The name
