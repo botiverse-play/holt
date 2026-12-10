@@ -75,6 +75,37 @@ for (const file of fs.readdirSync(distDir)) {
 }
 if (jsCount === 0) throw new Error('build-demos: no .js files found in @holtjs/stage/dist');
 
+// Guard: pages under public/ load the engine unbundled through import maps, so the
+// entry file names in @holtjs/stage/dist are public API. Fail the build when a page
+// references an engine file that this version no longer ships, or when a shipped
+// file imports a sibling that is missing.
+{
+  const shipped = new Set(fs.readdirSync(distDir).filter((f) => f.endsWith('.js')));
+  const problems = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (full === assetsOut) continue;
+        walk(full);
+      } else if (entry.name.endsWith('.html')) {
+        const html = fs.readFileSync(full, 'utf8');
+        for (const m of html.matchAll(/["']\/stage\/assets\/(?:v[0-9.]+\/)?([A-Za-z0-9._-]+\.js)["']/g)) {
+          if (!shipped.has(m[1])) problems.push(`${path.relative(root, full)} references /stage/assets/${m[1]}, not shipped by @holtjs/stage@${stageVer}`);
+        }
+      }
+    }
+  };
+  walk(path.join(root, 'public'));
+  for (const file of shipped) {
+    const js = fs.readFileSync(path.join(distDir, file), 'utf8');
+    for (const m of js.matchAll(/(?:from|import)\s*\(?\s*["']\.\/([A-Za-z0-9._-]+\.js)["']/g)) {
+      if (!shipped.has(m[1])) problems.push(`dist/${file} imports ./${m[1]}, which is missing from @holtjs/stage@${stageVer}`);
+    }
+  }
+  if (problems.length) throw new Error(`build-demos: engine asset check failed:\n  ${[...new Set(problems)].join('\n  ')}`);
+}
+
 // Sync @holtjs/craft pure-ESM browser modules & Craft Agent Skill into public/craft/
 let craftJsCount = 0;
 let craftVer = 'latest';
