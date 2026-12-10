@@ -220,6 +220,41 @@ function probes() {
     if (e.slow !== 0.3) fail(`o0: the slow factor is ${e.slow} at stamina ${e.stamina}/${d.maxStamina}`);
   }
 
+  // Entity.K and Entity.o0 with clothes on: what is worn on the head, torso, legs and feet adds its resistCold to
+  // the damage resistance, and its three resistances to the vitals' — for a stash container (a player's) only;
+  // without one, nothing is added and the vitals' three are not capped
+  for (let i = 0; i < 600; i++) {
+    const stash = i % 3 !== 0;
+    const d = dnaOf(sim, stash ? 'player_male' : 'enemy_soldier', {
+      maxHealth: r(1, 2000), maxStamina: r(1, 1000), resistDamage: pick([0, 0.1, 0.4]),
+      resistCold: pick([0, 0.2, 1.4]), resistHeat: pick([0, 0.3, 2]), resistInfection: pick([0, 0.5, 1.2]),
+      healHealth: pick([0, 1]), healStamina: pick([0, 0.5]), healInfection: pick([0, 1]),
+      ...(stash ? {} : { container: { size: 4, stash: false } }),
+    });
+    if (!!d.container?.stash !== stash) fail(`worn: ${d.id} is ${d.container?.stash ? '' : 'not '}a stash`);
+    const e = new Entity(sim, 1, d, 0, 0);
+    e.container = new Container(e);
+    const clothes = [-1, -2, -3, -5, -4].filter(() => rng.float() < 0.6).map((slot) => {
+      const c = new Entity(sim, 10 - slot, dnaOf(sim, 't_shirt', { resistDamage: pick([0, 0.9]), resistCold: pick([0, 0.1, 0.3]), resistHeat: pick([0, 0.2]), resistInfection: pick([0, 0.25]) }), 0, 0);
+      e.container.put(c, slot);
+      return { slot, dna: c.dna };
+    });
+    const counted = stash ? clothes.filter((c) => c.slot !== -4).map((c) => c.dna) : [];
+    const sum = (key) => counted.reduce((a, c) => a + c[key], 0);
+    same('K worn', e.resist(), Math.min(1, d.resistDamage + sum('resistCold')));
+    e.stamina = r(0, d.maxStamina);
+    e.health = r(0, d.maxHealth);
+    e.infection = pick([0, r(0, 100)]);
+    e.temperature = pick([0, r(-100, 100)]);
+    e.ground = dnaOf(sim, 'fields', { temperature: pick([0, 25, 40, -10, -30]) });
+    const before = [e.health, e.stamina, e.infection, e.temperature];
+    const cap = (v) => (stash ? Math.min(1, v) : v);
+    const want = expectVitals({ stamina: e.stamina, maxStamina: d.maxStamina, temperature: e.temperature, infection: e.infection, ambient: e.ground.temperature, resistCold: cap(d.resistCold + sum('resistCold')), resistHeat: cap(d.resistHeat + sum('resistHeat')), resistInfection: cap(d.resistInfection + sum('resistInfection')), healHealth: d.healHealth, healStamina: d.healStamina, healInfection: d.healInfection, maxHealth: d.maxHealth });
+    e.vitals();
+    const limits = [[0, d.maxHealth], [0, d.maxStamina], [0, 100], [-100, 100]];
+    [e.health, e.stamina, e.infection, e.temperature].forEach((v, k) => same('o0 worn', v, clamp(before[k] + want[k], limits[k][0], limits[k][1])));
+  }
+
   // Entity.O: the ground's stamina per step, for starving records only
   for (let i = 0; i < 1000; i++) {
     const d = dnaOf(sim, 'puma', { starve: i % 3 !== 0, maxStamina: r(1, 200) });

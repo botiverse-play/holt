@@ -584,7 +584,8 @@ sr        = stamina / maxStamina                                   0x0005–0x00
 body      = LifeState.u / 100            (temperature −100..100)   0x000e–0x0012
 inf       = LifeState.q / 100            (infection 0..100)        0x0013–0x0015
 ambient   = groundDna.temperature (0 if none)                      0x0016–0x001e
-resistCold/Heat/Infection = dna value + equipped (slots −1,−2,−3,−5; stash containers only), each capped at 1.0
+resistCold/Heat/Infection = dna value; with a stash container: + equipped (slots −1,−2,−3,−5), each then capped at 1.0
+                            (without one the caps are skipped: 0x0029 and 0x002d jump past them)
                                                                      0x001f–0x0085
 cold      = −clamp(resistCold + body, −1, 0)                       0x0086–0x008e   (0..1)
 heat      = clamp(body − 0.5 − resistHeat, 0, 1)                   0x008f–0x0096
