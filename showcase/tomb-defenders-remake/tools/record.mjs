@@ -94,7 +94,7 @@ console.log(`${out}: ${frames} frames, ${seconds} s at ${fps} fps`);
 /**
  * The main menu, then the battle it starts (`--screen menu`): the menu's frames are driven one by one, with a
  * tap on each entry's thing in turn and "开始游戏" at the end; what follows is the page itself running the
- * battle, a screenshot for every frame it draws.
+ * battle, a screenshot for every frame it draws (so the battle plays faster than life when frames are slow).
  */
 async function recordMenu() {
   const local = `${process.env.HOME}/.local/bin/ffmpeg`;
@@ -129,22 +129,15 @@ async function recordMenu() {
     }
     await Promise.all([page.waitForNavigation({ timeout: 120000 }), page.evaluate(() => window.__menu.press({ kind: 'go', query: '?map=battle_island' }))]);
     await page.waitForFunction(() => window.__play || window.__RENDER_ERROR__, null, { timeout: 180000 });
-    // the battle runs by itself now: one screenshot after each frame the page draws
-    await page.evaluate(() => {
-      window.__frames = 0;
-      const count = () => {
-        window.__frames += 1;
-        requestAnimationFrame(count);
-      };
-      requestAnimationFrame(count);
-    });
-    let seen = 2; // the first frames after the page starts are still dark
-    await page.waitForFunction((n) => window.__frames >= n, seen, { timeout: 180000 });
+    // the battle runs by itself now: one screenshot for every frame the page draws (the simulation's clock
+    // moves with each; under a software renderer a frame takes seconds and covers a tenth of a second of battle)
+    const clock = () => window.__play.state().time;
+    let seen = await page.evaluate(clock);
     const battleFrames = Math.round((seconds - menuSeconds) * fps);
-    for (let i = 0; i < battleFrames; i++) {
-      await page.waitForFunction((n) => window.__frames > n, seen, { timeout: 180000 });
-      seen = await page.evaluate(() => window.__frames);
-      await shoot();
+    for (let i = 0; i < battleFrames + 2; i++) {
+      await page.waitForFunction((t) => window.__play.state().time > t, seen, { timeout: 180000 });
+      seen = await page.evaluate(clock);
+      if (i >= 2) await shoot(); // the canvas holds the frame before the one the clock is at: skip the dark start
       if (i % fps === 0) console.log(`battle frame ${i}/${battleFrames}`);
     }
     ffmpeg.stdin.end();

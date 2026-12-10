@@ -105,7 +105,7 @@ if (!args.includes('--node')) {
     page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
     page.on('pageerror', (e) => consoleErrors.push(String(e)));
     const started = async (what) => {
-      await page.waitForFunction((name) => window[name] || window.__RENDER_ERROR__, what, { timeout: 180000 });
+      await page.waitForFunction((name) => window[name] || window.__RENDER_ERROR__, what, { timeout: 120000 });
       const error = await page.evaluate(() => window.__RENDER_ERROR__ ?? null);
       if (error) throw new Error(`the page did not start: ${error.split('\n')[0]}`);
     };
@@ -187,6 +187,9 @@ if (!args.includes('--node')) {
     const plain = await page.evaluate(() => ({ menu: Boolean(window.__menu), things: window.__world.things }));
     if (plain.menu || plain.things !== own.things.length) fail(`?map=coast shows ${plain.things} things${plain.menu ? ' and the menu' : ''}, the map places ${own.things.length}`);
     console.log(`the page: the menu at zoom ${MENU_ZOOM} with ${dom.map((d) => d.text).join(' · ')}, ${colours} colours; every dialog opens and closes; the battle starts from the menu and comes back`);
+  } catch (err) {
+    // a step that never happens (a label that cannot be clicked, a page that never starts) is a problem like the others
+    fail(`the page check stopped: ${String(err?.message ?? err).split('\n')[0]}`);
   } finally {
     await browser.close();
     await site.close();
