@@ -75,6 +75,9 @@ checks the container's arithmetic and every player task against the bytecode's r
 `tools/fx-check.mjs` requires every particle record to spawn and age, and every effect the battle island can
 reach to play (an enemy's blood, a fence's wood chips and wobble, a campfire's smoke, a portal's fog, the
 burning and freezing of bodies, a fireball's four seconds of fire).
+`tools/view-check.mjs` checks, in Node with a stand-in for the scene, what the picture does with the simulation:
+a figure is turned the way it walks, who strikes leans towards the target and comes back (who shoots does not),
+and a tap hits the body under it — the bare ground beside a thing, in its own cell, is ground.
 `tools/menu-check.mjs` reads the menu from the sheet in Node (the map, the 21 things and their shapes, the four
 entries, the levels and what each entry starts), then opens the page: the menu shows with no query, every
 dialog opens and closes, the battle starts from the menu and its button comes back.
@@ -111,6 +114,11 @@ Where the simulation is known to differ from the original's code, and why:
   remake's reading of the field names (units per second), and `light` is ignored;
 - the conditions of the status emitters were read (temperature > 50 burns, < −1 freezes, infection > 0 infects);
   the Injured emitter needs an entity with health ≤ 0 that is still shown, and is not shown;
+- a blow reaches 1.1 cells on each axis, as in the original (`AbstractEntity.f`), which is up to a cell and a
+  half across a corner; the original's sprites fill that distance and these figures are slim, so the one who
+  strikes leans towards the target for the time of the blow (`src/show.js`, the picture only — the simulation's
+  positions do not move). What a tap hits is the remake's own rule (the body under the pixel, `src/pointer.js`);
+  how the original picks was read for its menu scene only;
 - the player does not respawn (the record names where it would); and it has no stand-in for the hand item in
   the picture — what is held is in the backpack bar, not on the figure.
 

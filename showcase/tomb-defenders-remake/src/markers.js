@@ -113,20 +113,24 @@ function reticle() {
   return triangles;
 }
 
-/** An arrow that points down: a four-sided crystal, its tip at the origin. */
+/**
+ * An arrow that points down, its tip at the origin: a flat shaft and head, seen from both sides, and the same
+ * again a quarter turn round, so that it reads as an arrow from the camera's height at every moment of its spin.
+ * (A crystal, which this was, shows the camera its square top.)
+ */
 function arrow() {
-  const top = [0, 0.6, 0];
-  const tip = [0, 0, 0];
-  const w = 0.17;
-  const y = 0.36;
-  const belt = [[w, y, w], [-w, y, w], [-w, y, -w], [w, y, -w]];
+  const flat = [
+    [[-0.05, 0.56], [0.05, 0.56], [0.05, 0.26]], [[-0.05, 0.56], [0.05, 0.26], [-0.05, 0.26]], // the shaft
+    [[-0.17, 0.26], [0.17, 0.26], [0, 0]], // the head
+  ];
   const triangles = [];
-  for (let i = 0; i < 4; i++) {
-    const p = belt[i];
-    const q = belt[(i + 1) % 4];
-    triangles.push([top, p, q], [tip, p, q]);
+  for (const turn of [(u, v) => [u, v, 0], (u, v) => [0, v, u]]) {
+    for (const [a, b, c] of flat) {
+      const [p, q, w] = [turn(...a), turn(...b), turn(...c)];
+      triangles.push([p, q, w], [p, w, q]);
+    }
   }
-  return mesh(triangles, (c) => [c[0], c[1] - 0.36, c[2]]);
+  return mesh(triangles);
 }
 
 export class Markers {

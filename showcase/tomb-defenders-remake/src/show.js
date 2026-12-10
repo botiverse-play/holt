@@ -13,6 +13,11 @@ export const STEP = 1 / 60;
 export const CAPACITY = 128;
 /** How long the attack clip plays after a hit or a shot, and how recently a figure must have moved to be walking. */
 const ATTACK_SHOWN = 0.6;
+/** The lean into a blow: how near the target the striker stays, how far it leans at most, and for how long. */
+const LUNGE_KEEP = 0.7;
+const LUNGE_FROM = 2; // a blow from farther off is a shot: whoever shoots stands still
+const LUNGE_MAX = 0.7;
+const LUNGE_TIME = 0.45;
 const WALK_SHOWN = 0.25;
 const NATURAL = new Set(['tree', 'deadTree', 'boulder', 'pebble', 'sprout', 'stick', 'straw', 'gravel', 'bush', 'stone', 'coconut', 'flower', 'palm', 'coral']);
 
@@ -103,6 +108,11 @@ export class SimulationView {
       },
     };
     this.effects.onEvent = (ev) => this.onEvent(ev);
+  }
+
+  /** Is this entity drawn as a figure? */
+  isFigure(e) {
+    return !e.projectile && lookOf(e.dna.id, e.dna.record)?.shape === 'figure';
   }
 
   /** How high above the ground an effect on this entity starts. */
@@ -247,7 +257,7 @@ export class SimulationView {
       used.set(entry, slot + 1);
       const pose = ghostPose ?? this.pose(e);
       const hit = !ghostPose && t - (this.flash.get(e.id) ?? -100) < 0.16;
-      entry.crowd.setAgent(slot, { ...pose, color: hit ? [1, 0.45, 0.45] : 0xffffff, scale: ghostPose ? pose.scale : entry.scale });
+      entry.crowd.setAgent(slot, { position: pose.position, yawRad: pose.yaw, clip: pose.clip, phase: pose.phase, color: hit ? [1, 0.45, 0.45] : 0xffffff, scale: ghostPose ? pose.scale : entry.scale });
       if (!ghostPose) drawn.push(e);
     }
     for (const entry of view.crowds.values()) entry.crowd.count = used.get(entry) ?? 0;
@@ -277,6 +287,15 @@ export class SimulationView {
       if (target && target !== e) {
         fx = target.x - e.x;
         fy = target.y - e.y;
+        // The original's reach for a blow is 1.1 cells on each axis (AbstractEntity.f), so a blow lands across
+        // up to a cell and a half. Its sprites fill that; these figures are slim, so the one who strikes leans
+        // into the blow: out towards the target as the weapon comes down, and back. Only the picture moves.
+        const gap = Math.hypot(fx, fy);
+        if (gap > LUNGE_KEEP && gap <= LUNGE_FROM) {
+          const reach = Math.min(LUNGE_MAX, gap - LUNGE_KEEP) * Math.sin(Math.PI * Math.min(1, (t - e.attackAt) / LUNGE_TIME));
+          x += (fx / gap) * reach;
+          z += (fy / gap) * reach;
+        }
       }
     } else if (t - e.movedAt < WALK_SHOWN) {
       clip = 'walk';

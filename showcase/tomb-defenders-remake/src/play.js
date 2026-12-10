@@ -6,9 +6,12 @@
 import { ACTION } from './sim/dna.js';
 import { actionsFor, command, recipesFor } from './sim/player.js';
 import { Hud, labelOf } from './hud.js';
-import { basisOf, canvasPoint, fitOver, groundUnder, projectTo } from './pointer.js';
+import { basisOf, canvasPoint, fitOver, groundUnder, pickBody, projectTo } from './pointer.js';
 import { groundAt } from './show.js';
 
+/** How thick a body is to a tap, in tiles from its middle: a figure is slim, a thing fills most of its cell. */
+export const FIGURE_RADIUS = 0.3;
+export const THING_RADIUS = 0.42;
 const REFUSED = { dead: '你已经倒下了', gone: '它已经不在了', refused: '现在做不了', unknown: '现在做不了' };
 
 export class Play {
@@ -101,31 +104,13 @@ export class Play {
     return groundUnder(this.view, this.canvas, this.world, cx, cy);
   }
 
-  /** What a tap at a pixel hits: the entity whose body is nearest on screen, else the nearest to the ground point. */
-  pick(cx, cy, ground) {
-    const reach = 30 * (this.canvas.height / 720);
-    let best = null;
-    let bestD = reach;
-    let near = null;
-    let nearD = 0.8;
-    for (const e of this.sim.entities) {
-      if (!e.active || e.removed || e.dna === null || e.parent >= 0) continue;
-      const x = e.x + 0.5;
-      const z = e.y + 0.5;
-      const g = groundAt(this.world, x, z);
-      const [px, py] = this.project([x, g + this.live.bodyHeight(e), z]);
-      const d = Math.hypot(px - cx, py - cy);
-      if (d < bestD) {
-        bestD = d;
-        best = e;
-      }
-      const dg = Math.hypot(x - ground[0], z - ground[2]);
-      if (dg < nearD) {
-        nearD = dg;
-        near = e;
-      }
-    }
-    return best ?? near;
+  /** What a tap at a pixel hits: the entity whose body is under the pixel (src/pointer.js), or nothing. */
+  pick(cx, cy) {
+    const shown = this.sim.entities.filter((e) => e.active && !e.removed && e.dna !== null && e.parent < 0);
+    return pickBody(this.view, this.canvas, this.world, shown, cx, cy, {
+      heightOf: (e) => this.live.bodyHeight(e) * 2, // bodyHeight is the middle of the body
+      radiusOf: (e) => (this.live.isFigure(e) ? FIGURE_RADIUS : THING_RADIUS),
+    });
   }
 
   // ───────────────────────────── taps ─────────────────────────────
@@ -145,7 +130,7 @@ export class Play {
     this.markers?.tap(ground[0], ground[2], this.sim.time);
     const cellX = Math.floor(ground[0]);
     const cellY = Math.floor(ground[2]);
-    const hit = this.pick(cx, cy, ground);
+    const hit = this.pick(cx, cy);
     if (this.pending) {
       const pending = this.pending;
       this.pending = null;
