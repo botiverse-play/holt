@@ -198,7 +198,9 @@ export class Hud {
     const item = (id) => labelOf(play.sim.entity(id).dna);
     const text = (x) => (x.id === 'modify' ? (x.itemId === play.player.id ? (x.cast ? '射击' : '动手') : `用${item(x.itemId)}`) : x.id === 'apply' ? `用${item(x.itemId)}` : x.id === 'recipe' ? `做${labelOf(x.recipe.product)}` : x.id === 'switch' && a.entity.dna.switchTo ? `变成${labelOf(a.entity.dna.switchTo)}` : x.label);
     const buttons = a.items.map((x, i) => `<button data-kind="action" data-index="${i}" data-id="${x.id}"${x.todo ? ' class="todo"' : ''}>${esc(text(x))}</button>`).join('');
-    return `<div class="card"><b>${esc(labelOf(a.entity.dna))}</b>${buttons}</div>`;
+    // EntityStats.S1 (Ly6/m;) 0x0048: what is linked shows it — one icon for what follows, another for the rest
+    const link = a.entity.linked ? `<i class="link">${a.entity.following ? '同行中' : '驻守中'}</i>` : '';
+    return `<div class="card"><b>${esc(labelOf(a.entity.dna))}</b>${link}${buttons}</div>`;
   }
 
   menu(play, p) {

@@ -450,16 +450,17 @@ export class Simulation {
   }
 
   /**
-   * Entities.q: the target of a query — `limit` 'range' (range²), 'greater' (2·range²) or 'all'; `ground` also
+   * Entities.q: the target of a query — `limit` 'range' (range²), 'greater' (2·range²), 'action' (actionRange²) or 'all'; `accept` is
+   * the query's own test of a candidate (Lk8/g$a;), run before the filter; `ground` also
    * requires my mobility to match the ground the candidate stands on; `select` 0 closest, 1 first, 2 the original's
    * "a closer one replaces it on a coin flip".
    *
    * The original walks a spatial grid, whose order is not recoverable; this walks the entities in id order, so
    * equal candidates can be picked differently.
    */
-  query(searcher, { filter = null, limit = 'range', ground = false, select = 0 } = {}) {
+  query(searcher, { filter = null, limit = 'range', ground = false, select = 0, accept = null } = {}) {
     const d = searcher.dna;
-    const limit2 = limit === 'range' ? d.range * d.range : limit === 'greater' ? d.range * d.range * 2 : Infinity;
+    const limit2 = limit === 'range' ? d.range * d.range : limit === 'greater' ? d.range * d.range * 2 : limit === 'action' ? d.actionRange * d.actionRange : Infinity;
     let best = null;
     let bestD = Infinity;
     for (const e of this.near(searcher.x, searcher.y, Math.sqrt(limit2))) {
@@ -467,8 +468,10 @@ export class Simulation {
       if (e.id === searcher.id) continue;
       if (e.dna.dnaId === d.dnaId) continue;
       if (e.inContainer && !e.equipped) continue;
+      if (accept && !accept(e)) continue; // 0x0098: the query's own test (Lk8/g$a;)
       if (filter && !filterMatches(filter, e.dna)) continue;
-      if (d.interval && d.interval.dnas.length > 0 && d.interval.dnas[0].dnaId !== e.dna.dnaId) continue;
+      // 0x00b0: what I breed — the first record of my `interval` — is never my target
+      if (d.interval && d.interval.dnas.length > 0 && d.interval.dnas[0].dnaId === e.dna.dnaId) continue;
       if (d.mobility > 0) {
         if (e.dna.mobility > 0 && (e.dna.mobility & d.mobility) === 0) continue;
         if (ground && e.ground && e.ground.surface > 0 && (d.mobility & e.ground.surface) === 0) continue;
@@ -838,6 +841,7 @@ export class Simulation {
       mix(e.stamina);
       mix(e.dead);
       mix(e.path ? e.path.steps.length : -1);
+      if (e.linkOwner >= 0) mix(`${e.linkMode}>${e.linkOwner}`);
     }
     return h >>> 0;
   }

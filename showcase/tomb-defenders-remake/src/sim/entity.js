@@ -65,6 +65,8 @@ export class Entity {
     this.task = null;
     this.projectile = null; // Q
     this.owner = -1; // LinkState.q
+    this.linkMode = 0; // LinkState.o: 1 follows its owner, 2 guards where it stands (4 inside, 8 mounted: not in the remake)
+    this.linkOwner = -1; // LinkState.p
     this.parent = -1; // PickState.o
     this.slot = 0; // PickState.p
     this.countdownTimer = 0; // Y
@@ -188,12 +190,38 @@ export class Entity {
     return this.holder() ?? this;
   }
 
+  /** LinkState.i: linked to someone. */
+  get linked() {
+    return this.linkOwner >= 0;
+  }
+
+  /** LinkState.e: I go along with my owner. */
+  get following() {
+    return this.linkOwner >= 0 && this.linkMode === 1;
+  }
+
+  /** LinkState.f: I guard where I stand. */
+  get guarding() {
+    return this.linkOwner >= 0 && this.linkMode === 2;
+  }
+
+  /** LinkState.k. */
+  unlink() {
+    this.linkMode = 0;
+    this.linkOwner = -1;
+  }
+
+  /** Entity.c0: what my ModifyTask is on, or null. */
+  target() {
+    return this.task instanceof ModifyTask ? this.task.target : null;
+  }
+
   /** Entity.g0: the entity whose container I am in. */
   holder() {
     return this.parent >= 0 ? this.world.entity(this.parent) : null;
   }
 
-  /** Entity.f0: the entity I am carried along by, if any. No links exist in the remake, so only a follow chain. */
+  /** Entity.f0: the entity I am carried along by, if any. Nothing is mounted in the remake, so only a follow chain. */
   carrier() {
     if (this.followTarget && this.followTarget.valid()) return this.followTarget.carrier();
     return null;
@@ -651,7 +679,9 @@ export class Entity {
     if (this.chaseTarget?.valid()) return;
     if (this.foodTarget?.valid()) return;
     if (this.evadeTarget?.valid()) return;
-    this.choose();
+    // 0x0047: a guard decides by Entity.X, everything else by Entity.Y
+    if (this.guarding) this.chooseGuard();
+    else this.choose();
     if (this.evadeTarget?.valid()) return this.begin(new EvadeTask(), { targetId: this.evadeTarget.id });
     if (this.foodTarget?.valid()) return this.begin(new ConsumeTask(), { targetId: this.foodTarget.id });
     if (this.blocker && !this.blocker.valid()) this.blocker = null;
@@ -664,13 +694,16 @@ export class Entity {
     const follow = this.followTarget;
     if (follow?.valid()) {
       const distance = Math.sqrt((this.x - follow.x) ** 2 + (this.y - follow.y) ** 2);
-      if (follow.dna.speed <= 0) {
+      // 0x0110: something that moves is walked up to from half my range on; around something that stands I stroll
+      // once I am farther than my range
+      if (follow.dna.speed > 0) {
         if (distance >= this.dna.range * 0.5) return world.startReach(this, this, follow);
       } else if (distance > this.dna.range) {
         if (!this.reach) world.walkTo(this, follow.x + rng.g(-this.dna.range, this.dna.range), follow.y + rng.g(-this.dna.range, this.dna.range));
         return undefined;
       }
     }
+    if (this.guarding) return undefined; // 0x0161: a guard does not stroll
     this.wander--;
     if (this.wander >= 0) return undefined;
     this.wander = rng.g(2, 12);
@@ -699,7 +732,7 @@ export class Entity {
       this.chaseTarget = world.query(this, { filter: d.chase, limit: 'range', ground: false });
       return;
     }
-    if (!d.evade.empty) {
+    if (!d.evade.empty && !this.linked) {
       this.evadeTarget = world.query(this, { filter: d.evade, limit: 'range', ground: false });
       if (this.evadeTarget) return;
     }
@@ -715,16 +748,66 @@ export class Entity {
       if (this.foodTarget) return;
     }
     if (!d.chase.empty) {
-      // (a linked pet attacks what its owner attacks; the remake has no links)
-      this.chaseTarget = world.query(this, { filter: d.chase, limit: d.targeting === 1 ? 'all' : 'range', ground: true });
-      if (this.chaseTarget) return;
+      if (this.following) {
+        // 0x00b9: with an owner I do not look for prey of my own — I defend (Entity.defend)
+        if (this.defend(true)) return;
+      } else {
+        this.chaseTarget = world.query(this, { filter: d.chase, limit: d.targeting === 1 ? 'all' : 'range', ground: true });
+        if (this.chaseTarget) return;
+      }
     }
     if (hungry) {
       this.foodTarget = world.query(this, { filter: d.consume, limit: 'range', ground: false });
       if (this.foodTarget) return;
     }
+    // 0x0174: with an owner, the owner is who I follow
+    if (this.following) {
+      this.followTarget = world.entity(this.linkOwner) ?? null;
+      if (this.followTarget) return;
+    }
     this.followTarget = null;
     if (!d.follow.empty) this.followTarget = world.query(this, { filter: d.follow, limit: 'greater', ground: true });
+  }
+
+  /**
+   * The owner's part of Entity.Y (0x00b9) and Entity.X (0x0056), which are the same: an owner who is gone ends the
+   * link; with a valid owner, the nearest thing in my view range that I act on and whose own target is my owner or
+   * me (Entity$a, Entity$b), else what my owner is attacking, when I act on it. True when there is a target.
+   */
+  defend(ground) {
+    const world = this.world;
+    const owner = world.entity(this.linkOwner);
+    if (!owner) {
+      this.unlink();
+      return false;
+    }
+    if (!owner.valid()) return false;
+    const mine = (e) => {
+      if (!this.actsOn(e)) return false;
+      const its = e.target();
+      return its === owner || its === this;
+    };
+    this.chaseTarget = world.query(this, { limit: 'range', ground, accept: mine });
+    if (this.chaseTarget) return true;
+    const theirs = owner.target();
+    if (theirs && theirs !== this && theirs.valid() && this.actsOn(theirs)) {
+      this.chaseTarget = theirs;
+      return true;
+    }
+    return false;
+  }
+
+  /** Entity.X: what a guard picks — food within arm's reach when hungry, else whom to defend against. */
+  chooseGuard() {
+    const d = this.dna;
+    this.evadeTarget = null;
+    this.followTarget = null;
+    this.blocker = null;
+    if (d.starve && (this.stamina * 100) / d.maxStamina < 90 && !d.consume.empty) {
+      this.foodTarget = this.world.query(this, { filter: d.consume, limit: 'action', ground: false });
+      if (this.foodTarget) return;
+    }
+    this.defend(false);
   }
 
   /** Entity.o0: the vitals tick. */

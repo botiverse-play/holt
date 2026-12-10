@@ -16,12 +16,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readSheets } from '../src/world.js';
-import { GROUP, shares } from '../src/sim/dna.js';
+import { GROUP, makeFilter, shares } from '../src/sim/dna.js';
 import { Container } from '../src/sim/container.js';
 import { Entity } from '../src/sim/entity.js';
-import { actionsFor, command, itemActionsFor, recipesFor } from '../src/sim/player.js';
+import { actionsFor, command, itemActionsFor, messageFor, recipesFor } from '../src/sim/player.js';
 import { makeRng } from '../src/sim/rng.js';
-import { CastMovement } from '../src/sim/tasks.js';
+import { CastMovement, ModifyTask } from '../src/sim/tasks.js';
 import { createSimulation, createWave } from '../src/sim/world.js';
 
 const data = path.join(path.dirname(fileURLToPath(import.meta.url)), '../data');
@@ -1107,6 +1107,168 @@ function player() {
     const b = script(make(9));
     if (a !== b) fail('player: the same script gave two different runs');
     notes.push('death and determinism');
+  }
+  // link and guard: LinkTask (Ln8/j;), LinkState (Lt7/h;), Entity.X / Y / i0, ReachTask.b, ModifyTask.e, Entities.q
+  {
+    const sim = make(7);
+    const p = sim.player;
+    const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const none = () => makeFilter(null);
+    const quiet = { chase: none(), evade: none(), consume: none(), follow: none() };
+    const think = (e, seconds = 1.2) => {
+      e.aiTimer = 0;
+      run(sim, seconds);
+    };
+    const rest = (e) => {
+      e.task = null;
+      e.chaseTarget = null;
+      e.endReach();
+    };
+    const row = (e) => actionsFor(p, e).map((a) => a.label);
+    const send = (type, e) => command(p, { type, entityId: e.id });
+    const k = sim.spawn(dnaOf(sim, 'krafteer', { follow: none() }), p.x + 3, p.y);
+    expect('a krafteer offers to come along and to guard, first of all', row(k).slice(0, 2), ['同行', '驻守']);
+    expect('what the two send', actionsFor(p, k).slice(0, 2).map((a) => messageFor(a, k).type), ['link', 'guard']);
+    expect('the remake has both: neither is marked as missing', actionsFor(p, k).slice(0, 2).map((a) => !!a.todo), [false, false]);
+    expect('free, it is nobody\'s', [k.linked, k.following, k.guarding], [false, false, false]);
+    ok('link', send('link', k));
+    run(sim, 0.1);
+    expect('nothing is linked before the player is there', k.linked, false);
+    settle(sim);
+    expect('linked: it follows the player', [k.linkMode, k.linkOwner === p.id, k.following, k.guarding], [1, true, true, false]);
+    expect('the link is an event, and an objective of kind 35 with its record', [events(sim, 'link').length, events(sim, 'objective').some((e) => e.a === 35 && e.b === k.dna.dnaId)], [1, true]);
+    expect('what is linked to me can be let go, or posted', row(k).slice(0, 2), ['解散', '驻守']);
+    // Entity.Y 0x0174 and Entity.i0 0x0110: the owner is who it follows — walked up to from half its range on
+    command(p, { type: 'move', x: p.cellX, y: p.cellY + 9 });
+    run(sim, 0.5);
+    k.aiTimer = 1e3;
+    for (let i = 0; i < 20 * 60 && p.moveGoal; i++) sim.step(1 / 60);
+    const left = far(k, p);
+    think(k, 8);
+    if (!(left > k.dna.range * 0.5 && far(k, p) < k.dna.range * 0.5 + 1.5)) fail(`player: what follows did not come after its owner (${left.toFixed(1)} → ${far(k, p).toFixed(1)} cells; half its range is ${k.dna.range * 0.5})`);
+    rest(k);
+    // Entity.Y 0x00b9: with an owner it looks for no prey of its own…
+    const dummy = sim.spawn(dnaOf(sim, 'enemy_soldier', { ...quiet, speed: 0, maxHealth: 1e6, modifyBack: false }), k.x + 2, k.y);
+    const free = sim.spawn(dnaOf(sim, 'krafteer', { follow: none(), speed: 0 }), k.x + 2, k.y + 2);
+    k.aiTimer = 0;
+    think(free);
+    expect('an enemy that goes for nobody: a free krafteer goes for it, one that follows does not', [free.task?.target === dummy, k.task === null], [true, true]);
+    sim.remove(free);
+    // …but what its owner attacks (0x00ec)…
+    ok('the owner attacks', command(p, { type: 'attack', entityId: dummy.id }));
+    think(k);
+    expect('what the owner attacks, it attacks', k.task?.target === dummy, true);
+    command(p, { type: 'cancel' });
+    rest(k);
+    think(k);
+    expect('and no longer once the owner has stopped', k.task === null, true);
+    // …and what goes for its owner or for itself (Entity$a)
+    const third = sim.spawn(dnaOf(sim, 'krafteer', { ...quiet, speed: 0, maxHealth: 1e6 }), dummy.x + 1, dummy.y);
+    dummy.begin(new ModifyTask(), { targetId: third.id, modifierId: dummy.id });
+    think(k);
+    expect('what goes for a stranger is not its business', [dummy.target() === third, k.task === null], [true, true]);
+    dummy.begin(new ModifyTask(), { targetId: p.id, modifierId: dummy.id });
+    think(k);
+    expect('what goes for its owner, it attacks', [dummy.target() === p, k.task?.target === dummy], [true, true]);
+    rest(k);
+    dummy.begin(new ModifyTask(), { targetId: k.id, modifierId: dummy.id });
+    think(k);
+    expect('what goes for itself, it attacks', k.task?.target === dummy, true);
+    rest(k);
+    dummy.task = null;
+    dummy.endReach();
+    // Entity.Y 0x002b: what is linked does not run from what its record evades
+    {
+      const shy = { ...quiet, evade: makeFilter({ include: ['ENEMY'] }) };
+      const a = sim.spawn(dnaOf(sim, 'krafteer', shy), dummy.x, dummy.y + 2);
+      const b = sim.spawn(dnaOf(sim, 'krafteer', shy), dummy.x + 1, dummy.y + 2);
+      b.linkMode = 1;
+      b.linkOwner = p.id;
+      a.aiTimer = 0;
+      think(b);
+      expect('free, a record that evades enemies runs from one; linked, it does not', [a.evadeTarget === dummy, b.evadeTarget === null], [true, true]);
+      sim.remove(a);
+      sim.remove(b);
+    }
+    // ModifyTask.e 0x003f: never its owner — even with a record that acts on the owner's group
+    const turncoat = sim.spawn(dnaOf(sim, 'krafteer', { ...quiet, modify: p.dna.group }), p.x + 1, p.y + 1);
+    turncoat.begin(new ModifyTask(), { targetId: p.id, modifierId: turncoat.id });
+    expect('free, such a record may go for the player', turncoat.task instanceof ModifyTask, true);
+    turncoat.task = null;
+    turncoat.endReach();
+    turncoat.linkMode = 1;
+    turncoat.linkOwner = p.id;
+    turncoat.begin(new ModifyTask(), { targetId: p.id, modifierId: turncoat.id });
+    expect('linked to the player, it may not', turncoat.task === null, true);
+    sim.remove(turncoat);
+    // LinkTask.d: what is someone else's cannot be linked; LinkState.k: an owner who is no more ends the link
+    k.linkOwner = 424242;
+    refused('linking what is linked to another', send('link', k));
+    refused('posting what is linked to another', send('guard', k));
+    think(k);
+    expect('an owner who is gone: the link is over', [k.linked, k.linkMode, k.linkOwner], [false, 0, -1]);
+    // guard (act 1024): mode 2; it stays where it stands, and the action is no longer offered
+    rest(k);
+    ok('guard', send('guard', k));
+    settle(sim);
+    expect('posted: it guards for the player', [k.linkMode, k.linkOwner === p.id, k.guarding, k.following], [2, true, true, false]);
+    expect('what guards can be let go, and is not posted twice', [row(k)[0], row(k).includes('驻守')], ['解散', false]);
+    const post = [k.x, k.y];
+    command(p, { type: 'move', x: p.cellX + 6, y: p.cellY });
+    for (let i = 0; i < 20 * 60 && p.moveGoal; i++) sim.step(1 / 60);
+    // (Entity.i0 0x0161: the stroll comes every 2 to 12 decisions — twenty of them cover it)
+    for (let n = 0; n < 20; n++) think(k, 2);
+    expect('a guard neither follows nor strolls', [k.x, k.y], post);
+    // Entity.X: like what follows, a guard goes for nothing by its own filter
+    {
+      const idle = sim.spawn(dnaOf(sim, 'enemy_soldier', { ...quiet, speed: 0, maxHealth: 1e6, modifyBack: false }), k.x + 2, k.y + 1);
+      think(k);
+      expect('an enemy that goes for nobody is left alone by a guard', k.task === null, true);
+      sim.remove(idle);
+    }
+    // ReachTask.b 0x002e: it goes for what goes for its owner, without leaving its place
+    const raider = sim.spawn(dnaOf(sim, 'enemy_soldier', { ...quiet, speed: 0, maxHealth: 1e6, modifyBack: false }), k.x + 4, k.y);
+    raider.begin(new ModifyTask(), { targetId: p.id, modifierId: raider.id });
+    think(k, 6);
+    expect('a guard goes for what goes for its owner, from where it stands', [k.task?.target === raider, k.x, k.y], [true, ...post]);
+    const health = raider.health;
+    sim.moveTo(raider, k.x + 1, k.y);
+    run(sim, 4);
+    expect('and strikes what comes within its reach', raider.health < health, true);
+    sim.remove(raider);
+    rest(k);
+    // act 512 on what is linked to me — following or guarding — lets it go
+    ok('letting go', send('link', k));
+    settle(sim);
+    expect('let go: nobody\'s again', [k.linkMode, k.linkOwner, row(k).slice(0, 2)], [0, -1, ['同行', '驻守']]);
+    // the digest tells a linked world from a free one
+    const before = sim.digest();
+    k.linkMode = 1;
+    k.linkOwner = p.id;
+    expect('the link is part of the state', sim.digest() !== before, true);
+    k.unlink();
+    // Entities.q 0x00b0: what a record breeds (the first record of its interval) is never its target;
+    // 0x0098: the query's own test comes before the filter
+    const lair = make(8);
+    const at = lair.player;
+    const wolf = lair.spawn(lair.registry.get('wolf'), at.x + 3, at.y + 3);
+    const cub = lair.spawn(lair.registry.get('baby_wolf'), wolf.x + 1, wolf.y);
+    lair.remove(at);
+    expect('a wolf does not see its cub as a target', lair.query(wolf, {}) === null, true);
+    const hare = lair.spawn(lair.registry.get('rabbit'), wolf.x + 3, wolf.y);
+    expect('it sees the rabbit behind the cub', lair.query(wolf, {}) === hare, true);
+    expect('a query takes only what its test accepts', [lair.query(wolf, { accept: () => false }) === null, lair.query(wolf, { accept: (e) => e === hare }) === hare], [true, true]);
+    expect('the reach of a hand — the limit of a guard\'s meal — is shorter than the view', [lair.query(wolf, { limit: 'action' }) === null, lair.query(cub, { limit: 'action' }) === wolf], [true, true]);
+    // Entity.i0 0x0110: a cub walks up to its parent — which moves — from half its range on
+    const pup = lair.spawn(dnaOf(lair, 'baby_wolf', { chase: none(), evade: none(), consume: none(), mobility: 0 }), wolf.x + 3.5, wolf.y);
+    lair.remove(cub);
+    lair.remove(hare);
+    wolf.aiTimer = 1e6;
+    pup.aiTimer = 0;
+    pup.awake = true;
+    for (let i = 0; i < 90; i++) lair.step(1 / 60);
+    expect('a cub 3.5 cells from its parent (half its range is 2.5) sets out for it', [pup.followTarget === wolf, pup.reach?.target === wolf || Math.hypot(pup.x - wolf.x, pup.y - wolf.y) < 3.4], [true, true]);
+    notes.push('link, guard and what they change in the choice of a target');
   }
   return notes;
 }

@@ -90,6 +90,7 @@ export class ReachTask {
     if (this.inReach()) return true;
     const d = a.dna;
     if (d.speed <= 0) return true;
+    if (a.guarding) return true; // 0x002e: a guard does not leave its place; it acts on what comes within reach
     if (!a.cellReachable(this.cellX, this.cellY)) return false;
     if (a.hasPath() && this.target) {
       // something in the way? only a "best" attacker looks, and only while the goal was not reachable
@@ -124,6 +125,7 @@ export class ModifyTask {
     if (!target || !modifier) return false;
     if (attacker.id === target.id) return false;
     if (attacker.dna === null || target.dna === null) return false;
+    if (attacker.linkOwner === target.id) return false; // 0x003f: "cannot modify target (linked to)" — never my owner
     if (!modifier.actsOn(target)) return false;
     // ModifyTask.e 0x0103: a modifier that is not myself and is not equipped goes into my hand first (Entity.V with
     // slot −4); the task does not start when it cannot ("was not equipped").
@@ -536,6 +538,56 @@ export class SwitchTask {
     player.world.morph(e, e.dna.switchTo);
     player.world.emit('switch', e.id, e.id);
     player.objective(ON.Switch, e.dna.dnaId);
+    return true;
+  }
+}
+
+/**
+ * LinkTask (Ln8/j;): walk to an entity and take it along, post it as a guard, or let it go. `act` is the action's
+ * bit, 512 (link) or 1024 (guard).
+ *   d  linked to someone else → refused ("cannot link a linked entity"); 512 on what is linked to me → let go,
+ *      else → it follows me (mode 1); 1024 → it guards (mode 2)
+ *   e  the task is the walk to it (Entity.N0)
+ *   b  once there: let go clears its link, its chase and follow targets and its walk (Entity.F, I, g1); else its
+ *      link is set to the mode and to me, and I am told event 35 (Link) with its record
+ */
+export class LinkTask {
+  constructor() {
+    this.entity = null;
+    this.mode = -1;
+  }
+
+  start(player, message) {
+    const e = player.world.entity(message.entityId);
+    this.entity = e;
+    if (!e) return false;
+    const mine = e.linkOwner >= 0;
+    if (mine && e.linkOwner !== player.id) this.mode = -1;
+    else if (message.act === ACTION.link) this.mode = mine ? -2 : 1;
+    else if (message.act === ACTION.guard) this.mode = 2;
+    else this.mode = -1;
+    if (this.mode === -1) return false;
+    return player.world.startReach(player, player, e);
+  }
+
+  end() {}
+
+  step(player) {
+    if (!onTheWay(player)) return true;
+    if (!player.reach.inReach()) return false;
+    const e = this.entity;
+    if (this.mode === -2) {
+      e.linkMode = 0;
+      e.linkOwner = -1;
+      e.chaseTarget = null;
+      e.followTarget = null;
+      e.endReach();
+    } else {
+      e.linkMode = this.mode;
+      e.linkOwner = player.id;
+      player.objective(ON.Link, e.dna.dnaId);
+    }
+    player.world.emit('link', player.id, e.id);
     return true;
   }
 }

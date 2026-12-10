@@ -81,21 +81,61 @@ const p = sim.player;
 {
   const m = new Objectives(sim.map.objectives, sim.registry);
   let seen = -1;
+  const mateHit = new Set(); // whom what comes along with the player has struck
+  let last = null; // the last command of the story's own
+  const send = (msg) => {
+    last = msg;
+    return command(p, msg);
+  };
+  let fending = false;
   const run = (seconds) => {
     for (let i = 0; i < seconds * 60; i++) {
+      if (i % 60 === 59 && !fending) {
+        // whatever the player was doing is taken up again after the fight
+        const busy = p.task !== null || p.reach !== null;
+        if (fend() && busy && last && !p.dead) command(p, last);
+      }
       sim.step(1 / 60);
       m.setWave(sim.state.waveActive);
       for (const ev of sim.events) {
         if (ev.seq <= seen) continue;
         seen = ev.seq;
         if (ev.type === 'objective') m.event(p, ev.a, ev.b);
+        if (ev.type === 'hit' && sim.entity(ev.b)?.principal().linkOwner === p.id) mateHit.add(ev.a);
       }
     }
   };
   const current = () => m.chain.find((o) => !o.complete)?.id ?? null;
   const dist = (e) => Math.hypot(e.x - p.x, e.y - p.y);
   const nearest = (...ids) => sim.entities.filter((e) => e.valid() && e.parent < 0 && ids.includes(e.dna.id)).sort((a, b) => dist(a) - dist(b))[0] ?? null;
+  // What comes at the player is dealt with first, as a player would: tap it, and take the blow its row of actions
+  // offers. (A hog goes for a krafteer on sight — its chase filter has FLESH.)
+  let fights = 0;
+  let helped = 0; // of those, the ones in which what comes along with the player struck too
+  const fend = () => {
+    let fought = false;
+    fending = true;
+    for (let n = 0; n < 4; n++) {
+      const foe = sim.entities.filter((e) => e.valid() && !e.dead && e.task?.target === p && e.dna.modifyHealth < 0 && dist(e) < 6).sort((a, b) => dist(a) - dist(b))[0];
+      if (!foe) break;
+      fights++;
+      fought = true;
+      let struck = 0;
+      for (let t = 0; t < 90 && foe.valid() && !foe.dead && !p.dead; t++) {
+        if (p.task?.target !== foe) {
+          const blow = actionsFor(p, foe, {}).find((a) => a.id === 'modify');
+          if (!blow) break;
+          command(p, messageFor(blow, foe));
+        }
+        run(1);
+        if (mateHit.has(foe.id) && !struck) struck = ++helped;
+      }
+    }
+    fending = false;
+    return fought;
+  };
   const step = (want, what, act) => {
+    fend();
     expect(current() === want, `before ${what} the chain is at ${current()}, not ${want}`);
     const r = act();
     if (r && r.ok === false) expect(false, `${what}: refused (${r.reason})`);
@@ -103,12 +143,12 @@ const p = sim.player;
   const pick = (id) => {
     const e = nearest(id);
     if (!e) return { ok: false, reason: `no ${id} on the map` };
-    const r = command(p, { type: 'pick', entityId: e.id });
+    const r = send({ type: 'pick', entityId: e.id });
     run(dist(e) + 3);
     return r;
   };
   const craft = (id, station, place) => {
-    const r = command(p, { type: 'craft', stationId: (station ?? p).id, productId: sim.registry.get(id).dnaId, recipeIndex: 0, count: 1, pick: !place, x: p.cellX + 1, y: p.cellY + 1 });
+    const r = send({ type: 'craft', stationId: (station ?? p).id, productId: sim.registry.get(id).dnaId, recipeIndex: 0, count: 1, pick: !place, x: p.cellX + 1, y: p.cellY + 1 });
     run(8);
     return r;
   };
@@ -122,16 +162,24 @@ const p = sim.player;
     const med = sim.itemsOf(p).find((i) => i.dna.id === 'medicine');
     if (!down || !med) return { ok: false, reason: 'no krafteer down, or no medicine' };
     // PlayerAction.x / .e: the medicine of the backpack stands in the krafteer's row of actions (an Apply), after
-    // the actions of the krafteer's own record; of those the remake has, it is the first — what a double tap does
+    // the actions of the krafteer's own record (so a double tap on the krafteer is Link, as in the original)
     const row = actionsFor(p, down);
-    expect(row.map((a) => a.id + (a.todo ? '?' : '')).join(' ') === 'link? guard? label? apply' && row[3].itemId === med.id, `the krafteer who is down offers link, guard, label and the medicine (${row.map((a) => a.id).join(' ')})`);
-    const first = row.find((a) => !a.todo);
-    if (!first) return { ok: false, reason: 'the krafteer offers nothing the remake has' };
-    const r = command(p, messageFor(first, down));
+    expect(row.map((a) => a.id + (a.todo ? '?' : '')).join(' ') === 'link guard label? apply' && row[3].itemId === med.id, `the krafteer who is down offers link, guard, label and the medicine (${row.map((a) => a.id).join(' ')})`);
+    const first = row.find((a) => a.id === 'apply');
+    if (!first) return { ok: false, reason: 'the krafteer offers no medicine' };
+    const r = send(messageFor(first, down));
     run(dist(down) + 8);
     expect(!down.down && down.health > 0, 'the medicine puts the krafteer back on its feet');
     return r;
   });
+  // LinkTask: the krafteer who is back on its feet comes along, and from then on goes for whatever goes for the player
+  const mate = sim.entities.find((e) => e.dna.id === 'krafteer' && e.valid() && !e.dead);
+  if (mate) {
+    const r = send(messageFor(actionsFor(p, mate)[0], mate));
+    run(dist(mate) + 3);
+    expect(r.ok && mate.following && mate.linkOwner === p.id, `the first action on the krafteer who stands takes it along (${JSON.stringify(r)}, mode ${mate.linkMode})`);
+    expect(actionsFor(p, mate).map((a) => a.label).slice(0, 2).join(' ') === '解散 驻守', 'what comes along can be let go, or posted as a guard');
+  } else expect(false, 'a krafteer stands after the medicine');
   // what a tap takes (EntityPicker.b, Entity.O): the selectable and alive, and the krafteer who is down; not blood, not a body
   {
     const one = (id, f = () => true) => sim.entities.find((e) => !e.removed && e.parent < 0 && e.dna.id === id && f(e));
@@ -157,7 +205,7 @@ const p = sim.player;
     const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => sim.grid.walkable(p.dna, from[0] + dx, from[1] + dy) && !sim.entities.some((e) => !e.removed && e.parent < 0 && e.cellX === from[0] + dx && e.cellY === from[1] + dy));
     expect(side !== undefined, 'there is an empty cell beside the player');
     if (side) {
-      const r = command(p, { type: 'move', x: from[0] + side[0], y: from[1] + side[1] });
+      const r = send({ type: 'move', x: from[0] + side[0], y: from[1] + side[1] });
       run(2);
       expect(r.ok && p.cellX === from[0] + side[0] && p.cellY === from[1] + side[1], `a move to the next cell goes there (from ${from} by ${side} to ${p.cellX},${p.cellY}; ${JSON.stringify(r)}; path ${p.path?.steps?.length}; task ${p.task?.constructor.name})`);
     }
@@ -167,7 +215,7 @@ const p = sim.player;
     const flower = nearest('flower');
     expect(flower !== null, 'there is a flower on the map');
     if (flower) {
-      const r = command(p, { type: 'attack', entityId: flower.id });
+      const r = send({ type: 'attack', entityId: flower.id });
       for (let t = 0; t < dist(flower) + 20 && !flower.removed; t++) run(1);
       expect(r.ok && flower.removed, `the player breaks a flower by hand (health ${flower.health})`);
     }
@@ -179,11 +227,11 @@ const p = sim.player;
   step('Break.Tree', 'cutting a dead tree', () => {
     const axe = sim.itemsOf(p).find((i) => i.dna.id === 'stone_axe');
     if (!axe) return { ok: false, reason: 'no axe' };
-    command(p, { type: 'equip', itemId: axe.id });
+    send({ type: 'equip', itemId: axe.id });
     run(2);
     const tree = nearest('dead_tree', 'dead_pine_tree', 'dead_palm_tree');
     if (!tree) return { ok: false, reason: 'no dead tree on the map' };
-    const r = command(p, { type: 'attack', entityId: tree.id });
+    const r = send({ type: 'attack', entityId: tree.id });
     for (let t = 0; t < dist(tree) + 90 && !tree.removed; t++) run(1);
     expect(tree.removed, 'the axe fells the dead tree');
     return r;
@@ -199,7 +247,7 @@ const p = sim.player;
   const rowOf = (e) => actionsFor(p, e).map((a) => a.id + (a.itemId === undefined ? '' : `:${sim.entity(a.itemId).dna.id}`));
   const use = (e, itemId) => {
     const action = actionsFor(p, e).find((a) => a.id === 'modify' && a.itemId === itemId);
-    return action ? command(p, messageFor(action, e)) : { ok: false, reason: `the row of ${e.dna.id} has no such action (${rowOf(e).join(' ')})` };
+    return action ? send(messageFor(action, e)) : { ok: false, reason: `the row of ${e.dna.id} has no such action (${rowOf(e).join(' ')})` };
   };
   step('Pick.WoodLog2', 'cutting a second tree for its log', () => {
     const tree = nearest('dead_tree', 'dead_pine_tree', 'dead_palm_tree');
@@ -222,7 +270,8 @@ const p = sim.player;
   let body = null; // what the animal leaves where it dies
   step('Hunt', 'hunting with the spear', () => {
     const spear = held('stone_spear');
-    prey = nearest('rabbit', 'hog');
+    // a rabbit, which runs; a hog bites back, and at this point of the story it wins
+    prey = nearest('rabbit') ?? nearest('hog');
     if (!spear || !prey) return { ok: false, reason: 'no spear, or nothing to hunt' };
     const r = use(prey, spear.id);
     expect(spear.slot === -4, `the spear of the backpack is in the hand once the hunt starts (slot ${spear.slot})`);
@@ -265,14 +314,15 @@ const p = sim.player;
   step('Consume.CookedMeat', 'eating the cooked meat', () => {
     const food = held('cooked_meat');
     if (!food) return { ok: false, reason: 'no cooked meat in the backpack' };
-    const r = command(p, { type: 'consume', itemId: food.id });
+    const r = send({ type: 'consume', itemId: food.id });
     run(3);
     return r;
   });
   expect(current() === 'Pick.Fur', `after the meal the chain is at ${current()}`);
   const done = m.chain.filter((o) => o.complete).length;
   expect(!p.down && p.health > 0, `the player is alive after those steps (health ${Math.round(p.health)})`);
-  said.push(`the story: ${done} of ${m.chain.length} objectives done through the player's commands in ${Math.round(sim.time)} s, the chain is at ${current()}`);
+  said.push(`the story: ${done} of ${m.chain.length} objectives done through the player's commands in ${Math.round(sim.time)} s, the chain is at ${current()}; ${fights} fights on the way, the krafteer who comes along struck in ${helped}`);
+  expect(helped > 0, 'the krafteer who comes along strikes what goes for the player');
   void ON;
 }
 

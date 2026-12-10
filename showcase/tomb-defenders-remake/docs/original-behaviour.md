@@ -497,10 +497,11 @@ target.E(Δhealth, Δstamina, Δinfection, Δtemperature)                       
   - `Y()` — `Entity.java · Lk8/d;->Y()V · 0x0000–0x01b7`: `speed == 0` → closest `chase` match within `range`
     (`0x0000–0x0022`, towers); else **evade** (`evade` filter, within `range`, only when not linked) `0x0023–0x0051`
     → **eat** when `stamina·100/maxStamina < 50` `0x0052–0x00a2` → **chase** (`chase` filter; `targeting == best`
-    searches all entities, `closest` uses `range`; a linked pet first attacks what its owner attacks) `0x00a3–0x0152`
+    searches all entities, `closest` uses `range`; what follows an owner does not search by its filter at all — see §7e) `0x00a3–0x0152`
     → **eat** again when `< 90` `0x0153–0x0173` → **follow** (the link owner, or the `follow` filter within `√2·range`) `0x0174–0x01b7`.
-  - `X()` (guard) — `Entity.java · Lk8/d;->X()V · 0x0000–0x00ec`: eat when `< 90 %` within `actionRange`; else the
-    closest `chase` match within `range`, or (when guarding) the owner's current target.
+  - `X()` (guard) — `Entity.java · Lk8/d;->X()V · 0x0000–0x00ec`: eat when `< 90 %` within `actionRange`
+    (`Entities$Query` limit `ACTION_RANGE`); else what §7e says of an owner. (Its last branch, the closest `chase`
+    match, is for an entity that does not guard — and `i0` calls `X()` only for one that does.)
   - task dispatch: evade target → `EvadeTask` `0x0056–0x0075`; food → `ConsumeTask` `0x0076–0x0092`; blocker `b0`
     → `ModifyTask` "aiChaseBlocker" `0x0093–0x00d7`; chase target → `ModifyTask` with `e0(target)` as the modifier
     `0x00d8–0x00fc`; follow target: owner moving and distance ≥ `range·0.5` → follow, owner still and distance > `range`
@@ -927,14 +928,59 @@ item is in the backpack: the player walks to it (`N0`) and equips or eats it whe
 
 Follows all of the above, with these differences, each one the remake's own:
 
-- link, guard, enter, mount and label are shown in their place and refuse ("not in the remake yet"); a double tap does
-  the first action the remake has. Extract is not there (the remake does not read the four `extract` records yet: cup and bucket from water, the
+- enter, mount and label are shown in their place and refuse ("not in the remake yet"); a double tap does
+  the first action the remake has. Link and guard are §7e. Extract is not there (the remake does not read the four `extract` records yet: cup and bucket from water, the
   picks from rock).
 - the buttons are words, not icons.
 - when the tapped point of the ground takes nothing, the 3D body under the pixel is taken (the head of a figure
   stands over the ground behind it). The 30-pixel shift is not applied.
 - with the hand recipes open, a tap on bare ground chooses where a product that cannot be carried goes.
 - a drag looks elsewhere (the original has a joypad and a target joystick instead; neither is in the remake).
+
+## 7e. Link and guard
+
+`LinkState` (`Lt7/h;`) is part of every entity: `o` the mode (0 none, 1 follows, 2 guards, 4 inside a structure,
+8 mounted), `p` the owner's id (−1 none). `e()` = `p ≥ 0 && o == 1`, `f()` = `p ≥ 0 && o == 2`, `i()` = `p ≥ 0`,
+`k()` clears it. It is cleared when an entity is set up and when it is removed (`AbstractEntity.h 0x0051`, `.n 0x001d`).
+
+- The actions — `PlayerAction.x 0x00c3–0x00e2`: `link` (bit 512) is always offered, and its icon is another one on
+  what is linked to me (`LinkAction.l`: `p == my id`); `guard` (bit 1024) is offered unless the entity's mode is
+  already 2. Both send message 21 with their bit, and `ActDispatcher.d` starts a `LinkTask` for either. In the
+  shipped table the records with these bits are `Krafteer`, `TamedWolf` and the players.
+- `LinkTask` (`Ln8/j;`) — `d 0x0000–0x0042`: a target linked to someone else → refused ("cannot link a linked
+  entity"); act 512 → −2 (let go) when it is linked to me, else mode 1; act 1024 → mode 2. `e 0x0041`: the task is
+  the walk to the target (`Entity.N0`). `b 0x0010–0x008b`, once there: let go sets `o = 0`, `p = −1` and clears the
+  target's chase target, follow target and walk (`F()`, `I()`, `g1()`); else `o = mode`, `p = my id`, and I get
+  event 35 (`Link`) with the target's record — what the objectives `on: Link` wait for. So a guard that is told to
+  come along is first let go (512 on what is linked to me), and what follows can be posted directly (1024).
+- What follows (`Entity.Y`):
+  - it does not evade (`0x002b`: evade only when `!i()`);
+  - with a `chase` filter, it does **not** search by it. `0x00b9–0x0100`: an owner that no longer exists → `k()`;
+    with a valid owner, the nearest entity within `range` that passes `Entity$a` — I act on it (`Entity.w`) and its
+    own target (`c0()`, the target of its `ModifyTask`) is my owner or me — else the owner's own target, when it is
+    not me, is valid and I act on it. Nothing else is attacked;
+  - `0x0174`: the owner is the follow target (`e0`), before the `follow` filter;
+  - `i0 0x0110`: a follow target that moves (`speed > 0`) is walked up to (`N0`) once it is `range·0.5` away or more;
+    around one that stands, a random cell within ±`range` of it is walked to once it is farther than `range`.
+- What guards (`Entity.X`, chosen by `i0 0x0047`): no evade, follow or blocker; food within `actionRange` when
+  stamina is under 90 %; then the same owner rule as above (`Entity$b` is `Entity$a` again). `i0 0x0161`: it does
+  not stroll. `ReachTask.b 0x002e`: its reach task never moves it — it strikes what comes within reach.
+- `ModifyTask.e 0x003f`: an entity never starts on its owner ("cannot modify target … (linked to)").
+- `Entities.q` (the target query) — `0x0098`: the query's own test (`Query.f`, the `Entity$a` above) is asked before
+  the filter; `0x00b0–0x00c3`: a candidate whose record is the **first record of my `interval`** — what I breed — is
+  skipped (a wolf never targets its cub).
+- `EntityStats.S1 0x0048`: the panel of what is selected shows an icon when it is linked — one for what follows,
+  another otherwise.
+
+### The remake
+
+`src/sim/tasks.js` `LinkTask`, `src/sim/entity.js` `defend` / `chooseGuard`, `src/sim/world.js` `query`. Modes 4 and 8
+(inside, mounted) are not there. The card of what is selected says 同行中 or 驻守中 in words.
+
+Two rules of this section were already in the remake and were written the wrong way round; both are corrected with
+it. The query kept **only** what the searcher breeds, so every record with an `interval` — hog, wolf, puma, snake,
+alligator, shark, crab, rabbit — found no target but its own young and attacked nothing of its own accord. And the
+`range·0.5` rule of following was applied to a follow target that stands, the `range` rule to one that moves.
 
 ## 8. Unknown / not established
 

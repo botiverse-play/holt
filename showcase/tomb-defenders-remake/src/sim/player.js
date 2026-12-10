@@ -12,6 +12,7 @@ import {
   DropTask,
   EatTask,
   EquipTask,
+  LinkTask,
   ModifyTask,
   PickTask,
   RotateTask,
@@ -35,7 +36,7 @@ export function tappable(player, e) {
 }
 
 /** Not in the remake yet: the page shows these actions and refuses them. */
-const TODO = new Set(['link', 'guard', 'enter', 'mount', 'label']);
+const TODO = new Set(['enter', 'mount', 'label']);
 
 /**
  * PlayerAction.x (Ls6/o;): the actions the player may take on an entity, in the original's order —
@@ -48,7 +49,7 @@ const TODO = new Set(['link', 'guard', 'enter', 'mount', 'label']);
  *   0x0098  pick · equip (a record with an equipment slot) · view · link · guard · enter · mount · switch · rotate ·
  *           drag · label, each by its bit of `actions`
  *   0x0137  consume → Consume, and no modifiers; else PlayerAction.e (modifiersFor)
- * Not here: Enter alone while I am inside the target (0x0016: no links in the remake) and Extract with the item
+ * Not here: Enter alone while I am inside the target (0x0016: nothing can be entered in the remake) and Extract with the item
  * in my hand (0x007b: the table's four `extract` records — cup and bucket from water, the picks from rock — are
  * not read by the remake yet).
  */
@@ -69,8 +70,9 @@ export function actionsFor(player, entity, { crafting = -1 } = {}) {
   bit('pick', '拾取');
   if (dna.equip < 0) out.push({ id: 'equip', label: '装备' });
   bit('view', '查看');
-  bit('link', '同行');
-  if (has(dna, 'guard')) out.push({ id: 'guard', label: '驻守', todo: true }); // 0x00d1: unless its link state is 2 (no links yet)
+  // LinkAction.l (Ls6/k;): the same action, drawn as "let go" on what is linked to me
+  if (has(dna, 'link')) out.push({ id: 'link', label: entity.linkOwner === player.id ? '解散' : '同行' });
+  if (has(dna, 'guard') && entity.linkMode !== 2) out.push({ id: 'guard', label: '驻守' }); // 0x00d1: not on what already guards
   bit('enter', '进入');
   bit('mount', '骑乘');
   if (has(dna, 'switch')) out.push({ id: 'switch', label: dna.switchTo?.name ?? '开关' });
@@ -108,6 +110,8 @@ export function messageFor(action, e) {
     case 'pick':
     case 'switch':
     case 'rotate':
+    case 'link': // LinkAction.k: act 512
+    case 'guard': // GuardAction (Ls6/i;): act 1024
       return { type: action.id, entityId: e.id };
     default:
       return null;
@@ -306,6 +310,9 @@ export function command(player, message) {
       return begin(new SwitchTask(), { entityId: message.entityId });
     case 'rotate':
       return begin(new RotateTask(), { entityId: message.entityId });
+    case 'link': // ActDispatcher.d: acts 512 and 1024 both start a LinkTask
+    case 'guard':
+      return begin(new LinkTask(), { entityId: message.entityId, act: ACTION[message.type] });
     case 'view':
       return begin(new ViewTask(), { containerId: message.containerId });
     case 'transfer':

@@ -72,9 +72,24 @@ const hero = sim.entities.find((e) => e.dna.id === 'battle_krafteer');
 state.actions = () => ({ entity: hero, items: actionsFor(p, hero) });
 html = show();
 if (!/data-id="apply"[^>]*>用急救包</.test(html.actions)) fail(`actions: the krafteer's row does not offer the med kit: "${html.actions}"`);
-state.actions = () => ({ entity: hero, items: [{ id: 'link', label: '同行', todo: true }] });
+state.actions = () => ({ entity: hero, items: [{ id: 'enter', label: '进入', todo: true }] });
 html = show();
-if (!/class="todo"[^>]*>同行</.test(html.actions)) fail(`actions: an action the remake does not have is not marked: "${html.actions}"`);
+if (!/class="todo"[^>]*>进入</.test(html.actions)) fail(`actions: an action the remake does not have is not marked: "${html.actions}"`);
+// link and guard: a krafteer's own actions, and the card says what is linked (EntityStats.S1)
+{
+  const mate = sim.spawn(sim.registry.get('krafteer'), p.x + 2, p.y);
+  state.actions = () => ({ entity: mate, items: actionsFor(p, mate) });
+  html = show();
+  if (!/data-index="0" data-id="link">同行<.*data-index="1" data-id="guard">驻守</.test(html.actions) || /同行中|驻守中/.test(html.actions)) fail(`actions: a free krafteer's row is "${html.actions}"`);
+  mate.linkMode = 1;
+  mate.linkOwner = p.id;
+  html = show();
+  if (!/<i class="link">同行中<\/i>/.test(html.actions) || !/data-id="link">解散<.*data-id="guard">驻守</.test(html.actions)) fail(`actions: the row of what follows is "${html.actions}"`);
+  mate.linkMode = 2;
+  html = show();
+  if (!/<i class="link">驻守中<\/i>/.test(html.actions) || !/data-id="link">解散</.test(html.actions) || /data-id="guard"/.test(html.actions)) fail(`actions: the row of what guards is "${html.actions}"`);
+  sim.remove(mate);
+}
 state.actions = () => null;
 html = show();
 if (html.actions) fail('actions: a row with nothing selected');
