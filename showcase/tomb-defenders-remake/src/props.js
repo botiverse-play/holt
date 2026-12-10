@@ -294,6 +294,64 @@ export const SHAPES = {
   fish: [box(0.34, 0.1, 0.12, 0, 0.03, 0, 0x7fa6c9), box(0.1, 0.08, 0.02, -0.2, 0.03, 0, 0x5f86ad)],
   crab: [ball(0.11, 0.6, 0, 0.06, 0, 0xc8553d)],
   fin: [cone(0.1, 0.28, 0, 0.1, 0, 0x5f646b, 6)],
+  // what the menu scene places besides (after the original's sprites; the raft has none in the atlas)
+  portalActive: [
+    box(0.98, 0.06, 0.98, 0, 0.03, 0, C.stoneMoss),
+    cyl(0.38, 0.4, 0.06, 0, 0.09, 0, C.stoneMossLight, 8),
+    cyl(0.2, 0.2, 0.012, 0, 0.126, 0, 0x35e0c8, 8),
+    ...CORNERS.flatMap(([x, z]) => [cyl(0.09, 0.11, 0.3, x * 0.37, 0.21, z * 0.37, C.stoneMossDark, 8), ball(0.125, 1.1, x * 0.37, 0.45, z * 0.37, C.stoneMoss)]),
+    cone(0.17, 0.62, 0, 0.44, 0, 0x2fd6c0, 8),
+    cone(0.1, 0.44, 0.03, 0.36, 0.02, 0x9af5e6, 8),
+  ],
+  house: [
+    box(0.98, 0.06, 0.98, 0, 0.03, 0, 0xb5892a),
+    box(0.66, 0.86, 0.78, -0.12, 0.49, -0.06, 0xb3a36b),
+    box(0.67, 0.03, 0.79, -0.12, 0.36, -0.06, C.stoneDark),
+    box(0.67, 0.03, 0.79, -0.12, 0.64, -0.06, C.stoneDark),
+    box(0.2, 0.44, 0.04, -0.12, 0.28, 0.335, 0x3a3524),
+    // the walled flat roof
+    box(0.72, 0.1, 0.1, -0.12, 0.97, -0.4, C.stoneLight),
+    box(0.72, 0.1, 0.1, -0.12, 0.97, 0.28, C.stoneLight),
+    box(0.1, 0.1, 0.6, -0.43, 0.97, -0.06, C.stoneLight),
+    box(0.1, 0.1, 0.6, 0.19, 0.97, -0.06, C.stoneLight),
+    box(0.52, 0.02, 0.58, -0.12, 0.93, -0.06, 0xc0a24a),
+    // the porch: a stone slab on two posts
+    box(0.3, 0.07, 0.7, 0.34, 0.66, 0.06, C.stoneLight),
+    box(0.07, 0.62, 0.07, 0.44, 0.31, 0.36, C.wood),
+    box(0.07, 0.62, 0.07, 0.44, 0.31, -0.24, C.wood),
+    box(0.14, 0.09, 0.2, -0.34, 0.1, 0.42, 0x8a4a14),
+  ],
+  skull: [
+    ball(0.15, 0.95, 0, 0.2, 0, 0xe3d5b0),
+    box(0.17, 0.1, 0.16, 0, 0.07, 0.03, 0xd2c39a),
+    ball(0.04, 1, -0.055, 0.19, 0.125, 0x2a2318),
+    ball(0.04, 1, 0.055, 0.19, 0.125, 0x2a2318),
+  ],
+  bones: [
+    box(0.46, 0.05, 0.06, 0, 0.035, 0, 0xc9b25a, [0, 0.6, 0]),
+    box(0.34, 0.05, 0.06, 0.02, 0.05, 0, 0xb39c48, [0, -0.8, 0]),
+    ball(0.05, 0.8, 0.2, 0.04, -0.13, 0xc9b25a),
+    ball(0.05, 0.8, -0.2, 0.04, 0.13, 0xc9b25a),
+  ],
+  raft: [
+    ...[-0.36, -0.18, 0, 0.18, 0.36].map((z, i) => cyl(0.085, 0.085, 0.96, 0, 0.085, z, i % 2 ? 0x7a4a16 : 0x8a561a, 8, [0, 0, Math.PI / 2])),
+    box(0.07, 0.04, 0.9, -0.3, 0.185, 0, C.woodDark),
+    box(0.07, 0.04, 0.9, 0.3, 0.185, 0, C.woodDark),
+    cyl(0.025, 0.03, 0.8, 0, 0.58, 0, C.woodPale, 6),
+    box(0.02, 0.42, 0.5, 0.02, 0.7, 0, 0xd9cfa6),
+  ],
+  appleTree: [
+    cyl(0.13, 0.22, 0.6, 0, 0.3, 0, 0x5f3511, 8),
+    box(0.34, 0.09, 0.12, 0.1, 0.045, 0.06, 0x4f2c0c, [0, 0.5, 0]),
+    box(0.3, 0.09, 0.12, -0.12, 0.045, -0.05, 0x4f2c0c, [0, -0.7, 0]),
+    ball(0.5, 0.72, 0, 1.0, 0, 0x3f5a1c),
+    ball(0.36, 0.75, 0.34, 0.86, 0.14, 0x2f4a12),
+    ball(0.36, 0.75, -0.32, 0.9, -0.16, 0x48651f),
+    ball(0.3, 0.8, 0.05, 1.3, 0.05, 0x587a24),
+    ball(0.045, 1, 0.3, 0.74, 0.36, 0xc0392b),
+    ball(0.045, 1, -0.38, 0.8, 0.2, 0xc0392b),
+    ball(0.045, 1, 0.05, 0.72, 0.48, 0xc0392b),
+  ],
 };
 
 /** record id -> shape, for every record the maps place and every record the simulation can create. */
@@ -311,6 +369,8 @@ const SHAPE_OF = {
   enemy_soldier_equipped: 'figure', enemy_archer: 'figure', enemy_leader: 'figure', fire_enemy_leader: 'figure',
   ice_enemy_leader: 'figure', enemy_healer: 'figure', enemy_heavy: 'figure', spectre: 'figure', fire_golem: 'figure',
   enemy_boss: 'figure',
+  // the menu scene (game.dl `menu`)
+  active_portal: 'portalActive', stone_house: 'house', skull: 'skull', bones: 'bones', raft: 'raft', apple_tree: 'appleTree',
 };
 
 // Names the maps use that content.dl has no record for (check-data.mjs lists them); drawn as what they are.

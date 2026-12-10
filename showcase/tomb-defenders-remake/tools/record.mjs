@@ -20,7 +20,7 @@ import { chromium } from 'playwright-core';
 import { Simulation } from '../src/sim/world.js';
 import { buildWorld, readSheets } from '../src/world.js';
 import { direct } from './play-scenario.mjs';
-import { servePage } from './serve.mjs';
+import { chromePath, servePage } from './serve.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -39,7 +39,7 @@ mkdirSync(path.dirname(out), { recursive: true });
 
 const site = await servePage();
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME_BIN ?? `${process.env.HOME}/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome`,
+  executablePath: chromePath(),
   args: [
     '--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
     '--enable-unsafe-webgpu', '--enable-features=Vulkan,UseSkiaRenderer',
@@ -47,6 +47,10 @@ const browser = await chromium.launch({
   ],
 });
 const page = await browser.newPage({ viewport: { width: W, height: H } });
+if (opt('--screen', 'game') === 'menu') {
+  await recordMenu();
+  process.exit(0);
+}
 await page.goto(`${site.url}?capture=1&map=${key}&w=${W}&h=${H}&seconds=${seconds}&seed=${seed}&from=${from}`);
 await page.waitForFunction(() => window.__RENDER_DONE__ || window.__RENDER_ERROR__, null, { timeout: 180000 });
 const error = await page.evaluate(() => window.__RENDER_ERROR__ ?? null);
@@ -86,3 +90,68 @@ try {
   await site.close();
 }
 console.log(`${out}: ${frames} frames, ${seconds} s at ${fps} fps`);
+
+/**
+ * The main menu, then the battle it starts (`--screen menu`): the menu's frames are driven one by one, with a
+ * tap on each entry's thing in turn and "开始游戏" at the end; what follows is the page itself running the
+ * battle, a screenshot for every frame it draws.
+ */
+async function recordMenu() {
+  const local = `${process.env.HOME}/.local/bin/ffmpeg`;
+  const ffmpeg = spawn(opt('--ffmpeg', process.env.FFMPEG ?? (existsSync(local) ? local : 'ffmpeg')), [
+    '-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out,
+  ], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const encoded = new Promise((resolve, reject) => ffmpeg.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited with ${code}`)))));
+  const shoot = async () => {
+    const jpeg = await page.screenshot({ type: 'jpeg', quality: 92 });
+    if (!ffmpeg.stdin.write(jpeg)) await new Promise((r) => ffmpeg.stdin.once('drain', r));
+  };
+  try {
+    await page.goto(`${site.url}?screen=menu&capture=1&w=${W}&h=${H}`);
+    await page.waitForFunction(() => window.__RENDER_DONE__ || window.__RENDER_ERROR__, null, { timeout: 180000 });
+    const error = await page.evaluate(() => window.__RENDER_ERROR__ ?? null);
+    if (error) throw new Error(error);
+    // what happens when, in seconds: a look at the scene, each entry's dialog, then the battle's start
+    const steps = [
+      [1.5, () => window.__menu.tap('fortress')], [3.2, () => window.__menu.press({ kind: 'close' })],
+      [3.6, () => window.__menu.tap('join')], [4.8, () => window.__menu.press({ kind: 'close' })],
+      [5.2, () => window.__menu.tap('battle')],
+    ];
+    const menuSeconds = 6.6;
+    for (let i = 0; i < Math.round(menuSeconds * fps); i++) {
+      const t = i / fps;
+      while (steps.length && t >= steps[0][0]) await page.evaluate(steps.shift()[1]);
+      const stats = await page.evaluate((time) => window.__renderFrame(time, 12), t);
+      if (stats.blank) throw new Error(`frame ${i} of the menu is blank`);
+      await shoot();
+      if (i % fps === 0) console.log(`menu frame ${i}`);
+    }
+    await Promise.all([page.waitForNavigation({ timeout: 120000 }), page.evaluate(() => window.__menu.press({ kind: 'go', query: '?map=battle_island' }))]);
+    await page.waitForFunction(() => window.__play || window.__RENDER_ERROR__, null, { timeout: 180000 });
+    // the battle runs by itself now: one screenshot after each frame the page draws
+    await page.evaluate(() => {
+      window.__frames = 0;
+      const count = () => {
+        window.__frames += 1;
+        requestAnimationFrame(count);
+      };
+      requestAnimationFrame(count);
+    });
+    let seen = 2; // the first frames after the page starts are still dark
+    await page.waitForFunction((n) => window.__frames >= n, seen, { timeout: 180000 });
+    const battleFrames = Math.round((seconds - menuSeconds) * fps);
+    for (let i = 0; i < battleFrames; i++) {
+      await page.waitForFunction((n) => window.__frames > n, seen, { timeout: 180000 });
+      seen = await page.evaluate(() => window.__frames);
+      await shoot();
+      if (i % fps === 0) console.log(`battle frame ${i}/${battleFrames}`);
+    }
+    ffmpeg.stdin.end();
+    await encoded;
+  } finally {
+    await browser.close();
+    await site.close();
+  }
+  console.log(`${out}: the menu and the start of the battle, ${seconds} s at ${fps} fps`);
+}

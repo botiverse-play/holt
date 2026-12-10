@@ -85,7 +85,7 @@ export class Hud {
     const hero = sim.entities.find((e) => e.dna.id === 'battle_krafteer' && e.valid());
     this.set(
       'wave',
-      `<b>第 ${s.waveIndex} 波</b> · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · 敌人 ${enemies}${hero ? ` · 守夜者 ${Math.round(hero.health)}/${hero.dna.maxHealth}` : ' · 守夜者已倒下'}`,
+      `<b>第 ${s.waveIndex} 波</b> · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · 敌人 ${enemies}${hero ? ` · 守夜者 ${Math.round(hero.health)}/${hero.dna.maxHealth}` : ' · 守夜者已倒下'}<button class="quiet" data-kind="menu">主菜单</button>`,
     );
     this.set('hotbar', this.hotbar(p, play));
     this.set('panel', this.panel(play, p));
@@ -95,7 +95,7 @@ export class Hud {
     this.set('hint', `<span>${hint}</span>`);
     if (sim.over) {
       const won = s.gameState === 1;
-      this.set('banner', `<div class="card ${won ? 'win' : 'lose'}"><h2>${won ? '守住了' : '失守了'}</h2><p>${won ? `第 ${s.waveIndex} 波打完` : '守夜者和漂流者都倒下了'}</p><button data-kind="restart">再来一局</button></div>`);
+      this.set('banner', `<div class="card ${won ? 'win' : 'lose'}"><h2>${won ? '守住了' : '失守了'}</h2><p>${won ? `第 ${s.waveIndex} 波打完` : '守夜者和漂流者都倒下了'}</p><button data-kind="restart">再来一局</button><button class="quiet" data-kind="menu">回主菜单</button></div>`);
     } else this.set('banner', '');
   }
 

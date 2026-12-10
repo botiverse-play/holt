@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { SHAPES, lookOf } from '../src/props.js';
 import { direct } from './play-scenario.mjs';
-import { servePage } from './serve.mjs';
+import { chromePath, servePage } from './serve.mjs';
 import { Simulation } from '../src/sim/world.js';
 import { buildWorld, readSheets } from '../src/world.js';
 
@@ -103,7 +103,7 @@ function battleOf(key, from) {
 
 const site = await servePage();
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME_BIN ?? `${process.env.HOME}/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome`,
+  executablePath: chromePath(),
   args: [
     '--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
     '--enable-unsafe-webgpu', '--enable-features=Vulkan,UseSkiaRenderer',

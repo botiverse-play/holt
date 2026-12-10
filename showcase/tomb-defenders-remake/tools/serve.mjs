@@ -9,6 +9,7 @@
 //
 // The engine is the one Node resolves from this folder: this project's own dependency when it has one
 // installed, else the repository root's (when the showcases share the root's dependencies).
+import { existsSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -23,6 +24,30 @@ export function engineDist() {
   const require = createRequire(path.join(root, 'package.json'));
   return path.dirname(require.resolve('@holtjs/stage'));
 }
+
+/**
+ * The Chromium the tools open the page in: `CHROME_BIN`, else the newest one Playwright has installed
+ * (a `chromium-<revision>` folder under ~/.cache/ms-playwright).
+ */
+export function chromePath() {
+  if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
+  const cache = path.join(process.env.HOME ?? '', '.cache/ms-playwright');
+  const revisions = existsSync(cache) ? readdirSync(cache).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => Number(b.slice(9)) - Number(a.slice(9))) : [];
+  for (const rev of revisions) {
+    for (const dir of readdirSync(path.join(cache, rev))) {
+      const bin = path.join(cache, rev, dir, 'chrome');
+      if (existsSync(bin)) return bin;
+    }
+  }
+  throw new Error('no Chromium found: set CHROME_BIN, or install one with Playwright');
+}
+
+/** The flags the page needs from a headless Chromium: WebGPU on the software renderer. */
+export const CHROME_ARGS = [
+  '--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
+  '--enable-unsafe-webgpu', '--enable-features=Vulkan,UseSkiaRenderer',
+  '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist',
+];
 
 export async function servePage() {
   const dist = engineDist();

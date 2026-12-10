@@ -58,6 +58,23 @@
   .banner .win h2 { color: #9ae6b4; }
   .banner .lose h2 { color: #feb2b2; }
   .note { margin: 6px 0 0; font-size: 11px; color: #cbd5e1; }
+  #ui button.quiet { background: #334155; }
+  .wave button { margin-left: 10px; padding: 1px 8px; border: 1px solid #fff4; border-radius: 5px; font-size: 12px; }
+
+  /* the main menu (src/menu-screen.js): a label over each entry of the scene, and the dialog a tap opens */
+  .title { left: 28px; top: 18px; margin: 0; font-size: 30px; letter-spacing: 2px; text-shadow: 0 2px 6px #000c; }
+  .title small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; letter-spacing: 6px; color: #fbd38d; }
+  .mlabel { transform: translate(-50%, -100%); padding: 5px 14px; border: 1px solid #fff8; border-radius: 16px; background: #0f172ad0; font-size: 15px; white-space: nowrap; box-shadow: 0 2px 6px #0008; }
+  #ui button.mlabel:active { transform: translate(-50%, -100%) scale(.92); }
+  .mlabel.on { background: #2b6cb0; }
+  .mdialog { inset: 0; display: grid; place-items: center; background: #00000080; pointer-events: auto; }
+  .mdialog .card { display: grid; gap: 8px; width: 400px; padding: 20px 26px; background: #0f172af5; border: 1px solid #fff4; border-radius: 12px; }
+  .mdialog h2 { margin: 0; font-size: 22px; }
+  .mdialog p { margin: 0; font-size: 14px; }
+  .mdialog p.note { font-size: 12px; color: #fbd38d; }
+  .mdialog .buttons { display: flex; gap: 8px; margin-top: 6px; }
+  .mdialog button { padding: 7px 16px; border: 1px solid #fff6; border-radius: 6px; background: #2b6cb0; font-size: 14px; }
+  .mdialog button:disabled { background: #444; color: #fff8; cursor: default; }
 </style>
 </head>
 <body>
