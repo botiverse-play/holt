@@ -227,15 +227,27 @@ export class Entity {
     return null;
   }
 
-  /** Entity.K: damage resistance — my record's, plus what is worn on the head, torso, legs and feet — capped at 1. */
+  /**
+   * The records of what I wear on the head, torso, legs and feet (slots −1, −2, −3, −5: not the hand) — and only
+   * when my record's container is a stash, a player's. Entity.K 0x0004–0x0027, Entity.o0 0x0025–0x004a.
+   */
+  worn() {
+    if (!this.dna.container?.stash || !this.container) return [];
+    const out = [];
+    for (const slot of [-1, -2, -3, -5]) {
+      const item = this.container.first(slot);
+      if (item) out.push(item.dna);
+    }
+    return out;
+  }
+
+  /**
+   * Entity.K: damage resistance — my record's resistDamage plus the resistCOLD of what I wear (0x002a–0x003b read
+   * field Y, which the sheet's compiler fills from `resistCold`; W is `resistDamage`) — capped at 1.
+   */
   resist() {
     let r = this.dna.resistDamage;
-    if (this.container) {
-      for (const slot of [-1, -2, -3, -5]) {
-        const item = this.container.first(slot);
-        if (item) r += item.dna.resistDamage;
-      }
-    }
+    for (const dna of this.worn()) r += dna.resistCold;
     return Math.min(1, r);
   }
 
@@ -821,9 +833,17 @@ export class Entity {
     let coldResist = d.resistCold;
     let heatResist = d.resistHeat;
     let infectionResist = d.resistInfection;
-    if (coldResist > 1) coldResist = 1;
-    if (heatResist > 1) heatResist = 1;
-    if (infectionResist > 1) infectionResist = 1;
+    // 0x0025–0x0085: with a stash container, what is worn adds its own three — and only then is each capped at 1
+    if (d.container?.stash) {
+      for (const dna of this.worn()) {
+        coldResist += dna.resistCold;
+        heatResist += dna.resistHeat;
+        infectionResist += dna.resistInfection;
+      }
+      if (coldResist > 1) coldResist = 1;
+      if (heatResist > 1) heatResist = 1;
+      if (infectionResist > 1) infectionResist = 1;
+    }
     const cold = -clamp(coldResist + body, -1, 0);
     const heat = clamp(body - 0.5 - heatResist, 0, 1);
     const infectionOver = clamp(infection - infectionResist, 0, 1);

@@ -98,7 +98,7 @@ menus, the recipe panel, the particles and the shake there when the script says 
 for the marks of a tap and for the walk. The page is served the way the site serves it (`tools/serve.mjs`), so
 the checks run against the engine the page loads from its import map, not one bundled into it.
 
-What the remake does not do yet: entering and mounting, armour, survival and tower-defense modes,
+What the remake does not do yet: entering and mounting, survival and tower-defense modes,
 saving a world, and the original's network protocol. The story maps are played (below); what they still lack
 is listed there.
 
