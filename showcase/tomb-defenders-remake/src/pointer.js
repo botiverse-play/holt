@@ -60,3 +60,37 @@ export function canvasPoint(canvas, clientX, clientY) {
   const k = rect.width / canvas.width;
   return [(clientX - rect.left) / k, (clientY - rect.top) / k];
 }
+
+/**
+ * What a tap at a pixel of the canvas hits, among `entities` (each `{ x, y }` in cells): the one whose body the
+ * pixel is on. A body is drawn as an upright capsule on the screen — from the thing's foot to its top
+ * (`heightOf(e)` tiles), `radiusOf(e)` tiles thick — so a tap on the bare ground beside a thing, or behind it in
+ * the same cell, hits nothing. Of several bodies under the pixel, the one nearest the camera wins.
+ */
+export function pickBody(view, canvas, world, entities, cx, cy, { heightOf, radiusOf }) {
+  const { o, f, r } = basisOf(view);
+  let best = null;
+  let bestDepth = Infinity;
+  for (const e of entities) {
+    const x = e.x + 0.5;
+    const z = e.y + 0.5;
+    const g = groundAt(world, x, z);
+    const foot = projectTo(view, canvas, [x, g, z]);
+    const top = projectTo(view, canvas, [x, g + heightOf(e), z]);
+    const radius = radiusOf(e);
+    const side = projectTo(view, canvas, [x + r[0] * radius, g + r[1] * radius, z + r[2] * radius]);
+    const reach = Math.hypot(side[0] - foot[0], side[1] - foot[1]);
+    // the distance from the pixel to the segment foot-top
+    const ax = top[0] - foot[0];
+    const ay = top[1] - foot[1];
+    const k = Math.max(0, Math.min(1, ((cx - foot[0]) * ax + (cy - foot[1]) * ay) / (ax * ax + ay * ay || 1)));
+    const d = Math.hypot(cx - (foot[0] + ax * k), cy - (foot[1] + ay * k));
+    if (d > reach) continue;
+    const depth = dot(sub([x, g, z], o), f);
+    if (depth < bestDepth) {
+      bestDepth = depth;
+      best = e;
+    }
+  }
+  return best;
+}
