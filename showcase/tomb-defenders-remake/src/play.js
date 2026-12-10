@@ -8,6 +8,7 @@ import { actionsFor, command, recipesFor } from './sim/player.js';
 import { Hud, labelOf } from './hud.js';
 import { basisOf, canvasPoint, fitOver, groundUnder, pickBody, projectTo } from './pointer.js';
 import { groundAt } from './show.js';
+import { Objectives, highlightOf } from './sim/objectives.js';
 
 /** How thick a body is to a tap, in tiles from its middle: a figure is slim, a thing fills most of its cell. */
 export const FIGURE_RADIUS = 0.3;
@@ -36,6 +37,10 @@ export class Play {
     this.lastTime = 0;
     this.script = [];
     this.scriptT0 = 0;
+    this.objectives = null; // the map's chain of objectives (src/sim/objectives.js), for the simulation that is running
+    this.objectivesOf = null;
+    this.pointer = null; // what the current objective points at: { entity } | { button } | null
+    this.pointerAt = -1;
     canvas.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0) return;
       this.clickClient(ev.clientX, ev.clientY);
@@ -71,6 +76,9 @@ export class Play {
     this.cam = null;
     this.script = [];
     this.aimId = -1;
+    this.objectivesOf = null;
+    this.pointer = null;
+    this.pointerAt = -1;
     this.markers?.reset();
   }
 
@@ -286,9 +294,14 @@ export class Play {
 
   /** What the simulation told the player since the last frame. */
   listen() {
+    this.followObjectives();
     for (const ev of this.sim.events) {
       if (ev.seq <= this.seen) continue;
       this.seen = ev.seq;
+      if (ev.type === 'objective') {
+        this.objectives.event(this.player ?? null, ev.a, ev.b);
+        continue;
+      }
       if (ev.a !== this.player?.id && ev.type !== 'battleEnd') continue;
       if (ev.type === 'inventoryFull') this.toast('背包满了');
       else if (ev.type === 'noAmmo') this.toast('没有箭了');
@@ -297,11 +310,45 @@ export class Play {
     }
   }
 
+  /**
+   * The objectives of the simulation that is running. A battle has no saved game, so each one starts its chain
+   * again (the original keeps what is complete per map, for the saved worlds of its story maps).
+   */
+  followObjectives() {
+    const sim = this.sim;
+    if (this.objectivesOf !== sim) {
+      this.objectivesOf = sim;
+      this.objectives = new Objectives(sim.map.objectives ?? [], sim.registry, null);
+      this.pointerAt = -1;
+    }
+    this.objectives.setWave(sim.state.waveActive);
+  }
+
+  /** Highlight.g1: once a second, what the current objective points at — the nearest such thing, or a button. */
+  aimPointer() {
+    const sim = this.sim;
+    if (sim.time - this.pointerAt < 1 && sim.time >= this.pointerAt) return;
+    this.pointerAt = sim.time;
+    const p = this.player;
+    const o = this.objectives?.enabled && p?.valid() ? this.objectives.current : null;
+    this.pointer = highlightOf(o, (dnas) => {
+      let best = null;
+      let bestD = Infinity;
+      for (const e of sim.entities) {
+        if (!e.valid() || e.inContainer || e === p || !dnas.includes(e.dna)) continue;
+        const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+        if (d < bestD) [best, bestD] = [e, d];
+      }
+      return best;
+    });
+  }
+
   /** Follows the player with the camera and brings the HUD up to date. */
   frame() {
     const dt = Math.max(0, this.sim.time - this.lastTime);
     this.lastTime = this.sim.time;
     this.listen();
+    this.aimPointer();
     if (this.queue.length > 0 && this.player?.valid() && this.player.task === null) this.run(this.queue.shift());
     const subject = this.live.subject();
     if (subject) {
@@ -317,7 +364,7 @@ export class Play {
       const selected = this.menu?.kind === 'entity' ? this.sim.entity(this.menu.entityId) : null;
       const aimed = this.aimId >= 0 && this.player?.task !== null ? this.sim.entity(this.aimId) : null;
       if (this.aimId >= 0 && (this.player?.task === null || !aimed?.valid())) this.aimId = -1;
-      this.markers.show(selected, aimed);
+      this.markers.show(selected, aimed, this.pointer?.entity ?? null);
       this.markers.update(this.sim);
     }
     this.hud.render(this);

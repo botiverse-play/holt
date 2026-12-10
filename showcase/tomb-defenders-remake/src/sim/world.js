@@ -5,6 +5,7 @@
 // research/krafteers/dump/verify-tick.md and docs/original-behaviour.md §0–§2).
 //
 // What the remake leaves out, and why, is listed in README.md ("What runs today").
+import { ON } from './objectives.js';
 import { GROUP, buildDnas, filterMatches, parseCreateWith, shares } from './dna.js';
 import { Entity } from './entity.js';
 import { makeGrid, makePathFinder } from './path.js';
@@ -89,6 +90,7 @@ export class Simulation {
     this.groundAcc = 0; // World.o
     this.state = { total: 0, nextWave: 0, waveIndex: 0, waveActive: false, gameState: 0 };
     this.wave = null;
+    this.lastGameState = 0;
     this.armed = false;
     this.battle = { started: false, timer: 0 };
     this.over = false;
@@ -453,6 +455,13 @@ export class Simulation {
     }
     this.towerDefenseEnd();
     this.battleEnd(delta);
+    // World.i: when winning or losing changes, the players' objectives hear of it (not when both bits are set)
+    const gs = this.state.gameState;
+    if (gs !== this.lastGameState) {
+      this.lastGameState = gs;
+      if (gs === 1) this.emit('objective', ON.GameOverWin, 0);
+      else if (gs === 2) this.emit('objective', ON.GameOverLose, 0);
+    }
     if (this.minute >= 59) this.minute = -1;
     if (this.frame >= 59) this.frame = -1;
     // the one-second world tick, then the three-second ground regeneration
@@ -610,6 +619,7 @@ export class Simulation {
     this.state.nextWave = this.state.total;
     this.wave = this.makeWave();
     this.emit('waveStart', this.state.waveIndex, this.wave.entries.length);
+    this.emit('objective', ON.WaveStart, 0); // WaveDispatcher.d 0x001e
   }
 
   /** World.t: on the one-second tick. */
@@ -625,6 +635,7 @@ export class Simulation {
       } else if (this.armed) this.wave = this.makeWave();
       else return;
       this.emit('waveStart', s.waveIndex, this.wave.entries.length);
+      this.emit('objective', ON.WaveStart, 0);
     }
     this.armed = false;
     if (this.wave.entriesLeft()) {
@@ -634,6 +645,7 @@ export class Simulation {
     if (s.waveActive) return; // the wave is not cleared while its enemies live
     this.wave = null;
     this.emit('waveEnd', s.waveIndex, s.waveIndex);
+    this.emit('objective', s.waveIndex <= 0 ? ON.Completed : ON.WaveComplete, 0); // World.t 0x0061
     s.waveIndex++;
     // WorldState.r: the next wave, when the map schedules any
     if (cfg.waveCountdown.b <= 0 || cfg.levels.end <= 0) return;

@@ -6,6 +6,7 @@
 //
 // Arithmetic is done in double precision; the original uses 32-bit floats for positions and vitals, so the last
 // digits can differ.
+import { ON } from './objectives.js';
 import { ACTION, filterMatches, shares } from './dna.js';
 import { ConsumeTask, EvadeTask, ModifyTask } from './tasks.js';
 
@@ -510,11 +511,17 @@ export class Entity {
     this.world.grid.place(this);
   }
 
+  /** Entity.X0: an objective event — only a player's deeds count, and they carry a record's number. */
+  objective(kind, dnaId) {
+    if (this.player) this.world.emit('objective', kind, dnaId);
+  }
+
   /** Entity.n0: the killer is told, and scores when the victim has counterMode and modifyCounter. */
   creditKiller() {
     const killer = this.lastAttacker;
     if (!killer || !killer.active || killer.dna === null) return;
     this.world.emit('kill', killer.id, this.id);
+    killer.objective(ON.Dead, this.dna.dnaId);
     if (this.dna.counterMode !== 0 && this.dna.modifyCounter !== 0) {
       killer.counter = Math.min(100, killer.counter + this.dna.modifyCounter);
     }

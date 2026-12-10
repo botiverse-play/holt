@@ -101,13 +101,43 @@ emit('waveEnd', 1, 1);
 if (hooks.shake < 2) fail(`react: the end of a wave shook the camera by ${hooks.shake}, not by the two records' 1 each`);
 if (!since(mark).includes('LevelUp') && !hooks.vibrate) fail('react: the end of a wave shows nothing');
 
-// a fireball's hit: FireHit for four seconds at 0.25 a second, where it landed
+// a fireball's hit: FireHit where it landed, one burst of the record's 3 every 0.25 s for 4 s (Emitter.c: `rate` is
+// the time between two bursts)
 const ball = sim.spawn(sim.registry.get('tower_fireball'), 20, 22);
 mark = spawned.length;
 emit('attack', ball.id, fence.id);
 for (let i = 0; i < 300; i++) effects.update(1 / 60, sim);
 const burns = since(mark).filter((id) => id === 'FireHit').length;
-if (burns !== 3) fail(`cause: a fireball's hit showed FireHit ${burns} times in 5 s, expected 3 (one burst of the record's 3, at 0.25 a second for 4 s)`);
+if (burns < 42 || burns > 51) fail(`cause: a fireball's hit showed FireHit ${burns} times in 5 s, expected about 48 (a burst of 3 every 0.25 s for 4 s)`);
+
+// something frozen shows Frozen once every 8 seconds (the list's `rate`), not 8 times a second
+const cold = sim.entities.find((e) => e.dna.id === 'stone_wall' && e.valid());
+cold.temperature = -20;
+mark = spawned.length;
+for (let i = 0; i < 60 * 24; i++) {
+  cold.temperature = -20;
+  effects.update(1 / 60, sim);
+}
+const frost = since(mark).filter((id) => id === 'Frozen').length;
+if (frost < 6 || frost > 16) fail(`emit: a frozen wall showed Frozen ${frost} times in 24 s, expected 9 to 12 (3 bursts of 3 or 4)`);
+cold.temperature = 0;
+
+// a drifting particle stays where it was emitted: its offset is added once, not every frame
+{
+  const shown = [];
+  const still = { capacity: 1e9, live: [], renderer: { setBillboards: (items) => shown.push(items) } };
+  const frozen = tables.particles.get('Frozen');
+  for (let i = 0; i < 50; i++) Particles.prototype.spawn.call(still, frozen, [10, 1, 10], { scale: 1 });
+  for (let i = 0; i < 60 * 12; i++) Particles.prototype.update.call(still, 1 / 60);
+  const far = Math.max(...shown[shown.length - 1].map((b) => Math.hypot(b.position[0] - 10, b.position[2] - 10)));
+  if (!(far <= 0.15)) fail(`drift: after 12 s a Frozen puff is ${far.toFixed(2)} tiles from where it was emitted; its offsets are within 0.1`);
+  const smoke = tables.particles.get('Burning');
+  const rising = { capacity: 1e9, live: [], renderer: { setBillboards: (items) => shown.push(items) } };
+  for (let i = 0; i < 50; i++) Particles.prototype.spawn.call(rising, smoke, [10, 1, 10], { scale: 1 });
+  for (let i = 0; i < 90; i++) Particles.prototype.update.call(rising, 1 / 60);
+  const moved = shown[shown.length - 1].map((b) => Math.hypot(b.position[0] - 10, b.position[2] - 10));
+  if (!(Math.max(...moved) < 2 && Math.min(...moved) > 0.2)) fail(`drift: after 1.5 s the Burning puffs are ${Math.min(...moved).toFixed(2)}..${Math.max(...moved).toFixed(2)} tiles away; they drift, slowly`);
+}
 
 // the emitters: a campfire smokes, a portal fogs, a hot body burns, a cold one freezes, an infected one shows it
 mark = spawned.length;

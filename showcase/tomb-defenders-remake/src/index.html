@@ -30,6 +30,15 @@
   .bar.st i { background: #e0a030; }
   .bar span { position: relative; display: block; text-align: center; font-size: 11px; line-height: 16px; text-shadow: 0 1px 2px #000; }
   .wave { left: 50%; top: 10px; transform: translateX(-50%); padding: 4px 10px; background: #000a; border-radius: 6px; white-space: nowrap; }
+  .objective { left: 12px; top: 56px; max-width: 300px; }
+  .goal { display: flex; gap: 8px; align-items: center; padding: 5px 10px 5px 5px; background: #0009; border-radius: 8px; animation: goalIn .5s .2s both; }
+  .goal.hide { animation: goalIn .5s .2s both, goalOut .5s 10.7s forwards; }
+  .goal .tile { flex: none; width: 34px; height: 34px; }
+  .goal small { flex: none; color: #cbd5e1; font-size: 11px; }
+  @keyframes goalIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes goalOut { to { opacity: 0; } }
+  .point { outline: 2px solid #ffd166; outline-offset: 2px; animation: point 1s ease-in-out infinite; }
+  @keyframes point { 50% { outline-color: #ffd16640; } }
   .hotbar { left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 6px; background: #0009; border-radius: 8px; pointer-events: auto; }
   .bag, .equip { display: grid; grid-template-columns: repeat(10, 40px); gap: 3px; }
   .equip { grid-template-columns: repeat(5, 40px); }

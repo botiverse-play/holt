@@ -4,6 +4,7 @@
 // The HUD only shows what it is given and reports clicks by `data-kind`; what a click means is src/play.js.
 import { ACTION } from './sim/dna.js';
 import { itemActionsFor, recipesFor } from './sim/player.js';
+import { objectiveText } from './objective-text.js';
 
 /** Names for the records a player meets on the battle map; anything else shows the sheet's own name. */
 const NAMES = {
@@ -21,6 +22,8 @@ const NAMES = {
   corner_stone_wall: '石墙拐角', closed_door: '关着的门', open_door: '开着的门', stone_paving: '石板路', wood_floor: '木地板', deck: '木台',
   leaf_shelter: '叶棚', wood_tent: '木帐篷', stone_house: '石屋', gravel: '碎石地', plantation: '耕地',
   arrow_tower: '箭塔', stone_arrow_tower: '石箭塔', fire_tower: '火塔', stone_fire_tower: '石火塔', ice_tower: '冰塔', stone_ice_tower: '石冰塔',
+  krafteer: '守夜者', bamboo_tree: '竹丛', palmtree: '棕榈树', iron_mine: '铁矿', spider: '蜘蛛', corn_crops: '玉米苗', hog: '野猪', fertilizer: '肥料',
+  tamed_hog: '驯服的野猪', water_spring: '泉眼', baby_wolf: '小狼', fire_enemy_leader: '火焰首领', ice_enemy_leader: '冰霜首领', fish: '鱼',
   poison_arrow_tower: '毒箭塔', stone_poison_arrow_tower: '石毒箭塔', tree: '树', dead_tree: '枯树', boulder: '巨石', blood_splatter: '血迹',
 };
 export const labelOf = (dna) => NAMES[dna.id] ?? dna.name;
@@ -36,6 +39,7 @@ function tile(dna, count = 1, attrs = '', cls = '') {
 const TEMPLATE = `
 <div class="bars" data-part="bars"></div>
 <div class="wave" data-part="wave"></div>
+<div class="objective" data-part="objective"></div>
 <div class="panel" data-part="panel"></div>
 <div class="menu" data-part="menu"></div>
 <div class="toasts" data-part="toasts"></div>
@@ -70,7 +74,7 @@ export class Hud {
     const { sim } = play;
     const p = play.player;
     if (!p) {
-      for (const part of ['bars', 'wave', 'panel', 'menu', 'toasts', 'hint', 'hotbar', 'banner']) this.set(part, '');
+      for (const part of ['bars', 'wave', 'objective', 'panel', 'menu', 'toasts', 'hint', 'hotbar', 'banner']) this.set(part, '');
       return;
     }
     const pct = (v, max) => `${Math.max(0, Math.min(100, (v / max) * 100)).toFixed(1)}%`;
@@ -87,6 +91,7 @@ export class Hud {
       'wave',
       `<b>第 ${s.waveIndex} 波</b> · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · 敌人 ${enemies}${hero ? ` · 守夜者 ${Math.round(hero.health)}/${hero.dna.maxHealth}` : ' · 守夜者已倒下'}<button class="quiet" data-kind="menu">主菜单</button>`,
     );
+    this.set('objective', this.objective(play));
     this.set('hotbar', this.hotbar(p, play));
     this.set('panel', this.panel(play, p));
     this.set('menu', this.menu(play, p));
@@ -99,19 +104,33 @@ export class Hud {
     } else this.set('banner', '');
   }
 
+  /**
+   * ObjectivePanel (Lz6/b;): the icon and the sentence of the objective that is current. A new one fades in
+   * (0.2 s wait, 0.5 s); one marked `autoHide` fades out again after ten seconds.
+   */
+  objective(play) {
+    const o = play.objectives?.enabled ? play.objectives.current : null;
+    if (!o) return '';
+    const icon = o.icon ?? o.dnas[0] ?? null; // ObjectivePanel.T1: the `icon` record, else the first of `dnas`
+    const [done, all] = play.objectives.progress;
+    const count = !o.wave && all > 1 ? `<small>${done + 1}/${all}</small>` : '';
+    return `<div class="goal${o.autoHide ? ' hide' : ''}" data-id="${esc(o.id)}">${icon ? tile(icon, 1, '', 'static') : ''}<span>${esc(objectiveText(o, play.sim.registry, labelOf))}</span>${count}</div>`;
+  }
+
   hotbar(p, play) {
+    const point = play.pointer?.button ?? null; // what the objective points at on the HUD (Highlight, Ly6/q;)
     const c = p.container;
     let html = '<div class="equip">';
     for (const [slot, name] of EQUIP) {
       const item = c.first(slot);
       html += item ? tile(item.dna, 1, `data-kind="item" data-slot="${slot}"`, 'worn') : `<span class="tile empty">${name}</span>`;
     }
-    html += '</div><div class="bag">';
+    html += `</div><div class="bag${point === 'bag' ? ' point' : ''}">`;
     for (let slot = 0; slot < c.size; slot++) {
       const list = c.list(slot);
       html += list.length > 0 ? tile(list[0].dna, list.length, `data-kind="item" data-slot="${slot}"`) : '<span class="tile empty"></span>';
     }
-    html += '</div><button class="craft" data-kind="hand">合成</button>';
+    html += `</div><button class="craft${point === 'craft' ? ' point' : ''}" data-kind="hand">合成</button>`;
     return html;
   }
 
