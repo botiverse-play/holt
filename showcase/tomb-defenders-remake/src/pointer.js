@@ -87,7 +87,8 @@ export function pickBody(view, canvas, world, entities, cx, cy, { heightOf, radi
     const d = Math.hypot(cx - (foot[0] + ax * k), cy - (foot[1] + ay * k));
     if (d > reach) continue;
     const depth = dot(sub([x, g, z], o), f);
-    if (depth < bestDepth) {
+    // of bodies equally near the camera (loot in one cell) the one with the highest id, as a tap on the ground has it (src/taps.js)
+    if (depth < bestDepth || (depth === bestDepth && best !== null && e.id > best.id)) {
       bestDepth = depth;
       best = e;
     }

@@ -125,8 +125,9 @@ export class ModifyTask {
     if (attacker.id === target.id) return false;
     if (attacker.dna === null || target.dna === null) return false;
     if (!modifier.actsOn(target)) return false;
-    // a modifier that is an item must be in my hand
-    if (modifier !== attacker && modifier.inContainer && !(modifier.parent === attacker.id && modifier.slot === -4)) return false;
+    // ModifyTask.e 0x0103: a modifier that is not myself and is not equipped goes into my hand first (Entity.V with
+    // slot −4); the task does not start when it cannot ("was not equipped").
+    if (modifier !== attacker && !modifier.equipped && !attacker.equipItem(modifier, -4)) return false;
     modifier.modifierTimer = modifier.dna.rate;
     return world.startReach(attacker, modifier, target);
   }
@@ -343,9 +344,9 @@ export class EquipTask {
     const slot = message.slot;
     this.item = item;
     this.slot = slot;
-    if (!item || item.parent !== player.id) return false;
+    if (!item) return false;
     if (slot >= 0 || slot === -128) {
-      if (!item.equipped) return false;
+      if (item.parent !== player.id || !item.equipped) return false;
       if (slot === -128) return player.stow(item);
       if (!player.canTake(item, slot)) return false;
       return player.putItem(item, slot);
@@ -359,8 +360,10 @@ export class EquipTask {
   step(player) {
     if (!onTheWay(player)) return true;
     if (!player.reach.inReach()) return false;
+    // EquipTask.b: the item need not be in the backpack — one that lies on the ground is walked to and goes
+    // straight into its slot (EquipAction on a thing of the world).
     const item = this.item;
-    if (item.parent !== player.id) return true;
+    if (!item.valid() || (item.parent >= 0 && item.parent !== player.id)) return true;
     if (!player.equipItem(item, this.slot)) return true;
     player.world.emit('equip', player.id, item.id);
     player.objective(ON.Equip, item.dna.dnaId);
@@ -410,7 +413,8 @@ export class EatTask {
   start(player, message) {
     const food = player.world.entity(message.itemId);
     this.food = food;
-    if (!food || food.parent !== player.id) return false;
+    // ConsumeTask.d: the food need not be in the backpack — what lies on the ground is walked to and eaten there
+    if (!food) return false;
     if ((food.dna.actions & ACTION.consume) === 0) return false;
     return player.world.startReach(player, player, food);
   }
@@ -421,7 +425,7 @@ export class EatTask {
     if (!onTheWay(player)) return true;
     if (!player.reach.inReach()) return false;
     const food = this.food;
-    if (food.parent !== player.id) return true;
+    if (!food.valid() || (food.parent >= 0 && food.parent !== player.id)) return true;
     const changed = player.hit(player, food);
     player.world.emit(changed ? 'heal' : 'consume', player.id, food.id);
     player.objective(food.dna.modifyHealth > 0 ? ON.Heal : ON.Consume, food.dna.dnaId); // ConsumeTask.b 0x0061

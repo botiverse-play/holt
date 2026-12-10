@@ -204,7 +204,9 @@ async function play(key) {
   if (!at(1).player || at(1).items.length !== 23 || !at(1).items.includes('bow@1') || !at(1).items.includes('machete@-4')) problems.push(`play: at 1 s the backpack holds ${at(1).items.length} items (${at(1).items}), not the map's 13 and the script's 10`);
   if (at(2).panel !== 'recipes' || !(at(2).recipes > 5)) problems.push(`play: at 2 s the recipe panel is ${at(2).panel} with ${at(2).recipes} rows`);
   if (has(4, 'plank') !== 2 || has(4, 'stick') !== 0) problems.push(`play: at 4 s the backpack holds ${has(4, 'plank')} planks and ${has(4, 'stick')} sticks, not 2 and 0`);
-  if (at(5).menu !== 'entity' || !at(5).menuItems.includes('attack')) problems.push(`play: at 5 s the crate's menu is ${at(5).menu} with ${at(5).menuItems}`);
+  // the crate was double-tapped at 4.5 s: it is selected and being attacked, so its row of actions is Cancel alone
+  if (at(5).selected !== plan.notes.crate || at(5).menu !== 'entity' || at(5).menuItems.join() !== 'cancel') problems.push(`play: at 5 s the selected thing is ${at(5).selected} (the crate is ${plan.notes.crate}) and its actions are ${at(5).menuItems}`);
+  if (plan.notes.missed.length) problems.push(`play: the script found no button for ${plan.notes.missed.join(', ')}`);
   if (plan.notes.loot && !at(20).items.some((x) => x.startsWith(`${plan.notes.loot}@`))) problems.push(`play: the ${plan.notes.loot} the crate dropped was not picked up (${at(20).items})`);
   if (!at(20).items.includes('bow@-4')) problems.push(`play: at the end the bow is not in the hand (${at(20).items})`);
   if (!(plan.notes.shots > 0) || at(20).player.arrows >= 10) problems.push(`play: the script took ${plan.notes.shots} shots and ${at(20).player.arrows} arrows are left`);
@@ -232,7 +234,7 @@ async function play(key) {
     }, s);
     if (state.blank) problems.push(`play: the frame at ${s} s in the small window is blank`);
     if (state.digest !== plan.marks[s - 1]) problems.push(`play: in the 800 x 450 window at ${s} s the page holds ${state.digest} where Node holds ${plan.marks[s - 1]}`);
-    if (s === 5 && (state.menu !== 'entity' || !state.menuItems.includes('attack'))) problems.push(`play: in the small window at 5 s the crate's menu is ${state.menu} with ${state.menuItems}`);
+    if (s === 5 && (state.selected !== plan.notes.crate || state.menuItems.join() !== 'cancel')) problems.push(`play: in the small window at 5 s the selected thing is ${state.selected} with ${state.menuItems}`);
   }
   // what a tap shows, read from the picture: brackets round what the open menu is for (the crate, at 5 s), a
   // ripple where the ground is tapped, and the player's walk — two frames a quarter of a cycle apart
@@ -254,8 +256,8 @@ async function play(key) {
     // the same spot of the picture with the mark taken off, not a spot off the screen.
     const at = (m, x, z, scale) => (m.entity.isActive ? { p: m.entity.transform.position, s: m.entity.transform.scale[0] } : { p: [x, play.ground(x, z) + 0.05, z], s: scale });
     const corners = () => {
-      // what the open menu is for: what the brackets are round, or (if they are not shown) what the menu names
-      const e = g.sim.entity(open.markers.selected ?? g.menu?.entityId);
+      // what is selected: what the brackets are round, or (if they are not shown) what was selected when the frame was read
+      const e = g.sim.entity(open.markers.selected ?? open.selected);
       if (!e) return [];
       const { p, s } = at(g.markers.brackets, e.x + 0.5, e.y + 0.5, 1.4);
       const o = 0.4625 * s;
@@ -275,11 +277,11 @@ async function play(key) {
     };
     const open = await frame(5);
     const withBrackets = corners();
-    g.menu = null; // the same frame with the menu closed: nothing but the brackets is gone
+    g.taps.selectedId = -1; // the same frame with nothing selected: nothing but the brackets is gone
     await frame(5);
     const withoutBrackets = corners();
     // an empty cell near the player to tap: walkable, and nothing standing within a tile and a fifth of it (a
-    // tap picks what is within 0.8 tiles of the ground point). Nothing but this probe's own taps from here on.
+    // tap takes what is within a tile of the ground point). Nothing but this probe's own taps from here on.
     const p = g.player;
     g.setScript([]);
     let cell = null;

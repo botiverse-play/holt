@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { lookOf } from '../src/props.js';
 import { ON, Objectives } from '../src/sim/objectives.js';
 import { bracketSize } from '../src/markers.js';
-import { command, tappable } from '../src/sim/player.js';
+import { actionsFor, command, messageFor, tappable } from '../src/sim/player.js';
 import { createSimulation } from '../src/sim/world.js';
 import { readSheets } from '../src/world.js';
 
@@ -121,7 +121,13 @@ const p = sim.player;
     const down = sim.entities.find((e) => e.dna.id === 'krafteer' && e.down);
     const med = sim.itemsOf(p).find((i) => i.dna.id === 'medicine');
     if (!down || !med) return { ok: false, reason: 'no krafteer down, or no medicine' };
-    const r = command(p, { type: 'apply', itemId: med.id, entityId: down.id });
+    // PlayerAction.x / .e: the medicine of the backpack stands in the krafteer's row of actions (an Apply), after
+    // the actions of the krafteer's own record; of those the remake has, it is the first — what a double tap does
+    const row = actionsFor(p, down);
+    expect(row.map((a) => a.id + (a.todo ? '?' : '')).join(' ') === 'link? guard? label? apply' && row[3].itemId === med.id, `the krafteer who is down offers link, guard, label and the medicine (${row.map((a) => a.id).join(' ')})`);
+    const first = row.find((a) => !a.todo);
+    if (!first) return { ok: false, reason: 'the krafteer offers nothing the remake has' };
+    const r = command(p, messageFor(first, down));
     run(dist(down) + 8);
     expect(!down.down && down.health > 0, 'the medicine puts the krafteer back on its feet');
     return r;
@@ -185,8 +191,85 @@ const p = sim.player;
   step('Pick.WoodLog', 'picking up a log', () => pick('wood_log'));
   step('Pick.Straw', 'picking up straw', () => pick('straw'));
   step('Pick.Flint2', 'picking up a second flint', () => pick('flint'));
-  step('Craft.Campfire', 'crafting a campfire', () => craft('campfire'));
+  step('Craft.Campfire', 'crafting a campfire', () => craft('campfire', null, true));
   expect(current() === 'Pick.WoodLog2', `after the campfire the chain is at ${current()}`);
+  // the hunt: a table, a spear, an animal, its body, the meat, the fire. What is done to the animal and to its
+  // body is taken from the row of actions (PlayerAction.x), as a tap on them offers it.
+  const held = (id) => sim.itemsOf(p).find((i) => i.dna.id === id) ?? null;
+  const rowOf = (e) => actionsFor(p, e).map((a) => a.id + (a.itemId === undefined ? '' : `:${sim.entity(a.itemId).dna.id}`));
+  const use = (e, itemId) => {
+    const action = actionsFor(p, e).find((a) => a.id === 'modify' && a.itemId === itemId);
+    return action ? command(p, messageFor(action, e)) : { ok: false, reason: `the row of ${e.dna.id} has no such action (${rowOf(e).join(' ')})` };
+  };
+  step('Pick.WoodLog2', 'cutting a second tree for its log', () => {
+    const tree = nearest('dead_tree', 'dead_pine_tree', 'dead_palm_tree');
+    if (!tree) return { ok: false, reason: 'no second dead tree on the map' };
+    const r = use(tree, held('stone_axe')?.id);
+    for (let t = 0; t < dist(tree) + 90 && !tree.removed; t++) run(1);
+    if (r.ok === false) return r;
+    return pick('wood_log');
+  });
+  step('Craft.Table', 'crafting a table', () => craft('wood_table', null, true));
+  step('Craft.StoneSpear', 'crafting a stone spear at the table', () => {
+    for (const id of ['flint', 'stick', 'vine']) {
+      const r = pick(id);
+      if (r.ok === false) return r;
+    }
+    const table = nearest('wood_table');
+    return table ? craft('stone_spear', table) : { ok: false, reason: 'no table stands' };
+  });
+  let prey = null;
+  let body = null; // what the animal leaves where it dies
+  step('Hunt', 'hunting with the spear', () => {
+    const spear = held('stone_spear');
+    prey = nearest('rabbit', 'hog');
+    if (!spear || !prey) return { ok: false, reason: 'no spear, or nothing to hunt' };
+    const r = use(prey, spear.id);
+    expect(spear.slot === -4, `the spear of the backpack is in the hand once the hunt starts (slot ${spear.slot})`);
+    for (let t = 0; t < 180 && !prey.removed; t++) {
+      run(1);
+      if (p.task === null && !prey.removed) use(prey, spear.id); // it ran: after it again
+    }
+    expect(prey.removed, `the animal is dead after the hunt (${prey.dna?.id}, health ${prey.health})`);
+    body = nearest('dead_rabbit', 'dead_hog');
+    return r;
+  });
+  step('Extract.Meat', 'taking the meat off the body', () => {
+    const spear = held('stone_spear');
+    if (!body || dist(body) > 12) return { ok: false, reason: 'no body lies where the animal died' };
+    expect(tappable(p, body), 'the body of the animal can be tapped');
+    expect(rowOf(body).join(' ') === 'modify:stone_spear', `the body offers the spear and nothing else — hands do not cut meat (${rowOf(body).join(' ')})`);
+    const r = use(body, spear.id);
+    for (let t = 0; t < 60 && !body.removed; t++) run(1);
+    expect(body.removed && !!nearest('meat'), 'the body is gone and meat lies there');
+    return r;
+  });
+  step('Pick.Meat', 'picking up the meat', () => pick('meat'));
+  step('Craft.CookedMeat', 'cooking the meat at the campfire', () => {
+    // a campfire burns down to an ember (its record's morph, 40 minutes): by now the first one has, so another is lit
+    if (!nearest('campfire')) {
+      const tree = nearest('dead_tree', 'dead_pine_tree', 'dead_palm_tree');
+      if (!tree) return { ok: false, reason: 'no campfire burns and no dead tree is left for a log' };
+      use(tree, held('stone_axe')?.id);
+      for (let t = 0; t < dist(tree) + 90 && !tree.removed; t++) run(1);
+      for (const id of ['wood_log', 'straw', 'flint']) {
+        const r = pick(id);
+        if (r.ok === false) return r;
+      }
+      const r = craft('campfire', null, true);
+      if (r.ok === false) return r;
+    }
+    const fire = nearest('campfire');
+    return fire ? craft('cooked_meat', fire) : { ok: false, reason: 'no campfire burns' };
+  });
+  step('Consume.CookedMeat', 'eating the cooked meat', () => {
+    const food = held('cooked_meat');
+    if (!food) return { ok: false, reason: 'no cooked meat in the backpack' };
+    const r = command(p, { type: 'consume', itemId: food.id });
+    run(3);
+    return r;
+  });
+  expect(current() === 'Pick.Fur', `after the meal the chain is at ${current()}`);
   const done = m.chain.filter((o) => o.complete).length;
   expect(!p.down && p.health > 0, `the player is alive after those steps (health ${Math.round(p.health)})`);
   said.push(`the story: ${done} of ${m.chain.length} objectives done through the player's commands in ${Math.round(sim.time)} s, the chain is at ${current()}`);

@@ -991,10 +991,47 @@ function player() {
     command(p, { type: 'view', containerId: -1 });
     expect('closing it', p.viewing, -1);
     // the actions a record offers
-    expect('a table offers attack (a fist acts on wood), craft and drag', actionsFor(p, table).map((a) => a.id), ['attack', 'craft', 'drag']);
-    expect('a door offers attack, switch, rotate, drag', actionsFor(p, door).map((a) => a.id), ['attack', 'switch', 'rotate', 'drag']);
-    expect('a stick on the ground offers pick', actionsFor(p, sim.spawn(sim.registry.get('stick'), p.x + 3, p.y)).map((a) => a.id), ['pick']);
-    expect('the player offers craft and the backpack', actionsFor(p, p).map((a) => a.id), ['craft', 'view']);
+    // PlayerAction.x and PlayerAction.e: the order of the actions, and what of the backpack is offered
+    const ids = (e) => actionsFor(p, e).map((a) => a.id + (a.itemId === undefined ? '' : `:${sim.entity(a.itemId).dna.id}`));
+    expect('a table offers its craft window, a drag, and the bare hands (which act on wood)', ids(table), ['craft', 'drag', 'modify:player_male']);
+    expect('a door offers switch, rotate, drag, the bare hands', ids(door), ['switch', 'rotate', 'drag', 'modify:player_male']);
+    expect('a stick on the ground offers pick', ids(sim.spawn(sim.registry.get('stick'), p.x + 3, p.y)), ['pick']);
+    expect('the player offers craft, and nothing after it', ids(p), ['craft']);
+    expect('with its craft window open, a table offers nothing after craft', actionsFor(p, table, { crafting: table.id }).map((a) => a.id), ['craft']);
+    {
+      const s2 = make();
+      const q = s2.player;
+      const of = (e) => actionsFor(q, e).map((a) => a.id + (a.itemId === undefined ? '' : `:${s2.entity(a.itemId).dna.id}`));
+      const hero = s2.spawn(s2.registry.get('battle_krafteer'), q.x - 2, q.y);
+      hero.hasAI = false;
+      expect('the krafteer is offered the med kit of the backpack (an Apply)', of(hero), ['apply:med_kit']);
+      const foe = s2.spawn(s2.wavePool[0], q.x + 2, q.y);
+      foe.hasAI = false;
+      expect('an enemy: the machete in the hand, the bow of the backpack, the bare hands', of(foe), ['modify:machete', 'modify:bow', 'modify:player_male']);
+      // ModifyTask.e 0x0103: a modifier of the backpack goes into the hand when the task starts
+      const bow = s2.itemsOf(q).find((i) => i.dna.id === 'bow');
+      const machete = s2.itemsOf(q).find((i) => i.dna.id === 'machete');
+      const r = command(q, { type: 'modify', itemId: bow.id, entityId: foe.id });
+      expect('a Modify with the bow of the backpack starts, the bow in the hand and the machete put away', [r.ok, bow.slot, machete.slot >= 0], [true, -4, true]);
+      expect('what is being attacked offers Cancel and nothing else (CharState.q)', of(foe), ['cancel']);
+      command(q, { type: 'cancel' });
+      expect('Cancel ends the task', [q.task, of(foe)[0]], [null, 'modify:bow']);
+      // EquipTask and ConsumeTask take what lies on the ground
+      const axe = s2.spawn(s2.registry.get('machete'), q.x + 1, q.y);
+      expect('a machete on the ground offers pick and equip', of(axe).slice(0, 2), ['pick', 'equip']);
+      ok('equipping from the ground', command(q, { type: 'equip', itemId: axe.id }));
+      for (let i = 0; i < 240 && q.task !== null; i++) s2.step(1 / 60);
+      expect('…and it is in the hand', [axe.parent, axe.slot], [q.id, -4]);
+      const kit = s2.spawn(s2.registry.get('med_kit'), q.x + 1, q.y);
+      expect('a med kit on the ground offers pick and consume, no modifiers', of(kit), ['pick', 'consume']);
+      // no record of the table can be both eaten and struck, so the rule is asked of a med kit made of wood
+      const wooden = { id: kit.id, health: kit.health, dna: { ...kit.dna, group: kit.dna.group | s2.registry.get('wood_table').group } };
+      expect('what can be eaten offers Consume and no modifiers, though the hands act on it (0x0137)', [(q.dna.modify & wooden.dna.group) !== 0, actionsFor(q, wooden).map((a) => a.id)], [true, ['pick', 'consume']]);
+      q.health = 100;
+      ok('eating from the ground', command(q, { type: 'consume', itemId: kit.id }));
+      for (let i = 0; i < 240 && q.task !== null; i++) s2.step(1 / 60);
+      expect('…and it is gone, the player better', [kit.removed, q.health > 100], [true, true]);
+    }
     expect('a machete in the hand offers unequip and drop', itemActionsFor(p, held(sim, 'machete')[0]).map((a) => a.id), ['unequip', 'drop']);
     expect('a med kit offers eat, use and drop', itemActionsFor(p, held(sim, 'med_kit')[0]).map((a) => a.id), ['consume', 'apply', 'drop']);
     notes.push('drag, switch, rotate, view, transfer');

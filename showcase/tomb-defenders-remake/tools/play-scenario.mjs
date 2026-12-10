@@ -2,14 +2,18 @@
 //
 // The script is built by playing it in Node against the same simulation the page runs (same seed, same start
 // time), so the page and Node make the same moves and must end in the same state. A step is
-//   { t, click: [x, y] }   a tap on that cell of the map            (the page taps; `node` is what that tap comes to)
-//   { t, body: [x, y] }    a tap on the body of what stands at (x, y) — for things that share a cell, like loot
-//   { t, press: { kind, … } }  a click on the HUD button with those data-*  (the page clicks; `node` is what it comes to)
+//   { t, click: [x, y] }   a tap on that cell of the map: here the tap goes through the same rules as the page's
+//                          (src/taps.js) — it selects what stands there and walks to it, a second one within
+//                          200 ms does the first action
+//   { t, body: [x, y] }    a tap on the body of what stands at (x, y)
+//   { t, press: { kind, … } }  a click on the HUD button with those data-*; a button of the row of actions
+//                          (kind 'action') is done here as the page does it, any other comes to `node`
 //   { t, give: [id, n] }   n items of a record put into the backpack — the battle map has no sticks or vines
 //                          near the fort to pick up, so a clip that shows crafting starts with some
 //   { t, cmd: { type, … } }  a command sent straight to the simulation
 // `node` is never sent to the page: it is the command the page's own tap or click is expected to produce.
-import { command } from '../src/sim/player.js';
+import { actionsFor, command, messageFor, tappable } from '../src/sim/player.js';
+import { PICK_REACH, Taps, nearestTo } from '../src/taps.js';
 
 const DT = 1 / 60;
 
@@ -24,9 +28,36 @@ export function direct(sim, { seconds }) {
   const id = (name) => sim.registry.get(name);
   const arrows = () => sim.itemsOf(p).filter((i) => i.dna.id === 'arrow').length;
   const marks = []; // the simulation's digest at every whole second
-  const notes = { shots: 0, kills: 0, crafted: 0, picked: 0, crate: null, loot: null };
+  const notes = { shots: 0, kills: 0, crafted: 0, picked: 0, crate: null, loot: null, missed: [] };
 
-  // 1. at the table: the menu, the recipes, two planks out of eight sticks
+  // The page's taps, without the page: a tap takes the nearest thing within a cell of it (the page also takes the
+  // body under the pixel when that takes nothing; the script taps cells that hold something).
+  let crafting = -1; // the entity whose craft window is open
+  const pickNear = (pt) => nearestTo(sim.near(pt.x - 0.5, pt.y - 0.5, PICK_REACH + 1).filter((e) => tappable(p, e)), pt.x, pt.y);
+  const actions = (e) => actionsFor(p, e, { crafting });
+  const act = (action, e) => {
+    const message = messageFor(action, e);
+    if (message) command(p, message);
+    else if (action.id === 'craft') {
+      crafting = e.id;
+      if (e.id !== p.id) command(p, { type: 'move', x: e.cellX, y: e.cellY });
+    }
+  };
+  const taps = new Taps({
+    now: () => sim.time * 1000,
+    entity: (id) => sim.entity(id),
+    selectable: (e) => tappable(p, e),
+    pick: pickNear,
+    repick: pickNear,
+    first: (e) => actions(e).find((a) => !a.todo) ?? null,
+    act,
+    walk: (pt) => command(p, { type: 'move', x: Math.floor(pt.x), y: Math.floor(pt.y) }),
+    settled: () => {
+      crafting = -1;
+    },
+  });
+
+  // 1. at the table: a tap selects it and walks there, its row of actions opens the recipes, two planks out of eight sticks
   const table = find('wood_table');
   at(0.5, { give: ['stick', 8] });
   at(0.5, { give: ['vine', 2] });
@@ -34,11 +65,11 @@ export function direct(sim, { seconds }) {
   at(1.8, { press: { kind: 'action', id: 'craft' } });
   at(2.6, { press: { kind: 'craft', product: id('plank').dnaId, index: 0, all: '1' }, node: { type: 'craft', stationId: table.id, productId: id('plank').dnaId, recipeIndex: 0, count: 2, pick: true, x: table.cellX, y: table.cellY } });
   at(3.6, { press: { kind: 'close' } });
-  // 2. a crate: punch it open, pick up what falls out
+  // 2. a crate: a double tap punches it open (the first tap selects it, the second does its first action)
   const crate = nearest(sim.entities.filter((e) => e.dna.id === 'crate' && e.valid()));
   if (crate) {
     at(4.5, { click: [crate.cellX, crate.cellY] });
-    at(5.1, { press: { kind: 'action', id: 'attack' }, node: { type: 'attack', entityId: crate.id } });
+    at(4.6, { click: [crate.cellX, crate.cellY] });
     notes.crate = crate.id;
   }
   // 3. the bow in the hand — once the loot is in the backpack (the item's menu replaces the loot's)
@@ -50,6 +81,18 @@ export function direct(sim, { seconds }) {
   const apply = (step) => {
     steps.push(step);
     if (step.give) for (let i = 0; i < step.give[1]; i++) sim.give(p, sim.spawn(id(step.give[0]), p.x, p.y));
+    if (step.click || step.body) {
+      const [x, y] = step.click ?? step.body;
+      taps.tap({ x: x + 0.5, y: y + 0.5 });
+    }
+    if (step.press?.kind === 'action') {
+      const e = taps.selected();
+      const action = e ? actions(e).find((a) => a.id === step.press.id) : null;
+      if (action && action.id === 'pick') notes.loot = e.dna.id; // what the tap took of the things in that cell
+      if (action) act(action, e);
+      else notes.missed.push(`${step.press.id} at ${step.t.toFixed(1)} s`);
+    }
+    if (step.press?.kind === 'close') crafting = -1;
     if (step.node) command(p, step.node);
     if (step.cmd) command(p, step.cmd);
   };
@@ -60,6 +103,7 @@ export function direct(sim, { seconds }) {
     sim.step(DT);
     frame++;
     const t = sim.time - t0;
+    if (p.valid()) taps.tick(); // as the page: before the steps that are due
     while (queue.length > 0 && queue[0].t <= t + 1e-9) {
       queue.sort((a, b) => a.t - b.t);
       apply(queue.shift());
@@ -70,8 +114,8 @@ export function direct(sim, { seconds }) {
       const loot = nearest(sim.entities.filter((e) => e.parent < 0 && e.valid() && (e.dna.actions & 2) !== 0 && e !== p && Math.hypot(e.x - crate.x, e.y - crate.y) < 2));
       if (loot) {
         notes.loot = loot.dna.id;
-        at(t + 0.9, { body: [loot.x, loot.y] });
-        at(t + 1.5, { press: { kind: 'action', id: 'pick' }, node: { type: 'pick', entityId: loot.id } });
+        at(t + 0.9, { click: [loot.cellX, loot.cellY] });
+        at(t + 1.5, { press: { kind: 'action', id: 'pick' } });
         picked = t + 1.5;
       }
     }

@@ -48,8 +48,12 @@ create have no stand-in shape yet; they are simulated but not drawn.
 
 On the battle map the battle is also *played* (`src/play.js`, `src/hud.js`; `?play=0` only watches it). The
 player — `player_male`, beside the shelter its record names, holding what the map's settings say (a bow, ten
-arrows, a machete, a med kit) — walks where the ground is tapped, and what is tapped offers what its record
-allows: strike or shoot it, pick it up, craft at it, look into it, switch it, turn it, drag it. The backpack
+arrows, a machete, a med kit) — is played with taps as the original's `InputActions` has them (`src/taps.js`;
+`docs/original-behaviour.md`, "What a tap does"): a tap selects what is under it and walks to the tapped cell (an
+enemy is selected and not walked into); what can be done to the selected thing stands in a row at the bottom, in
+the order of the original's `PlayerAction.x` — its recipes or its craft window, pick, equip, view, switch, rotate,
+drag, then what the player can use on it: the item in the hand, a medicine of the backpack, the strongest weapon,
+the bare hands; a second tap within 200 ms does the first of them. The backpack
 (20 slots that stack as the records say, plus the hand) is always on screen; an item in it can be equipped,
 eaten, used on a target or dropped. Every one of these is the original's own task (`src/sim/tasks.js`), run by
 the original's rules: `EntityContainer`, `Entity.t` (what a recipe needs), `CraftTask`, `PickTask`, `EquipTask`,
@@ -59,8 +63,8 @@ names the station with a count above 0 turns the station into the product (a woo
 wall). A player whose health reaches 0 goes down and can respawn (below); with a player in it the battle is not
 lost, it ends with its last wave.
 
-A tap shows in the world (`src/markers.js`): a ripple where the ground was tapped, four brackets round what the
-open menu is for, and a mark with an arrow on what the player is attacking. They follow the shape and colour of
+A tap shows in the world (`src/markers.js`): a ripple where the ground was tapped, four brackets round what is
+selected, and a mark with an arrow on what the player is attacking. They follow the shape and colour of
 the original's `AssetSelection`, `AssetTargetMark` and `AssetTargetArrow`, as the models follow its sprites: the
 marks are the remake's own meshes and none of the original's pictures are used. A tap takes what the original's
 `EntityPicker` takes — a thing whose record is `selectable`, alive or able to be saved; not blood, not a body — and
@@ -76,6 +80,8 @@ sinks into the ground. The original's sounds are not used, so the remake is sile
 `tools/sim-check.mjs` recomputes every formula of the combat, vitals, movement and wave code independently and
 compares it with the simulation on random inputs, then walks paths and runs duels and three seeded battles, and
 checks the container's arithmetic and every player task against the bytecode's rules.
+`tools/taps-check.mjs` checks what a tap does (select and walk, an enemy not walked into, the double tap, the
+200 ms wait beside the last pick, what gives way when the selection is gone) with a clock the check moves.
 `tools/fx-check.mjs` requires every particle record to spawn and age, and every effect the battle island can
 reach to play (an enemy's blood, a fence's wood chips and wobble, a campfire's smoke, a portal's fog, the
 burning and freezing of bodies, a fireball's four seconds of fire).
@@ -112,8 +118,10 @@ Where the simulation is known to differ from the original's code, and why:
 - a projectile that a `modifyBack` target would retaliate against calls a three-argument `G0` that the
   original's dex does not define; the remake answers with the two-argument one, and no record on the battle
   island reaches that branch;
-- what a tap on an entity offers is the remake's reading of the record's `actions` (plus an attack when the
-  player's weapon acts on its group); `PlayerAction.x`, which builds the original's list, was not read;
+- of what a tap on an entity offers (`PlayerAction.x`, read), link, guard, enter, mount and label stand in their
+  place and refuse — the remake does not have them yet — and a double tap does the first action it has; Extract is
+  not there; the buttons are words where the original has icons; the original's joypad and target joystick are not
+  there (a drag looks elsewhere instead, the remake's own);
 - `World.h.m` / `n` (may this record be put on that cell?) was not read: the remake asks the walk grid;
 - how the original turns a particle record's numbers into motion was not read: the particle motion is this
   remake's reading of the field names (units per second), and `light` is ignored;
@@ -122,8 +130,9 @@ Where the simulation is known to differ from the original's code, and why:
 - a blow reaches 1.1 cells on each axis, as in the original (`AbstractEntity.f`), which is up to a cell and a
   half across a corner; the original's sprites fill that distance and these figures are slim, so the one who
   strikes leans towards the target for the time of the blow (`src/show.js`, the picture only — the simulation's
-  positions do not move). What a tap hits is the remake's own rule (the body under the pixel, `src/pointer.js`);
-  how the original picks was read for its menu scene only;
+  positions do not move). A tap takes, as the original's `EntityPicker`, the nearest thing within a
+  cell of the tapped point of the ground; when that takes nothing, the body under the pixel (`src/pointer.js`, the
+  remake's own, for the head of a figure that stands up in 3D);
 - an emitter's `rate` is the time between two bursts (read from the original's `Emitter`): a frozen wall shows
   a few frost puffs every eight seconds. How fast a drifting puff moves is still this remake's reading (the
   sheet's `speed`, taken per frame of a 60 Hz picture);

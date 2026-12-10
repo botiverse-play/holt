@@ -1,13 +1,16 @@
 // Playing: the pointer, the camera that follows the player, and what the HUD's buttons mean.
 //
-// A tap on the ground walks there; a tap on something opens what can be done to it (src/sim/player.js lists
-// the actions, from the record's own `actions`); a tap on a backpack tile opens what can be done with the item.
+// Taps follow the original's InputActions (Lr6/j;), docs/original-behaviour.md "What a tap does": a tap selects
+// what is under it and walks to the tapped cell (not when it selected something that moves and does harm); what
+// can be done to the selected thing stands in a row at the bottom (PlayerAction.x, src/sim/player.js); a second
+// tap within 200 ms does the first of them. A tap on a backpack tile opens what can be done with the item.
 // Every choice is one command to the simulation, which runs the original's task for it.
 import { ACTION } from './sim/dna.js';
-import { actionsFor, command, recipesFor, tappable } from './sim/player.js';
+import { actionsFor, command, messageFor, recipesFor, tappable } from './sim/player.js';
 import { Hud, labelOf } from './hud.js';
 import { basisOf, canvasPoint, fitOver, groundUnder, pickBody, projectTo } from './pointer.js';
 import { groundAt } from './show.js';
+import { PICK_REACH, Taps, nearestTo } from './taps.js';
 import { Objectives, highlightOf } from './sim/objectives.js';
 
 /** How thick a body is to a tap, in tiles from its middle: a figure is slim, a thing fills most of its cell. */
@@ -28,7 +31,27 @@ export class Play {
     this.live = live;
     this.restart = restart;
     this.hud = new Hud(ui, (data) => this.onUi(data));
-    this.menu = null; // { kind: 'entity', x, y, title, items, entityId } | { kind: 'item', x, y, title, itemId }
+    this.menu = null; // { kind: 'item', x, y, title, itemId }: what can be done with an item of the backpack
+    this.scripted = false;
+    this.now = () => performance.now(); // a script runs on the simulation's clock instead (setScript)
+    // what a tap selects and when it acts (src/taps.js); a point is { x, y } on the ground and the pixel { cx, cy }
+    this.taps = new Taps({
+      now: () => this.now(),
+      entity: (id) => this.sim.entity(id),
+      selectable: (e) => !!this.player && tappable(this.player, e),
+      pick: (pt) => this.pick(pt.cx, pt.cy, [pt.x, 0, pt.y]),
+      repick: (pt) => (this.player ? this.pickNear(pt.x, pt.y) : null),
+      first: (e) => this.actionsOf(e).find((a) => !a.todo) ?? null, // the original's first; the remake skips what it does not have yet
+      act: (action, e) => this.act(action, e),
+      walk: (pt, hit) => {
+        const message = { type: 'move', x: Math.floor(pt.x), y: Math.floor(pt.y) };
+        if (hit) command(this.player, message); // towards what was selected: a cell that cannot be stood on is no news
+        else this.run(message);
+      },
+      settled: () => {
+        this.panel = null; // InputActions.c: the craft window closes
+      },
+    });
     this.panel = null; // { kind: 'recipes', stationId, x, y }
     this.pending = null; // waiting for a tap: { kind: 'drag', entityId } | { kind: 'apply', itemId } | { kind: 'drop', slot, count }
     this.toasts = [];
@@ -105,6 +128,7 @@ export class Play {
 
   reset() {
     this.menu = null;
+    this.taps.reset();
     this.panel = null;
     this.pending = null;
     this.toasts = [];
@@ -126,7 +150,7 @@ export class Play {
 
   /** Runs a command; says why when the simulation refuses it. */
   run(message) {
-    if (message.type === 'attack') this.aimId = message.entityId;
+    if (message.type === 'attack' || message.type === 'modify') this.aimId = message.entityId;
     const result = command(this.player, message);
     if (!result.ok) this.toast(REFUSED[result.reason] ?? '现在做不了');
     return result;
@@ -149,16 +173,43 @@ export class Play {
     return groundUnder(this.view, this.canvas, this.world, cx, cy);
   }
 
-  /** What a tap at a pixel hits: the entity whose body is under the pixel (src/pointer.js), or nothing. */
-  pick(cx, cy) {
-    // EntityPicker.b (Lr6/b;) and Entity.O (Lp6/a;): a tap takes only what its record calls selectable, and of that
-    // only what is alive — or what can be saved (a krafteer who is down). Blood, bodies and the like are not taken.
+  /**
+   * What a tap takes. EntityPicker.b (Lr6/b;) with Entity.O (Lp6/a;): of what its record calls selectable and is
+   * alive — or can be saved (a krafteer who is down) — the nearest within one cell of the tapped point of the
+   * ground. The original taps flat sprites; here things stand up in 3D, and a tap on the head of a figure meets
+   * the ground behind it: when the point of the ground takes nothing, the body under the pixel is taken
+   * (src/pointer.js — the remake's own addition).
+   */
+  pick(cx, cy, ground = this.ground(cx, cy)) {
     const near = this.player ? this.sim.near(this.player.x, this.player.y, 40) : this.sim.entities;
     const shown = near.filter((e) => tappable(this.player, e));
-    return pickBody(this.view, this.canvas, this.world, shown, cx, cy, {
+    const nearest = ground ? this.pickNear(ground[0], ground[2], shown) : null;
+    return nearest ?? pickBody(this.view, this.canvas, this.world, shown, cx, cy, {
       heightOf: (e) => this.live.bodyHeight(e) * 2, // bodyHeight is the middle of the body
       radiusOf: (e) => (this.live.isFigure(e) ? FIGURE_RADIUS : THING_RADIUS),
     });
+  }
+
+  /** EntityPicker.b: the nearest thing a tap may take within PICK_REACH of a point of the ground. */
+  pickNear(x, z, among = null) {
+    return nearestTo(among ?? this.sim.near(x - 0.5, z - 0.5, PICK_REACH + 1).filter((e) => tappable(this.player, e)), x, z);
+  }
+
+  /** What is selected, while it can still be acted on. */
+  selected() {
+    return this.taps.selected();
+  }
+
+  /** PlayerAction.x for an entity, with the craft window that is open. */
+  actionsOf(e) {
+    return actionsFor(this.player, e, { crafting: this.panel?.kind === 'recipes' ? this.panel.stationId : -1 });
+  }
+
+  /** ActionsPanel (Ly6/b;): what can be done to the selected thing — not while something is being dragged. */
+  actions() {
+    const e = this.selected();
+    if (!e || this.pending?.kind === 'drag') return null;
+    return { entity: e, items: this.actionsOf(e) };
   }
 
   // ───────────────────────────── taps ─────────────────────────────
@@ -168,7 +219,7 @@ export class Play {
     this.tap(...canvasPoint(this.canvas, clientX, clientY));
   }
 
-  /** A tap at a pixel of the canvas. */
+  /** A tap at a pixel of the canvas: a pending drag, drop or use takes it; else it selects and acts (src/taps.js). */
   tap(cx, cy) {
     const p = this.player;
     if (!p?.valid()) return;
@@ -178,38 +229,27 @@ export class Play {
     this.markers?.tap(ground[0], ground[2], this.sim.time);
     const cellX = Math.floor(ground[0]);
     const cellY = Math.floor(ground[2]);
-    const hit = this.pick(cx, cy);
     if (this.pending) {
       const pending = this.pending;
       this.pending = null;
       if (pending.kind === 'drag') this.run({ type: 'drag', entityId: pending.entityId, x: cellX, y: cellY });
       else if (pending.kind === 'drop') this.run({ type: 'drop', slot: pending.slot, count: pending.count, x: cellX, y: cellY });
       else if (pending.kind === 'apply') {
+        const hit = this.pick(cx, cy, ground);
         if (hit) this.run({ type: 'apply', itemId: pending.itemId, entityId: hit.id });
         else this.toast('点一个目标');
       }
       return;
     }
     this.menu = null;
-    if (!hit) {
-      // with the hand recipes open, a tap on the ground says where a product that cannot be carried goes
-      if (this.panel?.kind === 'recipes' && this.panel.stationId === p.id) {
-        this.panel.x = cellX;
-        this.panel.y = cellY;
-        return;
-      }
-      this.panel = null;
-      this.run({ type: 'move', x: cellX, y: cellY });
+    // The remake's own, until the placing rules are read (#115): with the hand recipes open, a tap on bare ground
+    // says where a product that cannot be carried goes.
+    if (this.panel?.kind === 'recipes' && this.panel.stationId === p.id && !this.pick(cx, cy, ground)) {
+      this.panel.x = cellX;
+      this.panel.y = cellY;
       return;
     }
-    this.panel = null;
-    const items = actionsFor(p, hit);
-    if (items.length === 0) {
-      this.toast('对它做不了什么');
-      return;
-    }
-    const [px, py] = this.project([hit.x + 0.5, groundAt(this.world, hit.x + 0.5, hit.y + 0.5) + 1, hit.y + 0.5]);
-    this.menu = { kind: 'entity', x: Math.min(this.canvas.width - 150, px), y: Math.max(8, py - 20), title: labelOf(hit.dna), items, entityId: hit.id };
+    this.taps.tap({ x: ground[0], y: ground[2], cx, cy });
   }
 
   /** A tap on the ground at a cell of the map (what the tools script). */
@@ -245,7 +285,7 @@ export class Play {
     if (!p) return;
     switch (d.kind) {
       case 'action':
-        this.choose(d.id);
+        this.choose(Number(d.index), d.id);
         break;
       case 'craft':
         this.craft(Number(d.product), Number(d.index), d.all === '1');
@@ -298,20 +338,28 @@ export class Play {
     }
   }
 
-  /** An action of an entity's menu was chosen. */
-  choose(id) {
-    const menu = this.menu;
-    this.menu = null;
-    const e = menu?.kind === 'entity' ? this.sim.entity(menu.entityId) : null;
-    if (!e?.valid()) return;
-    if (id === 'craft') this.panel = { kind: 'recipes', stationId: e.id, x: e.cellX, y: e.cellY };
-    else if (id === 'view' && e.id === this.player.id) this.toast('背包在下方');
-    else if (id === 'view') {
-      this.panel = null;
-      this.run({ type: 'view', containerId: e.id });
-    }
-    else if (id === 'drag') this.pending = { kind: 'drag', entityId: e.id };
-    else this.run({ type: id, entityId: e.id });
+  /** A button of the row of actions was pressed: the action at that place, if it is still the one the button showed. */
+  choose(index, id) {
+    const actions = this.actions();
+    const action = actions?.items[index];
+    if (!action || action.id !== id) return;
+    this.act(action, actions.entity);
+  }
+
+  /** Does one action of PlayerAction.x on an entity: one message of the original's (messageFor), or a state of the page. */
+  act(action, e) {
+    const p = this.player;
+    const message = messageFor(action, e);
+    if (message) {
+      if (action.id === 'view') this.panel = null;
+      this.run(message);
+    } else if (action.id === 'craft') {
+      // CraftAction.k: the window opens, and the player walks to the station
+      this.panel = { kind: 'recipes', stationId: e.id, x: e.cellX, y: e.cellY };
+      if (e.id !== p.id) command(p, { type: 'move', x: e.cellX, y: e.cellY });
+    } else if (action.id === 'drag') this.pending = { kind: 'drag', entityId: e.id }; // DragAction.k: the next tap says where to
+    else if (action.id === 'recipe') this.toast('材料不够');
+    else if (action.todo) this.toast('这个动作还没有复刻');
   }
 
   /** A recipe's button was pressed: make one, or as many as the backpack allows. */
@@ -395,6 +443,7 @@ export class Play {
     this.lastTime = this.sim.time;
     this.listen();
     this.aimPointer();
+    if (this.player?.valid()) this.taps.tick();
     if (this.queue.length > 0 && this.player?.valid() && this.player.task === null) this.run(this.queue.shift());
     const subject = this.live.subject();
     if (subject) {
@@ -409,11 +458,10 @@ export class Play {
       }
       this.view.setView([this.cam[0] + this.look[0] + this.live.shakeX, this.cam[1] + 0.45, this.cam[2] + this.look[1] + this.live.shakeZ], this.zoom);
     }
-    if (this.menu?.kind === 'entity' && !this.sim.entity(this.menu.entityId)?.valid()) this.menu = null;
     if (this.menu?.kind === 'item' && this.sim.entity(this.menu.itemId)?.parent !== this.player?.id) this.menu = null;
     if (this.markers) {
-      // brackets round what the open menu is for; the mark and arrow on what the player is attacking, until that is over
-      const selected = this.menu?.kind === 'entity' ? this.sim.entity(this.menu.entityId) : null;
+      // brackets round what is selected; the mark and arrow on what the player is attacking, until that is over
+      const selected = this.selected();
       const aimed = this.aimId >= 0 && this.player?.task !== null ? this.sim.entity(this.aimId) : null;
       if (this.aimId >= 0 && (this.player?.task === null || !aimed?.valid())) this.aimId = -1;
       this.markers.show(selected, aimed, this.pointer?.entity ?? null);
@@ -434,10 +482,13 @@ export class Play {
   setScript(list) {
     this.script = list.map((s) => ({ ...s })).sort((a, b) => a.t - b.t);
     this.scriptT0 = this.sim.time;
+    this.scripted = true;
+    this.now = () => this.sim.time * 1000; // scripted taps are timed by the simulation, so a run repeats exactly
   }
 
   /** Runs the scripted steps that are due. */
   runDue() {
+    if (this.scripted && this.player?.valid()) this.taps.tick(); // a tap that waits settles at the step it is due, not at the next frame
     while (this.script.length > 0 && this.sim.time - this.scriptT0 >= this.script[0].t - 1e-9) {
       const step = this.script.shift();
       if (step.click) this.clickCell(step.click[0], step.click[1]);
