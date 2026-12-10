@@ -309,6 +309,32 @@ async function play(key) {
   if (ui.tiles !== 25) problems.push(`play: the hotbar shows ${ui.tiles} tiles, not 5 equipment slots and 20 backpack slots`);
   if (!/生命 \d+\/250/.test(ui.bars) || !/耐力 \d+\/200/.test(ui.bars)) problems.push(`play: the bars read "${ui.bars}"`);
   if (!/第 \d+ 波/.test(ui.wave)) problems.push(`play: the wave line reads "${ui.wave}"`);
+  // the player goes down: it is still drawn, doubled over; the card offers「重生」; a click on it puts the player
+  // beside a shelter, whole, with what it carried left where it fell
+  const fallen = await page.evaluate(async () => {
+    const play = window.__play;
+    const g = window.__game;
+    const p = g.player;
+    const card = () => document.querySelector('[data-part="banner"]').textContent;
+    const button = () => Boolean(document.querySelector('[data-part="banner"] [data-kind="respawn"]'));
+    const t0 = play.state().time - Number(new URLSearchParams(location.search).get('from') ?? 0);
+    p.health = 0;
+    await window.__renderFrame(t0 + 0.5, 20);
+    const down = { ...play.state(), card: card(), button: button(), carried: p.container.all().length, at: [p.x, p.y] };
+    const pressed = play.press({ kind: 'respawn' });
+    await window.__renderFrame(t0 + 0.7, 20);
+    const up = { ...play.state(), card: card(), button: button(), carried: p.container.all().length, at: [p.x, p.y], max: p.dna.maxHealth };
+    return { down, pressed, up };
+  });
+  {
+    const { down, pressed, up } = fallen;
+    if (!down.player.down || !down.playerDrawn || down.walk.clip !== 'down') problems.push(`play: at health 0 the player is ${down.player.down ? 'down' : 'not down'}, ${down.playerDrawn ? 'drawn' : 'not drawn'}, playing ${down.walk.clip}`);
+    if (!down.button || !down.card.includes('重生')) problems.push(`play: while the player is down the card reads "${down.card}"`);
+    if (!pressed) problems.push('play: the「重生」button could not be clicked');
+    if (up.player.down || up.player.health !== up.max || up.carried !== 0 || up.button) problems.push(`play: after「重生」the player is ${JSON.stringify(up.player)}, carries ${up.carried}, and the card reads "${up.card}"`);
+    if (up.at[0] === down.at[0] && up.at[1] === down.at[1]) problems.push('play: after「重生」the player stands where it fell');
+    if (up.walk.clip === 'down') problems.push('play: after「重生」the figure is still doubled over');
+  }
   if (problems.length === before) {
     console.log(`play: ${plan.steps.length} scripted steps through the page's taps and clicks; ${plan.notes.crafted} planks crafted, a crate opened, ${plan.notes.picked} item picked up, ${plan.notes.shots} arrows shot, ${plan.notes.kills} kills; ${at(20).reactions} reactions, up to ${Math.max(...states.map((x) => x.particles))} particles; the page holds what Node holds at every second`);
   }

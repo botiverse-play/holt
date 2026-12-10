@@ -100,7 +100,13 @@ export class Hud {
     this.set('hint', `<span>${hint}</span>`);
     if (sim.over) {
       const won = s.gameState === 1;
-      this.set('banner', `<div class="card ${won ? 'win' : 'lose'}"><h2>${won ? '守住了' : '失守了'}</h2><p>${won ? `第 ${s.waveIndex} 波打完` : '守夜者和漂流者都倒下了'}</p><button data-kind="restart">再来一局</button><button class="quiet" data-kind="menu">回主菜单</button></div>`);
+      this.set('banner', `<div class="card ${won ? 'win' : 'lose'}"><h2>${won ? '守住了' : '失守了'}</h2><p>${won ? `第 ${s.waveIndex} 波打完` : '守夜者倒下了，没有人守住这里'}</p><button data-kind="restart">再来一局</button><button class="quiet" data-kind="menu">回主菜单</button></div>`);
+    } else if (p.down) {
+      // the original's dialog: "You are injured! Ask for help, or use one of the options below." — Respawn, and
+      // a recovery on the spot that costs watching an advertisement, which this page does not have
+      const home = sim.respawnPlace(p);
+      const at = sim.entities.find((e) => e.valid() && p.dna.respawn?.includes(e.dna) && e.x + 1 === home.x && e.y + 1 === home.y);
+      this.set('banner', `<div class="card down"><h2>你受伤倒下了</h2><p>等同伴来治疗，或者重生：身上的东西会掉在这里，人回到${at ? `最近的${esc(labelOf(at.dna))}旁` : '出发的地方'}。</p><button data-kind="respawn">重生</button></div>`);
     } else this.set('banner', '');
   }
 

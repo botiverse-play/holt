@@ -172,7 +172,8 @@ export class Simulation {
 
   /**
    * The map's player: beside the first shelter its record names (respawn), holding what the map's settings start
-   * with. Its record's `gameState` makes it one of the entities whose death loses the battle.
+   * with. Its record's `gameState` counts for the winning side as long as it is in the world — and it stays
+   * in the world when it goes down (Entity.down).
    */
   spawnPlayer() {
     const dna = this.registry.get('player_male');
@@ -184,7 +185,32 @@ export class Simulation {
     e.player = true;
     e.hasAI = false; // a person decides for the player
     this.player = e;
+    this.playerStart = { x: cell.x, y: cell.y };
     return e;
+  }
+
+  /**
+   * World.e: where an entity respawns. The nearest thing (squared distance, among those that may be acted on)
+   * whose record its own names in `respawn`, one cell further on both axes — whatever is on that cell; else the
+   * map's start position. The original's start position comes from the session, and without one it looks for
+   * a shore; here it is the cell the player first stood on.
+   */
+  respawnPlace(e) {
+    const list = e.dna.respawn;
+    let best = null;
+    let bestD = 0;
+    if (list && list.length > 0) {
+      for (const o of this.entities) {
+        if (!o.valid() || !list.includes(o.dna)) continue;
+        const d = (o.x - e.x) * (o.x - e.x) + (o.y - e.y) * (o.y - e.y);
+        if (best === null || d < bestD) {
+          best = o;
+          bestD = d;
+        }
+      }
+    }
+    if (best) return { x: best.x + 1, y: best.y + 1 };
+    return this.playerStart ?? { x: e.x, y: e.y };
   }
 
   /** The nearest cell around (x, y) that a record can stand on and that nothing else occupies. */
@@ -445,7 +471,7 @@ export class Simulation {
       e.update(delta);
       if (this.tickAcc === 0 && e.phase === this.minute) e.evolve();
       if (e.removed) continue;
-      if (e.phase === this.frame) {
+      if (e.phase === this.frame && !e.down) {
         e.decide();
         e.reachStep();
         e.vitals();

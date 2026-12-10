@@ -56,7 +56,8 @@ the original's rules: `EntityContainer`, `Entity.t` (what a recipe needs), `Craf
 `ApplyTask`, `ConsumeTask`, `DropTask`, `DragTask`, `SwitchTask`, `RotateTask`, `ViewTask`, `TransferTask`. A
 station lists the recipes its record takes part in, the player the ones that need no station; a product that
 names the station with a count above 0 turns the station into the product (a wood fence and a plank make a wood
-wall). When the player and the krafteer are both dead the battle is lost; the player does not come back.
+wall). A player whose health reaches 0 goes down and can respawn (below); with a player in it the battle is not
+lost, it ends with its last wave.
 
 A tap shows in the world (`src/markers.js`): a ripple where the ground was tapped, four brackets round what the
 open menu is for, and a mark with an arrow on what the player is attacking. They follow the shape and colour of
@@ -122,8 +123,21 @@ Where the simulation is known to differ from the original's code, and why:
 - an emitter's `rate` is the time between two bursts (read from the original's `Emitter`): a frozen wall shows
   a few frost puffs every eight seconds. How fast a drifting puff moves is still this remake's reading (the
   sheet's `speed`, taken per frame of a 60 Hz picture);
-- the player does not respawn (the record names where it would); and it has no stand-in for the hand item in
-  the picture — what is held is in the backpack bar, not on the figure.
+- what the player holds has no stand-in in the picture — it is in the backpack bar, not on the figure.
+
+### Going down and respawning
+
+Read from the original (`docs/original-behaviour.md` §7c). At health 0 the player is not taken away: it stays
+where it fell, doubled over, keeps what it carries and takes no order; what was already after it keeps striking,
+nothing picks it as a new target. A heal that leaves its health above 0 puts it back up. The card「你受伤倒下了」
+offers「重生」(the original's act −5): what it carried falls within 0.6 of where it fell, and the player stands
+one cell on from the nearest shelter on both axes (else where it first stood), whole, with nothing, and takes no
+movement order for a second. The original's second button, a recovery on the spot for watching an
+advertisement, is left out.
+
+As the original codes it, a battle with a player in it is not lost when the krafteer dies: the player's record
+counts for the winning side, down or not. The battle ends with its last wave. `tools/respawn-check.mjs` checks
+all of this in Node, and `tools/render-check.mjs` the card and the figure in the page.
 
 ### The objectives (the story)
 

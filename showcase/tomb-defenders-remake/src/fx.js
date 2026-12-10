@@ -91,7 +91,7 @@ export function readEffects(game) {
 const ON = {
   hit: 'Hit', death: 'Dead', attack: 'Attack', shoot: 'Attack', heal: 'Heal', eat: 'Consume', consume: 'Consume', craft: 'Craft',
   crafted: 'Crafted', equip: 'Equip', pick: 'Pick', strip: 'Pick', dropItem: 'Drop', denied: 'Denied', switch: 'Switch',
-  rotate: 'Rotate', view: 'View', drag: 'Drag',
+  rotate: 'Rotate', view: 'View', drag: 'Drag', respawn: 'Respawn',
 };
 
 /** A value of a range the sheet gives as "a b" (or one number). */

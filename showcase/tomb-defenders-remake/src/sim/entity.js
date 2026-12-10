@@ -22,6 +22,7 @@ export class Entity {
     this.active = true;
     this.removed = false;
     this.dead = false;
+    this.respawnHold = 0; // Entity.Z: seconds after a respawn in which it takes no movement order
     // position state (Lt7/j;): p, q, r (ground height), s (facing), t (terrain level), v, w (this frame's step)
     this.x = x;
     this.y = y;
@@ -108,9 +109,17 @@ export class Entity {
     return this.parent >= 0 && this.slot >= 0;
   }
 
-  /** D0: may be acted on — active, not removed, not dead. */
+  /**
+   * D0: may be acted on — active, not removed, and not dead, except that one whose record is `savable` (the
+   * players and the story's krafteer) still counts while it is down: it can be healed.
+   */
   valid() {
-    return this.active && !this.removed && !this.dead && this.dna !== null;
+    return this.active && !this.removed && this.dna !== null && (!this.dead || this.dna.savable);
+  }
+
+  /** Down: dead, but its record is `savable`, so it stays where it fell until it is healed or respawns. */
+  get down() {
+    return this.dead && this.dna !== null && this.dna.savable;
   }
 
   /** F0 / E0 / x0: the same test. */
@@ -495,9 +504,13 @@ export class Entity {
     if (this.removed) return;
     if (this.dead) {
       this.creditKiller();
-      this.die();
+      // l1 0x003d–0x0054: a savable one is not taken away. It stays down while its health is 0, and nothing
+      // else of its frame runs; healed above 0 it is up again (also Entity.E 0x006e–0x007a).
+      if (this.dna.savable) this.dead = this.health <= 0;
+      else this.die();
       return;
     }
+    if (this.respawnHold > 0) this.respawnHold -= dt;
     if (this.projectile) this.fly(dt);
     else if (this.dna.speed > 0) this.walk(dt);
     this.runTask(dt);
@@ -528,15 +541,21 @@ export class Entity {
     this.lastAttacker = null;
   }
 
-  /** Entity.m0(false) + f1: drops, split pieces, then removal. */
+  /**
+   * Entity.m0(false) + f1 (what a death ends in, and what the player's「重生」asks for): what it carried falls or is lost, its drops and split pieces appear, and then it is
+   * removed — or, when its record names where it respawns, it respawns.
+   */
   die() {
     this.dead = false;
     const world = this.world;
     const rng = world.rng;
     const d = this.dna;
+    // f1 0x0000–0x0078: each carried thing falls within 0.6 of the body when rand(100) is under the chance
+    // (the split's dropItemsChance, else 100: everything falls); otherwise, or when it cannot fall there, it is lost
+    const chance = d.split ? d.split.dropItemsChance : 100;
     for (const item of world.itemsOf(this)) {
-      if (d.split && rng.d(100) < d.split.dropItemsChance) world.detach(item, this.x + rng.e(-0.6, 0.6), this.y + rng.e(-0.6, 0.6));
-      else world.remove(item);
+      if (rng.d(100) >= chance) world.remove(item);
+      else if (!this.dropItem(item, this.x + rng.e(-0.6, 0.6), this.y + rng.e(-0.6, 0.6))) world.remove(item);
     }
     for (const entry of d.drop) {
       if (rng.d(100) < entry.chance) {
@@ -552,7 +571,31 @@ export class Entity {
         }
       }
     }
-    world.remove(this);
+    if (d.respawn) this.respawn();
+    else world.remove(this);
+  }
+
+  /**
+   * Entity.S0: back to life at the nearest thing its record names (World.e: one cell further on both axes), else
+   * at the map's start position; full health and stamina, nothing in hand, no task. For one second it takes no
+   * movement orders (the field Z).
+   */
+  respawn() {
+    const world = this.world;
+    const d = this.dna;
+    this.respawnHold = 1;
+    const at = world.respawnPlace(this);
+    this.task = null;
+    this.endReach();
+    this.viewing = -1;
+    this.lastAttacker = null;
+    world.moveTo(this, at.x, at.y);
+    this.health = d.maxHealth;
+    this.stamina = d.maxStamina;
+    this.infection = 0;
+    if (d.counterMode === 1) this.counter = 0;
+    world.emit('respawn', this.id, this.id);
+    this.objective(ON.Respawn, d.dnaId);
   }
 
   /** Entity.q0: the reach task's path step, once per second. */

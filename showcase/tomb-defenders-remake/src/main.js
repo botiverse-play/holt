@@ -249,7 +249,7 @@ async function main() {
           const ui = document.getElementById('ui');
           return {
             time: live.sim.time,
-            player: p ? { x: p.x, y: p.y, health: p.health, stamina: p.stamina, dead: !p.valid(), task: p.task?.constructor.name ?? null } : null,
+            player: p ? { x: p.x, y: p.y, health: p.health, stamina: p.stamina, dead: p.dead, down: p.down, task: p.task?.constructor.name ?? null } : null,
             items: p ? p.container.all().map((i) => `${i.dna.id}@${i.slot}`) : [],
             menu: game.menu?.kind ?? null,
             menuItems: game.menu?.kind === 'entity' ? game.menu.items.map((a) => a.id) : game.menu?.kind === 'item' ? ui.querySelectorAll('[data-part="menu"] button').length : [],

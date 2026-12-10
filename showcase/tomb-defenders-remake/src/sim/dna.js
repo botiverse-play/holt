@@ -157,6 +157,7 @@ function makeDna(record) {
     container: record.container ? { size: num(record.container.size), stash: flag(record.container.stash) } : null,
     sprite: record.sprite ?? null,
     flags: record.flags ?? [],
+    savable: (record.flags ?? []).includes('savable'), // DnaFlags.a: bit 4
     stack: num(record.stack, 1),
     instantCraft: flag(record.instantCraft),
     recipePriority: num(record.recipePriority),
