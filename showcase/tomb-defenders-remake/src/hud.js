@@ -42,6 +42,7 @@ const TEMPLATE = `
 <div class="objective" data-part="objective"></div>
 <div class="panel" data-part="panel"></div>
 <div class="menu" data-part="menu"></div>
+<div class="actions" data-part="actions"></div>
 <div class="toasts" data-part="toasts"></div>
 <div class="hint" data-part="hint"></div>
 <div class="hotbar" data-part="hotbar"></div>
@@ -74,7 +75,7 @@ export class Hud {
     const { sim } = play;
     const p = play.player;
     if (!p) {
-      for (const part of ['bars', 'wave', 'objective', 'panel', 'menu', 'toasts', 'hint', 'hotbar', 'banner']) this.set(part, '');
+      for (const part of ['bars', 'wave', 'objective', 'panel', 'menu', 'actions', 'toasts', 'hint', 'hotbar', 'banner']) this.set(part, '');
       return;
     }
     const pct = (v, max) => `${Math.max(0, Math.min(100, (v / max) * 100)).toFixed(1)}%`;
@@ -101,8 +102,9 @@ export class Hud {
     this.set('hotbar', this.hotbar(p, play));
     this.set('panel', this.panel(play, p));
     this.set('menu', this.menu(play, p));
+    this.set('actions', this.actions(play));
     this.set('toasts', play.toasts.filter((x) => x.until > sim.time).map((x) => `<div class="toast">${esc(x.text)}</div>`).join(''));
-    const hint = play.pending ? (play.pending.kind === 'apply' ? '点一个目标来使用' : '点地面上的一个格子') : '点地面移动 · 点目标选动作 · 点背包里的物品装备、使用或丢弃';
+    const hint = play.pending ? (play.pending.kind === 'apply' ? '点一个目标来使用' : '点地面上的一个格子') : '点一下：选中并走过去 · 选中后底部是能做的事 · 快速点两下：直接做第一件';
     this.set('hint', `<span>${hint}</span>`);
     if (sim.over) {
       const won = s.gameState === 1;
@@ -185,10 +187,24 @@ export class Hud {
     return '';
   }
 
+  /**
+   * ActionsPanel (Ly6/b;): one button for each action of what is selected, in PlayerAction.x's order; the first
+   * is what a double tap does. The original's buttons are icons — of the item for an action done with an item;
+   * these are words.
+   */
+  actions(play) {
+    const a = play.actions?.();
+    if (!a || a.items.length === 0) return '';
+    const item = (id) => labelOf(play.sim.entity(id).dna);
+    const text = (x) => (x.id === 'modify' ? (x.itemId === play.player.id ? (x.cast ? '射击' : '动手') : `用${item(x.itemId)}`) : x.id === 'apply' ? `用${item(x.itemId)}` : x.id === 'recipe' ? `做${labelOf(x.recipe.product)}` : x.id === 'switch' && a.entity.dna.switchTo ? `变成${labelOf(a.entity.dna.switchTo)}` : x.label);
+    const buttons = a.items.map((x, i) => `<button data-kind="action" data-index="${i}" data-id="${x.id}"${x.todo ? ' class="todo"' : ''}>${esc(text(x))}</button>`).join('');
+    return `<div class="card"><b>${esc(labelOf(a.entity.dna))}</b>${buttons}</div>`;
+  }
+
   menu(play, p) {
     const m = play.menu;
-    if (!m) return '';
-    const items = m.kind === 'entity' ? m.items.map((a) => `<button data-kind="action" data-id="${a.id}">${esc(a.label)}</button>`).join('') : itemActionsFor(p, play.sim.entity(m.itemId)).map((a) => `<button data-kind="itemAction" data-action="${a.id}" data-item="${m.itemId}">${esc(a.label)}</button>`).join('');
+    if (!m || m.kind !== 'item') return '';
+    const items = itemActionsFor(p, play.sim.entity(m.itemId)).map((a) => `<button data-kind="itemAction" data-action="${a.id}" data-item="${m.itemId}">${esc(a.label)}</button>`).join('');
     return `<div class="card" style="left:${m.x}px;top:${m.y}px"><b>${esc(m.title)}</b>${items}</div>`;
   }
 }

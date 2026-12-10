@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hud } from '../src/hud.js';
-import { command, recipesFor } from '../src/sim/player.js';
+import { actionsFor, command, recipesFor } from '../src/sim/player.js';
 import { createSimulation } from '../src/sim/world.js';
 import { readSheets } from '../src/world.js';
 
@@ -63,11 +63,21 @@ if (!/合成（随身）/.test(html.panel) || !/放置</.test(html.panel)) fail(
 if (!/放在 \d+,\d+ · 点地面换一格/.test(html.panel)) fail('panel: the hand recipes do not say where a product goes');
 state.panel = null;
 
-// 3. a menu for an entity, and one for an item
+// 3. the row of actions for what is selected, and the menu of an item
 const crate = sim.entities.find((e) => e.dna.id === 'crate');
-state.menu = { kind: 'entity', x: 100, y: 100, title: '木箱', items: [{ id: 'attack', label: '攻击' }], entityId: crate.id };
+state.actions = () => ({ entity: crate, items: actionsFor(p, crate) });
 html = show();
-if (!/data-kind="action" data-id="attack"/.test(html.menu) || !/木箱/.test(html.menu)) fail(`menu: "${html.menu}"`);
+if (!/data-kind="action" data-index="0" data-id="modify"[^>]*>动手</.test(html.actions) || !/木箱/.test(html.actions)) fail(`actions: the crate's row is "${html.actions}"`);
+const hero = sim.entities.find((e) => e.dna.id === 'battle_krafteer');
+state.actions = () => ({ entity: hero, items: actionsFor(p, hero) });
+html = show();
+if (!/data-id="apply"[^>]*>用急救包</.test(html.actions)) fail(`actions: the krafteer's row does not offer the med kit: "${html.actions}"`);
+state.actions = () => ({ entity: hero, items: [{ id: 'link', label: '同行', todo: true }] });
+html = show();
+if (!/class="todo"[^>]*>同行</.test(html.actions)) fail(`actions: an action the remake does not have is not marked: "${html.actions}"`);
+state.actions = () => null;
+html = show();
+if (html.actions) fail('actions: a row with nothing selected');
 const med = sim.itemsOf(p).find((i) => i.dna.id === 'med_kit');
 state.menu = { kind: 'item', x: 100, y: 100, title: '急救包', itemId: med.id };
 html = show();

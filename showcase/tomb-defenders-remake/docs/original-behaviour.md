@@ -847,6 +847,95 @@ E(Δhealth, Δstamina, Δinfection, Δtemp); if health dropped → event 10  0x0
 
 ---
 
+## 7d. What a tap does
+
+Read from `InputActions.java` (`Lr6/j;`), `EntityPicker.java` (`Lr6/b;`), `PlayerAction.java` (`Ls6/o;`) and its
+subclasses, `ActionsPanel.java` (`Ly6/b;`), `GameScreen.d` (`Ld7/b;`). The remake: `src/taps.js`, `src/sim/player.js`
+(`actionsFor`, `modifiersFor`, `messageFor`), `src/play.js`.
+
+### Picking (`EntityPicker.b`, `Entity.O`)
+
+Of the entities that are not the player, are active, have a record, are in no container, and whose record is
+`selectable` and that are alive — or can be saved (`flags & 4`) — the one nearest to the tapped point, no further than
+**1.0** (`0x004f`). A thing no further than the best so far replaces it (`0x0054`), so of things equally near the last
+of the list wins. The Hud shifts the tap by 30 stage pixels before it is unprojected (`InputActions.b 0x000e`).
+
+### A tap (`InputActions.d`, `.c`, `.e`, `.g`)
+
+| where | what |
+|---|---|
+| `d 0x0012` | a tap less than **200 ms** after the one before is the second of a double tap |
+| `d 0x0021` | nothing is selected (`Ld6/a;->x`) → the tap settles at once (`c`) |
+| `d 0x0027` | second tap, something selected: the first of `PlayerAction.x`'s list is done at the tapped point (`j`); if the list is empty, or its first is a `RecipeAction`, the tap settles instead |
+| `d 0x0051` | otherwise: a tap within 1.0 of the point of the last pick (`EntityPicker.c`) waits; any other settles at once |
+| `g` | every frame: a tap that waits settles once 200 ms have passed since it |
+| `c` → `e` | settling: the tap picks. What it takes becomes the selection, nothing when it takes nothing. `e` returns true only for a pick whose record has `modifyHealth < 0` and `speed > 0` |
+| `c 0x0008` | unless `e` returned true (or something is being dragged), the player is sent to the tapped point, each coordinate rounded (message 20) |
+| `c 0x0043` | the Hud goes back to its plain state, the inventory panel hides, the craft window's entity (`Ld6/a;->D`) is cleared |
+| `GameScreen.d 0x0076` | every frame: a selection that is no longer in the world is picked again at the same point (`InputActions.f`) |
+
+So: one tap selects and walks to the tapped cell — but an enemy is selected and not walked into — and a second tap
+within 200 ms does the default action.
+
+### The actions of an entity (`PlayerAction.x`), in order
+
+1. `0x0016` the player is linked into the target (`LinkState.g`) → **Enter** alone (the way out).
+2. `0x0029` the target is what the player's `CharState.q` holds (what its ModifyTask is on) → **Cancel** alone.
+3. `0x003a` `actions & 1` (craft): `RecipeHolder.a(target, the player's items)` — at most two holders → one
+   **Recipe** action each; more → **Craft** (opens the craft window, and walks the player to the station).
+4. `0x006f` the target is the craft window's entity, or the player itself → the list ends here.
+5. `0x007b` the item in the player's hand has `extract` and *is* the target → **Extract**, and the list ends.
+   (`InputActions.a`: a tap on terrain whose record is the hand item's `extract` terrain selects the hand item.)
+6. by the bits of `actions`, in this order: pick `2` · **Equip** when the record's `equip` slot is `< 0` · view `8` ·
+   link `512` · guard `1024` (not when the target's link state is `2`) · enter `2048` · mount `4096` · switch `4` ·
+   rotate `16` · drag `128` · label `64`.
+7. `0x0137` consume `32` → **Consume** and nothing more; else `PlayerAction.e`:
+
+### What the player can use on it (`PlayerAction.e`)
+
+- `0x0000` the item in the hand, when `Entity.u(hand, target)` → a **Modify** with it.
+- `0x0028` every other item of the container (not the hand's, nor one of the hand's record): an item with
+  `actions & 256` (apply) whose `modify` mask meets the target's `group` is an **Apply**; else, when
+  `Entity.u(item, target)`, a **Modify** of priority `|modifyHealth|` — a heal when `modifyHealth > 0`, else a blow.
+- `0x0094` the first Apply.
+- `0x00a1` a target of group `PLAYER`: only when its health is below `maxHealth`, the heal of the highest priority;
+  nothing else.
+- `0x00c9` any other target: the blow of the highest priority, then the bare hands (a Modify with the player itself)
+  when `Entity.u(player, target)`.
+
+`Entity.u(modifier, target)` (client): the modifier's `modify` meets the target's `group`; an item that sits in an
+inventory slot needs an `equip` slot of its own; a record with `cast` needs its ammunition in its owner's container;
+a modifier with `modifyHealth > 0` does not act on a target at full health.
+
+### What each action sends (`…Action.k`)
+
+| action | message |
+|---|---|
+| Cancel | 21 (act) with −1 |
+| Pick, Consume, Link, Guard, Enter, Mount | 21 with the action's bit and the target |
+| Recipe (`E`) | 23 (craft): the product, `min(count, craftable)`, at the tapped point; a recipe that cannot be made opens the shop hint instead |
+| Equip | 24 with the target and slot −4 |
+| Extract | 28 with the hand item and the point |
+| Modify | 29 with the modifier and the target — `ModifyDispatcher.d` drops it when the running ModifyTask already has both |
+| Apply | 31 with the item and the target |
+
+On the server: `ModifyTask.e 0x0103` — a modifier that is not the attacker and is not equipped is put into the hand
+(`Entity.V(modifier, −4)`); the task fails only when that fails. `EquipTask.d` and `ConsumeTask.d` do not ask that the
+item is in the backpack: the player walks to it (`N0`) and equips or eats it where it lies.
+
+### The remake
+
+Follows all of the above, with these differences, each one the remake's own:
+
+- link, guard, enter, mount and label are shown in their place and refuse ("not in the remake yet"); a double tap does
+  the first action the remake has. Extract is not there (the remake does not read the four `extract` records yet: cup and bucket from water, the
+  picks from rock).
+- the buttons are words, not icons.
+- when the tapped point of the ground takes nothing, the 3D body under the pixel is taken (the head of a figure
+  stands over the ground behind it). The 30-pixel shift is not applied.
+- with the hand recipes open, a tap on bare ground chooses where a product that cannot be carried goes.
+- a drag looks elsewhere (the original has a joypad and a target joystick instead; neither is in the remake).
+
 ## 8. Unknown / not established
 
 - The exact **A\* cost function** of `PathFinder.c`/`d` (not disassembled; only the call sites and the
