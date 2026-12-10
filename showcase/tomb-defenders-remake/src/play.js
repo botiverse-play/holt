@@ -6,7 +6,7 @@
 // tap within 200 ms does the first of them. A tap on a backpack tile opens what can be done with the item.
 // Every choice is one command to the simulation, which runs the original's task for it.
 import { ACTION } from './sim/dna.js';
-import { actionsFor, command, messageFor, recipesFor, tappable } from './sim/player.js';
+import { actionsFor, command, messageFor, recipesFor, tappable, toolFor } from './sim/player.js';
 import { Hud, labelOf } from './hud.js';
 import { basisOf, canvasPoint, fitOver, groundUnder, pickBody, projectTo } from './pointer.js';
 import { groundAt } from './show.js';
@@ -38,11 +38,13 @@ export class Play {
     this.taps = new Taps({
       now: () => this.now(),
       entity: (id) => this.sim.entity(id),
-      selectable: (e) => !!this.player && tappable(this.player, e),
+      // …and the tool a tap on its ground selected, while it is in the hand (InputActions.a)
+      selectable: (e) => !!this.player && (tappable(this.player, e) || (!!e.dna?.extract && this.player.container?.first(-4) === e)),
+      tool: (pt) => (this.player ? toolFor(this.player, pt.x, pt.y) : null),
       pick: (pt) => this.pick(pt.cx, pt.cy, [pt.x, 0, pt.y]),
       repick: (pt) => (this.player ? this.pickNear(pt.x, pt.y) : null),
       first: (e) => this.actionsOf(e).find((a) => !a.todo) ?? null, // the original's first; the remake skips what it does not have yet
-      act: (action, e) => this.act(action, e),
+      act: (action, e, pt) => this.act(action, e, pt),
       walk: (pt, hit) => {
         const message = { type: 'move', x: Math.floor(pt.x), y: Math.floor(pt.y) };
         if (hit) command(this.player, message); // towards what was selected: a cell that cannot be stood on is no news
@@ -347,9 +349,10 @@ export class Play {
   }
 
   /** Does one action of PlayerAction.x on an entity: one message of the original's (messageFor), or a state of the page. */
-  act(action, e) {
+  act(action, e, point = this.taps.point) {
     const p = this.player;
-    const message = messageFor(action, e);
+    // (an action gets a point: the tap's for a double tap, the last tap's — Ld6/a;->z — for a button)
+    const message = messageFor(action, e, point);
     if (message) {
       if (action.id === 'view') this.panel = null;
       this.run(message);
@@ -400,6 +403,12 @@ export class Play {
       if (ev.type === 'inventoryFull') this.toast('背包满了');
       else if (ev.type === 'noAmmo') this.toast('没有箭了');
       else if (ev.type === 'toolBroken') this.toast('工具用坏了');
+      else if (ev.type === 'toolFull') this.toast('装满了');
+      else if (ev.type === 'extractFailed') this.toast('什么也没采到');
+      else if (ev.type === 'extract') {
+        const got = this.sim.entity(ev.b);
+        if (got?.dna) this.toast(`采到了${labelOf(got.dna)}`);
+      }
       else if (ev.type === 'denied') this.toast('现在做不了');
     }
   }

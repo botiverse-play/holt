@@ -36,6 +36,7 @@ export class Taps {
    * @param io.entity      (id) → entity | null
    * @param io.selectable  (entity) → may it (still) be selected?  (EntityPicker.b's tests)
    * @param io.pick        (point) → the entity a tap at that point takes, or null
+   * @param io.tool        (point) → the tool of the hand that works on the ground at that point, or null (InputActions.a)
    * @param io.repick      (point) → the same without the tap's pixel: what is now nearest to the point
    * @param io.first       (entity) → the action a double tap does, or null
    * @param io.act         (action, entity)
@@ -76,7 +77,7 @@ export class Taps {
       this.waits = false;
       const first = this.io.first(selected);
       if (!first || first.id === 'recipe') this.settle();
-      else this.io.act(first, selected);
+      else this.io.act(first, selected, point);
       return;
     }
     if (this.pickPoint && Math.hypot(point.x - this.pickPoint.x, point.y - this.pickPoint.y) <= PICK_REACH) this.waits = true;
@@ -94,10 +95,13 @@ export class Taps {
     if (!point) return;
     this.waits = false;
     const hit = this.io.pick(point);
-    this.selectedId = hit ? hit.id : -1;
+    // InputActions.e 0x0010: a tap that takes nothing selects the tool of the hand, on the ground it works on —
+    // and walks there like any tap on the ground
+    const tool = hit ? null : (this.io.tool?.(point) ?? null);
+    this.selectedId = hit ? hit.id : tool ? tool.id : -1;
     this.pickPoint = point;
     this.io.settled?.();
     if (hit && hit.dna.modifyHealth < 0 && hit.dna.speed > 0) return;
-    this.io.walk(point, hit);
+    this.io.walk(point, hit ?? tool);
   }
 }

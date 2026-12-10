@@ -81,6 +81,8 @@ export function buildDnas(records) {
       : null;
     d.morph = r.morph ? { delay: num(r.morph.delay), dnas: list(r.morph.dnas), always: flag(r.morph.always) } : null;
     d.interval = r.interval ? { every: num(r.interval.b), radius: num(r.interval.c), dnas: list(r.interval.dnas) } : null;
+    // Extract (Lo7/h;): what the tool brings up (a), how often in a hundred (b), and the terrain it works on (c)
+    d.extract = r.extract ? { dnas: list(r.extract.dnas), chance: num(r.extract.chance), from: num(r.extract.from) } : null;
     d.generate = r.generate ? { every: num(r.generate.interval), dnas: list(r.generate.dnas) } : null;
     d.respawn = r.respawn ? list(r.respawn) : null;
     d.drop = (r.drop ?? []).map((e) => ({ item: resolve(e.item), chance: num(e.chance), radius: num(e.radius), always: flag(e.always) }));

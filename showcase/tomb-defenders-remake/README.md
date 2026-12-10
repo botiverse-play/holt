@@ -98,7 +98,7 @@ menus, the recipe panel, the particles and the shake there when the script says 
 for the marks of a tap and for the walk. The page is served the way the site serves it (`tools/serve.mjs`), so
 the checks run against the engine the page loads from its import map, not one bundled into it.
 
-What the remake does not do yet: entering and mounting, armour and extraction, survival and tower-defense modes,
+What the remake does not do yet: entering and mounting, armour, survival and tower-defense modes,
 saving a world, and the original's network protocol. The story maps are played (below); what they still lack
 is listed there.
 
@@ -119,8 +119,7 @@ Where the simulation is known to differ from the original's code, and why:
   original's dex does not define; the remake answers with the two-argument one, and no record on the battle
   island reaches that branch;
 - of what a tap on an entity offers (`PlayerAction.x`, read), enter, mount and label stand in their
-  place and refuse — the remake does not have them yet — and a double tap does the first action it has; Extract is
-  not there; the buttons are words where the original has icons; the original's joypad and target joystick are not
+  place and refuse — the remake does not have them yet — and a double tap does the first action it has; the buttons are words where the original has icons; the original's joypad and target joystick are not
   there (a drag looks elsewhere instead, the remake's own);
 - `World.h.m` / `n` (may this record be put on that cell?) was not read: the remake asks the walk grid;
 - how the original turns a particle record's numbers into motion was not read: the particle motion is this
@@ -174,7 +173,7 @@ all of this in Node, and `tools/render-check.mjs` the card and the figure in the
   `cactus`…), told apart by outline and colour; the animals are not animated.
 - **Not there yet**: a world is not saved (a reload starts it again, and the chain of objectives with it);
   there is no day and night in the picture, no map, no button to call a wave early; trees do not give fruit
-  into a container and nothing is extracted from a carcass, so the chain stops where it asks for meat; the
+  into a container; the story check plays the chain up to the first cooked meal and no further; the
   Coast's `Castaway` and the Bridge's `CastawayFollow` are names the content sheet has no record for, and are
   not placed; an objective's icon is a letter tile when its record has no icon.
 
