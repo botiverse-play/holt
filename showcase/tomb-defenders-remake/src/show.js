@@ -128,7 +128,8 @@ export class SimulationView {
     else if (ev.type === 'death') {
       const e = this.sim.entity(ev.a);
       const look = e && e.dna ? lookOf(e.dna.id, e.dna.record) : null;
-      if (look?.shape === 'figure' && e.parent < 0) this.ghosts.push({ figure: look.figure, scale: this.view.crowds.get(look.figure)?.scale ?? 1, pose: this.pose(e), at: t });
+      // one that stays down (Entity.down) is still drawn, crouched: no body sinks away
+      if (look?.shape === 'figure' && e.parent < 0 && !e.down && !e.dna.savable) this.ghosts.push({ figure: look.figure, scale: this.view.crowds.get(look.figure)?.scale ?? 1, pose: this.pose(e), at: t });
     }
   }
 
@@ -280,7 +281,10 @@ export class SimulationView {
     let fy = e.facingY;
     let clip = 'idle';
     let phase = ((t + e.id * 0.37) / durationOf('idle')) % 1;
-    if (t - e.attackAt < ATTACK_SHOWN) {
+    if (e.down) {
+      clip = 'down';
+      phase = ((t + e.id * 0.37) / durationOf('down')) % 1;
+    } else if (t - e.attackAt < ATTACK_SHOWN) {
       clip = 'attack';
       phase = ((t - e.attackAt) / durationOf('attack')) % 1;
       const target = e.task?.target;

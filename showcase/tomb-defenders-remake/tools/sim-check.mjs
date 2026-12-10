@@ -1048,8 +1048,12 @@ function player() {
     const p = sim.player;
     p.health = 0;
     run(sim, 0.2);
-    expect('the dead player is gone', [p.removed, sim.player.valid()], [true, false]);
+    // Entity.l1: the player's record is savable, so it stays down where it fell with what it carries…
     const loose = (id) => sim.entities.filter((e) => e.dna.id === id && e.parent < 0 && !e.removed).length;
+    expect('the dead player stays down', [p.removed, p.down, loose('bow'), loose('blood_splatter')], [false, true, 0, 0]);
+    // …until it respawns (act −5 → m0(false)): f1 drops what it carried, and its record's own drops
+    ok('respawning', command(p, { type: 'respawn' }));
+    expect('…and after the respawn it stands again, with nothing', [p.removed, p.dead, p.health, sim.itemsOf(p).length], [false, false, p.dna.maxHealth, 0]);
     expect('…the items are on the ground', [loose('arrow'), loose('bow'), loose('machete'), loose('med_kit'), loose('blood_splatter')], [10, 1, 1, 1, 1]);
     const script = (sim) => {
       const q = sim.player;

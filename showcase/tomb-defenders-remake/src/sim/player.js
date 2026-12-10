@@ -104,10 +104,19 @@ export function recipesFor(player, entity) {
  *   consume { itemId } · apply { itemId, entityId } · drop { slot, count?, x, y, holderId? } ·
  *   drag { entityId, x, y } · switch / rotate { entityId } · view { containerId } ·
  *   transfer { sourceId, slot, count?, targetId?, targetSlot? } ·
- *   craft { stationId, productId, recipeIndex, count?, pick?, x?, y? }
+ *   craft { stationId, productId, recipeIndex, count?, pick?, x?, y? } ·
+ *   respawn (only while down)
  */
 export function command(player, message) {
-  if (!player?.valid()) return { ok: false, reason: 'dead' };
+  if (!player || player.removed || !player.active) return { ok: false, reason: 'dead' };
+  if (message.type === 'respawn') {
+    // ActDispatcher act −5 → m0(false). The original runs it whenever it is sent; its page only offers it to
+    // a player who is down (the "You are injured!" dialog), and so does this one.
+    if (!player.down) return { ok: false, reason: 'refused' };
+    player.die();
+    return { ok: true };
+  }
+  if (player.dead) return { ok: false, reason: 'dead' };
   const world = player.world;
   const entity = (id) => world.entity(id);
   const begin = (task, msg) => {
@@ -119,6 +128,7 @@ export function command(player, message) {
   };
   switch (message.type) {
     case 'move': {
+      if (player.respawnHold > 0) return { ok: false, reason: 'refused' }; // Entity.J: none for a second after a respawn
       player.task = null;
       player.viewing = -1;
       world.walkTo(player, message.x, message.y);

@@ -13,7 +13,7 @@ import { Objectives, highlightOf } from './sim/objectives.js';
 /** How thick a body is to a tap, in tiles from its middle: a figure is slim, a thing fills most of its cell. */
 export const FIGURE_RADIUS = 0.3;
 export const THING_RADIUS = 0.42;
-const REFUSED = { dead: '你已经倒下了', gone: '它已经不在了', refused: '现在做不了', unknown: '现在做不了' };
+const REFUSED = { dead: '你倒下了：等人来治疗，或者点「重生」', gone: '它已经不在了', refused: '现在做不了', unknown: '现在做不了' };
 
 export class Play {
   constructor({ canvas, ui, view, world, live, restart, toMenu = null, markers = null }) {
@@ -243,6 +243,12 @@ export class Play {
       case 'hand':
         this.panel = { kind: 'recipes', stationId: p.id, x: p.cellX, y: p.cellY };
         this.menu = null;
+        break;
+      case 'respawn':
+        this.menu = null;
+        this.pending = null;
+        this.queue.length = 0;
+        this.run({ type: 'respawn' });
         break;
       case 'restart':
         this.restart();

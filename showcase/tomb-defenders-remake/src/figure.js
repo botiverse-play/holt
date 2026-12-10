@@ -554,6 +554,24 @@ export const CLIPS = [
       return pose;
     },
   },
+  {
+    // down (a `savable` one whose health is 0): doubled over, head hanging, breathing. The hips stay where they
+    // are when it stands: the figures in robes have no room under them.
+    name: 'down',
+    duration: 3,
+    pose(p) {
+      const s = Math.sin(TAU * p);
+      const pose = stance(0.4, [[0.06, 0], [-0.06, 0]]);
+      pose.set('chest', 0.95 + 0.04 * s);
+      pose.set('head', 0.5, 0, 0.15);
+      pose.set('armL', -0.75, 0, 0.12);
+      pose.set('foreL', -0.2);
+      // what the right hand carries is held level, clear of the ground
+      pose.set('armR', -1.6, 0, -0.07);
+      pose.set('foreR', -1.0);
+      return pose;
+    },
+  },
 ];
 
 /**

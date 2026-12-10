@@ -769,6 +769,43 @@ E(Δhealth, Δstamina, Δinfection, Δtemp); if health dropped → event 10  0x0
   every 0.03 s, each axis within ±10 (scaled by the time left when that is under 1 s — it is 0.03 after the first
   draw), and follows it at rate 100 instead of 4. No distance test: any shaking effect shakes the screen.
 
+## 7c. Death, going down, respawn
+
+- **A dead entity** (`Entity.java · Lk8/d;->l1(F)V · 0x0034–0x0058`): while the dead flag `G` is set, the frame
+  credits the killer (`n0`) and then, **if the record's flags have `savable`** (`DnaFlags.a()`, `Lg8/c;->a`),
+  only sets `G = (health <= 0)` and returns — nothing else of its frame runs, and it is not removed. Otherwise
+  `m0(false)`. `Entity.E` (0x006e–0x007a) also clears `G` as soon as a change of vitals leaves health above 0:
+  a heal puts a downed one back up.
+- **Savable records** (data): `krafteer`, `player_1`…`player_4`, `player_male`, `player_female`.
+  `battle_krafteer` is not: it dies and is removed.
+- **Two tests of "valid"**: `D0` (`Lk8/d;->D0 · 0x0000–0x0018`) accepts a dead entity whose record is savable —
+  it is what `ModifyTask.b`, `ReachTask.b`, `World.e`, `Session.d` and `Entity.i0` ask, so a downed one can be
+  healed, and is still struck by what was already after it. `E0` / `F0` / `x0` refuse every dead entity — they
+  are what the searches for a new target ask (`Entities.p/q/r`).
+- **`m0(boolean)`** (`Lk8/d;->m0(Z)V · 0x0000–0x002e`): clears `G`; `m0(true)` sets health and stamina to their
+  maximum, the infection to 0 and sends event 15 (Heal) — a recovery on the spot. `m0(false)` runs `f1()` and
+  then `S0()` when the record has `respawn`, else `R0()` (removal).
+- **The acts** (`ActDispatcher.java · Lj8/a;->d · 0x0095–0x00a4`): act **−5 → `m0(false)`**, act **−6 →
+  `m0(true)`**, with no test of the dead flag. The page offers them in the dialog `respawn.Title` ("You are
+  injuried!"), `respawn.Description` ("Ask for help, or use one the options below."), `respawn.RespawnNow`
+  ("Respawn") and `respawn.RecoverWithAds` ("Recover (Watch Ad)").
+- **`f1()`** (`Lk8/d;->f1()V`, 0x0000–0x0078 for the container): chance = the split's `dropItemsChance` when the
+  record has a split, else 100. For each carried item: `rand(100) >= chance` → removed; else dropped at
+  (x ± 0.6, y ± 0.6), and removed when it cannot be dropped there. Then the record's `drop` entries and its
+  split pieces, as for any death.
+- **`S0()`** (`Lk8/d;->S0()V · 0x0000–0x005f`): `Z = 1.0` — for one second movement messages are ignored
+  (`Entity.J`); the position from `World.e`; reach and tasks cleared; health and stamina to their maximum, the
+  infection 0, the counter 0 when `counterMode == 1`; the container cleared; event 17 (Respawn) and the
+  objective event Respawn with its own record.
+- **`World.e`** (`World.java · Lq8/c;->e · 0x0000–0x0069`): among the entities that pass `D0` and whose record
+  is in the respawning record's `respawn` list, the one at the least squared distance → **(x + 1, y + 1)** of
+  it, with no test of that cell. Else (0x006a–0x0078) the session's start position when it has one; else
+  (0x0079…) a random search along a line from a map edge for a shore cell.
+- **Consequence for a battle**, as coded: the game state is the OR of the `gameState` bits of every entity
+  that is not removed (§2), and the player's record carries `winning`. A player who is down is not removed,
+  so with a player in the battle the state is never exactly `losing`: the krafteer's death does not end the
+  battle; only its last wave does (as a win).
+
 ---
 
 ## 8. Unknown / not established
