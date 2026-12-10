@@ -62,11 +62,14 @@ lost, it ends with its last wave.
 A tap shows in the world (`src/markers.js`): a ripple where the ground was tapped, four brackets round what the
 open menu is for, and a mark with an arrow on what the player is attacking. They follow the shape and colour of
 the original's `AssetSelection`, `AssetTargetMark` and `AssetTargetArrow`, as the models follow its sprites: the
-marks are the remake's own meshes and none of the original's pictures are used.
+marks are the remake's own meshes and none of the original's pictures are used. A tap takes what the original's
+`EntityPicker` takes — a thing whose record is `selectable`, alive or able to be saved; not blood, not a body — and
+the brackets are as wide as the sprite of what is selected, plus 0.1. A tap on the ground walks to that cell, the
+one beside the player too.
 
 What happens when something happens is the sheet's too (`src/fx.js`, `src/particles.js`): `game.dl`'s 39
 particle records and 188 effect lists. A hit, a death, a shot, a craft, a step on grass show the particles the
-record names, with its camera shake, its wobble of what was struck and its phone vibration; a campfire smokes,
+record names (the list named like the record, and the lists its `fx` names: `DnaEffects`), with its camera shake, its wobble of what was struck and its phone vibration; a campfire smokes,
 a portal fogs, a burning or frozen or infected body shows it. A figure that is hit flashes, one that dies
 sinks into the ground. The original's sounds are not used, so the remake is silent.
 

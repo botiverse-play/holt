@@ -101,14 +101,33 @@ emit('waveEnd', 1, 1);
 if (hooks.shake < 2) fail(`react: the end of a wave shook the camera by ${hooks.shake}, not by the two records' 1 each`);
 if (!since(mark).includes('LevelUp') && !hooks.vibrate) fail('react: the end of a wave shows nothing');
 
-// a fireball's hit: FireHit where it landed, one burst of the record's 3 every 0.25 s for 4 s (Emitter.c: `rate` is
-// the time between two bursts)
+// a tower's fireball: FireHit where it landed, one burst of the record's 3 every 0.25 s for the 2 s its own list
+// (TowerFireball) gives — not the 4 s of the list named like its sprite (Emitter.c: `rate` is the time between two bursts)
 const ball = sim.spawn(sim.registry.get('tower_fireball'), 20, 22);
 mark = spawned.length;
 emit('attack', ball.id, fence.id);
 for (let i = 0; i < 300; i++) effects.update(1 / 60, sim);
 const burns = since(mark).filter((id) => id === 'FireHit').length;
-if (burns < 42 || burns > 51) fail(`cause: a fireball's hit showed FireHit ${burns} times in 5 s, expected about 48 (a burst of 3 every 0.25 s for 4 s)`);
+if (burns < 19 || burns > 27) fail(`cause: a tower fireball's hit showed FireHit ${burns} times in 5 s, expected about 24 (a burst of 3 every 0.25 s for 2 s)`);
+
+// DnaEffects.<init>: a record's lists are the one named like the record, and the ones its `fx` names — no other.
+// Nearly every record has modifyExplode set, and none but Explosion itself takes the Explosion list: a death does
+// not shake the camera. A body does not take the living animal's list because it is drawn with its sprite.
+{
+  const idsOf = (id) => effects.listsOf(sim.registry.get(id)).map((l) => l.id).join(' ');
+  const want = { explosion: 'Explosion', dead_rabbit: 'DeadRabbit', baby_hog: 'BabyHog', corn_tree: 'CornTree', stone_axe: 'StoneAxe WoodItem', wood_fence: 'WoodFence WoodStructure', enemy_soldier: 'EnemySoldier', tower_fireball: 'TowerFireball' };
+  for (const [id, lists] of Object.entries(want)) {
+    const got = idsOf(id).split(' ').filter((n) => effects.tables.fx.has(n)).join(' ');
+    const expected = lists.split(' ').filter((n) => effects.tables.fx.has(n)).join(' ');
+    if (got !== expected) fail(`lists: ${id} takes the lists [${got}], not [${expected}]`);
+  }
+  const before = hooks.shake;
+  for (const id of ['corn_tree', 'enemy_soldier', 'krafteer', 'flower', 'wood_fence']) {
+    const e = sim.entities.find((x) => x.dna.id === id && !x.removed) ?? sim.spawn(sim.registry.get(id), 22, 22);
+    emit('death', e.id);
+  }
+  if (hooks.shake !== before) fail(`react: the deaths of a plant, a soldier, a krafteer and a fence shook the camera by ${hooks.shake - before}; only what its own list says shakes`);
+}
 
 // something frozen shows Frozen once every 8 seconds (the list's `rate`), not 8 times a second
 const cold = sim.entities.find((e) => e.dna.id === 'stone_wall' && e.valid());

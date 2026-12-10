@@ -116,16 +116,14 @@ export class Effects {
     this.byOn = new Map();
   }
 
-  /** The effect lists of a record: the ones its `fx` names (else the one named like its sprite), and `Explosion` for a record that bursts. */
+  /**
+   * The effect lists of a record (DnaEffects.<init>, Lq6/e;): the list named like the record itself, when there is
+   * one, then every list its `fx` names. Nothing else: a record's sprite, or what it does when it bursts, names none.
+   */
   listsOf(dna) {
     let lists = this.byOn.get(dna);
     if (!lists) {
-      const names = dna.fx.length > 0 ? dna.fx : [dna.sprite?.name];
-      lists = names.map((name) => this.tables.fx.get(name)).filter(Boolean);
-      if (dna.modifyExplode) {
-        const burst = this.tables.fx.get('Explosion');
-        if (burst && !lists.includes(burst)) lists.push(burst);
-      }
+      lists = [dna.name, ...dna.fx].map((name) => this.tables.fx.get(name)).filter(Boolean);
       this.byOn.set(dna, lists);
     }
     return lists;

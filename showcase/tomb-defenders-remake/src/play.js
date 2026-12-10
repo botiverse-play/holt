@@ -4,13 +4,15 @@
 // the actions, from the record's own `actions`); a tap on a backpack tile opens what can be done with the item.
 // Every choice is one command to the simulation, which runs the original's task for it.
 import { ACTION } from './sim/dna.js';
-import { actionsFor, command, recipesFor } from './sim/player.js';
+import { actionsFor, command, recipesFor, tappable } from './sim/player.js';
 import { Hud, labelOf } from './hud.js';
 import { basisOf, canvasPoint, fitOver, groundUnder, pickBody, projectTo } from './pointer.js';
 import { groundAt } from './show.js';
 import { Objectives, highlightOf } from './sim/objectives.js';
 
 /** How thick a body is to a tap, in tiles from its middle: a figure is slim, a thing fills most of its cell. */
+const DRAG_PIXELS = 8; // a press that moves further than this is a drag, not a tap
+const LOOK_REACH = 14; // how far from the player a drag can look, in cells (what is drawn reaches 28)
 export const FIGURE_RADIUS = 0.3;
 export const THING_RADIUS = 0.42;
 const REFUSED = { dead: '你倒下了：等人来治疗，或者点「重生」', gone: '它已经不在了', refused: '现在做不了', unknown: '现在做不了' };
@@ -34,6 +36,9 @@ export class Play {
     this.seen = -1;
     this.cam = null;
     this.zoom = 1.7;
+    this.held = null; // the pointer that is down: { id, x, y, dragged }
+    this.look = [0, 0]; // how far the camera looks from the player, in cells (a drag sets it)
+    this.lookHeld = false; // the look stays until the player walks
     this.lastTime = 0;
     this.script = [];
     this.scriptT0 = 0;
@@ -41,16 +46,48 @@ export class Play {
     this.objectivesOf = null;
     this.pointer = null; // what the current objective points at: { entity } | { button } | null
     this.pointerAt = -1;
+    // A press that does not move is a tap; one that moves is a drag, and a drag looks elsewhere: the ground under the
+    // pointer stays under it. The look goes back to the player when the player next walks. (The remake's own.)
     canvas.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0) return;
-      this.clickClient(ev.clientX, ev.clientY);
+      this.held = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, dragged: false };
+      canvas.setPointerCapture?.(ev.pointerId);
     });
+    canvas.addEventListener('pointermove', (ev) => {
+      const press = this.held;
+      if (!press || press.id !== ev.pointerId) return;
+      if (!press.dragged && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) < DRAG_PIXELS) return;
+      const from = this.ground(...canvasPoint(this.canvas, press.x, press.y));
+      const to = this.ground(...canvasPoint(this.canvas, ev.clientX, ev.clientY));
+      press.dragged = true;
+      press.x = ev.clientX;
+      press.y = ev.clientY;
+      if (from && to) this.lookBy(from[0] - to[0], from[2] - to[2]);
+    });
+    const release = (ev) => {
+      const press = this.held;
+      if (!press || press.id !== ev.pointerId) return;
+      this.held = null;
+      if (!press.dragged && ev.type === 'pointerup') this.clickClient(ev.clientX, ev.clientY);
+    };
+    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointercancel', release);
     window.addEventListener('resize', () => this.layout());
     this.layout();
     canvas.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       this.zoom = Math.min(3, Math.max(0.8, this.zoom * (ev.deltaY > 0 ? 0.9 : 1.1)));
     }, { passive: false });
+  }
+
+  /** Moves the look by (dx, dz) cells from where the player is; never further than LOOK_REACH cells from the player. */
+  lookBy(dx, dz) {
+    const x = this.look[0] + dx;
+    const z = this.look[1] + dz;
+    const far = Math.hypot(x, z);
+    const k = far > LOOK_REACH ? LOOK_REACH / far : 1;
+    this.look = [x * k, z * k];
+    this.lookHeld = true;
   }
 
   /** Puts the HUD over the canvas and scales it with it: the HUD is laid out in the canvas's own pixels. */
@@ -114,7 +151,10 @@ export class Play {
 
   /** What a tap at a pixel hits: the entity whose body is under the pixel (src/pointer.js), or nothing. */
   pick(cx, cy) {
-    const shown = this.sim.entities.filter((e) => e.active && !e.removed && e.dna !== null && e.parent < 0);
+    // EntityPicker.b (Lr6/b;) and Entity.O (Lp6/a;): a tap takes only what its record calls selectable, and of that
+    // only what is alive — or what can be saved (a krafteer who is down). Blood, bodies and the like are not taken.
+    const near = this.player ? this.sim.near(this.player.x, this.player.y, 40) : this.sim.entities;
+    const shown = near.filter((e) => tappable(this.player, e));
     return pickBody(this.view, this.canvas, this.world, shown, cx, cy, {
       heightOf: (e) => this.live.bodyHeight(e) * 2, // bodyHeight is the middle of the body
       radiusOf: (e) => (this.live.isFigure(e) ? FIGURE_RADIUS : THING_RADIUS),
@@ -361,7 +401,13 @@ export class Play {
       if (!this.cam) this.cam = subject.slice();
       const k = Math.min(1, dt * 6);
       for (let i = 0; i < 3; i++) this.cam[i] += (subject[i] - this.cam[i]) * k;
-      this.view.setView([this.cam[0] + this.live.shakeX, this.cam[1] + 0.45, this.cam[2] + this.live.shakeZ], this.zoom);
+      // a drag's look holds while the player stands; once the player walks, the camera comes back to the player
+      if (this.lookHeld && !this.held && this.player?.hasPath()) this.lookHeld = false;
+      if (!this.lookHeld && !this.held) {
+        const back = Math.max(0, 1 - dt * 4);
+        this.look = [this.look[0] * back, this.look[1] * back];
+      }
+      this.view.setView([this.cam[0] + this.look[0] + this.live.shakeX, this.cam[1] + 0.45, this.cam[2] + this.look[1] + this.live.shakeZ], this.zoom);
     }
     if (this.menu?.kind === 'entity' && !this.sim.entity(this.menu.entityId)?.valid()) this.menu = null;
     if (this.menu?.kind === 'item' && this.sim.entity(this.menu.itemId)?.parent !== this.player?.id) this.menu = null;

@@ -13,6 +13,8 @@ const BLUE = 0x9fd6ff;
 const GOLD = 0xffd166;
 /** Is this a figure (a person or a creature), or a thing that stands in a cell? */
 const isFigure = (e) => lookOf(e.dna.id, e.dna.record)?.shape === 'figure';
+/** How wide the brackets are round a thing of that record: its sprite's size plus 0.1. */
+export const bracketSize = (dna) => Math.abs(Number(dna.sprite?.scale ?? 1)) + 0.1;
 
 /** How long the ripple of a tap lasts, in seconds. */
 const RIPPLE = 0.55;
@@ -197,7 +199,8 @@ export class Markers {
       if (r && t - r.t >= RIPPLE) this.rippleAt = null;
     }
     const sel = this.selected?.valid() ? this.selected : null;
-    if (sel) this.place(this.brackets, sel.x + 0.5, sel.y + 0.5, (isFigure(sel) ? 1.05 : 1.4) * (1 + 0.04 * Math.sin(t * 7)));
+    // EntityRenderer.i (Lc7/b; 0x00c2–0x0100): the selection is as large as the sprite of what is selected, plus 0.1
+    if (sel) this.place(this.brackets, sel.x + 0.5, sel.y + 0.5, bracketSize(sel.dna) * (1 + 0.04 * Math.sin(t * 7)));
     else this.brackets.entity.isActive = false;
     const aim = this.aimed?.valid() ? this.aimed : null;
     if (aim) {
