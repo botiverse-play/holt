@@ -294,6 +294,29 @@ export const SHAPES = {
   fish: [box(0.34, 0.1, 0.12, 0, 0.03, 0, 0x7fa6c9), box(0.1, 0.08, 0.02, -0.2, 0.03, 0, 0x5f86ad)],
   crab: [ball(0.11, 0.6, 0, 0.06, 0, 0xc8553d)],
   fin: [cone(0.1, 0.28, 0, 0.1, 0, 0x5f646b, 6)],
+  // what a generated story map grows and what walks on it. These are stand-ins made for this remake: each
+  // record is told apart by its outline and its colour, not drawn after the original's sprite.
+  pine: [cyl(0.07, 0.11, 0.5, 0, 0.25, 0, 0x5a3a16, 8), cone(0.42, 0.55, 0, 0.62, 0, 0x2f5a3a, 8), cone(0.32, 0.5, 0, 0.95, 0, 0x376644, 8), cone(0.2, 0.42, 0, 1.25, 0, 0x417450, 8)],
+  cactus: [cyl(0.11, 0.13, 0.8, 0, 0.4, 0, 0x4f8a3a, 8), cyl(0.06, 0.06, 0.34, 0.2, 0.5, 0, 0x457a33, 6), box(0.16, 0.06, 0.06, 0.1, 0.36, 0, 0x457a33), cyl(0.05, 0.05, 0.26, -0.18, 0.62, 0, 0x5b9a44, 6), box(0.14, 0.05, 0.05, -0.09, 0.5, 0, 0x5b9a44)],
+  bamboo: [cyl(0.035, 0.04, 1.3, -0.1, 0.65, 0.04, 0x8aa83a, 6), cyl(0.035, 0.04, 1.1, 0.08, 0.55, -0.06, 0x7b9a30, 6), cyl(0.03, 0.035, 0.9, 0.02, 0.45, 0.12, 0x95b545, 6), ball(0.16, 0.5, -0.1, 1.3, 0.04, 0x6f9a2c), ball(0.14, 0.5, 0.08, 1.1, -0.06, 0x5f8a24)],
+  corn: [cyl(0.025, 0.03, 0.9, 0, 0.45, 0, 0x7a9a34, 6), box(0.3, 0.02, 0.07, 0.1, 0.5, 0, 0x6a8a2c, [0, 0, 0.5]), box(0.3, 0.02, 0.07, -0.1, 0.62, 0, 0x6a8a2c, [0, 0, -0.5]), cyl(0.045, 0.05, 0.2, 0.05, 0.72, 0, 0xe0c040, 6)],
+  desertTree: [cyl(0.07, 0.12, 0.6, 0, 0.3, 0, 0x8a6a3a, 8), ball(0.36, 0.45, 0, 0.72, 0, 0x9a9a4a), ball(0.24, 0.45, 0.22, 0.62, 0.1, 0x8a8a3e)],
+  sapling: [cyl(0.02, 0.03, 0.34, 0, 0.17, 0, 0x6a4a1c, 6), ball(0.13, 0.8, 0, 0.38, 0), ball(0.09, 0.8, 0.08, 0.28, 0.05)],
+  stump: [cyl(0.15, 0.19, 0.22, 0, 0.11, 0, 0x6a3c10, 10), cyl(0.12, 0.12, 0.012, 0, 0.226, 0, 0xb08a52, 10)],
+  fern: [cone(0.2, 0.34, 0, 0.17, 0, 0x3f7a35, 6), cone(0.15, 0.26, 0.16, 0.13, 0.08, 0x356b2c, 6), cone(0.14, 0.24, -0.15, 0.12, -0.07, 0x4a8a3f, 6)],
+  ore: [ball(0.36, 0.7, 0, 0.24, 0, 0x6f6a66), ball(0.2, 0.8, 0.22, 0.2, 0.12, 0x5d5854), ball(0.09, 1, -0.12, 0.4, 0.14, 0xb0683a), ball(0.07, 1, 0.14, 0.42, -0.1, 0xb0683a), ball(0.06, 1, -0.2, 0.22, -0.16, 0xc07844)],
+  hand: [cyl(0.05, 0.06, 0.3, 0, 0.15, 0, 0xc9bb86, 6), box(0.14, 0.1, 0.05, 0, 0.34, 0, 0xc9bb86), box(0.03, 0.12, 0.03, -0.05, 0.44, 0, 0xb5a672), box(0.03, 0.14, 0.03, 0, 0.46, 0, 0xb5a672), box(0.03, 0.12, 0.03, 0.05, 0.44, 0, 0xb5a672)],
+  // a four-legged animal (it faces +z): body, head, legs, tail. The record gives the two colours.
+  beast: [box(0.26, 0.24, 0.6, 0, 0.34, 0), box(0.2, 0.2, 0.24, 0, 0.42, 0.38), box(0.07, 0.22, 0.07, -0.09, 0.11, 0.2), box(0.07, 0.22, 0.07, 0.09, 0.11, 0.2), box(0.07, 0.22, 0.07, -0.09, 0.11, -0.2), box(0.07, 0.22, 0.07, 0.09, 0.11, -0.2), box(0.05, 0.05, 0.2, 0, 0.4, -0.38)],
+  critter: [box(0.15, 0.14, 0.3, 0, 0.14, 0), box(0.12, 0.12, 0.14, 0, 0.2, 0.2), box(0.04, 0.16, 0.03, -0.035, 0.33, 0.2), box(0.04, 0.16, 0.03, 0.035, 0.33, 0.2), ball(0.05, 1, 0, 0.17, -0.17)],
+  lizard: [box(0.3, 0.12, 0.8, 0, 0.1, 0), box(0.2, 0.1, 0.36, 0, 0.1, 0.56), box(0.1, 0.08, 0.5, 0, 0.07, -0.62), box(0.5, 0.05, 0.08, 0, 0.04, 0.26), box(0.5, 0.05, 0.08, 0, 0.04, -0.26)],
+  snake: [box(0.07, 0.06, 0.3, 0.05, 0.03, 0.2, undefined, [0, 0.5, 0]), box(0.07, 0.06, 0.3, -0.05, 0.03, -0.02, undefined, [0, -0.5, 0]), box(0.06, 0.05, 0.28, 0.05, 0.03, -0.24, undefined, [0, 0.5, 0]), box(0.1, 0.08, 0.12, 0.12, 0.08, 0.36)],
+  spider: [ball(0.14, 0.7, 0, 0.16, -0.06), ball(0.09, 0.8, 0, 0.14, 0.12), box(0.56, 0.025, 0.025, 0, 0.12, 0.08, undefined, [0, 0.3, 0]), box(0.56, 0.025, 0.025, 0, 0.12, 0.08, undefined, [0, -0.3, 0]), box(0.56, 0.025, 0.025, 0, 0.12, -0.04, undefined, [0, 0.6, 0]), box(0.56, 0.025, 0.025, 0, 0.12, -0.04, undefined, [0, -0.6, 0])],
+  bird: [box(0.1, 0.09, 0.22, 0, 0.95, 0), box(0.5, 0.02, 0.12, 0, 0.98, 0.01), cone(0.03, 0.08, 0, 0.96, 0.14, 0xe0a030, 5, [Math.PI / 2, 0, 0])],
+  swarm: [ball(0.03, 1, 0.1, 0.5, 0, 0xe0c040), ball(0.03, 1, -0.08, 0.6, 0.1, 0xe0c040), ball(0.03, 1, 0, 0.42, -0.12, 0xe0c040), ball(0.03, 1, 0.12, 0.66, -0.06, 0x2a2418), ball(0.03, 1, -0.12, 0.48, -0.04, 0x2a2418)],
+  floor: [box(0.98, 0.04, 0.98, 0, 0.02, 0)],
+  splash: [cyl(0.3, 0.32, 0.016, 0, 0.008, 0, 0x6fb8e0, 10), cyl(0.08, 0.09, 0.016, 0.3, 0.008, 0.18, 0x8fd0f0, 8)],
+  hive: [ball(0.2, 1.1, 0, 0.26, 0, 0xc9a23a), ball(0.14, 1, 0, 0.44, 0, 0xb08a2c), box(0.07, 0.06, 0.02, 0, 0.2, 0.19, 0x2a2418)],
   // what the menu scene places besides (after the original's sprites; the raft has none in the atlas)
   portalActive: [
     box(0.98, 0.06, 0.98, 0, 0.03, 0, C.stoneMoss),
@@ -363,6 +386,7 @@ const SHAPE_OF = {
   arrow_tower: 'towerWood', poison_arrow_tower: 'towerWood', stone_arrow_tower: 'towerStone', stone_poison_arrow_tower: 'towerStone',
   fire_tower: 'towerWoodFire', stone_fire_tower: 'towerStoneFire', ice_tower: 'towerWoodIce', stone_ice_tower: 'towerStoneIce',
   player_1: 'figure', player_2: 'figure', player_3: 'figure', player_4: 'figure', krafteer: 'figure', battle_krafteer: 'figure',
+  undead: 'figure', wood_tent: 'shelter', water_well: 'spring', open_door: 'door', wood_wall: 'fence', corner_wood_wall: 'cornerFence', stash: 'crate',
   player_male: 'figure', player_female: 'figure', // the player of a Battle map (the maps that are not battles place player_1..4)
   enemy_soldier: 'figure', placed_undead: 'figure', placed_archer: 'figure',
   // the rest of the wave pool: the simulation spawns them at the portals
@@ -381,7 +405,7 @@ const FIGURE_OF = {
   player_1: 'castaway1', player_2: 'castaway2', player_3: 'castaway3', player_4: 'castaway4',
   player_male: 'castaway1', player_female: 'castaway2',
   krafteer: 'krafteer', battle_krafteer: 'krafteer',
-  enemy_soldier: 'skeleton', enemy_soldier_equipped: 'skeleton', placed_undead: 'skeleton',
+  enemy_soldier: 'skeleton', enemy_soldier_equipped: 'skeleton', placed_undead: 'skeleton', undead: 'skeleton',
   enemy_archer: 'archer', placed_archer: 'archer',
   enemy_leader: 'leader', fire_enemy_leader: 'leaderFire', ice_enemy_leader: 'leaderIce',
   enemy_healer: 'healer', enemy_heavy: 'heavy', enemy_boss: 'boss', spectre: 'spectre', fire_golem: 'golem',
@@ -393,6 +417,8 @@ const SHOT = {
   tower_iceball: [PALETTE.ice, 'ball'], iceball: [PALETTE.ice, 'ball'], tower_fireball: [PALETTE.fire, 'ball'],
   fireball: [PALETTE.fire, 'ball'], power_ball: [PALETTE.gem, 'ball'],
 };
+/** An animal's look: the shape, its body colour for the first part and its darker colour for the others. */
+const beast = (shape, body, dark) => [shape, body, ...Array.from({ length: SHAPES[shape].length - 1 }, () => dark)];
 /** What the ground grows, what the sea grows, and what the dead leave: record id -> [shape, ...part colours]. */
 const GROWN = {
   stone: ['stone'], bush: ['bush'], flower: ['flower'], palmtree: ['palm'], young_palmtree: ['palm'],
@@ -402,6 +428,23 @@ const GROWN = {
   dead_enemy_healer: ['body', 0x1f3a2a], dead_enemy_heavy: ['body', 0x23262b],
   medicine: ['medicine'], plank: ['plank'], power_gem: ['gem', PALETTE.gem, PALETTE.gemDark],
   fire_gem: ['gem', PALETTE.fire, PALETTE.fireCore], ice_gem: ['gem', PALETTE.ice, PALETTE.iceLight],
+  // the story maps: what their terrains generate (content.dl `generate`), what that grows into and leaves
+  forest_tree: ['tree'], pine_tree: ['pine'], pine: ['pine'], desert_tree: ['desertTree'], cactus: ['cactus'], bamboo_tree: ['bamboo'],
+  bamboo_plant: ['bamboo'], bamboo_crop: ['sapling', 0x8aa83a, 0x7b9a30], corn_tree: ['corn'], corn_crops: ['corn'], fertilized_corn_crops: ['corn'],
+  corn_seedlings: ['sapling', 0x7a9a34, 0x6a8a2c], forest_tree_sapling: ['sapling', C.leaf, C.leafDark], vine_tree_sapling: ['sapling', 0x39551a, C.leafDark],
+  apple_tree_sapling: ['sapling', 0x3f5a1c, 0x2f4a12], pine_sapling: ['sapling', 0x2f5a3a, 0x376644], desert_tree_sapling: ['sapling', 0x9a9a4a, 0x8a8a3e],
+  shrub: ['bush'], fern: ['fern'], tree_stump: ['stump'], palm_tree_stump: ['stump'], dead_palm_tree: ['deadTree'], dead_pine_tree: ['deadTree'],
+  iron_mine: ['ore'], undead_hand: ['hand'], monolith_hand: ['hand'],
+  hog: beast('beast', 0x6b4a3a, 0x4f3528), tamed_hog: beast('beast', 0x8a6a56, 0x6b4a3a), wolf: beast('beast', 0x7d8087, 0x5a5d63), tamed_wolf: beast('beast', 0xa9adb5, 0x7d8087),
+  puma: beast('beast', 0xb08a4a, 0x8a6a36), baby_puma: beast('critter', 0xb08a4a, 0x8a6a36), rabbit: beast('critter', 0xb9a58c, 0x9a8870),
+  alligator: beast('lizard', 0x4a6a3a, 0x3a5530), baby_alligator: beast('critter', 0x4a6a3a, 0x3a5530), snake: beast('snake', 0x7a8a3a, 0x5d6b2a),
+  baby_snake: beast('snake', 0x9aa85a, 0x7a8a3a), spider: beast('spider', 0x2a2420, 0x3a322c), bird: ['bird', 0x5a4a3a, 0x3f3428],
+  baby_shark: ['fin'], kreep: beast('spider', 0x5a2a6a, 0x3f1c4a), kreep_spawn: beast('critter', 0x5a2a6a, 0x3f1c4a), bee_swarm: ['swarm'],
+  dead_rabbit: ['body', 0x9a8870], dead_hog: ['body', 0x4f3528], dead_wolf: ['body', 0x5a5d63], dead_puma: ['body', 0x8a6a36], dead_snake: ['body', 0x5d6b2a],
+  dead_alligator: ['body', 0x3a5530], dead_bird: ['body', 0x3f3428], dead_shark: ['body', 0x5f646b],
+  bee_hive: ['hive'],
+  water_splash: ['splash'],
+  wood_floor: ['floor', 0x825118], stone_paving: ['floor', C.stone], plantation: ['floor', 0x5a4028],
 };
 
 /**

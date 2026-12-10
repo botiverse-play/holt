@@ -21,7 +21,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 const errors = [];
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto(`${site.url}?capture=1&map=battle_island&w=960&h=540&seconds=${seconds}&seed=${seed}&from=${from}`);
+await page.goto(`${site.url}?capture=1&map=${opt("--map", "battle_island")}&w=960&h=540&seconds=${seconds}&seed=${seed}&from=${from}`);
 await page.waitForFunction(() => window.__RENDER_DONE__ || window.__RENDER_ERROR__, null, { timeout: 180000 });
 const error = await page.evaluate(() => window.__RENDER_ERROR__ ?? null);
 if (error) throw new Error(error);

@@ -49,8 +49,10 @@ async function main() {
   const menu = onMenu ? readMenu(sheets) : null;
   const key = menu ? menu.mapKey : (params.get('map') ?? 'battle_island');
   const world = buildWorld(sheets, key, menu?.adds);
-  // The battle is the simulation's: the map says Battle, so its entities are what the page draws.
-  const simulate = !menu && params.get('sim') !== '0' && world.settings?.mode === 'Battle';
+  // The map is the simulation's: its entities are what the page draws. A battle can also be watched (`play=0`);
+  // a story map is simulated only when it is played (it is drawn around its player), else it is shown as placed.
+  const story = world.settings?.mode === 'Story';
+  const simulate = !menu && params.get('sim') !== '0' && (world.settings?.mode === 'Battle' || (story && playable));
   const play = simulate && playable;
   let seed = Number(params.get('seed') ?? 1);
   const makeSim = () => new Simulation(sheets, key, { seed, player: play });
@@ -62,7 +64,7 @@ async function main() {
   device.addEventListener('uncapturederror', (e) => errors.push(String(e.error?.message ?? e.error ?? e)));
 
   const engine = await createEngine({ width: W, height: H, device, msaaSamples: 4 });
-  const view = buildScene(engine, world, { aspect: W / H, ...(simulate ? { things: [], slots: CAPACITY, capacity: 1024 } : {}) });
+  const view = buildScene(engine, world, { aspect: W / H, ...(simulate ? { things: [], slots: CAPACITY, capacity: story ? 4096 : 1024 } : {}) });
   const live = simulate ? new SimulationView(view, world, makeSim()) : null;
   // What the sheet says happens when something happens: particles, camera shake, wobble.
   let effects = null;

@@ -100,7 +100,9 @@ export function buildDnas(records) {
     d.recipe = (r.recipe ?? []).map((pairs) => pairs.map((p) => ({ count: num(p.count), dna: resolve(p.item) })));
     d.fx = r.fx ?? [];
   }
-  return { dnas, byName, byDnaId, get: (id) => resolve(id) };
+  /** The record a name or an id means, or null when the content sheet has none. */
+  const find = (id) => dnas.get(id) ?? byName.get(id) ?? byLowerName.get(String(id).toLowerCase()) ?? null;
+  return { dnas, byName, byDnaId, get: (id) => resolve(id), find };
 }
 
 function makeDna(record) {

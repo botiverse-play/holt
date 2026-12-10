@@ -86,10 +86,16 @@ export class Hud {
     const s = sim.state;
     const t = Math.floor(sim.time);
     const enemies = sim.entities.filter((e) => e.waveFlag && e.valid()).length;
+    const battle = sim.map.settings?.mode === 'Battle';
     const hero = sim.entities.find((e) => e.dna.id === 'battle_krafteer' && e.valid());
+    // the story's line: the wave that is on, or the time to the next one (WorldState.k: max(next − total, 0) as m:ss)
+    const wait = Math.max(0, Math.ceil(s.nextWave - s.total));
+    const next = s.waveActive ? '敌人来了' : sim.config.levels.end > 0 && s.nextWave > s.total ? `下一波 ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : '';
     this.set(
       'wave',
-      `<b>第 ${s.waveIndex} 波</b> · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · 敌人 ${enemies}${hero ? ` · 守夜者 ${Math.round(hero.health)}/${hero.dna.maxHealth}` : ' · 守夜者已倒下'}<button class="quiet" data-kind="menu">主菜单</button>`,
+      battle
+        ? `<b>第 ${s.waveIndex} 波</b> · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · 敌人 ${enemies}${hero ? ` · 守夜者 ${Math.round(hero.health)}/${hero.dna.maxHealth}` : ' · 守夜者已倒下'}<button class="quiet" data-kind="menu">主菜单</button>`
+        : `<b>第 ${s.waveIndex} 波</b>${next ? ` · ${next}` : ''} · 敌人 ${enemies}<button class="quiet" data-kind="menu">主菜单</button>`,
     );
     this.set('objective', this.objective(play));
     this.set('hotbar', this.hotbar(p, play));

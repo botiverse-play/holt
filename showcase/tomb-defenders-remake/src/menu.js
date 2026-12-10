@@ -123,7 +123,8 @@ export function actionsOf(entry, sheets, menu, pick = (list) => list[Math.floor(
   }
   if (entry.mode === 'Story') {
     const level = levels.find((l) => l.id === menu.world);
-    return [{ label: `${TEXT.start.zh}（未复刻）`, disabled: true }, ...(level?.key ? [{ label: '看看地图', go: `?map=${level.key}` }] : [])];
+    // the story level the menu's world names; its map is played (what is still missing of the story is in the README)
+    return level?.key ? [{ label: TEXT.start.zh, go: `?map=${level.key}` }] : [{ label: `${TEXT.start.zh}（未复刻）`, disabled: true }];
   }
   return [];
 }
