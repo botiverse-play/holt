@@ -75,6 +75,15 @@ if (!/data-id="apply"[^>]*>用急救包</.test(html.actions)) fail(`actions: the
 state.actions = () => ({ entity: hero, items: [{ id: 'enter', label: '进入', todo: true }] });
 html = show();
 if (!/class="todo"[^>]*>进入</.test(html.actions)) fail(`actions: an action the remake does not have is not marked: "${html.actions}"`);
+// extract: the tool of the hand, selected by a tap on its ground, offers Extract alone
+{
+  const cup = sim.spawn(sim.registry.get('bamboo_cup'), p.x, p.y);
+  sim.give(p, cup);
+  state.actions = () => ({ entity: cup, items: actionsFor(p, cup) });
+  html = show();
+  if (cup.slot !== -4 || !/data-index="0" data-id="extract">采集</.test(html.actions) || (html.actions.match(/<button/g) ?? []).length !== 1) fail(`actions: the row of the cup in the hand is "${html.actions}"`);
+  sim.remove(cup);
+}
 // link and guard: a krafteer's own actions, and the card says what is linked (EntityStats.S1)
 {
   const mate = sim.spawn(sim.registry.get('krafteer'), p.x + 2, p.y);

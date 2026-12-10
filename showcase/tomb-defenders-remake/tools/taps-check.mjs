@@ -25,7 +25,8 @@ function scene() {
     pick: near,
     repick: near,
     first: (e) => e.first,
-    act: (action, e) => s.log.push(`act ${action.id} ${e.id}`),
+    act: (action, e, pt) => s.log.push(`act ${action.id} ${e.id}${action.id === 'extract' ? ` at ${pt.x},${pt.y}` : ''}`),
+    tool: (pt) => (s.water && s.water(pt) ? s.tool : null),
     walk: (pt) => s.log.push(`walk ${Math.floor(pt.x)},${Math.floor(pt.y)}`),
     settled: () => s.log.push('settled'),
   });
@@ -135,9 +136,31 @@ function scene() {
   expect('further than a cell is not', nearestTo([{ id: 1, x: 5, y: 5 }], 6.51, 5.5), null);
 }
 
+// 7. InputActions.e / .a: a tap that takes nothing selects the tool of the hand on the ground it works on, and
+//    walks there; a second tap does its Extract at the tapped point; something under the tap comes first
+{
+  const s = scene();
+  s.tool = { id: 50, x: 0, y: 0, gone: false, dna: { modifyHealth: 0, speed: 0 }, first: { id: 'extract' } };
+  s.things.push(s.tool);
+  s.tool.x = -100; // in the hand: never the nearest thing to a tap
+  s.water = (pt) => pt.x >= 30;
+  s.tap(20.5, 20.5);
+  expect('bare ground that is not the tool\'s: nothing selected', [s.taps.selectedId, s.take()], [-1, ['settled', 'walk 20,20']]);
+  s.now = 1000;
+  s.tap(31.5, 20.5);
+  expect('the tool\'s ground: the tool is selected, and the player walks there', [s.taps.selectedId, s.take()], [50, ['settled', 'walk 31,20']]);
+  s.now = 1100;
+  s.tap(31.6, 20.4);
+  expect('the second tap of a double tap extracts at its own point', s.take(), ['act extract 50 at 31.6,20.4']);
+  const reed = s.thing(60, 33, 20);
+  s.now = 5000;
+  s.tap(33.5, 20.5);
+  expect('a thing under the tap is taken before the tool', [s.taps.selectedId, s.take()], [reed.id, ['settled', 'walk 33,20']]);
+}
+
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(`  - ${p}`);
   process.exit(1);
 }
-console.log('a tap selects and walks, an enemy is not walked into, a double tap does the first action, a tap beside the last pick waits 200 ms — the taps hold');
+console.log('a tap selects and walks, an enemy is not walked into, a double tap does the first action, a tap beside the last pick waits 200 ms, a tap on its ground selects the tool of the hand — the taps hold');

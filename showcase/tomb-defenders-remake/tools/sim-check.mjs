@@ -19,7 +19,7 @@ import { readSheets } from '../src/world.js';
 import { GROUP, makeFilter, shares } from '../src/sim/dna.js';
 import { Container } from '../src/sim/container.js';
 import { Entity } from '../src/sim/entity.js';
-import { actionsFor, command, itemActionsFor, messageFor, recipesFor } from '../src/sim/player.js';
+import { actionsFor, command, itemActionsFor, messageFor, recipesFor, toolFor } from '../src/sim/player.js';
 import { makeRng } from '../src/sim/rng.js';
 import { CastMovement, ModifyTask } from '../src/sim/tasks.js';
 import { createSimulation, createWave } from '../src/sim/world.js';
@@ -1269,6 +1269,100 @@ function player() {
     for (let i = 0; i < 90; i++) lair.step(1 / 60);
     expect('a cub 3.5 cells from its parent (half its range is 2.5) sets out for it', [pup.followTarget === wolf, pup.reach?.target === wolf || Math.hypot(pup.x - wolf.x, pup.y - wolf.y) < 3.4], [true, true]);
     notes.push('link, guard and what they change in the choice of a target');
+  }
+  // extract: InputActions.a, PlayerAction.x 0x007b, ExtractAction.k, ExtractTask (Ln8/i;)
+  {
+    const sim = make(11);
+    const p = sim.player;
+    const size = sim.size;
+    const cellOf = (id, ok = () => true) => {
+      let best = null;
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        if (sim.terrain[y * size + x].id !== id || !ok(x, y)) continue;
+        const d = Math.hypot(x - p.x, y - p.y);
+        if (!best || d < best.d) best = { x, y, d };
+      }
+      return best;
+    };
+    const walkable = (x, y) => sim.grid.walkable(p.dna, x, y);
+    const shore = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => walkable(x + dx, y + dy));
+    const lake = cellOf('lake', shore);
+    const sand = cellOf('sand');
+    if (!lake || !sand) fail('player: the battle island has no lake shore or no sand');
+    give(sim, 'bamboo_cup');
+    const cup = held(sim, 'bamboo_cup')[0];
+    expect('the cup is in the hand', cup.slot, -4);
+    expect('the record says what it extracts', [cup.dna.extract.dnas.map((d) => d.id), cup.dna.extract.chance, cup.dna.extract.from, sim.registry.get('lake').dnaId], [['water'], 100, 7, 7]);
+    // InputActions.a: the tool of the hand, on its own ground only; the point is cut to a cell, not rounded
+    expect('a tap on the lake selects the cup; one on sand does not', [toolFor(p, lake.x, lake.y) === cup, toolFor(p, sand.x, sand.y) === null], [true, true]);
+    expect('the point is cut to its cell', [toolFor(p, lake.x + 0.9, lake.y + 0.9) === cup, toolFor(p, sand.x + 0.9, sand.y) === null || sim.terrainAt(sand.x + 1, sand.y)?.id === 'lake'], [true, true]);
+    // PlayerAction.x 0x007b: the tool in the hand offers Extract and nothing else; ExtractAction.k: message 28
+    expect('the cup in the hand offers Extract alone', actionsFor(p, cup).map((a) => a.id), ['extract']);
+    expect('what it sends: the tool and the point', messageFor(actionsFor(p, cup)[0], cup, { x: lake.x, y: lake.y }), { type: 'extract', itemId: cup.id, x: lake.x, y: lake.y });
+    expect('without a point it sends nothing', messageFor(actionsFor(p, cup)[0], cup), null);
+    refused('extracting with what does not extract', command(p, { type: 'extract', itemId: held(sim, 'machete')[0].id, x: lake.x, y: lake.y }));
+    // ExtractTask: the walk, then water into the cup itself
+    const water = () => (cup.container ? cup.container.count(0) : 0);
+    const health = cup.health;
+    ok('extract', command(p, { type: 'extract', itemId: cup.id, x: lake.x, y: lake.y }));
+    expect('nothing comes up before the player is there', [water(), cup.health], [0, health]);
+    settle(sim, 60);
+    expect('at the lake: within the reach of the hand', p.within(lake.x, lake.y, p.dna.actionRange), true);
+    expect('one water is in the cup — not in the backpack — and the cup has worn by 1', [water(), cup.container.first(0)?.dna.id, count(sim, 'water'), cup.health], [1, 'water', 0, health - 1]);
+    expect('the events: extract, and objective 5 with the cup\'s record', [events(sim, 'extract').length, events(sim, 'objective').filter((e) => e.a === 5 && e.b === cup.dna.dnaId).length], [1, 1]);
+    cup.health = 1e6;
+    for (let i = 0; i < 6; i++) {
+      command(p, { type: 'extract', itemId: cup.id, x: lake.x, y: lake.y });
+      settle(sim, 10);
+    }
+    expect('the cup holds one stack of water (5), and then is full', [water(), events(sim, 'extract').length, events(sim, 'toolFull').length], [5, 5, 2]);
+    // a pick on rock: one time in ten (rand(0..100) ≤ 10), the stone lies beside the player, no objective event
+    const rock = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: p.cellX + dx, y: p.cellY + dy })).find((c) => sim.terrainAt(c.x, c.y).id !== 'lake');
+    sim.terrain[rock.y * size + rock.x] = sim.registry.get('rocks');
+    give(sim, 'stone_pick');
+    const pick = held(sim, 'stone_pick')[0];
+    expect('the pick took the hand; the cup no longer offers Extract', [pick.slot, actionsFor(p, cup).some((a) => a.id === 'extract'), toolFor(p, rock.x, rock.y) === pick, toolFor(p, lake.x, lake.y) === null], [-4, false, true, true]);
+    pick.health = 1e6;
+    const seen = new Set();
+    let off = 0; // how far from the player a stone came to lie, at most
+    const objectives = events(sim, 'objective').filter((e) => e.a === 5).length;
+    const N = 600;
+    for (let i = 0; i < N; i++) {
+      command(p, { type: 'extract', itemId: pick.id, x: rock.x, y: rock.y });
+      settle(sim, 5);
+      // (what came up is cleared away, but for the last: a record's population has a cap — Entities.l — and this
+      // loop would reach the stones')
+      if (i < N - 1) {
+        for (const e of sim.entities) {
+          if (e.parent >= 0 || e.removed || !['stone', 'spider'].includes(e.dna.id)) continue;
+          seen.add(e.dna.id);
+          if (e.dna.id === 'stone') off = Math.max(off, Math.abs(e.x - p.x), Math.abs(e.y - p.y)); // (a spider walks)
+          sim.remove(e);
+        }
+      }
+    }
+    const got = events(sim, 'extract').length - 5;
+    const missed = events(sim, 'extractFailed').length;
+    if (got + missed !== N || got < N * 0.07 || got > N * 0.15) fail(`player: a stone pick brought something up ${got} times of ${N} and failed ${missed} times (the chance is 11 in 101)`);
+    const lying = sim.entities.filter((e) => e.parent < 0 && ['stone', 'spider'].includes(e.dna.id) && !e.removed);
+    if (!seen.has('stone') || off > 0.5 + 1e-9) fail(`player: after ${got} extractions the pick brought up ${[...seen].join(', ') || 'nothing'}; a stone lay ${off.toFixed(2)} cells from the player (half a cell at most)`);
+    void lying;
+    expect('what a pick brings up is no objective event', events(sim, 'objective').filter((e) => e.a === 5).length, objectives);
+    expect('the pick wore by one each time', Math.round(1e6 - pick.health), N);
+    // Entities.l: a record the map excludes does not come up
+    sim.config.exclude.push(sim.registry.get('stone').dnaId, sim.registry.get('spider').dnaId);
+    const had = events(sim, 'extract').length;
+    for (let i = 0; i < 100; i++) {
+      command(p, { type: 'extract', itemId: pick.id, x: rock.x, y: rock.y });
+      settle(sim, 5);
+    }
+    expect('a record the world does not allow never comes up', events(sim, 'extract').length, had);
+    // Entity.N: a tool worn to nothing leaves the hand
+    pick.health = 1;
+    command(p, { type: 'extract', itemId: pick.id, x: rock.x, y: rock.y });
+    settle(sim, 5);
+    expect('the pick breaks on its last use', [pick.health, p.container.first(-4) === pick, events(sim, 'toolBroken').length], [0, false, 1]);
+    notes.push(`extract (a pick brought something up ${got} times in ${N})`);
   }
   return notes;
 }

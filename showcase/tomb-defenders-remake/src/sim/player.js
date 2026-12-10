@@ -12,6 +12,7 @@ import {
   DropTask,
   EatTask,
   EquipTask,
+  ExtractTask,
   LinkTask,
   ModifyTask,
   PickTask,
@@ -35,6 +36,18 @@ export function tappable(player, e) {
   return e !== player && e.active && !e.removed && e.dna !== null && e.parent < 0 && e.dna.selectable && (e.health > 0 || e.dna.savable);
 }
 
+/**
+ * InputActions.a (Lr6/j;): the tool a tap on bare ground selects — the item of the player's hand, when its record
+ * has `extract` and the terrain at the point (Terrain.a: the coordinates cut to integers) is the one it works on.
+ */
+export function toolFor(player, x, y) {
+  const tool = player?.container?.first(-4);
+  const extract = tool?.dna.extract;
+  if (!extract) return null;
+  const terrain = player.world.terrainAt(Math.trunc(x), Math.trunc(y));
+  return terrain && terrain.dnaId === extract.from ? tool : null;
+}
+
 /** Not in the remake yet: the page shows these actions and refuses them. */
 const TODO = new Set(['enter', 'mount', 'label']);
 
@@ -49,9 +62,8 @@ const TODO = new Set(['enter', 'mount', 'label']);
  *   0x0098  pick · equip (a record with an equipment slot) · view · link · guard · enter · mount · switch · rotate ·
  *           drag · label, each by its bit of `actions`
  *   0x0137  consume → Consume, and no modifiers; else PlayerAction.e (modifiersFor)
- * Not here: Enter alone while I am inside the target (0x0016: nothing can be entered in the remake) and Extract with the item
- * in my hand (0x007b: the table's four `extract` records — cup and bucket from water, the picks from rock — are
- * not read by the remake yet).
+ *   0x007b  the entity is the item of my hand and its record extracts → Extract, and nothing else
+ * Not here: Enter alone while I am inside the target (0x0016: nothing can be entered in the remake).
  */
 export function actionsFor(player, entity, { crafting = -1 } = {}) {
   const out = [];
@@ -64,6 +76,11 @@ export function actionsFor(player, entity, { crafting = -1 } = {}) {
     else out.push({ id: 'craft', label: '合成' });
   }
   if (crafting === entity.id || entity.id === player.id) return out;
+  // 0x007b: the tool of my hand that extracts, selected by a tap on its ground → Extract, and nothing else
+  if (entity.dna.extract && player.container?.first(-4) === entity) {
+    out.push({ id: 'extract', label: '采集' });
+    return out;
+  }
   const bit = (id, label) => {
     if (has(dna, id)) out.push(TODO.has(id) ? { id, label, todo: true } : { id, label });
   };
@@ -91,8 +108,10 @@ export function actionsFor(player, entity, { crafting = -1 } = {}) {
  *   made sends nothing) · ViewAction · ModifyAction message 29: the modifier and the target · ApplyAction message
  *   31 · EquipAction message 24 and ConsumeAction act 32, with the entity itself · PickAction act 2 · switch, rotate
  */
-export function messageFor(action, e) {
+export function messageFor(action, e, point = null) {
   switch (action.id) {
+    case 'extract': // ExtractAction.k (Ls6/h;): message 28 — the tool, and the point the action was given
+      return point ? { type: 'extract', itemId: e.id, x: point.x, y: point.y } : null;
     case 'cancel':
       return { type: 'cancel' };
     case 'recipe': {
@@ -310,6 +329,8 @@ export function command(player, message) {
       return begin(new SwitchTask(), { entityId: message.entityId });
     case 'rotate':
       return begin(new RotateTask(), { entityId: message.entityId });
+    case 'extract':
+      return begin(new ExtractTask(), { itemId: message.itemId, x: message.x, y: message.y });
     case 'link': // ActDispatcher.d: acts 512 and 1024 both start a LinkTask
     case 'guard':
       return begin(new LinkTask(), { entityId: message.entityId, act: ACTION[message.type] });

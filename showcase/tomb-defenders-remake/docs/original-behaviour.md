@@ -730,11 +730,26 @@ E(Δhealth, Δstamina, Δinfection, Δtemp); if health dropped → event 10  0x0
   and prefers an existing stack of the same DNA, then the first empty slot; `s(dnaId, n)` returns up to n matching items.
   `EntityContainer.java · Lp7/d;->e(B)I · 0x0000–0x001b`, `->l(Lo7/e;)B · 0x0000–0x002b`, `->c(B, I, Lo7/e;)Z · 0x0000–0x001f`,
   `->m()I · 0x0000–0x000a`, `->r()Z · 0x0000–0x000f`, `->o()Z · 0x0000–0x0014`, `->s(I, I)Ljava/util/List; · 0x0000–0x002a`.
-- **Extraction** (`extract`): the hand tool loses 1 health; success when `randint(0, 100) ≤ extract.chance`
-  (else event 24); a random DNA of `extract.dnas`; if the player's container can hold it (product has the `pick`
-  action) it goes into the first free slot — no slot → event 16 and nothing; otherwise it is created on the ground at
-  the player ± 0.5 if `Entities.l(dna)` allows (else event 24). Event 5 on success.
-  `ExtractTask.java · Ln8/i;->b(Lk8/d;, F)Z · 0x0010–0x0178`, `->d(Lk8/d;, Lo7/e;)Z · 0x0000–0x0013`.
+- **Extraction** (`extract`, `Lo7/h;`: `a` the records it brings up, `b` the chance, `c` the terrain it works on —
+  in the shipped table `bamboo_cup` and `bucket` bring `water` from `Lake` (7) at 100, `stone_pick` brings
+  stone ×3 / spider from `Rocks` (10) at 10, `iron_pick` stone ×3 / iron ore / spider at 20):
+  - selecting — `InputActions.a(x, y) 0x0000–0x0025`, called by `InputActions.e 0x0010–0x002b` when the tap took
+    no entity: the item of the player's hand, when its record has `extract` and the terrain at the point
+    (`Terrain.a`: the coordinates cut to integers) has the id `c`, becomes the selection; the tap walks there as
+    any tap on the ground does. `PlayerAction.x 0x007b–0x0097`: for that selection the list is **Extract** alone.
+  - `ExtractAction.k(x, y)` (`Ls6/h;`): the action cool-down (`Ld6/a;->S`) is set to the tool's `rate`; message 28
+    with the tool's id and the point — the tapped point for a double tap, the last tap's (`Ld6/a;->z`) for the
+    button (`ActionButton$a.l 0x0042`).
+  - `ExtractTask.e 0x0015–0x002f`: a tool without `extract` is refused; the task is the walk to the point (`M0`).
+  - `ExtractTask.b 0x0010–0x0178`, once there: the item of the hand loses 1 health (`Entity.N`); success when
+    `randint(0, 100) ≤ extract.b` (else the tool's event 24); a random record of `extract.a`. If the **tool**
+    has a container and the product has the `pick` action (`d 0x0000–0x0013`), the product is created and put
+    into the tool's own container (`tool.M.l(product)`, `tool.L0`) — no slot → the player's event 16 and
+    nothing; on success the tool's event 5 and the player's objective event 5 (`Extract`) with the tool's
+    record. Otherwise it is created on the ground at the player ± 0.5 if `Entities.l(record)` allows (else
+    event 24), with the tool's event 5 and no objective event.
+  - The remake: `src/sim/tasks.js` `ExtractTask`, `src/sim/player.js` `toolFor`. The button's cool-down is not
+    there. The page says in a line of text what came up, that nothing did, or that the tool is full.
 - `expire` on food = minutes until it disappears (§5).
 
 ---
@@ -929,8 +944,7 @@ item is in the backpack: the player walks to it (`N0`) and equips or eats it whe
 Follows all of the above, with these differences, each one the remake's own:
 
 - enter, mount and label are shown in their place and refuse ("not in the remake yet"); a double tap does
-  the first action the remake has. Link and guard are §7e. Extract is not there (the remake does not read the four `extract` records yet: cup and bucket from water, the
-  picks from rock).
+  the first action the remake has. Link and guard are §7e. Extract is §7 (Extraction).
 - the buttons are words, not icons.
 - when the tapped point of the ground takes nothing, the 3D body under the pixel is taken (the head of a figure
   stands over the ground behind it). The 30-pixel shift is not applied.

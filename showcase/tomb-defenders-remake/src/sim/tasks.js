@@ -4,6 +4,7 @@
 
 import { ON } from './objectives.js';
 import { ACTION } from './dna.js';
+import { Container } from './container.js';
 
 const round = (v) => Math.floor(v + 0.5);
 
@@ -614,6 +615,72 @@ export class RotateTask {
     if (!e.valid()) return true;
     e.rotation = ((e.rotation ?? 0) + Math.PI / 2) % (Math.PI * 2);
     player.world.emit('rotate', e.id, e.id);
+    return true;
+  }
+}
+
+/**
+ * ExtractTask (Ln8/i;): walk to a point and use the tool of the hand on the ground there — a cup or a bucket on
+ * water, a pick on rock (message 28: the tool and the point).
+ *   e  a tool whose record has no `extract` is refused; the task is the walk to the point (Entity.M0)
+ *   b  once there: the item of the hand wears by 1 (Entity.N); rand(0..100) over the record's chance → the tool's
+ *      event 24, nothing comes up; else a random record of extract.dnas —
+ *      0x00d4  a tool with a container, and a product that can be picked: it goes into the TOOL's container (no
+ *              slot → the player's event 16); the tool's event 5, and the objective event 5 with the tool's record
+ *      0x0064  anything else lies down within half a cell of the player, unless the record's population is full
+ *              (event 24); the tool's event 5 — and no objective event
+ */
+export class ExtractTask {
+  constructor() {
+    this.tool = null;
+  }
+
+  start(player, message) {
+    const tool = player.world.entity(message.itemId);
+    this.tool = tool;
+    if (!tool || !tool.dna?.extract) return false;
+    return player.world.walkTo(player, message.x, message.y);
+  }
+
+  end() {}
+
+  step(player) {
+    if (!onTheWay(player)) return true;
+    if (!player.reach.inReach()) return false;
+    const world = player.world;
+    const rng = world.rng;
+    const tool = this.tool;
+    const hand = player.container?.first(-4);
+    if (hand) player.wear(1, hand);
+    const extract = tool.dna.extract;
+    if (rng.f(100) > extract.chance) {
+      world.emit('extractFailed', player.id, tool.id);
+      return true;
+    }
+    const product = extract.dnas[rng.f(extract.dnas.length - 1)];
+    if (tool.dna.container && (product.actions & ACTION.pick) !== 0) {
+      if (!tool.container) tool.container = new Container(tool);
+      const slot = tool.container.find(product);
+      if (slot === -128) {
+        world.emit('toolFull', player.id, tool.id);
+        return true;
+      }
+      const item = world.create(product, tool.x, tool.y);
+      if (tool.canTake(item, slot)) {
+        tool.putItem(item, slot);
+        world.emit('extract', player.id, item.id);
+        player.objective(ON.Extract, tool.dna.dnaId);
+      }
+      return true;
+    }
+    if (!world.allowed(product)) {
+      world.emit('extractFailed', player.id, tool.id);
+      return true;
+    }
+    const dx = rng.e(-0.5, 0.5);
+    const dy = rng.e(-0.5, 0.5);
+    const item = world.create(product, player.x + dx, player.y + dy);
+    world.emit('extract', player.id, item.id);
     return true;
   }
 }
