@@ -10,6 +10,7 @@ import { groundAt } from './show.js';
 const CYAN = 0x7ff3ff;
 const RED = 0xd0392b;
 const BLUE = 0x9fd6ff;
+const GOLD = 0xffd166;
 /** Is this a figure (a person or a creature), or a thing that stands in a cell? */
 const isFigure = (e) => lookOf(e.dna.id, e.dna.record)?.shape === 'figure';
 
@@ -150,9 +151,11 @@ export class Markers {
     this.brackets = make('Mark:Selection', mesh(brackets()), CYAN, 0.95);
     this.reticle = make('Mark:Target', mesh(reticle()), RED, 0.95);
     this.arrow = make('Mark:Arrow', arrow(), BLUE, 0.95);
+    this.guide = make('Mark:Objective', arrow(), GOLD, 0.95); // on what the current objective asks for
     this.rippleAt = null; // { x, z, t }
     this.selected = null;
     this.aimed = null;
+    this.pointed = null;
   }
 
   /** A tap landed on the ground at (x, z) at time `t`. */
@@ -161,16 +164,18 @@ export class Markers {
   }
 
   /** What the brackets are round (or null), and what the mark and arrow are on (or null). */
-  show(selected, aimed) {
+  show(selected, aimed, pointed = null) {
     this.selected = selected;
     this.aimed = aimed;
+    this.pointed = pointed; // what the objective's arrow is over (or null)
   }
 
   reset() {
     this.rippleAt = null;
     this.selected = null;
     this.aimed = null;
-    for (const m of [this.ripple, this.brackets, this.reticle, this.arrow]) m.entity.isActive = false;
+    this.pointed = null;
+    for (const m of [this.ripple, this.brackets, this.reticle, this.arrow, this.guide]) m.entity.isActive = false;
   }
 
   place(marker, x, z, scale, lift = LIFT) {
@@ -205,6 +210,12 @@ export class Markers {
       this.reticle.entity.isActive = false;
       this.arrow.entity.isActive = false;
     }
+    // the objective's arrow bobs over its target (Highlight.y: a sine of 3 rad/s); it gives way to the attack arrow
+    const goal = this.pointed?.valid() && this.pointed !== aim ? this.pointed : null;
+    if (goal) {
+      this.place(this.guide, goal.x + 0.5, goal.y + 0.5, 1.15, 1.45 + 0.14 * Math.sin(t * 3));
+      this.guide.entity.transform.setRotationEuler(0, t * 1.4, 0);
+    } else this.guide.entity.isActive = false;
   }
 
   /** What is shown, for the checks. */
@@ -213,7 +224,8 @@ export class Markers {
       ripple: this.rippleAt,
       selected: this.selected?.id ?? null,
       aimed: this.aimed?.id ?? null,
-      shown: { ripple: this.ripple.entity.isActive, brackets: this.brackets.entity.isActive, reticle: this.reticle.entity.isActive, arrow: this.arrow.entity.isActive },
+      pointed: this.pointed?.id ?? null,
+      shown: { ripple: this.ripple.entity.isActive, brackets: this.brackets.entity.isActive, reticle: this.reticle.entity.isActive, arrow: this.arrow.entity.isActive, guide: this.guide.entity.isActive },
     };
   }
 }

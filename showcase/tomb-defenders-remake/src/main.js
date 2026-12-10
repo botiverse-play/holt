@@ -263,6 +263,8 @@ async function main() {
             ghosts: live.ghosts.length,
             playerDrawn: live.figures.includes(game.player),
             markers: game.markers?.state() ?? null,
+            // the objective the panel shows: what the chain says, and what stands in the page
+            objective: { id: game.objectives?.current?.id ?? null, shown: ui.querySelector('[data-part="objective"] .goal')?.textContent ?? null, pointer: game.pointer?.button ?? (game.pointer?.entity ? game.pointer.entity.dna.id : null) },
             // the player's walk: what the view plays, where in the cycle, and the ground it has covered
             walk: (() => {
               const q = game.player;

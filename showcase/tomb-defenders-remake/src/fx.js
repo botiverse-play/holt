@@ -78,9 +78,9 @@ export function readEffects(game) {
     for (const c of f.children ?? []) {
       const names = String(c.particles ?? '').split(/\s+/).filter(Boolean);
       if (c.tag === 'react') entry.react.set(c.on, { particles: names, shake: Number(c.shake ?? 0), wobble: range(c.wobble, 0), vibrate: Number(c.vibrate ?? 0) });
-      else if (c.tag === 'emit') entry.emit.push({ particles: names, rate: Number(c.rate ?? 0), attach: c.attach === true, height: Number(c.height ?? 0), scale: Number(c.scale ?? 1) });
+      else if (c.tag === 'emit') entry.emit.push({ particles: names, rate: range(c.rate, 1), attach: c.attach === true, height: Number(c.height ?? 0), scale: Number(c.scale ?? 1) });
       else if (c.tag === 'footsteps') entry.footsteps.push({ particles: names });
-      else if (c.tag === 'cause') entry.cause.push({ on: c.on, particles: names, rate: Number(c.rate ?? 0), duration: Number(c.duration ?? 0) });
+      else if (c.tag === 'cause') entry.cause.push({ on: c.on, particles: names, rate: range(c.rate, 1), duration: Number(c.duration ?? 0) });
     }
     fx.set(f.id, entry);
   }
@@ -93,6 +93,9 @@ const ON = {
   crafted: 'Crafted', equip: 'Equip', pick: 'Pick', strip: 'Pick', dropItem: 'Drop', denied: 'Denied', switch: 'Switch',
   rotate: 'Rotate', view: 'View', drag: 'Drag',
 };
+
+/** A value of a range the sheet gives as "a b" (or one number). */
+const between = ([a, b]) => a + Math.random() * (b - a);
 
 export class Effects {
   /**
@@ -151,7 +154,7 @@ export class Effects {
         if (r.vibrate) this.hooks.vibrate(r.vibrate);
         this.shown++;
       }
-      for (const c of list.cause) if (c.on === on && other) this.causes.push({ entity: other, names: c.particles, rate: c.rate, left: 1, time: c.duration });
+      for (const c of list.cause) if (c.on === on && other) this.causes.push({ entity: other, names: c.particles, rate: c.rate, left: between(c.rate), time: c.duration });
     }
   }
 
@@ -187,11 +190,13 @@ export class Effects {
       if (status) this.tables.fx.get(status).emit.forEach((emitter, j) => emitters.push([`${status}#${j}`, emitter]));
       const place = this.hooks.place(e);
       for (const [key, emitter] of emitters) {
-        const left = (state[key] ?? 1) + emitter.rate * dt;
-        const n = Math.floor(left);
-        state[key] = left - n;
+        // Emitter.c / StateEmitter: `rate` is the time between two bursts, in seconds — a countdown, started at the rate
+        const left = (state[key] ?? between(emitter.rate)) - dt;
+        state[key] = left;
+        if (left > 0) continue;
+        state[key] = between(emitter.rate);
         const at = [place[0], place[1] + emitter.height, place[2]];
-        for (let k = 0; k < n; k++) this.burst(emitter.particles, at, { scale: emitter.scale, follow: emitter.attach ? e : null });
+        this.burst(emitter.particles, at, { scale: emitter.scale, follow: emitter.attach ? e : null });
       }
       // footsteps: what the ground's record says a step on it shows
       if (sim.time - e.movedAt < 0.25 && e.ground) {
@@ -208,11 +213,11 @@ export class Effects {
       if (c.entity.removed || c.entity.inContainer) continue;
       c.time -= dt;
       if (c.time <= 0) continue;
-      c.left += c.rate * dt;
-      const n = Math.floor(c.left);
-      c.left -= n;
-      const place = this.hooks.place(c.entity);
-      for (let k = 0; k < n; k++) this.burst(c.names, place, {});
+      c.left -= dt;
+      if (c.left <= 0) {
+        c.left = between(c.rate);
+        this.burst(c.names, this.hooks.place(c.entity), {});
+      }
       causes.push(c);
     }
     this.causes = causes;

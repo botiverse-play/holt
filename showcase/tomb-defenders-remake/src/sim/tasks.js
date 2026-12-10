@@ -2,6 +2,7 @@
 // EvadeTask (run). Read off ReachTask.a/d/b, ModifyTask.e/b/f/g/d, ConsumeTask.b, EvadeTask.b, TaskManager.u/q.
 // See research/krafteers/dump/verify-tick.md.
 
+import { ON } from './objectives.js';
 import { ACTION } from './dna.js';
 
 const round = (v) => Math.floor(v + 0.5);
@@ -240,6 +241,7 @@ export class ConsumeTask {
     } else {
       food.hit(attacker, food);
       world.emit(food.dna.modifyHealth > 0 ? 'heal' : 'eat', attacker.id, food.id);
+      attacker.objective(food.dna.modifyHealth > 0 ? ON.Heal : ON.Consume, food.dna.dnaId);
     }
     food.health = 0;
     return true;
@@ -324,6 +326,7 @@ export class PickTask {
     const event = item.equipped ? 'strip' : 'pick';
     if (!player.stow(item)) return true;
     player.world.emit(event, player.id, item.id);
+    player.objective(event === 'strip' ? ON.Strip : ON.Pick, item.dna.dnaId);
     return true;
   }
 }
@@ -360,6 +363,7 @@ export class EquipTask {
     if (item.parent !== player.id) return true;
     if (!player.equipItem(item, this.slot)) return true;
     player.world.emit('equip', player.id, item.id);
+    player.objective(ON.Equip, item.dna.dnaId);
     return true;
   }
 }
@@ -391,6 +395,7 @@ export class ApplyTask {
     if (!target.valid() || item.parent !== player.id) return true;
     target.hit(target, item);
     player.world.emit(item.dna.modifyHealth > 0 ? 'heal' : 'consume', target.id, item.id);
+    if (item.dna.modifyHealth > 0) player.objective(ON.Heal, target.dna.dnaId); // ApplyTask.b 0x001d: only what heals, and with the healed one's record
     player.world.remove(item); // the item is used up
     return true;
   }
@@ -419,6 +424,7 @@ export class EatTask {
     if (food.parent !== player.id) return true;
     const changed = player.hit(player, food);
     player.world.emit(changed ? 'heal' : 'consume', player.id, food.id);
+    player.objective(food.dna.modifyHealth > 0 ? ON.Heal : ON.Consume, food.dna.dnaId); // ConsumeTask.b 0x0061
     player.world.remove(food);
     return true;
   }
@@ -459,7 +465,10 @@ export class DropTask {
     for (const item of this.holder.container.of(this.slot, this.count)) {
       const x = this.x + Math.sin(rng.float() * Math.PI * 2) * 0.5;
       const y = this.y + Math.cos(rng.float() * Math.PI * 2) * 0.5;
-      if (this.holder.dropItem(item, x, y)) world.emit('dropItem', this.holder.id, item.id);
+      if (this.holder.dropItem(item, x, y)) {
+        world.emit('dropItem', this.holder.id, item.id);
+        player.objective(ON.Drop, item.dna.dnaId);
+      }
       else world.emit('denied', this.holder.id, item.id);
     }
     return true;
@@ -495,6 +504,7 @@ export class DragTask {
     if (!e.valid() || e.inContainer) return true;
     player.world.moveTo(e, this.x, this.y);
     player.world.emit('drag', e.id, e.id);
+    player.objective(ON.Drag, e.dna.dnaId);
     return true;
   }
 }
@@ -521,6 +531,7 @@ export class SwitchTask {
     if (!e.valid() || !e.dna.switchTo) return true;
     player.world.morph(e, e.dna.switchTo);
     player.world.emit('switch', e.id, e.id);
+    player.objective(ON.Switch, e.dna.dnaId);
     return true;
   }
 }
@@ -588,6 +599,7 @@ export class ViewTask {
     }
     player.viewing = e.id;
     player.world.emit('view', player.id, e.id);
+    player.objective(ON.View, e.dna.dnaId);
     return true;
   }
 }
@@ -629,7 +641,10 @@ export class TransferTask {
     if (!player.reach.inReach()) return false;
     const moved = this.items.filter((item) => this.source.container.list(this.sourceSlot).includes(item) && item.dna === this.items[0].dna);
     for (const item of moved) this.target.putItem(item, this.slot);
-    if (moved.length > 0) player.world.emit('pick', this.target.id, moved[0].id);
+    if (moved.length > 0) {
+      player.world.emit('pick', this.target.id, moved[0].id);
+      if (this.target === player) player.objective(ON.Pick, moved[0].dna.dnaId); // TransferTask.b 0x007f: only into the actor's own backpack
+    }
     return true;
   }
 }
@@ -720,6 +735,7 @@ export class CraftTask {
     }
     if (product !== station) world.emit('crafted', station.id, product.id);
     world.emit('craft', product.id, product.id);
+    crafter.objective(ON.Craft, product.dna.dnaId);
     this.last = product;
   }
 }

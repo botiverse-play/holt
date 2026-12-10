@@ -119,8 +119,33 @@ Where the simulation is known to differ from the original's code, and why:
   strikes leans towards the target for the time of the blow (`src/show.js`, the picture only — the simulation's
   positions do not move). What a tap hits is the remake's own rule (the body under the pixel, `src/pointer.js`);
   how the original picks was read for its menu scene only;
+- an emitter's `rate` is the time between two bursts (read from the original's `Emitter`): a frozen wall shows
+  a few frost puffs every eight seconds. How fast a drifting puff moves is still this remake's reading (the
+  sheet's `speed`, taken per frame of a 60 Hz picture);
 - the player does not respawn (the record names where it would); and it has no stand-in for the hand item in
   the picture — what is held is in the backpack bar, not on the figure.
+
+### The objectives (the story)
+
+What the original tells as a story while playing is its objective panel: one sentence at a time, with an icon,
+from the chain a map lists in its sheet (`objectives` of `maps.dl`: 70 on the Archipelago, 5 on the Bridge, 1
+on the Battle Island, plus one "a wave is on" objective each). `src/sim/objectives.js` is the original's
+`ObjectiveManager`: the current objective is the first of the chain that is not complete; a deed of the player
+(picked, crafted, killed, healed, linked, a wave started or won — the original's own event numbers, sent from
+the same places in the tasks) completes it when the kind and the record match; an objective that asks to pick
+what the player already carries is complete at once; while a wave is on, the wave objective is shown instead.
+The panel (`src/hud.js`) shows the icon and the sentence, and what the original's pointer points at — the
+nearest thing to pick, kill, heal or craft at, or the craft button, or the backpack — is marked by a gold arrow
+in the world or an outline on the button.
+
+The sentences (`src/objective-text.js`) are the remake's own wording, in Chinese. The translations file of the
+original also holds an opening text and a story per level (`intro.Story`, `level.<name>.Story`); nothing in
+the 4.0.3 code loads them, so they are not shown here either.
+
+Today only the Battle Island is played, so what is seen is its one objective and its wave objective; the
+Archipelago's chain is read, checked rule by rule (`tools/objective-check.mjs`) and waits for the story maps to
+be playable. A battle has no saved game, so its chain starts again with every battle; the original keeps what
+is complete per map.
 
 ### The main menu
 

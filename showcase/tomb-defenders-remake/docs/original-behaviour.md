@@ -716,6 +716,61 @@ E(Δhealth, Δstamina, Δinfection, Δtemp); if health dropped → event 10  0x0
 
 ---
 
+## 7b. Objectives
+
+- **Data**: a map's `<objective>` elements, in order (`WorldConfig.java · Lq8/d;-><init> · 0x0205–0x0225`). Attributes
+  (`Objective.java · La8/a;-><init>(XmlReader.Element) · 0x0000–0x00c0`): `id`, `icon` (a DNA name), `dnas` (DNA names,
+  lower-cased, split on spaces), `autoHide`, `highlight`, `highlightDna`, `wave`, `reward` (read, never used by the
+  manager), `on` (default `None`) and `fail` — both a reaction name, of which the first is taken; an unknown name
+  throws.
+- **Reaction numbers** (`Reaction.java · Lg8/h;->a · 0x0000–0x027f`): CRAFT 1, SWITCH 2, VIEW 3, ROTATE 4, EXTRACT 5,
+  STASH 6, STRIP 7, EQUIP 8, ATTACK 9, HIT 10, DROP 11, PICK 12, CONSUME 13, DEAD 14, HEAL 15, DENIED 16, RESPAWN 17,
+  CRAFTED 18, MODIFY 19, RENAME 20, COMPLETED 21, STUCK 22, FAILED 24, DRAG 25, PURCHASE 27, WAVECOMPLETE 30,
+  GAMEOVERWIN 31, GAMEOVERLOSE 32, WAVESTART 33, RANKED 34, LINK 35, ENTER 36, SWING 37, UNAUTHORIZED 38.
+- **Manager** (`ObjectiveManager.java · La8/b;`): the objective with `wave` is kept apart (`a`); the others form the
+  chain (`c`); a duplicate id throws (`<init> · 0x0035–0x0078`). `k` (`0x0000–0x004d`): the current objective `b` is the
+  first of the chain that is not complete; if it is a PICK and the player's container already holds one of its DNAs
+  (`EntityContainer.h([S) · Lp7/d;`, any one of them), it is completed at once. `d(player, type, dna)`
+  (`0x0000–0x0062`): if a wave is on (`WorldState.p()`, bit 0 of `e`) and the event completes the wave objective, it is
+  completed; then, if objectives are enabled, the current one is failed when the event is its `fail` (and it has no
+  DNAs or the DNA is one of them), else completed when the event completes it. Completing or failing saves every
+  chain objective's flag in the preferences `krafteers.objectives.<map>` and tells analytics the id.
+- **What completes** (`Objective.a · 0x0000–0x002a`): the type equals `on`, and — no DNAs listed, or `on` is SWITCH, or
+  `on` is PICK and the container holds one of the DNAs, or the event's DNA is one of them.
+- **What is shown** (`e · 0x0000–0x000b`): the wave objective while a wave is on, else the current one.
+  `ObjectivePanel.java · Lz6/b;->y(F) · 0x0000–0x009d`: when the manager's stamp changes — nothing to show: fade out 1 s;
+  else fade out 0.5 s, set the icon (`icon`, else the first of `dnas`) and the text (`objective.<id>` of the
+  translations, every `{Name}` replaced by `dna.<Name>`), wait 0.2 s, fade in 0.5 s; with `autoHide`, wait 10 s and
+  fade out 0.5 s.
+- **Enabled** (`C.java · Ld6/a;->o()Z`): the setting "objectives", and in Story mode also `Ld6/a;->n()`.
+- **Who sends events** (`Entity.java · Lk8/d;->X0(B, I)V`: only an entity that is a connected player sends, with a DNA
+  id): PickTask 12 (7 when the item was equipped) with the item; TransferTask 12 with the item, only into the actor's
+  own container; EquipTask 8; DropTask 11; DragTask 25; SwitchTask 2; ViewTask 3; EnterTask and MountTask 36 with the
+  target; LinkTask 35 and ExtractTask with the target; CraftTask 1 with the product; ApplyTask 15 with the **target's**
+  DNA, only when the applied item's `modifyHealth > 0`; ConsumeTask 15 when the food's `modifyHealth > 0`, else 13,
+  with the food; a kill sends 14 with the victim to its last attacker (`n0 · 0x0013`); a respawn 17 (`S0 · 0x005c`).
+  The world broadcasts 33 when a wave starts (`WaveDispatcher.java · Lj8/t;->d · 0x001e`), 30 when one ends (21 when
+  `waveIndex <= 0`; `World.t · 0x0055–0x0074`), and 31 / 32 when the state turns to winning / losing (`World.i`).
+- **The pointer** (`Highlight.java · Ly6/q;->g1(F, Z) · 0x0000–0x010a`), once a second, for an objective with
+  `highlight`: PICK, LINK, VIEW, DEAD → the nearest entity of its `dnas`, else of `highlightDna`; HEAL → the same with
+  its own filter; CRAFT → the entity of `highlightDna` when there is one, else the craft button (and the matching
+  recipe is remembered); CONSUME → the inventory button; anything else → nothing. The pointer bobs on a sine of
+  3 rad/s and eases to its target at 10 per second (`y(F) · 0x0034–0x0064`).
+- **Not loaded by the code**: `intro.Story`, `intro.Skip` and every `level.<name>.Story` of the translations. Only
+  `level.<id>.Title` and `.Failed` are built (`Level.c`, `BattleCompleteUI`).
+- **Emitters** (`Emission.java · Lq6/i;`, `Emitter.java · Lq6/j;->c(Entity, F) · 0x0000–0x0066`, `StateEmitter.java ·
+  Lq6/k;`): an `<emit>` or `<cause>` has `rate` (a range, default 1) and `duration`. `rate` is **the time between two
+  bursts, in seconds**: a countdown starts at a value of the range, runs down with the frame time, and when it
+  reaches 0 the effect plays once and the countdown starts again. With a `duration > 0` the emission is dropped once
+  it has run longer than that. The state lists (`Burning`, `Freezing`, …; `Effects.java · Lq6/h;->e`) keep one
+  countdown per emission for all entities in that state.
+- **Camera shake** (`Effect.java · Lq6/f;->a · 0x0079–0x0091`, `GameCamera.java · Lr6/d;->i · 0x0035–0x009a`): an effect's
+  `shake` is a **time in seconds** written to one global; while it is above 0 the camera gets a new random offset
+  every 0.03 s, each axis within ±10 (scaled by the time left when that is under 1 s — it is 0.03 after the first
+  draw), and follows it at rate 100 instead of 4. No distance test: any shaking effect shakes the screen.
+
+---
+
 ## 8. Unknown / not established
 
 - The exact **A\* cost function** of `PathFinder.c`/`d` (not disassembled; only the call sites and the

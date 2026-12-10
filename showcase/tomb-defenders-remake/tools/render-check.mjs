@@ -162,6 +162,11 @@ async function play(key) {
   if (plan.notes.loot && !at(20).items.some((x) => x.startsWith(`${plan.notes.loot}@`))) problems.push(`play: the ${plan.notes.loot} the crate dropped was not picked up (${at(20).items})`);
   if (!at(20).items.includes('bow@-4')) problems.push(`play: at the end the bow is not in the hand (${at(20).items})`);
   if (!(plan.notes.shots > 0) || at(20).player.arrows >= 10) problems.push(`play: the script took ${plan.notes.shots} shots and ${at(20).player.arrows} arrows are left`);
+  // the objective panel: the battle's one objective, or the wave objective while a wave is on — in the page, with its sentence
+  if (!states.every((x) => ['Battle', 'LastWave'].includes(x.objective?.id) && x.objective.shown?.includes('守夜者'))) problems.push(`play: the objective panel does not show the battle's objective (${states.map((x) => `${x.objective?.id}:${x.objective?.shown}`).join(' | ')})`);
+  if (!states.some((x) => x.objective?.id === 'LastWave')) problems.push('play: the wave objective never shows during the scripted battle');
+  // particles stay a handful: a status emitter bursts every few seconds, and a puff stays where it was emitted
+  if (!states.every((x) => x.particles < 1500)) problems.push(`play: too many particles are alive (${states.map((x) => x.particles).join(', ')})`);
   if (!states.every((x) => x.playerDrawn)) problems.push(`play: the player's figure is not drawn (${states.map((x) => x.playerDrawn).join(', ')})`);
   // the mark on what the player attacks: the script shoots, and while a shot is being aimed the mark and arrow show
   if (!states.some((x) => x.markers?.shown.reticle && x.markers?.shown.arrow && x.markers.aimed !== null && x.player.task !== null)) problems.push(`play: the mark on what the player attacks never shows (${states.map((x) => x.markers?.shown.reticle).join(', ')})`);

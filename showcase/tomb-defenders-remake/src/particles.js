@@ -82,8 +82,9 @@ export class Particles {
       const speed = def.speed[0] + random() * (def.maxSpeed[0] - def.speed[0]);
       p.ox = between(def.minOffset, def.maxOffset, 0);
       p.oz = between(def.minOffset, def.maxOffset, 1);
-      p.dx = between(def.minDirection, def.maxDirection, 0) * speed;
-      p.dz = between(def.minDirection, def.maxDirection, 1) * speed;
+      // the unit of `speed` is not read from the original yet: taken as tiles per frame of a 60 Hz picture
+      p.dx = between(def.minDirection, def.maxDirection, 0) * speed * 60;
+      p.dz = between(def.minDirection, def.maxDirection, 1) * speed * 60;
       p.size0 = def.startSize * scale;
       p.size1 = def.endSize * scale;
     }
@@ -99,6 +100,8 @@ export class Particles {
       if (p.age >= p.life) continue;
       const k = Math.max(0, p.age / p.life);
       const def = p.def;
+      let px = p.x;
+      let pz = p.z;
       if (p.follow) {
         if (p.follow.removed) continue;
         p.x += p.follow.x - p.fx;
@@ -111,10 +114,14 @@ export class Particles {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.z += p.vz * dt;
+        px = p.x;
+        pz = p.z;
       } else {
+        // a drift stays at the height it was emitted at: its place is where it was emitted, plus its offset, plus
+        // its direction times the time it has lived (p.x and p.z are where it was emitted, kept with what it follows)
         const t = Math.max(0, p.age);
-        p.x += p.ox + p.dx * t; // a drift stays at the height it was emitted at
-        p.z += p.oz + p.dz * t;
+        px = p.x + p.ox + p.dx * t;
+        pz = p.z + p.oz + p.dz * t;
       }
       const f = def.pow4 ? k * k * k * k : k;
       const c0 = def.startColor;
@@ -127,7 +134,7 @@ export class Particles {
       p.rgb[2] = Math.round(255 * (c0[2] + (c1[2] - c0[2]) * f));
       live.push(p);
       // the renderer takes a colour as 0..1 or as a number: anything above 1 is clipped to white
-      items.push({ position: [p.x, p.y, p.z], width: p.size, height: p.size, color: [p.rgb[0] / 255, p.rgb[1] / 255, p.rgb[2] / 255], opacity: p.alpha, tileIndex: p.tile });
+      items.push({ position: [px, p.y, pz], width: p.size, height: p.size, color: [p.rgb[0] / 255, p.rgb[1] / 255, p.rgb[2] / 255], opacity: p.alpha, tileIndex: p.tile });
     }
     this.live = live;
     this.renderer.setBillboards(items);
