@@ -14,6 +14,7 @@
 // `node` is never sent to the page: it is the command the page's own tap or click is expected to produce.
 import { actionsFor, command, messageFor, tappable } from '../src/sim/player.js';
 import { PICK_REACH, Taps, nearestTo } from '../src/taps.js';
+import { Slots, bagTap } from '../src/slots.js';
 
 const DT = 1 / 60;
 
@@ -57,6 +58,16 @@ export function direct(sim, { seconds }) {
     },
   });
 
+  // the taps on a slot of the backpack, as the page counts them (src/slots.js)
+  const slots = new Slots({
+    now: () => sim.time,
+    count: (where, slot) => (where === 'bag' ? p.container.count(slot) : 0),
+    fire: (where, slot, n) => {
+      const message = where === 'bag' && p.valid() ? bagTap(p, slot, n, null) : null;
+      if (message) command(p, message);
+    },
+  });
+
   // 1. at the table: a tap selects it and walks there, its row of actions opens the recipes, two planks out of eight sticks
   const table = find('wood_table');
   at(0.5, { give: ['stick', 8] });
@@ -72,7 +83,7 @@ export function direct(sim, { seconds }) {
     at(4.6, { click: [crate.cellX, crate.cellY] });
     notes.crate = crate.id;
   }
-  // 3. the bow in the hand — once the loot is in the backpack (the item's menu replaces the loot's)
+  // 3. the bow in the hand — once the loot is in the backpack
   const bow = sim.itemsOf(p).find((i) => i.dna.id === 'bow');
   let picked = 8.5; // when the loot is picked up, or when there is none
   let bowQueued = false;
@@ -93,6 +104,7 @@ export function direct(sim, { seconds }) {
       else notes.missed.push(`${step.press.id} at ${step.t.toFixed(1)} s`);
     }
     if (step.press?.kind === 'close') crafting = -1;
+    if (step.press?.kind === 'item') slots.tap('bag', step.press.slot);
     if (step.node) command(p, step.node);
     if (step.cmd) command(p, step.cmd);
   };
@@ -104,6 +116,7 @@ export function direct(sim, { seconds }) {
     frame++;
     const t = sim.time - t0;
     if (p.valid()) taps.tick(); // as the page: before the steps that are due
+    slots.tick();
     while (queue.length > 0 && queue[0].t <= t + 1e-9) {
       queue.sort((a, b) => a.t - b.t);
       apply(queue.shift());
@@ -121,8 +134,7 @@ export function direct(sim, { seconds }) {
     }
     if (!bowQueued && t >= picked) {
       bowQueued = true;
-      at(t + 0.6, { press: { kind: 'item', slot: bow.slot } });
-      at(t + 1.2, { press: { kind: 'itemAction', action: 'equip', item: bow.id }, node: { type: 'equip', itemId: bow.id } });
+      at(t + 0.6, { press: { kind: 'item', slot: bow.slot } }); // Hud$e.a: a tap on what equips puts it in the hand
       shooting = t + 1.8;
     }
     // 4. the wave: shoot what comes within reach, whenever the player is free and has arrows

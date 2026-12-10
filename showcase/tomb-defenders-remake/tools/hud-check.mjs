@@ -18,7 +18,7 @@ const fail = (msg) => problems.push(msg);
 
 const sim = createSimulation(sheets, 'battle_island', { seed: 3, player: true });
 const p = sim.player;
-const state = { sim, player: p, menu: null, panel: null, pending: null, toasts: [] };
+const state = { sim, player: p, panel: null, pending: null, toasts: [], cool: 0, slots: null };
 const parts = {};
 const root = {
   innerHTML: '',
@@ -45,8 +45,19 @@ let html = show();
 if (count(html.hotbar, 'class="tile') !== 25) fail(`hotbar: ${count(html.hotbar, 'class="tile')} tiles, not 5 equipment slots and 20 backpack slots`);
 if (!/生命 \d+\/250/.test(html.bars) || !/耐力 \d+\/200/.test(html.bars)) fail(`bars: "${html.bars}"`);
 if (!/第 \d+ 波/.test(html.wave) || !/敌人 0/.test(html.wave) || !/守夜者 500\/500/.test(html.wave)) fail(`wave: "${html.wave}"`);
-if (!html.hotbar.includes('data-slot="-4"') || !html.hotbar.includes('>10</b>')) fail('hotbar: the machete in the hand or the ten arrows are not shown');
-if (html.panel || html.menu || html.banner) fail('start: a panel, a menu or a banner is open');
+if (!html.hotbar.includes('data-kind="held"') || !html.hotbar.includes('>10</b>')) fail('hotbar: the machete in the hand or the ten arrows are not shown');
+if (html.panel || html.banner) fail('start: a panel or a banner is open');
+// the slots: the hand is a button and a place to drop, every slot of the backpack a place to drop, a slot that
+// holds something a button that can be dragged (src/slots.js)
+if (!/data-kind="held" data-drag="hand" data-drop="hand"/.test(html.hotbar)) fail('hotbar: the hand\'s slot is not a button that can be dragged and dropped on');
+if (count(html.hotbar, 'data-drop="bag"') !== 20) fail(`hotbar: ${count(html.hotbar, 'data-drop="bag"')} slots of the backpack take a drop, not 20`);
+if (count(html.hotbar, 'data-kind="item" data-drag="bag"') !== sim.itemsOf(p).filter((i) => i.slot >= 0 && p.container.first(i.slot) === i).length) fail('hotbar: not every slot that holds something is a button that can be dragged');
+// while taps on a slot wait, its number is what the original's label shows
+state.slots = { shown: (where, slot, n) => (where === 'bag' && n === 10 ? 8 : n) };
+html = show();
+if (!html.hotbar.includes('>8</b>') || html.hotbar.includes('>10</b>')) fail('hotbar: the arrows\' slot does not show the number its taps leave');
+state.slots = null;
+html = show();
 
 // 2. the table's recipes: one row per recipe, with what is held and what is needed
 const table = sim.entities.find((e) => e.dna.id === 'wood_table');
@@ -63,7 +74,7 @@ if (!/合成（随身）/.test(html.panel) || !/放置</.test(html.panel)) fail(
 if (!/放在 \d+,\d+ · 点地面换一格/.test(html.panel)) fail('panel: the hand recipes do not say where a product goes');
 state.panel = null;
 
-// 3. the row of actions for what is selected, and the menu of an item
+// 3. the row of actions for what is selected
 const crate = sim.entities.find((e) => e.dna.id === 'crate');
 state.actions = () => ({ entity: crate, items: actionsFor(p, crate) });
 html = show();
@@ -102,11 +113,15 @@ if (!/class="todo"[^>]*>进入</.test(html.actions)) fail(`actions: an action th
 state.actions = () => null;
 html = show();
 if (html.actions) fail('actions: a row with nothing selected');
-const med = sim.itemsOf(p).find((i) => i.dna.id === 'med_kit');
-state.menu = { kind: 'item', x: 100, y: 100, title: '急救包', itemId: med.id };
+// ActionButton$a.l: for a second after a press the row takes none, and shows it
+state.actions = () => ({ entity: crate, items: actionsFor(p, crate) });
+state.cool = 0.4;
 html = show();
-for (const action of ['consume', 'apply', 'drop']) if (!html.menu.includes(`data-action="${action}"`)) fail(`menu: the med kit offers no ${action}`);
-state.menu = null;
+if (!/class="card cool"/.test(html.actions)) fail(`actions: the row does not show that it waits: "${html.actions}"`);
+state.cool = 0;
+html = show();
+if (/cool/.test(html.actions)) fail('actions: the row still waits');
+state.actions = () => null;
 
 // 4. looking into a stash
 const stash = sim.spawn(sim.registry.get('stash'), p.x + 1, p.y);
@@ -114,16 +129,17 @@ for (let i = 0; i < 3; i++) sim.give(stash, sim.spawn(sim.registry.get('stone'),
 command(p, { type: 'view', containerId: stash.id });
 step(2);
 html = show();
-if (!/查看 · 储物箱/.test(html.panel) || !/data-kind="take" data-slot="0"/.test(html.panel)) fail(`panel: the stash is not shown (${html.panel.slice(0, 80)})`);
+if (!/查看 · 储物箱/.test(html.panel) || !/data-kind="take" data-drag="view" data-slot="0" data-drop="view"/.test(html.panel)) fail(`panel: the stash is not shown (${html.panel.slice(0, 80)})`);
+if (count(html.panel, 'data-drop="view"') !== stash.container.size) fail(`panel: ${count(html.panel, 'data-drop="view"')} slots of the stash take a drop, it has ${stash.container.size}`);
 command(p, { type: 'view', containerId: -1 });
 html = show();
 if (html.panel) fail('panel: the stash is still shown after closing it');
 
 // 5. a toast, a pending tap, the end of the battle
 state.toasts = [{ text: '背包满了', until: sim.time + 1 }];
-state.pending = { kind: 'apply', itemId: med.id };
+state.pending = { kind: 'drag', entityId: crate.id };
 html = show();
-if (!/背包满了/.test(html.toasts) || !/点一个目标来使用/.test(html.hint)) fail('toasts or hint: not shown');
+if (!/背包满了/.test(html.toasts) || !/点地面上的一个格子/.test(html.hint)) fail('toasts or hint: not shown');
 state.toasts = [];
 state.pending = null;
 sim.over = true;
@@ -139,4 +155,4 @@ if (problems.length) {
   for (const x of problems) console.log(`  - ${x}`);
   process.exit(1);
 }
-console.log(`the HUD renders every state: ${rows} recipes at the table, the backpack, the menus, a stash, the end of a battle — the HUD holds`);
+console.log(`the HUD renders every state: ${rows} recipes at the table, the backpack and its slots, the row of actions, a stash, the end of a battle — the HUD holds`);

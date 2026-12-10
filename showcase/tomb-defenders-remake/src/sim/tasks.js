@@ -763,7 +763,12 @@ export class TransferTask {
     if (!onTheWay(player)) return true;
     if (!player.reach.inReach()) return false;
     const moved = this.items.filter((item) => this.source.container.list(this.sourceSlot).includes(item) && item.dna === this.items[0].dna);
-    for (const item of moved) this.target.putItem(item, this.slot);
+    // TransferTask.b 0x0029: each one by Entity.L0 — it goes while the slot takes one more (Entity.x: what is
+    // already mine may; else the slot is not full and holds nothing else), the rest stay where they were
+    const c = this.target.container;
+    for (const item of moved) {
+      if (item.parent === this.target.id || (!c.full(this.slot) && c.fits(this.slot, 1, item.dna))) this.target.putItem(item, this.slot);
+    }
     if (moved.length > 0) {
       player.world.emit('pick', this.target.id, moved[0].id);
       if (this.target === player) player.objective(ON.Pick, moved[0].dna.dnaId); // TransferTask.b 0x007f: only into the actor's own backpack

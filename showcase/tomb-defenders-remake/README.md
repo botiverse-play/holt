@@ -54,8 +54,13 @@ enemy is selected and not walked into); what can be done to the selected thing s
 the order of the original's `PlayerAction.x` — its recipes or its craft window, pick, equip, view, switch, rotate,
 drag, then what the player can use on it: the item in the hand, a medicine of the backpack, the strongest weapon,
 the bare hands; a second tap within 200 ms does the first of them. The backpack
-(20 slots that stack as the records say, plus the hand) is always on screen; an item in it can be equipped,
-eaten, used on a target or dropped. Every one of these is the original's own task (`src/sim/tasks.js`), run by
+(20 slots that stack as the records say, plus the hand) is always on screen, and its slots work as the
+original's do (`src/slots.js`; "The slots of the backpack" in the document): taps on a slot add up and act half a
+second after the last — with a stash open they move that many into it, else what equips goes to the hand, what
+can be eaten is eaten, and anything else is dropped, the whole slot, where the player stands; a tap on the hand
+looks into a cup or a bucket; a drag moves one item (the whole slot after a long press) onto another slot, onto
+the hand, or out onto the ground. There is no menu for an item, as there is none in the original. A button of the
+row of actions takes no second press for a second (for the tool's `rate` after an extraction). Every one of these is the original's own task (`src/sim/tasks.js`), run by
 the original's rules: `EntityContainer`, `Entity.t` (what a recipe needs), `CraftTask`, `PickTask`, `EquipTask`,
 `ApplyTask`, `ConsumeTask`, `DropTask`, `DragTask`, `SwitchTask`, `RotateTask`, `ViewTask`, `TransferTask`. A
 station lists the recipes its record takes part in, the player the ones that need no station; a product that
