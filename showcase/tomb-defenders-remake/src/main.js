@@ -11,7 +11,7 @@
 //   ?from=<seconds>  where in the battle a clip starts (default 0): the simulation is run to that time first
 //   ?clock=<seconds> the picture's time of day, of 1440 (720 is noon); without it, the simulation's
 //   ?capture=1       no loop: the tools drive frames with window.__renderFrame(t) and read window.__RENDER_DONE__
-//   ?w=1280&h=720    the size of the frame
+//   ?w=1280&h=720    the size of the frame (a phone's is smaller: src/phone.js)
 //   ?gpu=webgl2      which of the engine's backends draws (webgpu, webgl2, software); without it, the engine chooses
 import { OrbitControls3D, createEngine, isRgbaFrameBlank3D } from '@holtjs/stage/entity';
 import contentDl from '../data/content.dl';
@@ -26,6 +26,7 @@ import { readMenu } from './menu.js';
 import { MenuScreen } from './menu-screen.js';
 import { Night } from './night.js';
 import { Particles } from './particles.js';
+import { Phone, frameOf } from './phone.js';
 import { Play } from './play.js';
 import { VIEW, buildScene, focusOf } from './render.js';
 import { CAPACITY, SimulationView, groundAt } from './show.js';
@@ -36,8 +37,9 @@ import { buildWorld, readSheets } from './world.js';
 const params = new URLSearchParams(location.search);
 const capture = params.get('capture') === '1';
 const from = Number(params.get('from') ?? 0);
-const W = Number(params.get('w') ?? 1280);
-const H = Number(params.get('h') ?? 720);
+const [frameW, frameH] = frameOf(window);
+const W = Number(params.get('w') ?? frameW);
+const H = Number(params.get('h') ?? frameH);
 const playable = params.get('play') !== '0';
 // the menu, unless the query asks for a game (or for a frame of one, as the tools do)
 const GAME_PARAMS = ['map', 'sim', 'play', 'seed', 'from', 'capture', 't'];
@@ -91,7 +93,10 @@ async function main() {
     live.speaker = speaker;
   }
 
+  const phone = capture ? null : new Phone(window, { offer: menu !== null });
+  window.__phone = phone;
   const canvas = document.getElementById('view');
+  document.documentElement.style.setProperty('--shape', String(W / H));
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -342,7 +347,7 @@ async function main() {
   // reading a frame back to the processor, as the tools' draw() does, costs a live game most of its frames.
   const shown = engine.attach(document.createElement('div'), { autoResize: false });
   const loop = (now) => {
-    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // the first frame can be older than the clock read before it
+    const dt = phone.upright ? 0 : Math.max(0, Math.min(0.1, (now - last) / 1000)); // the first frame can be older than the clock read before it
     last = now;
     controls?.update(dt);
     if (live) {
