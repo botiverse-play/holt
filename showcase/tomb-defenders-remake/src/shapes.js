@@ -7,7 +7,7 @@ import {
   createIcosphereGeometry,
   createTorusGeometry,
 } from '@holtjs/stage/entity';
-import { SHAPES } from './props.js';
+import { SHAPES, layersOf } from './props.js';
 
 const STRIDE = 8; // x y z, nx ny nz, u v
 
@@ -51,10 +51,13 @@ function centre(geometry, [x, y, z]) {
       hi[k] = Math.max(hi[k], v[i + k]);
     }
   }
-  const to = [x, y, z];
-  for (let i = 0; i < v.length; i += STRIDE) {
-    for (let k = 0; k < 3; k++) v[i + k] += to[k] - (lo[k] + hi[k]) / 2;
-  }
+  return shift(geometry, [x, y, z].map((to, k) => to - (lo[k] + hi[k]) / 2));
+}
+
+/** Moves a geometry by `by`. */
+function shift(geometry, by) {
+  const v = geometry.vertices;
+  for (let i = 0; i < v.length; i += STRIDE) for (let k = 0; k < 3; k++) v[i + k] += by[k];
   geometry.version = (geometry.version ?? 0) + 1;
   return geometry;
 }
@@ -148,6 +151,31 @@ function roofGeometry(w, h, d, ridge) {
   return facet(g);
 }
 
+/** A ball of leaves (or of ore): an icosphere whose corners are pushed in and out, each by its own place. */
+function clumpGeometry(r, sy) {
+  const g = squash(createIcosphereGeometry(r, 1), sy);
+  const v = g.vertices;
+  for (let i = 0; i < v.length; i += STRIDE) {
+    const [x, y, z] = [v[i] / r, v[i + 1] / r, v[i + 2] / r].map((k) => Math.round(k * 50) / 50); // vertices that share a place move together
+    const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+    const k = 0.86 + 0.28 * (n - Math.floor(n));
+    v[i] *= k;
+    v[i + 1] *= k;
+    v[i + 2] *= k;
+  }
+  return facet(g);
+}
+
+/** A pointed blade along +z from the origin, folded along its middle, seen from both sides; its tip is `droop` down. */
+function leafGeometry(length, width, droop) {
+  const w = width / 2;
+  const fold = width * 0.18;
+  const P = [[0, 0, 0], [w, -droop * 0.2 + fold * 0.4, length * 0.42], [-w, -droop * 0.2 + fold * 0.4, length * 0.42], [0, -droop * 0.2 - fold, length * 0.42], [0, -droop, length]];
+  const faces = [[0, 3, 1], [0, 2, 3], [3, 4, 1], [3, 2, 4]];
+  const vertices = new Float32Array(P.flatMap((p) => [...p, 0, 1, 0, 0, 0]));
+  return facet({ vertices, indices: new Uint32Array(faces.flatMap(([a, b, c]) => [a, b, c, a, c, b])) });
+}
+
 /** One part of a shape: its geometry, placed, and the colour the shape fixes for it (or undefined). */
 function part([kind, ...rest]) {
   const options = typeof rest[rest.length - 1] === 'object' && rest[rest.length - 1] !== null ? rest.pop() : {};
@@ -160,17 +188,37 @@ function part([kind, ...rest]) {
     case 'ball': geometry = squash(createIcosphereGeometry(rest[0], 1), rest[1] ?? 1); break;
     case 'torus': geometry = stand(createTorusGeometry(rest[0], rest[1], 10, 24)); break;
     case 'capsule': geometry = createCapsuleGeometry(rest[0], rest[1], 6, 12); break;
+    case 'clump': geometry = clumpGeometry(rest[0], rest[1] ?? 1); break;
+    case 'leaf': geometry = leafGeometry(rest[0], rest[1], rest[2] ?? 0); break;
     default: throw new Error(`unknown primitive "${kind}"`);
   }
   if ((kind === 'cyl' || kind === 'cone') && (rest[2] ?? 14) <= 8) geometry = facet(geometry); // few sides: flat faces
   if (options.rot) rotate(geometry, options.rot);
-  centre(geometry, options.at ?? [0, 0, 0]);
+  if (kind === 'leaf') shift(geometry, options.at ?? [0, 0, 0]); // a leaf hangs on its base
+  else centre(geometry, options.at ?? [0, 0, 0]);
   return { geometry, color: options.color };
 }
 
-/** shape name -> its parts, each `{ geometry, color }`. */
+/** Several geometries as one. */
+function merge(all) {
+  if (all.length === 1) return all[0];
+  const vertices = new Float32Array(all.reduce((n, g) => n + g.vertices.length, 0));
+  const indices = [];
+  let at = 0;
+  for (const g of all) {
+    vertices.set(g.vertices, at);
+    for (const i of g.indices) indices.push(i + at / STRIDE);
+    at += g.vertices.length;
+  }
+  return { vertices, indices: new Uint32Array(indices), version: 1 };
+}
+
+/** shape name -> its layers (props.js, layersOf), each `{ geometry, color }`. */
 export function buildShapes() {
   const out = {};
-  for (const [shape, parts] of Object.entries(SHAPES)) out[shape] = parts.map(part);
+  for (const [shape, parts] of Object.entries(SHAPES)) {
+    const built = parts.map(part);
+    out[shape] = layersOf(shape).map((layer) => ({ geometry: merge(layer.map((i) => built[i].geometry)), color: built[layer[0]].color }));
+  }
   return out;
 }

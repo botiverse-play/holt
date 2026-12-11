@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { EMPTY_HANDED } from '../src/figure.js';
-import { SHAPES, heldLookOf, lookOf } from '../src/props.js';
+import { heldLookOf, layersOf, lookOf } from '../src/props.js';
 import { direct } from './play-scenario.mjs';
 import { chromePath, servePage } from './serve.mjs';
 import { Simulation } from '../src/sim/world.js';
@@ -82,8 +82,8 @@ function battleOf(key, from) {
       figures.push(e);
       // what it holds in its hand is drawn too, one instance per part (src/show.js, hold)
       const item = e.container?.first(-4) ?? null;
-      if (item?.dna && EMPTY_HANDED.has(look.figure)) instances += SHAPES[heldLookOf(item.dna.id, item.dna.record).shape].length;
-    } else instances += SHAPES[look.shape].length;
+      if (item?.dna && EMPTY_HANDED.has(look.figure)) instances += layersOf(heldLookOf(item.dna.id, item.dna.record).shape).length;
+    } else instances += layersOf(look.shape).length;
   }
   const hero = sim.entities.find((e) => e.dna.id === 'battle_krafteer');
   return {

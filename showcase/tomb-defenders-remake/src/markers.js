@@ -12,7 +12,10 @@ const RED = 0xd0392b;
 const BLUE = 0x9fd6ff;
 const GOLD = 0xffd166;
 /** Is this a figure (a person or a creature), or a thing that stands in a cell? */
-const isFigure = (e) => lookOf(e.dna.id, e.dna.record)?.shape === 'figure';
+const isFigure = (e) => {
+  const look = lookOf(e.dna.id, e.dna.record);
+  return look?.shape === 'figure' && !look.lying;
+};
 /** How wide the brackets are round a thing of that record: its sprite's size plus 0.1. */
 export const bracketSize = (dna) => Math.abs(Number(dna.sprite?.scale ?? 1)) + 0.1;
 

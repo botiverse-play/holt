@@ -10,10 +10,11 @@ import {
   bakeSkinnedCrowd3D,
 } from '@holtjs/stage/entity';
 import { computeVertexNormals } from '@holtjs/stage/pbr3d';
+import { BEAST_KINDS, buildBeast } from './beasts.js';
 import { BONES, CLIPS, FIGURE_KINDS, SAMPLE_FPS, buildFigure, evaluateJointMatrix } from './figure.js';
 import { yawOf } from './menu.js';
 import { patrolOf, poseAt } from './motion.js';
-import { runCells, runYaw } from './props.js';
+import { runCells, runYaw, tones } from './props.js';
 import { buildShapes } from './shapes.js';
 import { WATER_LEVEL } from './world.js';
 
@@ -176,8 +177,9 @@ export function buildScene(engine, world, { aspect, things = world.things, slots
     if (t.shape === 'figure') continue; // drawn by the crowd below
     // a tree or a stone is turned any way; a wall, fence or door runs the way its neighbours are
     const yawRad = NATURAL.has(t.shape) ? turn(t.x, t.y) * Math.PI * 2 : runYaw(t.id, t.x, t.y, runs);
+    const colors = tones(shapes[t.shape], t.colors);
     shapeIds(t.shape).forEach((id, i) => {
-      batch.addInstance(id, { position: [t.x + 0.5, t.base, t.y + 0.5], yawRad, color: shapes[t.shape][i].color ?? t.colors[i] });
+      batch.addInstance(id, { position: [t.x + 0.5, t.base, t.y + 0.5], yawRad, color: colors[i] });
     });
   }
 
@@ -191,15 +193,16 @@ export function buildScene(engine, world, { aspect, things = world.things, slots
       ? poseAt(world, figures[i], patrols[i], t + i * 2.3)
       : { position: [figures[i].x + 0.5, figures[i].base, figures[i].y + 0.5], yaw: yawOf(figures[i].rotation), clip: 'idle', phase: ((t + i * 0.9) / IDLE) % 1 };
   const crowds = new Map(); // kind -> { crowd, scale, slots }
-  for (const kind of FIGURE_KINDS) {
-    const figure = buildFigure(kind);
+  for (const kind of [...FIGURE_KINDS, ...BEAST_KINDS]) {
+    // the people share one skeleton; each kind of animal has its own
+    const figure = BEAST_KINDS.includes(kind) ? buildBeast(kind) : { ...buildFigure(kind), bones: BONES.length, evaluate: evaluateJointMatrix };
     const baked = bakeSkinnedCrowd3D({
       bindGeometry: figure.geometry,
       jointIndices: figure.jointIndices,
       jointWeights: figure.jointWeights,
-      jointCount: BONES.length,
+      jointCount: figure.bones,
       clips: CLIPS.map((c) => ({ name: c.name, duration: c.duration, sampleFps: SAMPLE_FPS, loop: true })),
-      evaluateJointMatrix,
+      evaluateJointMatrix: figure.evaluate,
       autoTimeAdvance: false, // every agent's phase is set below, frame by frame
     });
     const crowd = scene.createRootEntity(`Figures:${kind}`).addComponent(InstancedCrowdRenderer3D).configure({
