@@ -44,6 +44,7 @@ function readParticle(r) {
     startColor: vector(r.startColor, [1, 1, 1, 1]),
     endColor: vector(r.endColor, [1, 1, 1, 0]),
     interpolation: r.interpolation ?? 'linear',
+    light: Number(r.light ?? 0), // it lights the place: a spot light² / 4 cells wide (src/night.js)
   };
 }
 

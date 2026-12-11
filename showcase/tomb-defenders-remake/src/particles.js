@@ -111,8 +111,9 @@ export class Particles {
       const size = mix(p.size0, p.size1);
       const opacity = Math.min(1, Math.max(0, mix(c0[3], c1[3]) * (p.age < p.fadeIn ? p.age / p.fadeIn : 1)));
       live.push(p);
+      p.tint = [mix(c0[0], c1[0]), mix(c0[1], c1[1]), mix(c0[2], c1[2])]; // its colour now: what it lights the place in, too
       // the renderer takes a colour as 0..1 or as a number: anything above 1 is clipped to white
-      items.push({ position: [p.x, p.y, p.z], width: size, height: size, color: [mix(c0[0], c1[0]), mix(c0[1], c1[1]), mix(c0[2], c1[2])], opacity, tileIndex: p.tile });
+      items.push({ position: [p.x, p.y, p.z], width: size, height: size, color: p.tint, opacity, tileIndex: p.tile });
     }
     this.live = live;
     this.renderer.setBillboards(items);

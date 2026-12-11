@@ -59,6 +59,7 @@ export function saveSimulation(sim, objectives = []) {
     lastGameState: sim.lastGameState,
     armed: sim.armed,
     battle: { started: sim.battle.started, timer: sim.battle.timer },
+    night: sim.night.timer,
     wave: wave ? { difficulty: wave.difficulty, lastIndex: wave.lastIndex, entries: wave.entries.map((w) => w.dna?.id ?? null) } : null,
     objectives: [...objectives],
     records,
@@ -93,6 +94,7 @@ export function loadSimulation(sheets, data) {
   sim.lastGameState = data.lastGameState;
   sim.armed = data.armed;
   Object.assign(sim.battle, data.battle);
+  if (Number.isFinite(data.night)) sim.night.timer = data.night; // a game kept before the nights were there has none
   const dnas = data.records.map((id) => sim.registry.find(id));
   const { things } = data;
   for (let i = 0; i < things.id.length; i++) {

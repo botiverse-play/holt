@@ -123,7 +123,7 @@ const consoleErrors = [];
 const open = async (key, extra = '') => {
   consoleErrors.length = 0;
   site.requests.length = 0;
-  await page.goto(`${site.url}?capture=1&map=${key}&w=${W}&h=${H}${extra}`);
+  await page.goto(`${site.url}?capture=1&clock=720&map=${key}&w=${W}&h=${H}${extra}`);
   await page.waitForFunction(() => window.__RENDER_DONE__ || window.__RENDER_ERROR__, null, { timeout: 180000 });
   const result = await page.evaluate(() => ({ done: window.__RENDER_DONE__ ?? null, error: window.__RENDER_ERROR__ ?? null }));
   if (result.error) throw new Error(`${key}: the page did not start: ${result.error.split('\n')[0]}`);

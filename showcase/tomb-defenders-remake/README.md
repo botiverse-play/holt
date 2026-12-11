@@ -105,6 +105,8 @@ dialog opens and closes, the battle starts from the menu and its button comes ba
 `tools/sound-check.mjs` makes every sound (each the sheet names has a recipe, is as loud as it says and ends without a click), plays
 the loudspeaker against a stand-in, checks who is heard and how loud, then opens the page: the music starts with the first touch and
 the two switches work and are remembered. How it sounds, nobody has checked.
+`tools/night-check.mjs` checks the hour's colours against the original's table, what lights the place, when a story's land sends
+its beasts, and reads the page's picture at noon and at midnight against the original's formula.
 `tools/render-check.mjs` runs the same simulation in Node and requires the page to hold what Node holds after
 20 s of battle, and again in the next battle; then it plays a scripted stretch (`tools/play-scenario.mjs`)
 through the page's own taps and HUD clicks and requires the same of it, second by second, with the HUD, the
@@ -134,7 +136,7 @@ Where the simulation is known to differ from the original's code, and why:
 - of what a tap on an entity offers (`PlayerAction.x`, read), enter, mount and label stand in their
   place and refuse — the remake does not have them yet — and a double tap does the first action it has; the buttons are words where the original has icons; the original's joypad and target joystick are not
   there (a drag looks elsewhere instead, the remake's own);
-- of the particles and effects, `light` (an explosion lights the map) and `bounce` (a dropped item's hop) are not
+- of the particles and effects, `bounce` (a dropped item's hop) is not
   shown, the weather's are not there, and a particle's picture is a soft puff or a hard chip;
 - a blow reaches 1.1 cells on each axis, as in the original (`AbstractEntity.f`), which is up to a cell and a
   half across a corner; the original's sprites fill that distance and these figures are slim, so the one who
@@ -182,10 +184,16 @@ all of this in Node, and `tools/render-check.mjs` the card and the figure in the
 - **Only what is near the player is drawn** and heard: 28 cells on each axis (`src/show.js`). The simulation
   runs the whole map; its searches go through a grid of 8-cell squares (`World.near`, the remake's own — the
   results are those of a search over everything, checked).
+- **Day and night** (`src/night.js`): the frame is drawn by daylight and then darkened by the hour's colour and lit by the
+  fires, torches, gems and explosions in it, with the original's own formula and its 24-minute day; the night is as
+  black as the original's. In a wave, after a lost battle and over damp land the colours fade. At night, every five
+  minutes, a puma comes out of the forest at the edge of the player's own light, unless a fire lights that place.
+  Not remade: the glow the original's sprites have of their own when they burn; the spots lie on the ground, so a
+  figure is lit as the ground behind it is. `?clock=720` fixes the picture's hour.
 - **Stand-ins**: the animals, most plants and a few built things had no model. They are drawn with simple
   ones made for this (`src/props.js`: `beast`, `critter`, `lizard`, `snake`, `spider`, `bird`, `pine`,
   `cactus`…), told apart by outline and colour; the animals are not animated.
-- **Not there yet**: there is no day and night in the picture, no map, no button to call a wave early; trees do not give fruit
+- **Not there yet**: weather, no map, no button to call a wave early; trees do not give fruit
   into a container; the story check plays the chain up to the first cooked meal and no further; the
   Coast's `Castaway` and the Bridge's `CastawayFollow` are names the content sheet has no record for, and are
   not placed; an objective's icon is a letter tile when its record has no icon.
