@@ -296,6 +296,9 @@ render and menu checks need a Chromium (`CHROME_BIN`, else the newest one Playwr
 The engine chooses what draws: WebGPU, else WebGL2, else software (`?gpu=webgl2` asks for one);
 `tools/webgl-check.mjs` compares the two pictures.
 
+On a phone (`src/phone.js`) the menu offers to put the game on the home screen, where it opens over the whole screen and
+across; held upright, the game waits; the frame is 540 high in the screen's own shape. `tools/phone-check.mjs` checks it.
+
 ## The name
 
 artin chose to keep the original's name. "Krafteers: Tomb Defenders" is the name of the original game and belongs

@@ -2,13 +2,20 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b1622">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="坟墓守卫者">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>卡塔尔坟墓守卫者重制版</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script type="importmap">/*__IMPORT_MAP__*/</script>
 <style>
-  html, body { margin: 0; height: 100%; background: #0b1622; overflow: hidden; touch-action: manipulation; }
-  #view { position: absolute; inset: 0; margin: auto; width: min(100vw, calc(100vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; display: block; }
+  html, body { margin: 0; height: 100%; background: #0b1622; overflow: hidden; touch-action: manipulation; overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  #view { position: absolute; inset: 0; margin: auto; width: min(100vw, calc(100vh * var(--shape, 1.7778))); width: min(100vw, calc(100dvh * var(--shape, 1.7778))); height: auto; aspect-ratio: var(--shape, 1.7778); display: block; touch-action: none; }
   #hud { position: absolute; left: 12px; bottom: 10px; color: #d7e3f0; font: 13px/1.4 system-ui, sans-serif; text-shadow: 0 1px 2px #000; }
 
   /* the HUD is laid out in the canvas's own pixels and scaled onto it (src/play.js `layout`) */
@@ -108,6 +115,41 @@
   .sound { right: 12px; top: 8px; display: flex; gap: 6px; }
   .sound button { padding: 3px 9px; border: 1px solid #fff4; border-radius: 5px; font-size: 12px; }
   #ui .sound button.off { color: #94a3b8; background: #1e293b; }
+
+  /* a phone (src/phone.js): the frame is 540 high, so what is on it is made larger */
+  .phone #ui { font-size: 16px; }
+  .phone #ui .hint { display: none; }
+  .phone #ui .hotbar { bottom: 8px; }
+  .phone #ui .tile { width: 48px; height: 48px; font-size: 14px; }
+  .phone #ui .bag { grid-template-columns: repeat(10, 48px); }
+  .phone #ui .equip { grid-template-columns: repeat(5, 48px); }
+  .phone #ui .stick { left: 24px; bottom: 130px; width: 150px; height: 150px; }
+  .phone #ui .stick i { width: 64px; height: 64px; margin: -32px 0 0 -32px; }
+  .phone #ui .wave button, .phone #ui .sound button, .phone #ui .goal button { padding: 5px 12px; font-size: 15px; }
+  .phone #ui .objective { top: 52px; }
+  .phone #ui .map { top: 52px; width: 120px; height: 120px; }
+  .phone #ui .callwave { top: 70px; }
+  .phone #ui .panel { top: 50px; width: 340px; max-height: calc(100% - 180px); }
+  .phone #ui .row button, .phone #ui .panel h3 button { padding: 8px 14px; font-size: 15px; }
+  .phone #ui .bar { height: 20px; }
+  .phone #ui .bar span { font-size: 14px; line-height: 20px; }
+  .phone #ui .actions button { min-height: 46px; font-size: 17px; }
+  .phone #ui .toasts { bottom: 140px; }
+  .phone #ui .mlabel { padding: 9px 18px; border-radius: 22px; font-size: 19px; }
+  .phone #ui .mdialog button { padding: 11px 20px; font-size: 17px; }
+  .phone #ui .mdialog p { font-size: 16px; }
+  #phone { font: 16px/1.45 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; color: #e8eef5; user-select: none; -webkit-user-select: none; }
+  #phone .shade { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #000000b0; }
+  #phone .turn { background: #0b1622; }
+  #phone .card { display: grid; gap: 10px; justify-items: stretch; text-align: center; width: min(300px, 84vw); padding: 18px 22px; background: #0f172a; border: 1px solid #fff4; border-radius: 14px; }
+  #phone h2, #phone p { margin: 0; }
+  #phone .how { padding: 8px 10px; border-radius: 8px; background: #ffd166; color: #1a202c; font-weight: 700; }
+  #phone .card i { font-style: normal; font-size: 44px; animation: turn 2s ease-in-out infinite; }
+  @keyframes turn { 50%, 100% { transform: rotate(-90deg); } }
+  #phone button { padding: 10px 14px; border: 1px solid #fff6; border-radius: 8px; background: #2b6cb0; color: inherit; font: inherit; }
+  #phone button.main { background: #2f855a; }
+  #phone button.quiet { background: #334155; }
+  #phone .corner { position: fixed; left: 10px; bottom: 10px; z-index: 40; }
 
   /* the main menu (src/menu-screen.js): a label over each entry of the scene, and the dialog a tap opens */
   .title { left: 28px; top: 18px; margin: 0; font-size: 30px; letter-spacing: 2px; text-shadow: 0 2px 6px #000c; }

@@ -1227,4 +1227,6 @@ the sand was pale blue and the sea's bed brown.
   piece, or switches it for its corner.
 - **The guide** (`src/guide.js`): the spotlight, the arrows on the ground and the steps of an objective. The
   original has the arrow over the thing and the highlighted button (`Highlight`, `Ly6/q;`).
+- **On a longer screen** than 16:9 the camera shows more of the map (`cameraPose`, `src/render.js`): the original's 18.18 cells
+  across would be larger there.
 - **A fire glows by day** (`glow`, `src/night.js`). The original's lights add nothing while the hour's colour is full.

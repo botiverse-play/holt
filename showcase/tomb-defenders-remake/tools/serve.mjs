@@ -68,6 +68,9 @@ export async function servePage() {
     } else if (url.pathname === '/favicon.svg') {
       file = path.join(root, '..', '..', 'public', 'favicon.svg'); // the site's own icon, which the page names
       type = 'image/svg+xml';
+    } else if (/^\/showcase\/tomb-defenders-remake\/(manifest\.webmanifest|icon-\d+\.png)$/.test(url.pathname)) {
+      file = path.join(root, '..', '..', 'public', url.pathname); // what puts the game on a home screen
+      type = url.pathname.endsWith('.png') ? 'image/png' : 'application/manifest+json';
     } else if (url.pathname.startsWith('/stage/assets/')) {
       const name = path.basename(url.pathname);
       if (/^[\w.-]+\.js$/.test(name)) file = path.join(dist, name);
