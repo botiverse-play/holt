@@ -338,7 +338,10 @@ async function main() {
   hud.textContent = `${caption} · drag to orbit, wheel to zoom`;
   let last = performance.now();
   let overFor = 0;
-  const loop = async (now) => {
+  // The engine draws on a canvas of its own, which is copied on the graphics card to the one the night is painted on:
+  // reading a frame back to the processor, as the tools' draw() does, costs a live game most of its frames.
+  const shown = engine.attach(document.createElement('div'), { autoResize: false });
+  const loop = (now) => {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // the first frame can be older than the clock read before it
     last = now;
     controls?.update(dt);
@@ -367,7 +370,8 @@ async function main() {
       menuScreen?.frame();
     }
     engine.update(dt);
-    blit(await engine.renderFrameAsync());
+    engine.renderToCanvas();
+    ctx.drawImage(shown.canvas, 0, 0);
     shade(dt);
     requestAnimationFrame(loop);
   };
