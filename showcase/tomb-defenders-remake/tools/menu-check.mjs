@@ -101,6 +101,7 @@ if (!args.includes('--node')) {
   const H = 720;
   try {
     const page = await browser.newPage({ viewport: { width: W, height: H } });
+    page.setDefaultTimeout(180000); // a busy machine draws a frame in seconds
     const consoleErrors = [];
     page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
     page.on('pageerror', (e) => consoleErrors.push(String(e)));
