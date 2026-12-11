@@ -12,6 +12,8 @@ import { ConsumeTask, EvadeTask, ModifyTask } from './tasks.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const round = (v) => Math.floor(v + 0.5); // Math.round
+/** How many times the original's pace the player walks: the remake's own, its owner found the original's slow. */
+export const PLAYER_PACE = 2;
 const trunc = (v) => Math.trunc(v); // float-to-int
 
 export class Entity {
@@ -23,6 +25,7 @@ export class Entity {
     this.removed = false;
     this.dead = false;
     this.moveGoal = null; // the cell a player's walk ends on (see arrive)
+    this.steer = null; // { x, y }: the way a player's stick or keys push it, a unit vector, or null
     this.respawnHold = 0; // Entity.Z: seconds after a respawn in which it takes no movement order
     // position state (Lt7/j;): p, q, r (ground height), s (facing), t (terrain level), v, w (this frame's step)
     this.x = x;
@@ -354,6 +357,7 @@ export class Entity {
   stepDistance() {
     let v = this.dna.speed * this.slow;
     if (this.stamina === 0) v *= 0.75;
+    if (this.player || this.following) v *= PLAYER_PACE; // and whoever comes along keeps up
     return v > 0 ? v : 0.1;
   }
 
@@ -491,6 +495,7 @@ export class Entity {
       this.settle();
       return;
     }
+    if (this.steer) return this.push(dt);
     if (this.moveGoal && !this.hasPath()) return this.arrive(dt);
     if (!this.hasPath() || this.inReach) return;
     if (this.path.advance(this.stepDistance(), dt, this)) {
@@ -498,6 +503,32 @@ export class Entity {
       this.walkStamina();
       this.settle();
     }
+  }
+
+  /**
+   * A step the way the player's stick or keys push (the original's JoyPad, Ly6/v;, which pushes a round body about):
+   * what is in the way stops the push on that axis only, so the player slides along it.
+   */
+  push(dt) {
+    const d = this.stepDistance() * dt;
+    const { grid } = this.world;
+    const x0 = this.x;
+    const y0 = this.y;
+    const inside = grid.walkable(this.dna, this.cellX, this.cellY);
+    const free = (x, y) => grid.inside(round(x), round(y)) && (!inside || grid.walkable(this.dna, round(x), round(y)));
+    const nx = x0 + this.steer.x * d;
+    const ny = y0 + this.steer.y * d;
+    const lead = (v) => Math.sign(v) * 0.2; // how thick the player is: the original's body is 0.25 round
+    if (this.steer.x !== 0 && free(nx + lead(this.steer.x), y0)) this.x = nx;
+    if (this.steer.y !== 0 && free(this.x, ny + lead(this.steer.y))) this.y = ny;
+    this.facingX = this.steer.x;
+    this.facingY = this.steer.y;
+    this.vx = this.x - x0;
+    this.vy = this.y - y0;
+    if (this.vx === 0 && this.vy === 0) return;
+    this.movedAt = this.world.time;
+    this.walkStamina();
+    this.settle();
   }
 
   /**
@@ -579,6 +610,7 @@ export class Entity {
   update(dt) {
     if (this.removed) return;
     if (this.dead) {
+      this.steer = null;
       this.creditKiller();
       // l1 0x003d–0x0054: a savable one is not taken away. It stays down while its health is 0, and nothing
       // else of its frame runs; healed above 0 it is up again (also Entity.E 0x006e–0x007a).

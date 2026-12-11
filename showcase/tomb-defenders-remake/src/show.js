@@ -6,7 +6,7 @@
 import { loudness } from './audio.js';
 import { BEASTS } from './beasts.js';
 import { CLIPS, EMPTY_HANDED, GRIP, WALK_CYCLE, evaluateJointMatrix } from './figure.js';
-import { heldLookOf, lookOf, runCells, runYaw, tones } from './props.js';
+import { heldLookOf, joinedShape, lookOf, runCells, runYaw, tones } from './props.js';
 import { WATER_LEVEL } from './world.js';
 
 /** The simulation's step, in seconds. */
@@ -114,6 +114,10 @@ export class SimulationView {
     this.hero = null;
     this.heroAt = null;
     this.acc = 0;
+    this.blend = 1; // how far the picture is from the simulation's last step (0) to the one it stands at (1)
+    this.before = new Map(); // entity id -> where the figures stood before that step
+    this.smooth = false; // set by the page that is watched live; a clip's frames are each drawn on their own
+    this.yaws = new Map(); // entity id -> { yaw, t }: which way each figure was last drawn
     this.runs = new Set();
     this.sim = sim;
     // effects: the particles, the flash of a figure that is hit, the wobble of what is struck, the fall of the dead
@@ -212,6 +216,9 @@ export class SimulationView {
     this.sim = sim;
     this.heroAt = null;
     this.playerAt = null;
+    this.blend = 1;
+    this.before.clear();
+    this.yaws.clear();
     this.flash.clear();
     this.wobbles.clear();
     this.ghosts = [];
@@ -241,13 +248,49 @@ export class SimulationView {
   advance(seconds) {
     this.acc += seconds;
     while (this.acc >= STEP - 1e-9) {
+      if (this.acc < 2 * STEP - 1e-9) this.remember();
       this.stepOnce();
       this.acc -= STEP;
     }
+    this.blend = this.smooth ? Math.max(0, Math.min(1, this.acc / STEP)) : 1;
+  }
+
+  /** A screen's frames do not come when the simulation's steps do; the figures are drawn between two steps. */
+  remember() {
+    this.before.clear();
+    for (const e of this.figures) this.before.set(e.id, { x: e.x, y: e.y });
+  }
+
+  /** The time the picture shows. */
+  get clock() {
+    return this.sim.time - (1 - this.blend) * STEP;
+  }
+
+  /** Where an entity is in the picture. */
+  spot(e) {
+    const from = this.blend < 1 ? this.before.get(e.id) : null;
+    if (!from || Math.hypot(e.x - from.x, e.y - from.y) > 1) return e;
+    return { x: from.x + (e.x - from.x) * this.blend, y: from.y + (e.y - from.y) * this.blend };
+  }
+
+  /** Which way a figure is drawn: it turns round over a moment, where the simulation's turns at once. */
+  turned(e, want) {
+    const t = this.clock;
+    const was = this.yaws.get(e.id);
+    let yaw = want;
+    if (was && this.smooth && t >= was.t && t - was.t < 0.5) {
+      let d = (want - was.yaw) % (2 * Math.PI);
+      if (d > Math.PI) d -= 2 * Math.PI;
+      if (d < -Math.PI) d += 2 * Math.PI;
+      yaw = was.yaw + d * (1 - Math.exp(-14 * (t - was.t)));
+    }
+    this.yaws.set(e.id, { yaw, t });
+    return yaw;
   }
 
   /** Runs the simulation up to the time `t`: the frame of a clip at `t` is the state after this many steps. */
   advanceTo(t, afterStep = null) {
+    this.blend = 1;
     while (this.sim.time < t - 1e-9) {
       this.stepOnce();
       afterStep?.();
@@ -351,6 +394,7 @@ export class SimulationView {
     if (this.walked.size > 256) {
       const here = new Set(drawn.map((e) => e.id));
       for (const id of this.walked.keys()) if (!here.has(id)) this.walked.delete(id);
+      for (const id of this.yaws.keys()) if (!here.has(id)) this.yaws.delete(id);
     }
     this.heroAt = this.hero ? this.pose(this.hero).position : this.heroAt;
     this.playerAt = this.player ? this.pose(this.player).position : null;
@@ -383,8 +427,9 @@ export class SimulationView {
   /** One figure: where it stands, which way it faces and what it plays. */
   pose(e) {
     const t = this.sim.time;
-    let x = e.x + 0.5;
-    let z = e.y + 0.5;
+    const at = this.spot(e);
+    let x = at.x + 0.5;
+    let z = at.y + 0.5;
     const look = lookOf(e.dna.id, e.dna.record);
     if (look?.lying) return { position: [x, groundAt(this.world, x, z), z], yaw: turn(Math.floor(e.x), Math.floor(e.y)) * Math.PI * 2, clip: 'down', phase: 0 };
     let fx = e.facingX;
@@ -415,7 +460,7 @@ export class SimulationView {
       clip = 'walk';
       phase = this.stridePhase(e, look);
     }
-    return { position: [x, groundAt(this.world, x, z), z], yaw: Math.atan2(fx, fy), clip, phase };
+    return { position: [x, groundAt(this.world, x, z), z], yaw: this.turned(e, Math.atan2(fx, fy)), clip, phase };
   }
 
   /**
@@ -442,17 +487,24 @@ export class SimulationView {
     const scale = this.wobbleOf(e) * (look.scale ?? 1);
     const base = look.shape === 'deck' ? WATER_LEVEL + 0.02 : groundAt(world, x, z);
     let yaw = 0;
-    if (look.shape === 'arrow') {
+    const joined = joinedShape(e.dna.id, look.shape, Math.floor(e.x), Math.floor(e.y), this.runs);
+    const shape = joined ?? look.shape;
+    if (joined) yaw = 0;
+    else if (look.shape === 'arrow') {
       const m = e.projectile?.movement;
       if (m) yaw = Math.atan2(m.x1 - m.x0, m.y1 - m.y0);
     } else if (e.dna.speed > 0) yaw = Math.atan2(e.facingX, e.facingY); // what walks, swims or flies faces where it goes
     else if (NATURAL.has(look.shape)) yaw = turn(Math.floor(e.x), Math.floor(e.y)) * Math.PI * 2;
     else yaw = runYaw(e.dna.id, Math.floor(e.x), Math.floor(e.y), this.runs); // walls, fences and doors run with their neighbours
-    const colors = tones(view.parts(look.shape), look.colors);
+    const colors = tones(view.parts(shape), look.colors);
     let d = this.drawn.get(e.id);
+    if (d && d.shape !== shape) {
+      for (const instance of d.ids) view.batch.deleteInstance(instance);
+      d = null;
+    }
     if (!d) {
-      d = { ids: [], x: NaN, z: NaN, base: NaN, yaw: NaN, scale: NaN };
-      view.shapeIds(look.shape).forEach((geometry, i) => {
+      d = { shape, ids: [], x: NaN, z: NaN, base: NaN, yaw: NaN, scale: NaN };
+      view.shapeIds(shape).forEach((geometry, i) => {
         d.ids.push(view.batch.addInstance(geometry, { position: [x, base, z], yawRad: yaw, scale, color: colors[i] }));
       });
       this.drawn.set(e.id, d);

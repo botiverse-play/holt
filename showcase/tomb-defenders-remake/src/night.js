@@ -100,6 +100,7 @@ export class Night {
     this.world = world;
     this.clock = clock;
     this.fade = 0;
+    this.glow = 0.22; // how strongly a fire shows by day
     this.spots = new Map(); // colour -> a canvas with a spot of it
     this.map = document.createElement('canvas'); // the map of light: half the frame's size is enough for soft spots
     this.map.width = Math.ceil(canvas.width / 2);
@@ -141,6 +142,23 @@ export class Night {
     const { width, height } = this.canvas;
     const dark = ambient.some((v) => v < 1);
     const lights = dark ? lightsOf(entities, particles) : [];
+    // By day the original's lights add nothing. A faint glow (the remake's own) still tells a burning fire from a cold one.
+    const glow = this.glow * Math.max(0, Math.min(...ambient) - 0.5) * 2;
+    if (glow > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = glow;
+      for (const l of lightsOf(entities)) {
+        if (l.rgb[2] > l.rgb[0] / 2) continue; // only what burns
+        const y = groundAt(this.world, l.x, l.z);
+        const r = Math.min(0.8, l.radius / 8);
+        const [x0, y0] = projectTo(view, this.canvas, [l.x, y + 0.5, l.z]);
+        const [x1] = projectTo(view, this.canvas, [l.x + r, y + 0.5, l.z - r]);
+        const w = Math.abs(x1 - x0);
+        ctx.drawImage(this.spot(l.rgb), x0 - w, y0 - w, 2 * w, 2 * w);
+      }
+      ctx.restore();
+    }
     this.shown = { time, ambient, lights: lights.length };
     ctx.save();
     if (dark) {

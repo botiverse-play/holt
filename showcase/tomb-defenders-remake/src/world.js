@@ -17,7 +17,7 @@ export function recordsOf(content) {
   return Object.entries(content).filter(([, v]) => Array.isArray(v)).flatMap(([, v]) => v);
 }
 
-/** "#ff7ebf7b" — the original writes colours as ARGB — as [r, g, b], 0..255. */
+/** "#ff7bbf7e" — the sheet writes colours as ARGB — as [r, g, b], 0..255. */
 export function argb(hex) {
   const n = parseInt(String(hex).replace('#', ''), 16);
   return [(n >>> 16) & 255, (n >>> 8) & 255, n & 255];

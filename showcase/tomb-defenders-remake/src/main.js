@@ -344,6 +344,7 @@ async function main() {
     last = now;
     controls?.update(dt);
     if (live) {
+      live.smooth = true;
       live.advance(dt);
       live.sync();
       country.update(dt, live.sim);

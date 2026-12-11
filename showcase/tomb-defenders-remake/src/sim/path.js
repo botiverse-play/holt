@@ -101,6 +101,7 @@ export function makePath() {
      * of the last node — as the original does.
      */
     advance(distance, speed, entity) {
+      if (entity.player) return this.follow(distance * speed, entity);
       if (distance <= 0 || this.steps.length === 0) return false;
       const total = distance * speed;
       let left = total;
@@ -134,6 +135,43 @@ export function makePath() {
       entity.vx = 0;
       entity.vy = 0;
       return false;
+    },
+    /**
+     * The player's own walk (the remake's): straight from node to node, whatever it set out from. The count above
+     * takes it that the walker starts on the middle of its cell; one that does not comes to a node before the count
+     * is through with it, and then steps back and forth over it, a frame each way, until it is.
+     */
+    follow(distance, entity) {
+      const { steps } = this;
+      // the last step is the cell the search began in, which is where the walker is
+      if (steps.length > 1 && steps[steps.length - 1].left === 0) steps.pop();
+      let rest = distance;
+      const x0 = entity.x;
+      const y0 = entity.y;
+      while (steps.length > 0 && rest > 0) {
+        const step = steps[steps.length - 1];
+        const dx = step.x - entity.x;
+        const dy = step.y - entity.y;
+        const length = Math.hypot(dx, dy);
+        entity.terrainLevel = step.dna.terrainLevel;
+        entity.height = step.dna.height;
+        if (length > 1e-4) {
+          entity.facingX = dx / length;
+          entity.facingY = dy / length;
+        }
+        if (length > rest) {
+          entity.x += entity.facingX * rest;
+          entity.y += entity.facingY * rest;
+          break;
+        }
+        entity.x = step.x;
+        entity.y = step.y;
+        rest -= length;
+        steps.pop();
+      }
+      entity.vx = entity.x - x0;
+      entity.vy = entity.y - y0;
+      return entity.vx !== 0 || entity.vy !== 0;
     },
   };
 }

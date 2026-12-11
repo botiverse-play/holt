@@ -114,6 +114,31 @@ function fenceRun(alongZ) {
   ];
 }
 
+/** Which neighbours a piece of fence or wall joins: the bit of each side, and which way that side lies. */
+const SIDES = [[1, 1, 0], [2, -1, 0], [4, 0, 1], [8, 0, -1]]; // east, west, south, north
+/** A fence that joins the sides in `mask`: a post in the middle and two rails to each. */
+function fenceJoin(mask) {
+  const parts = [box(0.12, 0.62, 0.12, 0, 0.31, 0, C.woodRed)];
+  for (const [bit, dx, dz] of SIDES) {
+    if (!(mask & bit)) continue;
+    for (const y of [0.24, 0.46]) parts.push(dx ? box(0.5, 0.07, 0.05, dx * 0.25, y, 0, C.woodRed) : box(0.05, 0.07, 0.5, 0, y, dz * 0.25, C.woodRed));
+  }
+  return parts;
+}
+/** A wall that joins the sides in `mask`: a block in the middle and half a run to each. */
+function wallJoin(mask) {
+  const parts = [];
+  for (const [w, y, h, color] of [[0.44, 0.2, 0.4, C.stone], [0.46, 0.415, 0.03, C.stoneDark], [0.4, 0.6, 0.34, C.stoneMid], [0.47, 0.805, 0.07, C.stoneLight]]) {
+    parts.push(box(w, h, w, 0, y, 0, color));
+    const arm = 0.5 - w / 2;
+    for (const [bit, dx, dz] of SIDES) {
+      const off = w / 2 + arm / 2;
+      if (mask & bit) parts.push(dx ? box(arm, h, w, dx * off, y, 0, color) : box(w, h, arm, 0, y, dz * off, color));
+    }
+  }
+  return parts;
+}
+
 /** The timber watchtower: a base, four posts, a cross brace on every side, the platform. */
 function towerFrame() {
   const parts = [box(0.92, 0.1, 0.92, 0, 0.05, 0, C.woodDark)];
@@ -179,6 +204,7 @@ const roots = (r) => [box(r * 2, 0.08, 0.1, r * 0.6, 0.04, 0.05, TRUNK_DARK, [0,
 const PALM_TRUNK = [0x8a6a3a, 0x73552b];
 
 export const SHAPES = {
+  ...Object.fromEntries(Array.from({ length: 16 }, (_, m) => [[`fence${m}`, fenceJoin(m)], [`wall${m}`, wallJoin(m)]]).flat()),
   // the fort
   wall: wallRun(false),
   cornerWall: [...wallRun(false), ...wallRun(true)],
@@ -282,6 +308,7 @@ export const SHAPES = {
     cone(0.085, 0.26, 0, 0.9, 0, C.ember, 8),
     cone(0.045, 0.16, 0, 0.88, 0, C.fireCore, 8),
   ],
+  coldTorch: [cyl(0.03, 0.035, 0.7, 0, 0.06, 0, 0x513c1a, 8, [0, 0, Math.PI / 2]), cyl(0.07, 0.05, 0.12, 0.38, 0.06, 0, 0x3d4148, 8, [0, 0, Math.PI / 2])],
   stick: [box(0.5, 0.05, 0.06, 0, 0.03, 0, C.woodPale, [0, 0.3, 0]), box(0.42, 0.045, 0.05, 0.03, 0.05, 0.04, C.woodLight, [0, -0.5, 0])],
   pebble: [ball(0.15, 0.62, -0.03, 0.08, 0, 0xa18f54), ball(0.09, 0.7, 0.17, 0.055, 0.08, 0x8f7f48)],
   sprout: [ball(0.1, 0.7, 0, 0.06, 0, C.leaf), ball(0.07, 0.8, 0.1, 0.1, 0.03, C.leafDark)],
@@ -482,7 +509,9 @@ Object.assign(SHAPES, {
     box(0.56, 0.006, 0.006, 0, 0, 0.012),
   ],
   heldHammer: [box(0.03, 0.03, 0.4, 0, 0, 0.16, C.wood), box(0.07, 0.16, 0.08, 0, 0, 0.35)],
-  heldTorch: [box(0.03, 0.03, 0.4, 0, 0, 0.14, 0x513c1a), box(0.05, 0.05, 0.07, 0, 0, 0.36, 0x3d4148), cone(0.06, 0.18, 0, 0.02, 0.47, undefined, 8, [Math.PI / 2, 0, 0])],
+  heldTorch: [box(0.03, 0.03, 0.4, 0, 0, 0.14, 0x513c1a), box(0.07, 0.07, 0.1, 0, 0, 0.36, 0x3d4148)],
+  // the flame of a lit one is a ball of fire, not a point: it must not be taken for a spear's head
+  heldFlame: [box(0.03, 0.03, 0.4, 0, 0, 0.14, 0x513c1a), box(0.07, 0.07, 0.1, 0, 0, 0.36, 0x3d4148), ball(0.13, 1.1, 0, 0.02, 0.47, C.ember), ball(0.095, 1.2, 0, 0.1, 0.5, C.fire), ball(0.055, 1.3, 0, 0.19, 0.5, C.fireCore)],
   heldCup: [cyl(0.05, 0.04, 0.1, 0, 0.0, 0.07, undefined, 8)],
   heldBucket: [cyl(0.08, 0.065, 0.13, 0, -0.1, 0.03, undefined, 8), box(0.012, 0.09, 0.012, 0, -0.03, 0.03, 0x5a5d63)],
   heldThing: [ball(0.065, 0.85, 0, 0, 0.05)],
@@ -497,7 +526,7 @@ const HELD = {
   stone_spear: ['heldSpear', 0x8d9299],
   bow: ['heldBow', 0xe8e2cf], npc_bow: ['heldBow', 0xe8e2cf], power_bow: ['heldBow', C.gem], fire_bow: ['heldBow', C.fire], ice_bow: ['heldBow', C.ice],
   hammer: ['heldHammer', 0x8d9299], iron_hammer: ['heldHammer', C.ironLight],
-  torch: ['heldTorch', 0x3d4148], lighted_torch: ['heldTorch', C.ember],
+  torch: ['heldTorch', 0x3d4148], lighted_torch: ['heldFlame'],
   bamboo_cup: ['heldCup', 0x9aa85a], bucket: ['heldBucket', C.woodLight],
 };
 
@@ -511,6 +540,8 @@ export function heldLookOf(id, record = null) {
   const argb = parseInt(String(record?.color ?? '#ff9aa5b1').slice(1), 16);
   return { shape: 'heldThing', colors: [argb & 0xffffff] };
 }
+/** The look of a record as a thing to hold, when it has one of its own (a tool, a weapon), or null. */
+export const heldShape = (id) => (HELD[id] ? heldLookOf(id) : null);
 
 /**
  * A shape's layers: which of its parts are drawn as one, because they share a colour (a tree of twenty leaves is
@@ -538,7 +569,7 @@ export function tones(layers, colors) {
 /** record id -> shape, for every record the maps place and every record the simulation can create. */
 const SHAPE_OF = {
   portal: 'portal', monolith: 'monolith', boulder: 'boulder', flint: 'pebble', stick: 'stick', straw: 'straw', vine: 'sprout',
-  dead_tree: 'deadTree', vine_tree: 'vineTree', water_spring: 'spring', gravel: 'gravel', lighted_torch: 'torch',
+  dead_tree: 'deadTree', vine_tree: 'vineTree', water_spring: 'spring', gravel: 'gravel', lighted_torch: 'torch', torch: 'coldTorch',
   wood_fence: 'fence', corner_wood_fence: 'cornerFence', stone_wall: 'wall', corner_stone_wall: 'cornerWall', closed_door: 'door',
   crate: 'crate', wood_table: 'table', anvil: 'anvil', furnace: 'furnace', campfire: 'campfire', leaf_shelter: 'shelter', deck: 'deck',
   arrow_tower: 'towerWood', poison_arrow_tower: 'towerWood', stone_arrow_tower: 'towerStone', stone_poison_arrow_tower: 'towerStone',
@@ -638,8 +669,8 @@ export function lookOf(id, record = null) {
 }
 
 /** The records that run in a line: which way they run is read from the ones next to them. */
-const RUNNING = new Set(['stone_wall', 'wood_fence', 'closed_door']);
-const ENDS = new Set(['corner_stone_wall', 'corner_wood_fence']);
+const RUNNING = new Set(['stone_wall', 'wood_fence', 'wood_wall', 'closed_door', 'open_door']);
+const ENDS = new Set(['corner_stone_wall', 'corner_wood_fence', 'corner_wood_wall']);
 export const isRunning = (id) => RUNNING.has(id) || ENDS.has(id);
 
 /**
@@ -652,6 +683,26 @@ export function runYaw(id, x, y, cells) {
   const eastWest = cells.has(`${x - 1},${y}`) || cells.has(`${x + 1},${y}`);
   const northSouth = cells.has(`${x},${y - 1}`) || cells.has(`${x},${y + 1}`);
   return northSouth && !eastWest ? Math.PI / 2 : 0;
+}
+
+const JOINS = { fence: 'fence', cornerFence: 'fence', wall: 'wall', cornerWall: 'wall' };
+/**
+ * The shape of a piece of fence or wall at a cell: it reaches to each neighbour that runs, so a line of them turns
+ * a corner by itself. (In the original the player does that: each piece is turned, or switched for its corner.)
+ * The pieces with fewer than two neighbours, and what does not join, keep their own shape; null for those.
+ */
+export function joinedShape(id, shape, x, y, cells) {
+  const family = JOINS[shape];
+  if (!family || !isRunning(id)) return null;
+  let mask = 0;
+  for (const [bit, dx, dy] of SIDES) if (cells.has(`${x + dx},${y + dy}`)) mask |= bit;
+  if (ENDS.has(id)) {
+    if (!(mask & 3)) mask |= 1; // a corner has an arm each way
+    if (!(mask & 12)) mask |= 4;
+  }
+  if (mask === 0) return null;
+  if ((mask & 12) === 0 || (mask & 3) === 0) return null; // a straight run, or its end: a whole piece
+  return `${family}${mask}`;
 }
 
 /** The cells of the running records among `things`, which have `x`, `y` and a record id (`idOf`). */

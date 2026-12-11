@@ -190,6 +190,7 @@ try {
   const got = await page.evaluate(async () => {
     const g = window.__game;
     const n = window.__night;
+    n.glow = 0; // the original's formula alone, without the remake's glow by day
     const sim = g.sim;
     // a fire by the player, so that there is something to see by
     const fire = sim.spawn(sim.registry.get('campfire'), g.player.x + 3, g.player.y);

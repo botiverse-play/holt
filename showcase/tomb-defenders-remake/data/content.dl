@@ -61,7 +61,7 @@ animals :
     bounds : 1
     chase :
       include : [ "FLESH", "VEGETATION", "TRAP" ]
-    color : "#ff00a6ff"
+    color : "#ffffa600"
     consume :
       include : [ "MEAT", "VEGETABLE" ]
     dnaId : 51
@@ -105,7 +105,7 @@ animals :
     bounds : 1
     chase :
       include : [ "VEGETATION", "TRAP" ]
-    color : "#ff8b8f71"
+    color : "#ff718f8b"
     consume :
       include : [ "VEGETABLE" ]
     dnaId : 52
@@ -165,7 +165,7 @@ animals :
     bounds : 1
     chase :
       include : [ "FLESH" ]
-    color : "#ff0064c0"
+    color : "#ffc06400"
     consume :
       include : [ "MEAT", "VEGETABLE" ]
     dnaId : 53
@@ -214,7 +214,7 @@ animals :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ffa7b4bb"
+    color : "#ffbbb4a7"
     consume :
       include : [ "VEGETABLE" ]
     dnaId : 59
@@ -268,7 +268,7 @@ animals :
     chase :
       excludeDnas : [ "baby_snake", "dead_snake" ]
       include : [ "HERBIVORE", "FLESH" ]
-    color : "#ff00118e"
+    color : "#ff8e1100"
     consume :
       include : [ "MEAT" ]
     dnaId : 60
@@ -324,7 +324,7 @@ animals :
     chase :
       excludeDnas : [ "wolf", "baby_wolf" ]
       include : [ "CARNIVORE", "HERBIVORE", "FLESH" ]
-    color : "#ff5f6593"
+    color : "#ff93655f"
     consume :
       include : [ "MEAT", "WATER" ]
     dnaId : 83
@@ -379,7 +379,7 @@ animals :
     chase :
       excludeDnas : [ "dead_alligator" ]
       include : [ "CARNIVORE", "HERBIVORE", "FLESH" ]
-    color : "#ff25392f"
+    color : "#ff2f3925"
     consume :
       include : [ "MEAT" ]
     dnaId : 85
@@ -436,7 +436,7 @@ animals :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff0022ff"
+    color : "#ffff2200"
     dnaId : 88
     editor : "Animals"
     flags : [ "selectable" ]
@@ -472,7 +472,7 @@ animals :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff0022ff"
+    color : "#ffff2200"
     dnaId : 89
     editor : "Animals"
     flags : [ "selectable" ]
@@ -510,7 +510,7 @@ animals :
     chase :
       exclude : [ "PLAYER" ]
       include : [ "HERBIVORE" ]
-    color : "#ff5f6593"
+    color : "#ff93655f"
     consume :
       include : [ "MEAT" ]
     dnaId : 90
@@ -563,7 +563,7 @@ animals :
     chase :
       excludeDnas : [ "baby_hog", "dead_hog" ]
       include : [ "CARNIVORE", "HERBIVORE", "FLESH", "VEGETATION" ]
-    color : "#ff3e3225"
+    color : "#ff25323e"
     consume :
       include : [ "MEAT", "VEGETABLE" ]
     dnaId : 96
@@ -622,7 +622,7 @@ animals :
     bounds : 1
     chase :
       include : [ "VEGETATION" ]
-    color : "#ff3e3225"
+    color : "#ff25323e"
     consume :
       include : [ "VEGETABLE" ]
     dnaId : 97
@@ -676,7 +676,7 @@ animals :
     bounds : 1
     chase :
       include : [ "BIRD" ]
-    color : "#ff5f6593"
+    color : "#ff93655f"
     consume :
       include : [ "VEGETABLE", "WATER" ]
     dnaId : 99
@@ -743,7 +743,7 @@ animals :
     bounds : 1
     chase :
       include : [ "FLESH" ]
-    color : "#ff3e3225"
+    color : "#ff25323e"
     dnaId : 200
     editor : "Animals"
     expire : 15
@@ -783,7 +783,7 @@ animals :
     chase :
       excludeDnas : [ "dead_shark", "baby_shark" ]
       include : [ "PLAYER", "FLESH", "ENEMY", "TARGET" ]
-    color : "#ff00a6ff"
+    color : "#ffffa600"
     consume :
       include : [ "MEAT" ]
     dnaId : 203
@@ -833,7 +833,7 @@ animals :
     bounds : 1
     chase :
       include : [ "PLAYER", "FLESH" ]
-    color : "#ff3e3225"
+    color : "#ff25323e"
     consume :
       include : [ "MEAT" ]
     dnaId : 206
@@ -881,7 +881,7 @@ animals :
     bounds : 1
     chase :
       include : [ "VEGETATION", "TRAP" ]
-    color : "#ff3e3225"
+    color : "#ff25323e"
     consume :
       include : [ "VEGETABLE" ]
     dnaId : 208
@@ -925,7 +925,7 @@ animals :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     dnaId : 210
     editor : "Animals"
     flags : [ "selectable" ]
@@ -963,7 +963,7 @@ characters :
     chase :
       exclude : [ "PLAYER", "TARGET" ]
       include : [ "CARNIVORE", "ENEMY", "BIRD" ]
-    color : "#ff5f6593"
+    color : "#ff93655f"
     consume :
       include : [ "MEAT", "WATER" ]
     dnaId : 211
@@ -1028,7 +1028,7 @@ characters :
     bounds : 1
     chase :
       include : [ "ENEMY" ]
-    color : "#ffff0000"
+    color : "#ff0000ff"
     container :
       items : []
       size : 1
@@ -1089,7 +1089,7 @@ enemies :
     chase :
       excludeDnas : [ "pit_trap", "land_mine" ]
       include : [ "PLAYER", "TARGET" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     dnaId : 800
     drop :
       -
@@ -1151,7 +1151,7 @@ enemies :
     bounds : 1
     chase :
       include : [ "PLAYER", "TARGET" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     dnaId : 801
     drop :
       -
@@ -1204,7 +1204,7 @@ enemies :
     bounds : 1
     chase :
       include : [ "PLAYER", "TARGET" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     container :
       items : []
       size : 1
@@ -1256,7 +1256,7 @@ enemies :
     bounds : 1
     chase :
       include : [ "WAVE" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     dnaId : 803
     editor : "Enemies"
     flags : [ "selectable" ]
@@ -1309,7 +1309,7 @@ enemies :
     chase :
       excludeDnas : [ "pit_trap", "land_mine" ]
       include : [ "PLAYER", "TARGET" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     createWith : [ "enemy_bow" ]
     dnaId : 806
     editor : "Enemies"
@@ -1362,7 +1362,7 @@ enemies :
     bounds : 1
     chase :
       include : [ "HOME", "STRUCTURE" ]
-    color : "#ff0091ff"
+    color : "#ffff9100"
     dnaId : 808
     editor : "Enemies"
     flags : [ "selectable" ]
@@ -1460,7 +1460,7 @@ enemies :
     chase :
       excludeDnas : [ "pit_trap", "land_mine" ]
       include : [ "PLAYER", "TARGET" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     dnaId : 814
     drop :
       -
@@ -1523,7 +1523,7 @@ enemies :
     bounds : 1
     chase :
       include : [ "PLAYER" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     countdown : 12
     counterMode : 3
     dnaId : 816
@@ -1582,7 +1582,7 @@ enemies :
     chase :
       excludeDnas : [ "pit_trap", "land_mine" ]
       include : [ "PLAYER", "TARGET" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     dnaId : 817
     drop :
       -
@@ -1644,7 +1644,7 @@ enemies :
     bounds : 1
     chase :
       include : [ "PLAYER" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     dnaId : 819
     drop :
       -
@@ -1703,7 +1703,7 @@ enemies :
     bounds : 1
     chase :
       include : [ "PLAYER", "HOME", "STRUCTURE", "TARGET" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     dnaId : 820
     drop :
       -
@@ -1775,7 +1775,7 @@ enemies :
     bounds : 1
     chase :
       include : [ "PLAYER", "TARGET", "TEAM" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     container :
       items : []
       size : 1
@@ -1827,7 +1827,7 @@ enemies :
     chase :
       excludeDnas : [ "pit_trap", "land_mine" ]
       include : [ "PLAYER", "TARGET", "TEAM" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     createWith : [ "enemy_bow" ]
     dnaId : 822
     editor : "Enemies"
@@ -1879,7 +1879,7 @@ enemies :
     bounds : 1
     chase :
       include : [ "PLAYER", "TEAM" ]
-    color : "#ff0000ff"
+    color : "#ffff0000"
     dnaId : 838
     drop :
       -
@@ -1932,7 +1932,7 @@ enemies :
     bounds : 1
     chase :
       include : [ "PLAYER", "TARGET" ]
-    color : "#ff0091ff"
+    color : "#ffff9100"
     dnaId : 839
     editor : "Enemies"
     flags : [ "selectable" ]
@@ -1987,7 +1987,7 @@ items :
     actionRange : 1.1
     actions : [ "pick", "consume" ]
     bounds : 1
-    color : "#ff7300ff"
+    color : "#ffff0073"
     dnaId : 23
     editor : "Items"
     flags : [ "selectable" ]
@@ -2023,7 +2023,7 @@ items :
     actionRange : 1.1
     actions : [ "pick", "consume" ]
     bounds : 1
-    color : "#ff036cb2"
+    color : "#ffb26c03"
     dnaId : 25
     editor : "Items"
     flags : [ "selectable" ]
@@ -2059,7 +2059,7 @@ items :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     dnaId : 31
     editor : "Items"
     expire : 45
@@ -2098,7 +2098,7 @@ items :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff1d8a78"
+    color : "#ff788a1d"
     dnaId : 34
     editor : "Items"
     expire : 50
@@ -2137,7 +2137,7 @@ items :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     dnaId : 35
     editor : "Items"
     flags : [ "selectable" ]
@@ -2166,7 +2166,7 @@ items :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff064178"
+    color : "#ff784106"
     dnaId : 36
     editor : "Items"
     flags : [ "selectable" ]
@@ -2212,7 +2212,7 @@ items :
     actionRange : 1.1
     actions : [ "pick", "consume" ]
     bounds : 1
-    color : "#ff0022ff"
+    color : "#ffff2200"
     dnaId : 58
     editor : "Items"
     expire : 40
@@ -2250,7 +2250,7 @@ items :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff0022ff"
+    color : "#ffff2200"
     dnaId : 78
     editor : "Items"
     flags : [ "selectable" ]
@@ -2279,7 +2279,7 @@ items :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff0022ff"
+    color : "#ffff2200"
     dnaId : 80
     editor : "Items"
     expire : 40
@@ -2310,7 +2310,7 @@ items :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff000080"
+    color : "#ff800000"
     dnaId : 81
     editor : "Items"
     expire : 15
@@ -2338,7 +2338,7 @@ items :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff0000ff"
+    color : "#ffff0000"
     dnaId : 87
     editor : "Items"
     height : -0.3
@@ -2370,7 +2370,7 @@ items :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 95
     editor : "Items"
     expire : 15
@@ -2402,7 +2402,7 @@ items :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff7300ff"
+    color : "#ffff0073"
     dnaId : 613
     editor : "Items"
     flags : [ "selectable" ]
@@ -2437,7 +2437,7 @@ items :
     actionRange : 1.1
     actions : [ "pick", "view" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     container :
       items : [ "water" ]
       size : 1
@@ -2475,7 +2475,7 @@ items :
     actionRange : 1.1
     actions : [ "pick", "consume", "apply" ]
     bounds : 1
-    color : "#ff7300ff"
+    color : "#ffff0073"
     dnaId : 618
     editor : "Items"
     expire : 120
@@ -2518,7 +2518,7 @@ items :
     actionRange : 1.1
     actions : [ "pick", "consume" ]
     bounds : 1
-    color : "#ff3e3225"
+    color : "#ff25323e"
     dnaId : 202
     editor : "Items"
     expire : 50
@@ -3094,7 +3094,7 @@ misc :
   -
     actionRange : 1
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 515
     expire : 1
     flags : [ "selectable" ]
@@ -3129,7 +3129,7 @@ misc :
       c : true
       d : 0
       dnas : [ "enemy_arrow" ]
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 516
     equip : "hand"
     expire : 1
@@ -3162,7 +3162,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 75
-    color : "#ff7ebf7b"
+    color : "#ff7bbf7e"
     dnaId : 4
     flags : [ "selectable" ]
     fx : [ "Grass" ]
@@ -3201,7 +3201,7 @@ misc :
       c : true
       d : 5
       dnas : [ "tower_arrow" ]
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 517
     equip : "hand"
     expire : 1
@@ -3233,7 +3233,7 @@ misc :
     stack : 1
   -
     actionRange : 1.1
-    color : "#ff4e2c16"
+    color : "#ff162c4e"
     density : 100
     dnaId : 5
     flags : [ "selectable" ]
@@ -3262,7 +3262,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 30
-    color : "#ffa35628"
+    color : "#ff2856a3"
     density : 50
     dnaId : 6
     flags : [ "selectable" ]
@@ -3295,7 +3295,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 30
-    color : "#ffe2b653"
+    color : "#ff53b6e2"
     density : 50
     dnaId : 7
     flags : [ "selectable" ]
@@ -3329,7 +3329,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 40
-    color : "#ffc1e8f7"
+    color : "#fff7e8c1"
     density : 10
     dnaId : 8
     flags : [ "selectable" ]
@@ -3369,7 +3369,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 70
-    color : "#ff6ba46a"
+    color : "#ff6aa46b"
     dnaId : 9
     flags : [ "selectable" ]
     fx : [ "Grass" ]
@@ -3429,7 +3429,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 60
-    color : "#ff8aa6b3"
+    color : "#ffb3a68a"
     dnaId : 10
     flags : [ "selectable" ]
     generate :
@@ -3462,7 +3462,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 15
-    color : "#ff5b945a"
+    color : "#ff5a945b"
     dnaId : 11
     flags : [ "selectable" ]
     generate :
@@ -3504,7 +3504,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 45
-    color : "#ff92d4f7"
+    color : "#fff7d492"
     density : 10
     dnaId : 12
     flags : [ "selectable" ]
@@ -3588,7 +3588,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 70
-    color : "#ff51ac4d"
+    color : "#ff4dac51"
     dnaId : 14
     flags : [ "selectable" ]
     fx : [ "Grass" ]
@@ -3665,7 +3665,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 40
-    color : "#ff78d8f8"
+    color : "#fff8d878"
     density : 10
     dnaId : 16
     flags : [ "selectable" ]
@@ -3694,7 +3694,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 15
-    color : "#ff888800"
+    color : "#ff008888"
     dnaId : 17
     flags : [ "selectable" ]
     generate :
@@ -3727,7 +3727,7 @@ misc :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff036cb2"
+    color : "#ffb26c03"
     dnaId : 21
     flags : [ "selectable" ]
     fx : [ "Seed" ]
@@ -3760,7 +3760,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     density : 10
     dnaId : 28
     flags : [ "selectable" ]
@@ -3798,7 +3798,7 @@ misc :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff036cb2"
+    color : "#ffb26c03"
     dnaId : 39
     flags : [ "selectable" ]
     fx : [ "Seed" ]
@@ -3860,7 +3860,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff000d1c"
+    color : "#ff1c0d00"
     dnaId : 54
     expire : 20
     flags : [ "selectable" ]
@@ -3899,7 +3899,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff00004f"
+    color : "#ff4f0000"
     dnaId : 55
     drop :
       -
@@ -3945,7 +3945,7 @@ misc :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff00004f"
+    color : "#ff4f0000"
     dnaId : 56
     expire : 20
     flags : [ "selectable" ]
@@ -3973,7 +3973,7 @@ misc :
     actionRange : 1.1
     actions : [ "pick", "consume" ]
     bounds : 1
-    color : "#ff00004f"
+    color : "#ff4f0000"
     density : 10
     dnaId : 57
     expire : 20
@@ -4003,7 +4003,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff00004f"
+    color : "#ff4f0000"
     density : 5
     dnaId : 61
     expire : 20
@@ -4041,7 +4041,7 @@ misc :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff036cb2"
+    color : "#ffb26c03"
     dnaId : 73
     flags : [ "selectable" ]
     fx : [ "Seed" ]
@@ -4129,7 +4129,7 @@ misc :
     actionRange : 1.1
     actions : [ "pick", "consume" ]
     bounds : 1
-    color : "#ff0022ff"
+    color : "#ffff2200"
     dnaId : 79
     flags : [ "selectable" ]
     group : [ "FOOD" ]
@@ -4160,7 +4160,7 @@ misc :
     actionRange : 1.1
     actions : [ "pick", "consume" ]
     bounds : 1
-    color : "#ff0022ff"
+    color : "#ffff2200"
     dnaId : 82
     expire : 120
     flags : [ "selectable" ]
@@ -4198,7 +4198,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff00004f"
+    color : "#ff4f0000"
     dnaId : 84
     expire : 20
     flags : [ "selectable" ]
@@ -4240,7 +4240,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff00004f"
+    color : "#ff4f0000"
     dnaId : 86
     drop :
       -
@@ -4293,7 +4293,7 @@ misc :
     bounds : 1
     chase :
       include : [ "HERBIVORE" ]
-    color : "#ff25392f"
+    color : "#ff2f3925"
     consume :
       include : [ "MEAT" ]
     dnaId : 91
@@ -4344,7 +4344,7 @@ misc :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff036cb2"
+    color : "#ffb26c03"
     dnaId : 603
     flags : [ "selectable" ]
     fx : [ "Seed" ]
@@ -4377,7 +4377,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff0064c0"
+    color : "#ffc06400"
     consume :
       include : [ "VEGETABLE", "FLESH" ]
     dnaId : 92
@@ -4417,7 +4417,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff04ff00"
+    color : "#ff00ff04"
     density : 50
     dnaId : 604
     flags : [ "selectable" ]
@@ -4462,7 +4462,7 @@ misc :
     bounds : 1
     chase :
       include : [ "HERBIVORE" ]
-    color : "#ff00118e"
+    color : "#ff8e1100"
     consume :
       include : [ "MEAT" ]
     dnaId : 93
@@ -4512,7 +4512,7 @@ misc :
     bounds : 1
     chase :
       include : [ "HERBIVORE" ]
-    color : "#ff3e3225"
+    color : "#ff25323e"
     consume :
       include : [ "MEAT" ]
     dnaId : 94
@@ -4562,7 +4562,7 @@ misc :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff036cb2"
+    color : "#ffb26c03"
     dnaId : 609
     flags : [ "selectable" ]
     fx : [ "Seed" ]
@@ -4595,7 +4595,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff3e3225"
+    color : "#ff25323e"
     dnaId : 98
     expire : 20
     flags : [ "selectable" ]
@@ -4637,7 +4637,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff04ff00"
+    color : "#ff00ff04"
     density : 50
     dnaId : 610
     flags : [ "selectable" ]
@@ -4681,7 +4681,7 @@ misc :
     actionRange : 1.1
     actions : [ "craft" ]
     bounds : 1
-    color : "#ff7300ff"
+    color : "#ffff0073"
     density : 20
     dnaId : 614
     flags : [ "selectable" ]
@@ -4759,7 +4759,7 @@ misc :
     chase :
       excludeDnas : [ "dead_shark" ]
       include : [ "FLESH" ]
-    color : "#ff00a6ff"
+    color : "#ffffa600"
     consume :
       include : [ "MEAT" ]
     dnaId : 204
@@ -4808,7 +4808,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff000d1c"
+    color : "#ff1c0d00"
     dnaId : 205
     expire : 12
     flags : [ "selectable" ]
@@ -4845,7 +4845,7 @@ misc :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff000d1c"
+    color : "#ff1c0d00"
     dnaId : 207
     expire : 10
     flags : [ "selectable" ]
@@ -4872,7 +4872,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff3e3225"
+    color : "#ff25323e"
     dnaId : 209
     drop :
       -
@@ -4914,7 +4914,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff0091ff"
+    color : "#ffff9100"
     dnaId : 804
     expire : 1
     id : "dead_enemy_leader"
@@ -4940,7 +4940,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff0091ff"
+    color : "#ffff9100"
     dnaId : 805
     expire : 1
     id : "dead_enemy_soldier"
@@ -4966,7 +4966,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff0091ff"
+    color : "#ffff9100"
     dnaId : 807
     expire : 1
     id : "dead_enemy_healer"
@@ -4992,7 +4992,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff0091ff"
+    color : "#ffff9100"
     dnaId : 809
     expire : 1
     id : "dead_enemy_heavy"
@@ -5018,7 +5018,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff7300ff"
+    color : "#ffff0073"
     dnaId : 810
     flags : [ "selectable" ]
     id : "undead_hand"
@@ -5082,7 +5082,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 813
     expire : 1
     flags : [ "selectable" ]
@@ -5217,7 +5217,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 818
     expire : 1
     flags : [ "selectable" ]
@@ -5253,7 +5253,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff7300ff"
+    color : "#ffff0073"
     dnaId : 823
     flags : [ "selectable" ]
     id : "monolith_hand"
@@ -5418,7 +5418,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 413
     expire : 1
     flags : [ "selectable" ]
@@ -5453,7 +5453,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 414
     expire : 1
     flags : [ "selectable" ]
@@ -5489,7 +5489,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 421
     expire : 1
     flags : [ "selectable" ]
@@ -5519,7 +5519,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 422
     flags : [ "selectable" ]
     group : [ "WOOD", "STRUCTURE", "TARGET" ]
@@ -5549,7 +5549,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 1500
     expire : 1
     flags : [ "selectable" ]
@@ -5583,7 +5583,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 1501
     expire : 1
     flags : [ "selectable" ]
@@ -5631,7 +5631,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 1502
     expire : 1
     flags : [ "selectable" ]
@@ -5665,7 +5665,7 @@ misc :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 1503
     fx : [ "Burning" ]
     height : -0.1
@@ -6005,7 +6005,7 @@ misc :
     bounds : 1
     chase :
       include : [ "ENEMY" ]
-    color : "#ffff0000"
+    color : "#ff0000ff"
     container :
       items : []
       size : 1
@@ -6057,7 +6057,7 @@ misc :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 510
     equip : "hand"
     flags : [ "selectable" ]
@@ -7438,7 +7438,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick", "consume", "apply" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 512
     editor : "Tools"
     flags : [ "selectable" ]
@@ -7475,7 +7475,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 513
     drop :
       -
@@ -7531,7 +7531,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 514
     editor : "Tools"
     equip : "hand"
@@ -7589,7 +7589,7 @@ tools :
     actionRange : 1.1
     actions : [ "mount" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 518
     editor : "Tools"
     flags : [ "selectable", "carryLinked" ]
@@ -7823,7 +7823,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 522
     editor : "Tools"
     equip : "hand"
@@ -7868,7 +7868,7 @@ tools :
     actionRange : 1.1
     actions : [ "craft", "drag" ]
     bounds : 1
-    color : "#ff44aadd"
+    color : "#ffddaa44"
     density : 100
     dnaId : 100
     editor : "Tools"
@@ -7935,7 +7935,7 @@ tools :
     actionRange : 1.1
     actions : [ "drag" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 101
     editor : "Tools"
     flags : [ "selectable" ]
@@ -7988,7 +7988,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 105
     editor : "Tools"
     equip : "hand"
@@ -8073,7 +8073,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 106
     editor : "Tools"
     equip : "hand"
@@ -8135,7 +8135,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 107
     editor : "Tools"
     equip : "hand"
@@ -8195,7 +8195,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 108
     editor : "Tools"
     equip : "hand"
@@ -8244,7 +8244,7 @@ tools :
     actionRange : 1.1
     actions : [ "view", "label", "drag" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     container :
       items : []
       size : 28
@@ -8295,7 +8295,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 110
     editor : "Tools"
     flags : [ "selectable" ]
@@ -8334,7 +8334,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff44aadd"
+    color : "#ffddaa44"
     dnaId : 111
     editor : "Tools"
     flags : [ "selectable" ]
@@ -8373,7 +8373,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff44aadd"
+    color : "#ffddaa44"
     dnaId : 112
     editor : "Tools"
     equip : "hand"
@@ -8435,7 +8435,7 @@ tools :
     actionRange : 1.5
     actions : [ "pick", "drag" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 113
     editor : "Tools"
     flags : [ "selectable" ]
@@ -8481,7 +8481,7 @@ tools :
     actionRange : 1.1
     actions : [ "craft", "drag" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     density : 100
     dnaId : 114
     editor : "Tools"
@@ -8524,7 +8524,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick", "view" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     container :
       items : []
       size : 3
@@ -8718,7 +8718,7 @@ tools :
     actionRange : 1.1
     actions : [ "craft", "drag" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     density : 100
     dnaId : 500
     editor : "Tools"
@@ -8775,7 +8775,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 501
     editor : "Tools"
     equip : "hand"
@@ -8825,7 +8825,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 502
     editor : "Tools"
     equip : "hand"
@@ -8879,7 +8879,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 503
     editor : "Tools"
     equip : "hand"
@@ -8930,7 +8930,7 @@ tools :
     actionRange : 1.1
     actions : [ "craft", "drag" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     density : 100
     dnaId : 504
     drop :
@@ -8978,7 +8978,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick", "view" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     container :
       items : [ "water" ]
       size : 3
@@ -9027,7 +9027,7 @@ tools :
     actionRange : 1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 506
     editor : "Tools"
     flags : [ "selectable" ]
@@ -9074,7 +9074,7 @@ tools :
       c : false
       d : 0
       dnas : [ "arrow", "poison_arrow" ]
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 507
     editor : "Tools"
     equip : "hand"
@@ -9127,7 +9127,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 508
     editor : "Tools"
     flags : [ "selectable" ]
@@ -9173,7 +9173,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 509
     editor : "Tools"
     equip : "hand"
@@ -9229,7 +9229,7 @@ tools :
     actionRange : 1.1
     actions : [ "pick", "consume", "apply" ]
     bounds : 1
-    color : "#ff4c4ced"
+    color : "#ffed4c4c"
     dnaId : 511
     editor : "Tools"
     flags : [ "selectable" ]
@@ -9263,7 +9263,7 @@ vegetation :
     actionRange : 1.1
     actions : [ "view" ]
     bounds : 1
-    color : "#ff00e880"
+    color : "#ff80e800"
     container :
       items : []
       size : 3
@@ -9342,7 +9342,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff04ff00"
+    color : "#ff00ff04"
     density : 50
     dnaId : 22
     editor : "Vegetation"
@@ -9386,7 +9386,7 @@ vegetation :
     actionRange : 1.1
     actions : [ "view" ]
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     container :
       items : []
       size : 1
@@ -9456,7 +9456,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff04ff00"
+    color : "#ff00ff04"
     density : 50
     dnaId : 26
     editor : "Vegetation"
@@ -9499,7 +9499,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff06326c"
+    color : "#ff6c3206"
     density : 10
     dnaId : 27
     editor : "Vegetation"
@@ -9539,7 +9539,7 @@ vegetation :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff3dbcea"
+    color : "#ffeabc3d"
     dnaId : 29
     editor : "Vegetation"
     expire : 65
@@ -9568,7 +9568,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     density : 100
     dnaId : 30
     drop :
@@ -9618,7 +9618,7 @@ vegetation :
     actionRange : 1.1
     actions : [ "craft" ]
     bounds : 1
-    color : "#ff036cb2"
+    color : "#ffb26c03"
     density : 20
     dnaId : 32
     editor : "Vegetation"
@@ -9664,7 +9664,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff7300ff"
+    color : "#ffff0073"
     density : 40
     dnaId : 33
     editor : "Vegetation"
@@ -9716,7 +9716,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     density : 50
     dnaId : 37
     editor : "Vegetation"
@@ -9767,7 +9767,7 @@ vegetation :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff064178"
+    color : "#ff784106"
     dnaId : 38
     editor : "Vegetation"
     expire : 20
@@ -9797,7 +9797,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     density : 100
     dnaId : 70
     drop :
@@ -9861,7 +9861,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff04ff00"
+    color : "#ff00ff04"
     density : 50
     dnaId : 71
     editor : "Vegetation"
@@ -9906,7 +9906,7 @@ vegetation :
     actionRange : 1.1
     actions : [ "pick" ]
     bounds : 1
-    color : "#ff00ff9d"
+    color : "#ff9dff00"
     dnaId : 72
     editor : "Vegetation"
     expire : 20
@@ -9935,7 +9935,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff04ff00"
+    color : "#ff00ff04"
     density : 50
     dnaId : 74
     editor : "Vegetation"
@@ -9979,7 +9979,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     density : 100
     dnaId : 75
     drop :
@@ -10044,7 +10044,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff06326c"
+    color : "#ff6c3206"
     density : 100
     dnaId : 600
     drop :
@@ -10105,7 +10105,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff06326c"
+    color : "#ff6c3206"
     density : 100
     dnaId : 601
     drop :
@@ -10164,7 +10164,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff06326c"
+    color : "#ff6c3206"
     density : 100
     dnaId : 602
     editor : "Vegetation"
@@ -10218,7 +10218,7 @@ vegetation :
     actionRange : 1.1
     actions : [ "view" ]
     bounds : 1
-    color : "#ff00e880"
+    color : "#ff80e800"
     container :
       items : []
       size : 3
@@ -10333,7 +10333,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     dnaId : 607
     editor : "Vegetation"
     flags : [ "selectable" ]
@@ -10379,7 +10379,7 @@ vegetation :
     actionRange : 1.1
     actions : [ "view" ]
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     container :
       items : []
       size : 3
@@ -10439,7 +10439,7 @@ vegetation :
     actionRange : 1.1
     actions : [ "view" ]
     bounds : 1
-    color : "#ff00e880"
+    color : "#ff80e800"
     container :
       items : []
       size : 1
@@ -10510,7 +10510,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff00e880"
+    color : "#ff80e800"
     density : 50
     dnaId : 612
     editor : "Vegetation"
@@ -10561,7 +10561,7 @@ vegetation :
     actionRange : 1.1
     actions : [ "craft", "view", "drag" ]
     bounds : 1
-    color : "#ff7300ff"
+    color : "#ffff0073"
     container :
       items : []
       size : 1
@@ -10632,7 +10632,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     dnaId : 616
     editor : "Vegetation"
     flags : [ "selectable" ]
@@ -10674,7 +10674,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff007710"
+    color : "#ff107700"
     dnaId : 617
     editor : "Vegetation"
     flags : [ "selectable" ]
@@ -10725,7 +10725,7 @@ vegetation :
     actionRange : 1.1
     actions : [ "view" ]
     bounds : 1
-    color : "#ff7300ff"
+    color : "#ffff0073"
     container :
       items : []
       size : 4
@@ -10787,7 +10787,7 @@ vegetation :
     actionRange : 1.1
     actions : [ "craft", "drag" ]
     bounds : 1
-    color : "#ff7300ff"
+    color : "#ffff0073"
     density : 20
     dnaId : 620
     editor : "Vegetation"
@@ -10822,7 +10822,7 @@ vegetation :
   -
     actionRange : 1.1
     bounds : 1
-    color : "#ff3e3225"
+    color : "#ff25323e"
     dnaId : 201
     editor : "Vegetation"
     flags : [ "selectable" ]

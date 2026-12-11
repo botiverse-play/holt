@@ -154,7 +154,7 @@ said.push(`${total} objectives of the maps read and have a sentence`);
   expect(highlightOf(one({ id: 'x', on: 'Craft', dnas: ['stone_axe'], highlight: true }), near)?.button === 'craft', 'a product made by hand points at the craft button');
   expect(highlightOf(one({ id: 'x', on: 'Craft', dnas: ['stone_spear'], highlight: true, highlightDna: 'wood_table' }), near)?.entity.dna.id === 'wood_table', 'a product of a station points at the station');
   expect(highlightOf(one({ id: 'x', on: 'Consume', dnas: ['cooked_meat'], highlight: true }), near)?.button === 'bag', 'something to eat points at the backpack');
-  expect(highlightOf(one({ id: 'x', on: 'WaveStart', highlight: true }), near) === null, 'a wave to start points at nothing in the world');
+  expect(highlightOf(one({ id: 'x', on: 'WaveStart', highlight: true }), near)?.button === 'wave', 'a wave to start points at the button that calls it');
 }
 
 // ───────────────────────────── 3. the simulation ─────────────────────────────

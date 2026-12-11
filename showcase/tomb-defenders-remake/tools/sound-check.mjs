@@ -236,6 +236,7 @@ if (!process.argv.includes('--node') && problems.length === 0) {
     const state = () => page.evaluate(() => ({ context: __sound.context?.state ?? null, piece: __sound.piece?.name ?? null, played: Object.fromEntries(__sound.played), buttons: [...document.querySelectorAll('#ui .sound button')].map((b) => b.textContent) }));
     const until = (what, fn, arg) => page.waitForFunction(fn, arg, { timeout: 120000 }).catch(() => fail(`the page: ${what} never came`));
 
+    page.setDefaultNavigationTimeout(180000); // as in save-check: the page is long in loading on a busy machine
     await page.goto(`${site.url}?screen=menu`);
     await until('the menu', () => window.__sound && document.querySelector('#ui .sound button'));
     same('the menu, untouched', (await state()).context, null);

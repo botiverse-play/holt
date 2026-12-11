@@ -8,12 +8,15 @@
 // Every choice is one command to the simulation, which runs the original's task for it.
 import { ACTION, SLOT } from './sim/dna.js';
 import { actionsFor, command, messageFor, recipesFor, tappable, toolFor } from './sim/player.js';
-import { Hud, labelOf } from './hud.js';
+import { Hud, labelOf, usePictures } from './hud.js';
 import { basisOf, canvasPoint, fitOver, groundUnder, pickBody, projectTo } from './pointer.js';
 import { groundAt } from './show.js';
 import { PICK_REACH, Taps, nearestTo } from './taps.js';
+import { MiniMap } from './minimap.js';
+import { GuideView } from './guide.js';
+import { Icons } from './icons.js';
 import { Slots, bagTap, dragTo, handTap, viewTap } from './slots.js';
-import { Objectives, highlightOf } from './sim/objectives.js';
+import { ON, Objectives, highlightOf } from './sim/objectives.js';
 
 /** How thick a body is to a tap, in tiles from its middle: a figure is slim, a thing fills most of its cell. */
 const DRAG_PIXELS = 8; // a press that moves further than this is a drag, not a tap
@@ -85,6 +88,9 @@ export class Play {
     this.lastTime = 0;
     this.script = [];
     this.scriptT0 = 0;
+    const icons = new Icons();
+    usePictures(icons);
+    this.map = new MiniMap(world, (dna) => icons.of(dna));
     this.objectives = null; // the map's chain of objectives (src/sim/objectives.js), for the simulation that is running
     this.objectivesOf = null;
     this.pointer = null; // what the current objective points at: { entity } | { button } | null
@@ -115,12 +121,75 @@ export class Play {
     };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
+    this.guide = new GuideView(ui, this.done);
+    this.listenToKeys();
     window.addEventListener('resize', () => this.layout());
     this.layout();
     canvas.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       this.zoom = Math.min(3, Math.max(0.8, this.zoom * (ev.deltaY > 0 ? 0.9 : 1.1)));
     }, { passive: false });
+  }
+
+  /** The keys and the stick that walk the player (the original's JoyPad, Ly6/v;). */
+  listenToKeys() {
+    const WAY = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+    const down = new Set();
+    this.stick = [0, 0]; // to the right and up the screen
+    const keys = () => {
+      const sum = [0, 0];
+      for (const k of down) for (let i = 0; i < 2; i++) sum[i] += WAY[k][i];
+      this.stick = sum;
+    };
+    window.addEventListener('keydown', (ev) => {
+      if (!WAY[ev.code] || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      ev.preventDefault();
+      down.add(ev.code);
+      keys();
+    });
+    window.addEventListener('keyup', (ev) => down.delete(ev.code) && keys());
+    window.addEventListener('blur', () => {
+      down.clear();
+      keys();
+    });
+    const pad = this.hud.root.querySelector('.stick');
+    const move = (ev) => {
+      const r = pad.getBoundingClientRect();
+      const dx = (ev.clientX - r.left) / r.width - 0.5;
+      const dy = (ev.clientY - r.top) / r.height - 0.5;
+      const k = Math.min(1, 0.5 / (Math.hypot(dx, dy) || 1));
+      pad.firstElementChild.style.transform = `translate(${dx * k * 100}px, ${dy * k * 100}px)`;
+      this.stick = Math.hypot(dx, dy) > 0.08 ? [dx, -dy] : [0, 0];
+    };
+    let finger = null;
+    pad?.addEventListener('pointerdown', (ev) => {
+      finger = ev.pointerId;
+      pad.setPointerCapture?.(finger);
+      move(ev);
+    });
+    pad?.addEventListener('pointermove', (ev) => ev.pointerId === finger && move(ev));
+    for (const type of ['pointerup', 'pointercancel']) {
+      pad?.addEventListener(type, (ev) => {
+        if (ev.pointerId !== finger) return;
+        finger = null;
+        pad.firstElementChild.style.transform = '';
+        this.stick = [0, 0];
+      });
+    }
+  }
+
+  /** Every frame: the player walks the way the keys or the stick push, as the camera sees it. */
+  steer() {
+    const p = this.player;
+    if (!p) return;
+    const [x, y] = this.stick;
+    if (x === 0 && y === 0) {
+      if (p.steer) command(p, { type: 'steer', x: 0, y: 0 });
+      return;
+    }
+    const { f, r } = this.basis();
+    const l = Math.hypot(f[0], f[2]) || 1;
+    command(p, { type: 'steer', x: r[0] * x + (f[0] / l) * y, y: r[2] * x + (f[2] / l) * y });
   }
 
   /** Moves the look by (dx, dz) cells from where the player is; never further than LOOK_REACH cells from the player. */
@@ -163,10 +232,11 @@ export class Play {
     this.pointer = null;
     this.pointerAt = -1;
     this.markers?.reset();
+    this.guide.reset();
   }
 
-  toast(text) {
-    this.toasts.push({ text, until: this.sim.time + 2.2 });
+  toast(text, seconds = 2.2) {
+    this.toasts.push({ text, until: this.sim.time + seconds });
     if (this.toasts.length > 4) this.toasts.shift();
   }
 
@@ -337,6 +407,12 @@ export class Play {
       case 'hand':
         this.panel = { kind: 'recipes', stationId: p.id, x: p.cellX, y: p.cellY };
         break;
+      case 'guide':
+        this.guide.toggle();
+        break;
+      case 'wave': // WaveButton$a.l
+        if (this.sim.canCallWave()) this.sim.startWaveNow();
+        break;
       case 'respawn':
         this.pending = null;
         this.queue.length = 0;
@@ -444,6 +520,8 @@ export class Play {
       this.seen = ev.seq;
       if (ev.type === 'objective') {
         this.objectives.event(this.player ?? null, ev.a, ev.b);
+        // in the backpack a torch gives no light (GameScene.N): say what to do with it
+        if (ev.a === ON.Pick && this.sim.registry.byDnaId.get(ev.b)?.record.light) this.toast('收进背包了：点背包里的它，拿到手上才会亮', 5);
         continue;
       }
       if (ev.a !== this.player?.id && ev.type !== 'battleEnd') continue;
@@ -497,12 +575,50 @@ export class Play {
     });
   }
 
+  /** Where on the canvas a thing is: the middle of its foot, and of its top. */
+  onScreen(e) {
+    const at = this.live.spot?.(e) ?? e;
+    const x = at.x + 0.5;
+    const z = at.y + 0.5;
+    const y = groundAt(this.world, x, z);
+    return { foot: this.project([x, y, z]), top: this.project([x, y + Math.max(0.5, this.live.bodyHeight(e) * 2.2), z]) };
+  }
+
+  /** The card of what is selected stands over it, as long as it is in the picture, and else at the picture's edge. */
+  placeCard() {
+    const part = this.hud.root.querySelector('[data-part="actions"]');
+    const card = part?.firstElementChild;
+    if (!card) return;
+    const e = this.selected();
+    if (!e) return;
+    const held = e.parent >= 0 && this.taps.pickPoint; // the hand's tool, on the ground that was tapped
+    const { top, foot } = held ? { top: this.project([held.x, groundAt(this.world, held.x, held.y), held.y]), foot: null } : this.onScreen(e);
+    const w = card.offsetWidth / 2 + 8;
+    const h = card.offsetHeight;
+    const x = Math.min(this.canvas.width - w, Math.max(w, top[0]));
+    let y = top[1] - 14;
+    if (y - h < 60 && foot) y = foot[1] + h + 26; // no room over it: under it
+    y = Math.min(this.canvas.height - 140, Math.max(60 + h, y));
+    part.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+    const bar = card.querySelector('.life i');
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, (e.health / e.dna.maxHealth) * 100)).toFixed(1)}%`;
+  }
+
+  /** What the player is busy with on that thing: on the way to it ('walk'), at it ('work'), or not (null). */
+  busyWith(e) {
+    const p = this.player;
+    const on = p?.task && (p.task.target?.id === e.id || p.reach?.target?.id === e.id);
+    return on ? (p.reach && !p.reach.inReach() ? 'walk' : 'work') : null;
+  }
+
   /** Follows the player with the camera and brings the HUD up to date. */
   frame() {
-    const dt = Math.max(0, this.sim.time - this.lastTime);
-    this.lastTime = this.sim.time;
+    const now = this.live.clock ?? this.sim.time;
+    const dt = Math.max(0, now - this.lastTime);
+    this.lastTime = now;
     this.listen();
     this.aimPointer();
+    this.steer();
     if (this.player?.valid()) this.taps.tick();
     this.slots.tick();
     if (this.cool > 0) this.cool -= dt; // GameScreen.d 0x0045
@@ -513,7 +629,7 @@ export class Play {
       const k = Math.min(1, dt * 6);
       for (let i = 0; i < 3; i++) this.cam[i] += (subject[i] - this.cam[i]) * k;
       // a drag's look holds while the player stands; once the player walks, the camera comes back to the player
-      if (this.lookHeld && !this.held && this.player?.hasPath()) this.lookHeld = false;
+      if (this.lookHeld && !this.held && (this.player?.hasPath() || this.player?.steer)) this.lookHeld = false;
       if (!this.lookHeld && !this.held) {
         const back = Math.max(0, 1 - dt * 4);
         this.look = [this.look[0] * back, this.look[1] * back];
@@ -525,10 +641,15 @@ export class Play {
       const selected = this.selected();
       const aimed = this.aimId >= 0 && this.player?.task !== null ? this.sim.entity(this.aimId) : null;
       if (this.aimId >= 0 && (this.player?.task === null || !aimed?.valid())) this.aimId = -1;
-      this.markers.show(selected, aimed, this.pointer?.entity ?? null);
+      this.markers.show(selected, aimed, this.guide.step?.entity ?? (this.guide.off ? null : this.pointer?.entity) ?? null);
       this.markers.update(this.sim);
     }
     this.hud.render(this);
+    this.placeCard();
+    const way = this.guide.update(this, labelOf);
+    this.markers?.trail(way);
+    const map = this.hud.root.querySelector('[data-part="map"] canvas');
+    if (map && this.player) this.map.paint(map, this.sim, this.player);
   }
 
   // ───────────────────────────── scripted play (the tools) ─────────────────────────────

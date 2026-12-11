@@ -105,6 +105,8 @@ dialog opens and closes, the battle starts from the menu and its button comes ba
 `tools/sound-check.mjs` makes every sound (each the sheet names has a recipe, is as loud as it says and ends without a click), plays
 the loudspeaker against a stand-in, checks who is heard and how loud, then opens the page: the music starts with the first touch and
 the two switches work and are remembered. How it sounds, nobody has checked.
+`tools/guide-check.mjs` checks the walk, the corners of fences, the guide's next tap and the torch.
+`tools/call-check.mjs` checks the button that calls a wave, the map in the corner and the pictures on the tiles.
 `tools/beast-check.mjs` checks the animals' meshes, clips and footing, that every animal of the sheet is drawn as one at its
 sprite's size, and the plants' colours and sizes.
 `tools/night-check.mjs` checks the hour's colours against the original's table, what lights the place, when a story's land sends
@@ -196,10 +198,10 @@ all of this in Node, and `tools/render-check.mjs` the card and the figure in the
   stands, walks, strikes, lies dead — at the size of the original's sprite; the young are the grown ones made smaller.
   The plants are models in `src/props.js`. All are the remake's own art, with the sprites' outlines and colours as the reference. The
   items that can be picked up and have no model are still drawn as a small bundle.
-- **Not there yet**: weather, no map, no button to call a wave early; trees do not give fruit
+- **Not there yet**: weather; trees do not give fruit
   into a container; the story check plays the chain up to the first cooked meal and no further; the
   Coast's `Castaway` and the Bridge's `CastawayFollow` are names the content sheet has no record for, and are
-  not placed; an objective's icon is a letter tile when its record has no icon.
+  not placed; an item that has no model of its own has a tile of letters instead of a picture.
 
 `tools/story-check.mjs` checks the generator, the start, the first eleven objectives played through the
 player's commands, the search grid and that every record a terrain grows has something to draw;
