@@ -1208,3 +1208,19 @@ the sand was pale blue and the sea's bed brown.
   viewport width is fixed in `GameCamera`).
 - Tried and found absent: knockback (§4); any wave reward in the game logic (§2); any use of `excludeDnas` in
   `WaveGenerator`; any assignment to `Lp6/a;->g0`; any write to `WorldState.a` other than 1.0.
+
+## 8. Where the remake leaves the original, at its owner's word
+
+- **The player's pace** is twice the original's (`PLAYER_PACE`, `src/sim/entity.js`), and so is that of whoever comes
+  along. The original's player is at the record's 4 × 0.3 = 1.2 cells a second (§3).
+- **The player's walk** goes straight from node to node (`follow`, `src/sim/path.js`). The original's count of the path
+  takes it that a walker sets out from the middle of its cell; one that does not shuffles over a node, a frame each
+  way, until the count is through. The original's client does not show it: it moves its own player by itself.
+- **Keys and a stick** push the player (`push`, `src/sim/entity.js`), after the original's `JoyPad`
+  (`JoyPad.java · Ly6/v;->y(F)V`): there a push of `speed · 0.01` a frame on a round body of radius 0.25.
+- **The row of actions** stands over the selected thing, with how much of it is left; the original's is at the bottom.
+- **Fences and walls** turn corners by themselves (`joinedShape`, `src/props.js`). In the original the player turns a
+  piece, or switches it for its corner.
+- **The guide** (`src/guide.js`): the spotlight, the arrows on the ground and the steps of an objective. The
+  original has the arrow over the thing and the highlighted button (`Highlight`, `Ly6/q;`).
+- **A fire glows by day** (`glow`, `src/night.js`). The original's lights add nothing while the hour's colour is full.

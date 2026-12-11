@@ -29,6 +29,18 @@ const NAMES = {
   krafteer: '守夜者', bamboo_tree: '竹丛', palmtree: '棕榈树', iron_mine: '铁矿', spider: '蜘蛛', corn_crops: '玉米苗', hog: '野猪', fertilizer: '肥料',
   tamed_hog: '驯服的野猪', water_spring: '泉眼', baby_wolf: '小狼', fire_enemy_leader: '火焰首领', ice_enemy_leader: '冰霜首领', fish: '鱼',
   poison_arrow_tower: '毒箭塔', stone_poison_arrow_tower: '石毒箭塔', tree: '树', dead_tree: '枯树', boulder: '巨石', blood_splatter: '血迹',
+  puma: '美洲狮', rabbit: '兔子', crab: '螃蟹', baby_rabbit: '小兔子', snake: '蛇', wolf: '狼', alligator: '鳄鱼', snake_egg: '蛇蛋',
+  alligator_egg: '鳄鱼蛋', baby_hog: '小野猪', bee_swarm: '蜂群', shark: '鲨鱼', bird: '鸟', coral: '珊瑚', tamed_wolf: '驯服的狼', enemy_leader: '敌人首领',
+  enemy_soldier: '敌兵', enemy_soldier_equipped: '持械敌兵', enemy_healer: '敌方医师', enemy_archer: '敌方弓手', enemy_heavy: '重甲敌兵', kreep: '爬行者', spectre: '幽灵', fire_golem: '火魔像',
+  placed_undead: '亡灵', placed_archer: '亡灵弓手', undead: '亡灵', enemy_boss: '敌人头目', skull: '骷髅头', bamboo_cup: '竹杯', honey: '蜂蜜', apple_seed: '苹果种子',
+  palm_tree_stump: '棕榈树桩', pine: '松果', dead_puma: '死美洲狮', dead_rabbit: '死兔子', dead_crab: '死螃蟹', dead_snake: '死蛇', forest_tree_seed: '树种子', t_shirt: 'T 恤',
+  pants: '裤子', small_egg: '鸟蛋', dead_wolf: '死狼', dead_alligator: '死鳄鱼', baby_alligator: '小鳄鱼', vine_tree_seed: '藤树种子', baby_crab: '小螃蟹', vine_tree_sapling: '藤树苗',
+  baby_snake: '小蛇', baby_puma: '小美洲狮', desert_tree_seed: '沙漠树种子', dead_hog: '死野猪', desert_tree_sapling: '沙漠树苗', corn_seedlings: '玉米苗', baby_shark: '小鲨鱼', dead_shark: '死鲨鱼',
+  dead_bird: '死鸟', undead_hand: '亡灵之手', active_portal: '开启的传送门', kreep_bomb: '爬行者炸弹', kreep_spawn: '爬行者幼体', flamethrower: '喷火器', apple_tree: '苹果树', apple_tree_sapling: '苹果树苗',
+  young_palmtree: '小棕榈树', tree_stump: '树桩', bamboo_crop: '竹子苗', bamboo_plant: '竹丛', shrub: '灌木', pine_tree: '松树', pine_sapling: '松树苗', forest_tree_sapling: '树苗',
+  forest_tree: '大树', dead_palm_tree: '枯棕榈树', dead_pine_tree: '枯松树', vine_tree: '藤树', fern: '蕨', cactus: '仙人掌', desert_tree: '沙漠树', corn_tree: '玉米秆',
+  bush: '灌木丛', flower: '花', fertilized_corn_crops: '施了肥的玉米地', bee_hive: '蜂巢', player_1: '同伴', player_2: '同伴', player_3: '同伴', player_4: '同伴',
+  player_female: '漂流者',
 };
 export const labelOf = (dna) => NAMES[dna.id] ?? dna.name;
 
@@ -57,6 +69,7 @@ const TEMPLATE = `
 <div class="panel" data-part="panel"></div>
 <div class="actions" data-part="actions"></div>
 <div class="toasts" data-part="toasts"></div>
+<div class="stick"><i></i></div>
 <div class="hint" data-part="hint"></div>
 <div class="hotbar" data-part="hotbar"></div>
 <div class="banner" data-part="banner"></div>`;
@@ -84,6 +97,19 @@ export class Hud {
       const el = ev.target.closest('[data-kind]');
       if (!el || el.disabled) return;
       on({ ...el.dataset });
+    });
+    // A button that was drawn anew while it was pressed (its text changed) gets no click from the browser: give it one.
+    let down = null;
+    root.addEventListener('pointerdown', (ev) => {
+      const el = ev.target.closest?.('[data-kind]');
+      down = el ? { el, data: JSON.stringify(el.dataset) } : null;
+    });
+    root.addEventListener('pointerup', (ev) => {
+      const was = down;
+      down = null;
+      if (!was || was.el.isConnected) return;
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('[data-kind]');
+      if (el && !el.disabled && JSON.stringify(el.dataset) === was.data) on({ ...el.dataset });
     });
     root.addEventListener('pointerdown', (ev) => {
       const el = ev.target.closest?.('[data-drag]');
@@ -184,7 +210,7 @@ export class Hud {
     this.set('panel', this.panel(play, p));
     this.set('actions', this.actions(play));
     this.set('toasts', play.toasts.filter((x) => x.until > sim.time).map((x) => `<div class="toast">${esc(x.text)}</div>`).join(''));
-    const hint = play.pending ? '点地面上的一个格子' : '点一下：选中并走过去 · 选中后底部是能做的事 · 快速点两下：直接做第一件';
+    const hint = play.pending ? '点地面上的一个格子' : '点一下：走过去并选中，能做的事在它上面 · 连点两下：直接做第一件 · 键盘 WASD 走路';
     this.set('hint', `<span>${hint}</span>`);
     if (sim.over) {
       const won = s.gameState === 1;
@@ -208,7 +234,7 @@ export class Hud {
     const icon = o.icon ?? o.dnas[0] ?? null; // ObjectivePanel.T1: the `icon` record, else the first of `dnas`
     const [done, all] = play.objectives.progress;
     const count = !o.wave && all > 1 ? `<small>${done + 1}/${all}</small>` : '';
-    return `<div class="goal${o.autoHide ? ' hide' : ''}" data-id="${esc(o.id)}">${icon ? tile(icon, 1, '', 'static') : ''}<span>${esc(objectiveText(o, play.sim.registry, labelOf))}</span>${count}</div>`;
+    return `<div class="goal${o.autoHide ? ' hide' : ''}" data-id="${esc(o.id)}">${icon ? tile(icon, 1, '', 'static') : ''}<span>${esc(objectiveText(o, play.sim.registry, labelOf))}</span>${count}<button class="quiet" data-kind="guide">${play.guide?.off ? '打开引导' : '关引导'}</button></div>`;
   }
 
   /** WaveButton (Ly6/h0;): while a wave can be called it is there, with the time that is left till the next (WorldState.k). */
@@ -291,10 +317,14 @@ export class Hud {
     if (!a || a.items.length === 0) return '';
     const item = (id) => labelOf(play.sim.entity(id).dna);
     const text = (x) => (x.id === 'modify' ? (x.itemId === play.player.id ? (x.cast ? '射击' : '动手') : `用${item(x.itemId)}`) : x.id === 'apply' ? `用${item(x.itemId)}` : x.id === 'recipe' ? `做${labelOf(x.recipe.product)}` : x.id === 'switch' && a.entity.dna.switchTo ? `变成${labelOf(a.entity.dna.switchTo)}` : x.label);
-    const buttons = a.items.map((x, i) => `<button data-kind="action" data-index="${i}" data-id="${x.id}"${x.todo ? ' class="todo"' : ''}>${esc(text(x))}</button>`).join('');
+    const buttons = a.items.map((x, i) => `<button data-kind="action" data-index="${i}" data-id="${x.id}"${x.todo ? ' class="todo"' : x.id === 'cancel' ? ' class="stop"' : ''}>${esc(text(x))}</button>`).join('');
     // EntityStats.S1 (Ly6/m;) 0x0048: what is linked shows it — one icon for what follows, another for the rest
     const link = a.entity.linked ? `<i class="link">${a.entity.following ? '同行中' : '驻守中'}</i>` : '';
-    return `<div class="card${play.cool > 0 ? ' cool' : ''}"><b>${esc(labelOf(a.entity.dna))}</b>${link}${buttons}</div>`;
+    // how much of it is left, for what can be struck (its width is set every frame: play.placeCard)
+    const life = a.entity.dna.maxHealth > 0 && a.items.some((x) => x.id === 'modify' || x.id === 'cancel') ? '<span class="life"><i></i></span>' : '';
+    const busy = play.busyWith?.(a.entity) ?? null;
+    const doing = busy ? `<em class="doing">${busy === 'walk' ? '正在走过去…' : '正在干…'}</em>` : '';
+    return `<div class="card${play.cool > 0 ? ' cool' : ''}"><div class="name"><b>${esc(labelOf(a.entity.dna))}</b>${link}${doing}${life}</div>${buttons}</div>`;
   }
 
 }

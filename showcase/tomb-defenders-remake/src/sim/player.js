@@ -236,7 +236,7 @@ export function recipeHolders(player, entity) {
 
 /**
  * One command for the player. Returns { ok, reason } — `reason` is what the page says when it is refused.
- *   move { x, y } · stop · cancel · attack { entityId } · modify { itemId, entityId } · pick { entityId } · equip { itemId, slot? } · unequip { itemId } ·
+ *   move { x, y } · steer { x, y } · stop · cancel · attack { entityId } · modify { itemId, entityId } · pick { entityId } · equip { itemId, slot? } · unequip { itemId } ·
  *   consume { itemId } · apply { itemId, entityId } · drop { slot, count?, x, y, holderId? } ·
  *   drag { entityId, x, y } · switch / rotate { entityId } · view { containerId } ·
  *   transfer { sourceId, slot, count?, targetId?, targetSlot? } ·
@@ -253,6 +253,7 @@ export function command(player, message) {
     return { ok: true };
   }
   if (player.dead) return { ok: false, reason: 'dead' };
+  if (message.type !== 'steer') player.steer = null;
   const world = player.world;
   const entity = (id) => world.entity(id);
   const begin = (task, msg) => {
@@ -275,6 +276,21 @@ export function command(player, message) {
       if (!player.cellReachable(gx, gy)) return { ok: false, reason: 'refused' };
       const walked = gx === player.cellX && gy === player.cellY ? true : world.paths.walk(player, player.cellX, player.cellY, gx, gy, player.dna.pathfindRange, player.dna.pathfindMode === 1);
       if (walked && world.grid.walkable(player.dna, gx, gy)) player.moveGoal = { x: gx, y: gy };
+      return { ok: true };
+    }
+    case 'steer': { // JoyPad.y: a push one way, until the next one; (0, 0) lets go
+      const length = Math.hypot(message.x, message.y);
+      if (!(length > 0.01)) {
+        player.steer = null;
+        return { ok: true };
+      }
+      if (player.respawnHold > 0) return { ok: false, reason: 'refused' };
+      if (!player.steer) {
+        player.task = null;
+        player.viewing = -1;
+        player.endReach();
+      }
+      player.steer = { x: message.x / length, y: message.y / length };
       return { ok: true };
     }
     case 'stop':

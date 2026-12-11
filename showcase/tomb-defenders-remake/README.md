@@ -105,6 +105,7 @@ dialog opens and closes, the battle starts from the menu and its button comes ba
 `tools/sound-check.mjs` makes every sound (each the sheet names has a recipe, is as loud as it says and ends without a click), plays
 the loudspeaker against a stand-in, checks who is heard and how loud, then opens the page: the music starts with the first touch and
 the two switches work and are remembered. How it sounds, nobody has checked.
+`tools/guide-check.mjs` checks the walk, the corners of fences, the guide's next tap and the torch.
 `tools/call-check.mjs` checks the button that calls a wave, the map in the corner and the pictures on the tiles.
 `tools/beast-check.mjs` checks the animals' meshes, clips and footing, that every animal of the sheet is drawn as one at its
 sprite's size, and the plants' colours and sizes.

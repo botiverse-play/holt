@@ -14,7 +14,7 @@ import { BEAST_KINDS, buildBeast } from './beasts.js';
 import { BONES, CLIPS, FIGURE_KINDS, SAMPLE_FPS, buildFigure, evaluateJointMatrix } from './figure.js';
 import { yawOf } from './menu.js';
 import { patrolOf, poseAt } from './motion.js';
-import { runCells, runYaw, tones } from './props.js';
+import { joinedShape, runCells, runYaw, tones } from './props.js';
 import { buildShapes } from './shapes.js';
 import { WATER_LEVEL } from './world.js';
 
@@ -176,9 +176,11 @@ export function buildScene(engine, world, { aspect, things = world.things, slots
   for (const t of things) {
     if (t.shape === 'figure') continue; // drawn by the crowd below
     // a tree or a stone is turned any way; a wall, fence or door runs the way its neighbours are
-    const yawRad = NATURAL.has(t.shape) ? turn(t.x, t.y) * Math.PI * 2 : runYaw(t.id, t.x, t.y, runs);
-    const colors = tones(shapes[t.shape], t.colors);
-    shapeIds(t.shape).forEach((id, i) => {
+    const joined = joinedShape(t.id, t.shape, Math.floor(t.x), Math.floor(t.y), runs);
+    const shape = joined ?? t.shape;
+    const yawRad = NATURAL.has(t.shape) ? turn(t.x, t.y) * Math.PI * 2 : joined ? 0 : runYaw(t.id, t.x, t.y, runs);
+    const colors = tones(shapes[shape], t.colors);
+    shapeIds(shape).forEach((id, i) => {
       batch.addInstance(id, { position: [t.x + 0.5, t.base, t.y + 0.5], yawRad, color: colors[i] });
     });
   }

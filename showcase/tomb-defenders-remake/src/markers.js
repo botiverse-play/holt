@@ -139,6 +139,14 @@ function arrow() {
   return mesh(triangles);
 }
 
+/** A flat arrow head on the ground that points along +z, as wide as half a cell. */
+function chevron() {
+  const tip = [0, 0, 0.2];
+  const [l, r] = [[-0.24, 0, -0.06], [0.24, 0, -0.06]];
+  const [il, ir, it] = [[-0.24, 0, -0.2], [0.24, 0, -0.2], [0, 0, 0.06]];
+  return [[tip, l, il], [tip, il, it], [tip, r, ir], [tip, ir, it]];
+}
+
 export class Markers {
   constructor(scene, world) {
     this.world = world;
@@ -158,6 +166,8 @@ export class Markers {
     this.arrow = make('Mark:Arrow', arrow(), BLUE, 0.95);
     this.guide = make('Mark:Objective', arrow(), GOLD, 0.95); // on what the current objective asks for
     this.rippleAt = null; // { x, z, t }
+    // the way to what the guide points at: arrows on the ground
+    this.way = Array.from({ length: 16 }, (_, i) => make(`Mark:Way${i}`, mesh(chevron()), GOLD, 0.9));
     this.selected = null;
     this.aimed = null;
     this.pointed = null;
@@ -166,6 +176,17 @@ export class Markers {
   /** A tap landed on the ground at (x, z) at time `t`. */
   tap(x, z, t) {
     this.rippleAt = { x, z, t };
+  }
+
+  /** The arrows of a way: [{ x, y, yaw }], in cells. */
+  trail(steps) {
+    this.way.forEach((m, i) => {
+      const s = steps[i];
+      m.entity.isActive = !!s;
+      if (!s) return;
+      this.place(m, s.x, s.y, 1, LIFT + 0.01);
+      m.entity.transform.setRotationEuler(0, s.yaw, 0);
+    });
   }
 
   /** What the brackets are round (or null), and what the mark and arrow are on (or null). */
@@ -180,7 +201,7 @@ export class Markers {
     this.selected = null;
     this.aimed = null;
     this.pointed = null;
-    for (const m of [this.ripple, this.brackets, this.reticle, this.arrow, this.guide]) m.entity.isActive = false;
+    for (const m of [this.ripple, this.brackets, this.reticle, this.arrow, this.guide, ...this.way]) m.entity.isActive = false;
   }
 
   place(marker, x, z, scale, lift = LIFT) {

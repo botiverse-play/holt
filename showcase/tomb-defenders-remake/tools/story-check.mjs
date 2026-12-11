@@ -206,6 +206,7 @@ const p = sim.player;
     fending = true;
     for (let t = 0; t < 60 && !mateHit.has(foe.id); t++) {
       p.health = p.dna.maxHealth;
+      if (foe.valid()) foe.health = foe.dna.maxHealth; // until it has been struck by the one who comes along: others here strike it too
       run(1);
     }
     fending = false;
