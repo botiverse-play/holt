@@ -172,6 +172,27 @@ if (fs.existsSync(examples3dSrc)) {
   }
 }
 
+// Sync the device check page (a page to open on a real computer or phone) into public/stage/examples/.
+const deviceCheckHtml = path.join(stage2dPkgDir, 'examples/device-check.html');
+const deviceCheckDir = path.join(stage2dPkgDir, 'examples/device-check');
+if (fs.existsSync(deviceCheckHtml) && fs.existsSync(deviceCheckDir)) {
+  const examplesOut = path.join(root, 'public/stage/examples');
+  const raw = fs.readFileSync(deviceCheckHtml, 'utf8');
+  const rewritten = raw.replaceAll('"../.pack/dist/', `"/stage/assets/v${stageVer}/`);
+  if (rewritten === raw) throw new Error('build-demos: failed to rewrite the import map of device-check.html');
+  fs.mkdirSync(examplesOut, { recursive: true });
+  fs.writeFileSync(path.join(examplesOut, 'device-check.html'), await downlevelHtmlInlineScripts(rewritten, 'device-check.html'));
+  const outDir = path.join(examplesOut, 'device-check');
+  fs.rmSync(outDir, { recursive: true, force: true });
+  fs.mkdirSync(outDir, { recursive: true });
+  for (const file of fs.readdirSync(deviceCheckDir)) {
+    const srcPath = path.join(deviceCheckDir, file);
+    if (!fs.statSync(srcPath).isFile()) continue;
+    if (file.endsWith('.js')) fs.writeFileSync(path.join(outDir, file), await downlevelJsToChrome78(fs.readFileSync(srcPath, 'utf8'), file));
+    else fs.copyFileSync(srcPath, path.join(outDir, file));
+  }
+}
+
 const skillSrc = path.join(stage2dPkgDir, 'skills/stage/SKILL.md');
 const videoSkillLocalDir = path.join(root, 'skills/stage-video');
 const videoSkillPkgDir = path.join(stage2dPkgDir, 'skills/stage-video');
