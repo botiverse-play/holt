@@ -156,7 +156,7 @@ function makeDna(record) {
     expire: num(record.expire),
     populationRatio: num(record.populationRatio),
     waveSpawner: flag(record.waveSpawner),
-    visibility: num(record.visibility),
+    always: record.visibility === 'always', // Dna.u == 1: never asleep, wherever the players are
     activeHours: record.activeHours ?? null,
     container: record.container ? { size: num(record.container.size), stash: flag(record.container.stash) } : null,
     sprite: record.sprite ?? null,
