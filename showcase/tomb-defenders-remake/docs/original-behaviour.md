@@ -1120,6 +1120,31 @@ morph keeps the links and the task of the old record, which `AbstractEntity.h` c
   displacement is its speed × 0.02 (`f0 · 0x0025–0x0032`), another's speed × dt on both axes (`Lz7/a;->a`): at 60
   frames a second, 4.2 and 5.0 radians for each cell walked.
 
+## 7i. Sounds
+
+- **An effect's sound** (`Effect.java · Lq6/f;->a`): one of its `sounds` by chance, at `volume` (default 1) × (1 − d² / 81),
+  d the cells between the entity and the listener: silent from nine cells on, never above 1, with no side. The same file is
+  not played twice within 100 ms (`SoundHolder.java`).
+- **Who reacts** (server `Entity.java · Lk8/d;->P0`, `->Q0`; client `Lp6/a;->M`): a blow — the tool its Attack, the target its Hit;
+  mending — tool and target their Heal; a burst — the victims their Hit, what bursts its Attack; drawing water — the tool its
+  Extract or Failed, its holder Denied when it is full; what is put down its Drop; switching, dragging — the target.
+- **Who is heard of** (`Lk8/d;->A`): what the player carries, and of what others carry only what they wear or hold. A thing in a slot
+  of a backpack gets no frame (`GameScene.java · Lr6/g;->N · 0x00bb`), so it reacts to nothing; what is held is where its
+  holder is (`Lp6/a;->c0 · 0x0029`) and emits as it would on the ground. An entity plays the last reaction of a frame,
+  except Dead, which plays at once (`M · 0x000a`).
+- **The country** (`Environment.java`): while a wave is on, Wave; else by the hour h = minute of the day / 360 — Night for h < 0.8 and
+  h ≥ 3, Day between. On a change the music changes; each of the list's emissions sounds every `rate` seconds, at the camera.
+- **Music** (`Sounds.java · Lj7/d;->l`, `->o`): at 0.2 of full volume; a new piece rises over four seconds (0.25 a second) while the old
+  one falls, then the old one stops. Day and Night play once, Wave over and over.
+- **The interface** (`Sounds.j`, `.k`): Click1 on a button, LongPress1 on a long press of a slot. Two settings: music, sounds.
+
+### The remake
+
+- the sounds are its own (README); the weather lists (Rain, Storm, Snow, Blizzard) and their thunder have nothing to play them;
+- every reaction is played, not the last of a frame; a reaction of a thing in a backpack is lost, where the original keeps
+  the last one until the thing is taken out;
+- the listener is the player (the original's camera stands on it); a click sounds on every button that has an action.
+
 ## 8. Unknown / not established
 
 - The exact **A\* cost function** of `PathFinder.c`/`d` (not disassembled; only the call sites and the

@@ -81,7 +81,11 @@ particle records and 188 effect lists. A hit, a death, a shot, a craft, a step o
 record names (the list named like the record, and the lists its `fx` names: `DnaEffects`), with its camera shake, its wobble of what was struck and its phone vibration; a campfire smokes,
 a portal fogs, a burning, frozen or infected body shows it, and a downed friend calls for help. How a record
 becomes motion is read from the original's bytecode (`docs/original-behaviour.md`, §7h). A figure that is hit flashes, one that dies
-sinks into the ground. The original's sounds are not used, so the remake is silent.
+sinks into the ground. 
+What is heard is the sheet's too: every effect's `sounds`, by distance, the country by day, by night and under attack, a click on
+every button, and two switches for music and sounds (§7i). None of the original's recordings is used. `src/sounds.js` makes each
+sound as it is first needed, with the engine's synthesizer (`@holtjs/stage/audio`), from a recipe written to the measured length,
+loudness and pitch of the original of that name; the music is the remake's own.
 
 `tools/sim-check.mjs` recomputes every formula of the combat, vitals, movement and wave code independently and
 compares it with the simulation on random inputs, then walks paths and runs duels and three seeded battles, and
@@ -98,6 +102,9 @@ and a tap hits the body under it — the bare ground beside a thing, in its own 
 `tools/menu-check.mjs` reads the menu from the sheet in Node (the map, the 21 things and their shapes, the four
 entries, the levels and what each entry starts), then opens the page: the menu shows with no query, every
 dialog opens and closes, the battle starts from the menu and its button comes back.
+`tools/sound-check.mjs` makes every sound (each the sheet names has a recipe, is as loud as it says and ends without a click), plays
+the loudspeaker against a stand-in, checks who is heard and how loud, then opens the page: the music starts with the first touch and
+the two switches work and are remembered. How it sounds, nobody has checked.
 `tools/render-check.mjs` runs the same simulation in Node and requires the page to hold what Node holds after
 20 s of battle, and again in the next battle; then it plays a scripted stretch (`tools/play-scenario.mjs`)
 through the page's own taps and HUD clicks and requires the same of it, second by second, with the HUD, the
@@ -105,8 +112,8 @@ menus, the recipe panel, the particles and the shake there when the script says 
 for the marks of a tap and for the walk. The page is served the way the site serves it (`tools/serve.mjs`), so
 the checks run against the engine the page loads from its import map, not one bundled into it.
 
-What the remake does not do yet: entering and mounting, survival and tower-defense modes,
-saving a world, and the original's network protocol. The story maps are played (below); what they still lack
+What the remake does not do yet: entering and mounting, saving a world, weather, and the original's network
+protocol. (The original has survival and tower-defense modes in its code, but no map that starts one.) The story maps are played (below); what they still lack
 is listed there.
 
 Where the simulation is known to differ from the original's code, and why:

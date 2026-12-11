@@ -1,5 +1,6 @@
 // The main menu on the page: a label over each of the scene's four entries, the dialog a tap opens, and the
 // way from a dialog into a game. What the entries are and what they start is src/menu.js.
+import { soundButtons } from './audio.js';
 import { MENU_ZOOM, actionsOf, menuTarget } from './menu.js';
 import { canvasPoint, fitOver, groundUnder, projectTo } from './pointer.js';
 import { groundAt } from './show.js';
@@ -11,7 +12,8 @@ const REACH = 1.1;
 
 export class MenuScreen {
   /** @param go  opens the page with a query ("?map=battle_island") */
-  constructor({ canvas, ui, view, world, sheets, menu, go }) {
+  constructor({ canvas, ui, view, world, sheets, menu, go, speaker = null }) {
+    this.speaker = speaker;
     this.canvas = canvas;
     this.ui = ui;
     this.view = view;
@@ -75,7 +77,8 @@ export class MenuScreen {
   }
 
   onUi(d) {
-    if (d.kind === 'entry') this.open = d.tag;
+    if (d.kind === 'sound') this.speaker?.toggle(d.what);
+    else if (d.kind === 'entry') this.open = d.tag;
     else if (d.kind === 'close') this.open = null;
     else if (d.kind === 'go') this.go(d.query);
     this.render();
@@ -107,6 +110,7 @@ export class MenuScreen {
         .join('');
       html += `<div class="mdialog" data-tag="${e.tag}"><div class="card"><h2>${esc(e.title)}</h2><p>${esc(e.about)}</p>${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}${e.missing ? `<p class="note">${esc(e.missing)}</p>` : ''}<div class="buttons">${buttons}<button class="quiet" data-kind="close">关闭</button></div></div></div>`;
     } else html += '<div class="hint"><span>点场景里带名字的东西</span></div>';
+    if (this.speaker) html += `<div class="sound">${soundButtons(this.speaker)}</div>`;
     if (html === this.key) return;
     this.key = html;
     this.ui.innerHTML = html;
