@@ -1216,6 +1216,10 @@ the sand was pale blue and the sea's bed brown.
 - **The player's walk** goes straight from node to node (`follow`, `src/sim/path.js`). The original's count of the path
   takes it that a walker sets out from the middle of its cell; one that does not shuffles over a node, a frame each
   way, until the count is through. The original's client does not show it: it moves its own player by itself.
+- **What works by hand works close by** (`touches`, `src/sim/tasks.js`): the true distance to the target is at most the
+  record's `actionRange`, or the target fills a neighbouring cell. The original counts cells below a radius of 2
+  (`round(max(|dx|,|dy|)) ≤ r`, §3), so a hand with 1.1 hits up to 2.1 cells away across a corner. An attacker
+  that has to come close looks for its way four times a second instead of once.
 - **Keys and a stick** push the player (`push`, `src/sim/entity.js`), after the original's `JoyPad`
   (`JoyPad.java · Ly6/v;->y(F)V`): there a push of `speed · 0.01` a frame on a round body of radius 0.25.
 - **The row of actions** stands over the selected thing, with how much of it is left; the original's is at the bottom.

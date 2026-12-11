@@ -636,9 +636,23 @@ function battle(seed, seconds) {
   const dt = 1 / 60;
   const marks = [];
   const spawnTimes = [];
+  let blows = 0; // struck by hand
   const emit = sim.emit.bind(sim);
   sim.emit = (type, a, b) => {
     if (type === 'spawn') spawnTimes.push(sim.time);
+    // what strikes by hand stands next to what it strikes
+    if (type === 'hit') {
+      const tool = sim.entity(b);
+      const hand = tool?.holder() ?? tool;
+      const struck = sim.entity(a);
+      const far = hand && struck ? Math.hypot(hand.x - struck.x, hand.y - struck.y) : 0;
+      if (hand?.dna.speed > 0 && hand.task?.modifier === tool && !tool.dna.cast && tool.dna.actionRange < 2) {
+        blows++;
+        const beside = !sim.grid.walkable(hand.dna, struck.cellX, struck.cellY);
+        if (far > (beside ? 1.5 : 1.42)) fail(`battle ${seed}: ${hand.dna.id} strikes ${struck.dna.id} from ${far.toFixed(2)} cells away`);
+        else if (!beside && far > tool.dna.actionRange + 0.06 && (hand.cellX !== struck.cellX || hand.cellY !== struck.cellY)) fail(`battle ${seed}: ${hand.dna.id} strikes ${struck.dna.id} from ${far.toFixed(2)} cells away`);
+      }
+    }
     emit(type, a, b);
   };
   const krafteer = sim.entities.find((e) => e.dna.id === 'battle_krafteer');
@@ -661,6 +675,7 @@ function battle(seed, seconds) {
     if (f % 30 === 0) check();
     if (f % (60 * 30) === 0) marks.push(sim.digest());
   }
+  if (blows < 5) fail(`battle ${seed}: only ${blows} blows by hand`);
   return { sim, marks, spawnTimes, krafteer };
 }
 

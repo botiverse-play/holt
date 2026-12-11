@@ -66,6 +66,7 @@ export class Simulation {
    * @param mapKey  a key of maps.dl
    * @param options `seed` for the generator; `groundRegen` (default true) for the three-second scatter of things;
    *                 `placed` (default true) to create what the map's add list places
+   *                 `generate` (default: as `placed`) to fill the new world from its terrains first (World.f)
    */
   constructor(sheets, mapKey, options = {}) {
     const map = sheets.maps[mapKey];
@@ -117,10 +118,10 @@ export class Simulation {
     this.buckets = Array.from({ length: this.bucketSpan * this.bucketSpan }, () => []);
     this.bucketFrame = -1;
     this.missing = []; // names of records the map places and the content sheet does not have
-    // World.f: a new world is first filled from its terrains, then the map's own things are placed. The story
-    // maps are generated; the battle map still starts with what its add list places (see the README).
+    // World.f: a new world is first filled from its terrains, then the map's own things are placed. World.m
+    // asks for no mode: the battle map is generated like the story's.
     this.generated = null;
-    if (options.generate ?? this.config.mode === MODE.Story) this.generateWorld();
+    if (options.generate ?? options.placed !== false) this.generateWorld();
     if (options.placed !== false) for (const add of map.adds ?? []) this.placeAdd(add);
     // The player is not in the map's add list: the remake puts one beside the first shelter its record names.
     if (options.player) this.spawnPlayer();

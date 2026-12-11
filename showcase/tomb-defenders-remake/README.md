@@ -179,8 +179,8 @@ all of this in Node, and `tools/render-check.mjs` the card and the figure in the
   times over every cell in a shuffled order the terrain's `generate` list gives one standing thing, up to each
   record's population cap; the world then lives a thousand minutes (seeds grow, trees spread); twice over
   every cell the same for what moves; then the map's own things are placed. The Archipelago starts with about
-  9000 things on its 512 × 512 cells. One seed gives one world (`?seed=`). The battle map is not generated
-  here, though the original generates every new world: its battles were tuned and checked without.
+  9000 things on its 512 × 512 cells. One seed gives one world (`?seed=`). The battle map
+  is generated the same way, as in the original: about 250 things on its 64 × 64 cells (trees, stones, fruit, animals).
 - **The start is the map's**: the player stands at `startPosition`; on the Archipelago beside a fenced camp
   with a monolith, three krafteers and a fourth who is down (the sheet places it with no health — a record that
   is `savable` stays down), and wounded soldiers around it. Medicine puts the krafteer back up: the story's

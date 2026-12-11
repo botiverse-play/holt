@@ -27,9 +27,9 @@ const said = [];
 const run = (sim, seconds) => {
   for (let i = 0; i < seconds * 60; i++) sim.step(1 / 60);
 };
-/** A battle in which nothing attacks: the portals are taken away before the first wave. */
+/** A battle in which nothing attacks: the portals are taken away before the first wave. Nothing grows on the map either: what falls where a tree stands is lost. */
 const quiet = (seed) => {
-  const sim = createSimulation(sheets, 'battle_island', { seed, player: true });
+  const sim = createSimulation(sheets, 'battle_island', { seed, player: true, generate: false });
   for (const e of sim.entities) if (e.dna.waveSpawner || e.waveFlag) sim.remove(e);
   return sim;
 };
