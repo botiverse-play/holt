@@ -5,12 +5,12 @@
   "description": "卡塔尔坟墓守卫者重制版 — a remake of Krafteers: Tomb Defenders on @holtjs/stage, driven by the original's own data",
   "scripts": {
     "build": "node build.mjs",
-    "check": "node tools/world-check.mjs && node tools/figure-check.mjs && node tools/sim-check.mjs && node tools/fx-check.mjs && node tools/hud-check.mjs && node tools/objective-check.mjs && node tools/respawn-check.mjs && node tools/taps-check.mjs && node tools/story-check.mjs && node tools/view-check.mjs && node tools/menu-check.mjs && node tools/slots-check.mjs && node tools/render-check.mjs",
+    "check": "node tools/world-check.mjs && node tools/figure-check.mjs && node tools/sim-check.mjs && node tools/fx-check.mjs && node tools/hud-check.mjs && node tools/objective-check.mjs && node tools/respawn-check.mjs && node tools/taps-check.mjs && node tools/story-check.mjs && node tools/view-check.mjs && node tools/menu-check.mjs && node tools/slots-check.mjs && node tools/sound-check.mjs && node tools/render-check.mjs",
     "record": "node tools/record.mjs"
   },
   "devDependencies": {
     "@holtjs/craft": "^0.8.1",
-    "@holtjs/stage": "^0.88.0",
+    "@holtjs/stage": "^0.89.10",
     "esbuild": "0.28.2",
     "playwright-core": "1.65.2"
   }

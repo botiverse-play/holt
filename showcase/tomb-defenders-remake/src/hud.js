@@ -4,6 +4,7 @@
 // The HUD only shows what it is given and reports clicks by `data-kind`; what a click means is src/play.js.
 // A tile with `data-drag` can be dragged (the original's DragAndDrop, Lv6/a;): onto a tile with `data-drop`, or
 // out over the world. The HUD reports where it was let go; what that does is src/slots.js.
+import { soundButtons } from './audio.js';
 import { ACTION } from './sim/dna.js';
 import { recipesFor } from './sim/player.js';
 import { objectiveText } from './objective-text.js';
@@ -41,6 +42,7 @@ function tile(dna, count = 1, attrs = '', cls = '') {
 const TEMPLATE = `
 <div class="bars" data-part="bars"></div>
 <div class="wave" data-part="wave"></div>
+<div class="sound" data-part="sound"></div>
 <div class="objective" data-part="objective"></div>
 <div class="panel" data-part="panel"></div>
 <div class="actions" data-part="actions"></div>
@@ -164,6 +166,7 @@ export class Hud {
         ? `<b>第 ${s.waveIndex} 波</b> · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · 敌人 ${enemies}${hero ? ` · 守夜者 ${Math.round(hero.health)}/${hero.dna.maxHealth}` : ' · 守夜者已倒下'}<button class="quiet" data-kind="menu">主菜单</button>`
         : `<b>第 ${s.waveIndex} 波</b>${next ? ` · ${next}` : ''} · 敌人 ${enemies}<button class="quiet" data-kind="menu">主菜单</button>`,
     );
+    if (play.speaker) this.set('sound', soundButtons(play.speaker));
     this.set('objective', this.objective(play));
     this.set('hotbar', this.hotbar(p, play));
     this.set('panel', this.panel(play, p));

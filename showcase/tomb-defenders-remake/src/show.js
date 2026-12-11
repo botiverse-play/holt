@@ -3,6 +3,7 @@
 //
 // Nothing in here decides anything. Where a figure stands, which way it faces, what it plays and what is drawn
 // are read from the simulation's entities every frame; the simulation itself is src/sim/.
+import { loudness } from './audio.js';
 import { CLIPS, EMPTY_HANDED, GRIP, WALK_CYCLE, evaluateJointMatrix } from './figure.js';
 import { heldLookOf, lookOf, runCells, runYaw } from './props.js';
 import { WATER_LEVEL } from './world.js';
@@ -134,13 +135,19 @@ export class SimulationView {
   attachEffects(effects, particles) {
     this.effects = effects;
     this.particles = particles;
+    const where = (e) => e.holder() ?? e; // what is held is where its holder is (Entity.c0)
     this.effects.hooks = {
       // on a large map the page only shows, and only hears of, what is near the player (see sync)
       around: (sim) => this.nearList ?? sim.entities,
-      hears: (e) => !this.nearCenter || (Math.abs(e.x - this.nearCenter.x) <= DRAW_RADIUS && Math.abs(e.y - this.nearCenter.y) <= DRAW_RADIUS),
+      hears: (e) => !this.nearCenter || (Math.abs(where(e).x - this.nearCenter.x) <= DRAW_RADIUS && Math.abs(where(e).y - this.nearCenter.y) <= DRAW_RADIUS),
       // where an effect starts: what an entity stands on; a shot flies where the picture draws it
-      place: (e) => [e.x + 0.5, groundAt(this.world, e.x + 0.5, e.y + 0.5) + (e.projectile ? Math.max(0, this.bodyHeight(e) - spriteSize(e) / 2) : 0), e.y + 0.5],
+      place: (e) => [where(e).x + 0.5, groundAt(this.world, where(e).x + 0.5, where(e).y + 0.5) + (e.projectile ? Math.max(0, this.bodyHeight(e) - spriteSize(e) / 2) : 0), where(e).y + 0.5],
       size: spriteSize,
+      // how far from the player it happens says how loud it is heard; with no player, from what the picture follows
+      sound: (name, e, volume) => {
+        const ear = this.sim.player ?? this.hero;
+        this.speaker?.play(name, ear ? loudness(Math.hypot(where(e).x - ear.x, where(e).y - ear.y), volume) : volume);
+      },
       shake: (seconds) => {
         this.shakeLeft = seconds;
       },

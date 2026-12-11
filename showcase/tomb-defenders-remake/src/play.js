@@ -25,7 +25,8 @@ export const THING_RADIUS = 0.42;
 const REFUSED = { dead: '你倒下了：等人来治疗，或者点「重生」', gone: '它已经不在了', refused: '现在做不了', unknown: '现在做不了' };
 
 export class Play {
-  constructor({ canvas, ui, view, world, live, restart, toMenu = null, markers = null }) {
+  constructor({ canvas, ui, view, world, live, restart, toMenu = null, markers = null, speaker = null }) {
+    this.speaker = speaker; // the page's loudspeaker (src/audio.js): the HUD's two switches turn it
     this.toMenu = toMenu; // leaves the battle for the main menu
     this.canvas = canvas;
     this.markers = markers; // the ripple of a tap, the brackets round what is selected, the mark on what is attacked (src/markers.js)
@@ -289,6 +290,11 @@ export class Play {
 
   /** A button of the HUD was clicked. */
   onUi(d) {
+    if (d.kind === 'sound') {
+      this.speaker?.toggle(d.what);
+      return;
+    }
+    if (d.kind === 'hold') this.speaker?.play('LongPress1'); // Sounds.k
     if (d.kind === 'menu') {
       this.toMenu?.();
       return;

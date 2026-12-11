@@ -2,8 +2,8 @@
 // record — particles to show, how hard the camera shakes, how much a figure wobbles, how long a phone vibrates —
 // and what an entity emits while it stands there (smoke, fog, fire).
 //
-// The tables are read as they are: `particles` holds 39 particle records, `fx` 188 effect lists. `sounds` is
-// ignored — the original's audio is not used. How the records become motion is the original's (GameContext.h,
+// The tables are read as they are: `particles` holds 39 particle records, `fx` 188 effect lists. `sounds` names what
+// is heard, one of the list by chance; the sounds themselves are made by src/sounds.js. How the records become motion is the original's (GameContext.h,
 // ParticleEffect.b/d, Effect.a, Emitter.c, StateEmitter; docs/original-behaviour.md, §7h): what a record writes
 // under any other name (minOffset, maxSpeed, …) the original never reads, and neither does this.
 //
@@ -51,6 +51,8 @@ function readParticle(r) {
 function readEffect(c) {
   return {
     particles: String(c.particles ?? '').split(/\s+/).filter(Boolean),
+    sounds: String(c.sounds ?? '').split(/\s+/).filter(Boolean),
+    volume: Number(c.volume ?? 1),
     x: Number(c.x ?? 0),
     y: Number(c.y ?? 0),
     height: Number(c.height ?? 0),
@@ -86,11 +88,15 @@ export function readEffects(game) {
 }
 
 /** What the simulation's events are called in the sheet's `on` names. */
+// (`explode`: what bursts plays its Attack. An event happens to the first of its pair, but for the ones SECOND names.)
 const ON = {
-  hit: 'Hit', death: 'Dead', attack: 'Attack', shoot: 'Attack', heal: 'Heal', eat: 'Consume', consume: 'Consume', craft: 'Craft',
+  hit: 'Hit', hurt: 'Hit', death: 'Dead', attack: 'Attack', shoot: 'Attack', explode: 'Attack', heal: 'Heal', extract: 'Extract', extractFailed: 'Failed', toolFull: 'Denied', link: 'Link', eat: 'Consume', consume: 'Consume', craft: 'Craft',
   crafted: 'Crafted', equip: 'Equip', pick: 'Pick', strip: 'Pick', dropItem: 'Drop', denied: 'Denied', switch: 'Switch',
   rotate: 'Rotate', view: 'View', drag: 'Drag', respawn: 'Respawn',
 };
+
+/** The events that are the second one's: what is put down, and the tool that draws or fails to. */
+const SECOND = new Set(['dropItem', 'extractFailed']);
 
 /** At most this many emitters run on one entity (Emitter). */
 const EMITTERS = 10;
@@ -117,7 +123,8 @@ export class Effects {
   /**
    * @param tables  what readEffects returned
    * @param particles  the Particles renderer
-   * @param hooks  { shake(seconds), wobble(entity, seconds), vibrate(seconds), place(entity) → [x, y, z] (y: how high
+   * @param hooks  { shake(seconds), wobble(entity, seconds), vibrate(seconds),
+   *   sound(name, entity, volume), place(entity) → [x, y, z] (y: how high
    *   it stands), size(entity) → how many cells its sprite is wide }
    */
   constructor(tables, particles, hooks) {
@@ -162,6 +169,7 @@ export class Effects {
         for (let i = 0; i < n; i++) this.particles.spawn(def, [x + effect.x, y + effect.height, z + effect.y], { scale: effect.scale, size, follow: effect.attach ? entity : null });
       }
     }
+    if (effect.sounds.length) this.hooks.sound?.(effect.sounds[Math.floor(Math.random() * effect.sounds.length)], entity, effect.volume);
     if (effect.vibrate[1] > 0) this.hooks.vibrate(between(effect.vibrate));
     if (effect.shake[1] > 0) this.hooks.shake(between(effect.shake));
     if (effect.wobble[1] > 0) this.hooks.wobble(entity, between(effect.wobble));
@@ -194,10 +202,15 @@ export class Effects {
 
   /** What the simulation did since the last call: every event becomes the reaction its record names. */
   consume(sim) {
+    const burst = new Set(); // a bomb says twice that it bursts, for what it struck and for itself: it is seen once
     for (const ev of sim.events) {
       if (ev.seq <= this.lastSeq) continue;
       this.lastSeq = ev.seq;
       this.onEvent?.(ev);
+      if (ev.type === 'explode') {
+        if (burst.has(ev.a)) continue;
+        burst.add(ev.a);
+      }
       if (ev.type === 'waveEnd' || ev.type === 'battleEnd') {
         const on = ev.type === 'waveEnd' ? 'WaveComplete' : ev.a === 1 ? 'GameOverWin' : 'GameOverLose';
         for (const e of sim.entities) if (e.valid() && e.dna.gameState !== 0 && !e.inContainer) this.react(e, on);
@@ -205,17 +218,39 @@ export class Effects {
       }
       const on = ON[ev.type];
       if (!on) continue;
-      const entity = sim.entity(ev.a);
-      // (the original's page only hears of what its session shows it: what is near its player)
-      if (entity && !entity.inContainer && (this.hooks.hears?.(entity) ?? true)) this.react(entity, on, ev.type === 'attack' || ev.type === 'shoot' ? sim.entity(ev.b) : null);
+      const second = sim.entity(ev.b);
+      const entity = SECOND.has(ev.type) ? second : ev.type === 'extract' ? this.handOf(sim.entity(ev.a), sim) : sim.entity(ev.a);
+      this.hear(entity, on, ev.type === 'attack' || ev.type === 'shoot' ? second : null);
+      // what mends is heard as what is mended is, the hammer as the wall (ModifyTask)
+      if (ev.type === 'heal' && second !== entity) this.hear(second, on);
     }
+  }
+
+  /** The thing in an entity's hand. */
+  handOf(entity, sim) {
+    return entity ? (sim.itemsOf(entity).find((i) => i.slot === -4) ?? null) : null;
+  }
+
+  /**
+   * An event reached an entity. The original's page only hears of what its session shows it — what is near its player,
+   * and of what others carry only what they wear or hold (Entity.A) — and plays it in the entity's frame, which a thing
+   * in a slot of a backpack does not get (GameScene.N 0x00bb).
+   */
+  hear(entity, on, other = null) {
+    if (entity?.dna && (!entity.inContainer || entity.equipped) && (this.hooks.hears?.(entity) ?? true)) this.react(entity, on, other);
   }
 
   /** Per frame: the emitters of everything that stands in the world, its footsteps, and the states'. */
   update(dt, sim) {
     for (const { list } of this.states) for (const emitter of list) emitter.left -= dt;
+    const here = [];
     for (const e of this.hooks.around?.(sim) ?? sim.entities) {
       if (e.removed || e.inContainer || e.dna === null) continue;
+      here.push(e);
+      // what it wears and holds has a frame too (GameScene.N): a lit torch smokes in the hand
+      if (e.container) for (const item of sim.itemsOf(e)) if (item.equipped && item.dna) here.push(item);
+    }
+    for (const e of here) {
       const state = this.stateOf(e);
       // Emitter.c: `rate` is the time between two bursts, in seconds — a countdown, started at the rate
       state.list = state.list.filter((emitter) => {

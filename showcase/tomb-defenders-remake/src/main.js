@@ -17,6 +17,7 @@ import gameDl from '../data/game.dl';
 import mapsDl from '../data/maps.dl';
 import rulesDl from '../data/rules.dl';
 import { WALK_CYCLE } from './figure.js';
+import { Country, Loudspeaker } from './audio.js';
 import { Effects, readEffects } from './fx.js';
 import { Markers } from './markers.js';
 import { readMenu } from './menu.js';
@@ -66,12 +67,22 @@ async function main() {
   const engine = await createEngine({ width: W, height: H, device, msaaSamples: 4 });
   const view = buildScene(engine, world, { aspect: W / H, ...(simulate ? { things: [], slots: CAPACITY, capacity: story ? 4096 : 1024 } : {}) });
   const live = simulate ? new SimulationView(view, world, makeSim()) : null;
+  // What is heard (src/audio.js): made when it is first needed, and only once the user has touched the page.
+  const speaker = new Loudspeaker({ make: () => (globalThis.AudioContext ? new AudioContext() : null), store: globalThis.localStorage ?? null });
+  for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, () => speaker.unlock());
+  document.addEventListener('visibilitychange', () => speaker.sleep(document.hidden));
+  // every button of the interface clicks (Sounds.j)
+  document.getElementById('ui').addEventListener('click', (ev) => ev.target.closest('button[data-kind]') && speaker.play('Click1'));
+  const country = live ? new Country(sheets.game.environment, speaker) : null;
+  if (menu) speaker.listen('Menu');
+  window.__sound = speaker;
   // What the sheet says happens when something happens: particles, camera shake, wobble.
   let effects = null;
   if (live) {
     const particles = new Particles(view.scene);
     effects = new Effects(readEffects(sheets.game), particles, {});
     live.attachEffects(effects, particles);
+    live.speaker = speaker;
   }
 
   const canvas = document.getElementById('view');
@@ -87,12 +98,12 @@ async function main() {
     game?.reset();
   };
   if (play) {
-    game = new Play({ canvas, ui: document.getElementById('ui'), view, world, live, restart, toMenu: () => go(''), markers: new Markers(view.scene, world) });
+    game = new Play({ canvas, ui: document.getElementById('ui'), view, world, live, restart, speaker, toMenu: () => go(''), markers: new Markers(view.scene, world) });
     hud.style.display = 'none';
     window.__game = game; // what the page's own probes read (tools/, scratch/)
   }
 
-  const menuScreen = menu ? new MenuScreen({ canvas, ui: document.getElementById('ui'), view, world, sheets, menu, go }) : null;
+  const menuScreen = menu ? new MenuScreen({ canvas, ui: document.getElementById('ui'), view, world, sheets, menu, go, speaker }) : null;
   if (menuScreen) {
     hud.style.display = 'none';
     window.__menu = {
@@ -305,6 +316,7 @@ async function main() {
     if (live) {
       live.advance(dt);
       live.sync();
+      country.update(dt, live.sim);
       // a finished battle starts the next one, with the next seed, after a few seconds (when it is watched)
       overFor = live.sim.over ? overFor + dt : 0;
       if (!game && overFor > 8) {
