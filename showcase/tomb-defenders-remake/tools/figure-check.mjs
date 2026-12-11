@@ -4,9 +4,9 @@
 //
 // The mesh is bound to its bones, the baked palette holds the figure's own matrices frame for frame, every
 // clip loops, the feet stay on the ground, the walk swings the feet and carries the body at the speed it
-// declares, and the attack lifts the axe and brings it down in front.
+// declares, and the attack lifts the right hand and brings it down in front.
 import { bakeSkinnedCrowd3D, encodeCrowdAnimParam3D, evaluateCrowdVertexSampleCPU3D } from '@holtjs/stage/entity';
-import { BONES, CLIPS, FIGURE_KINDS, SAMPLE_FPS, WALK_SPEED, buildFigure, evaluateJointMatrix, worldOf } from '../src/figure.js';
+import { BONES, CLIPS, FIGURE_KINDS, GRIP, SAMPLE_FPS, WALK_SPEED, buildFigure, evaluateJointMatrix, worldOf } from '../src/figure.js';
 
 const problems = [];
 const fail = (msg) => problems.push(msg);
@@ -59,13 +59,19 @@ const all = [...Array(vertexCount).keys()];
 const lowest = (clip, phase) => Math.min(...all.map((v) => at(clip, phase, v)[1]));
 const dist = (v, p) => Math.hypot(vertices[v * 8] - p[0], vertices[v * 8 + 1] - p[1], vertices[v * 8 + 2] - p[2]);
 const nearest = (p) => all.reduce((best, v) => (dist(v, p) < dist(best, p) ? v : best), 0);
-// the four corners of each sole, and the axe head
+// the four corners of each sole, and the right hand (what it holds is drawn there: src/show.js)
 const sole = {};
 for (const [name, x] of [['L', 0.08], ['R', -0.08]]) {
   sole[name] = [[x + 0.0425, 0.07], [x - 0.0425, 0.07], [x + 0.0425, -0.04], [x - 0.0425, -0.04]].map(([sx, sz]) => nearest([sx, 0, sz]));
 }
 const corners = [...sole.L, ...sole.R];
-const axe = nearest([-0.2, 0.47, 0.375]);
+// (the head of what it holds — an axe's head is a third of a tile ahead of the grip — moves with the hand's bone)
+const HEAD = [GRIP.at[0], GRIP.at[1] + 0.055, GRIP.at[2] + 0.33];
+const skin = new Float32Array(16);
+const headAt = (clip, phase) => {
+  evaluateJointMatrix(clip, 0, phase, GRIP.bone, skin);
+  return [0, 1, 2].map((r) => skin[r] * HEAD[0] + skin[4 + r] * HEAD[1] + skin[8 + r] * HEAD[2] + skin[12 + r]);
+};
 const clipOf = (name) => CLIPS.findIndex((c) => c.name === name);
 const [idle, walk, attack] = ['idle', 'walk', 'attack'].map(clipOf);
 const STEPS = 60;
@@ -136,12 +142,12 @@ if (slip > 0.1) fail(`walk: a planted foot moves at up to ${(slip * 100).toFixed
 const swing = Math.max(...foot.L.map((p) => p.z)) - Math.min(...foot.L.map((p) => p.z));
 if (swing < 0.4) fail(`walk: a foot swings ${swing.toFixed(3)} tiles, too short to read as a walk at the game's distance`);
 
-// attack: the axe goes up over the head and comes down in front
-const rest = at(attack, 0, axe);
-const top = Math.max(...Array.from({ length: STEPS + 1 }, (_, s) => at(attack, s / STEPS, axe)[1]));
-const strike = at(attack, 0.55, axe);
-if (top < rest[1] + 0.2) fail(`attack: the axe rises to ${top.toFixed(3)}, only ${(top - rest[1]).toFixed(3)} above its rest height`);
-if (strike[2] < rest[2] + 0.1 || strike[1] > rest[1]) fail(`attack: at the strike the axe is at ${strike.map((v) => v.toFixed(3))}, not forward of and below its rest ${rest.map((v) => v.toFixed(3))}`);
+// attack: the hand goes up over the head and comes down in front
+const rest = headAt(attack, 0);
+const top = Math.max(...Array.from({ length: STEPS + 1 }, (_, s) => headAt(attack, s / STEPS)[1]));
+const strike = headAt(attack, 0.55);
+if (top < rest[1] + 0.2) fail(`attack: what the hand holds rises to ${top.toFixed(3)}, only ${(top - rest[1]).toFixed(3)} above its rest height`);
+if (strike[2] < rest[2] + 0.1 || strike[1] > rest[1]) fail(`attack: at the strike what the hand holds is at ${strike.map((v) => v.toFixed(3))}, not forward of and below its rest ${rest.map((v) => v.toFixed(3))}`);
 
 // ---- every kind of figure: the same mesh and bake checks, every part points at a cell of its palette, and
 // no part of the mesh sinks into the ground in any clip
@@ -184,7 +190,7 @@ for (const kind of FIGURE_KINDS) {
 
 console.log(`${vertexCount} vertices, ${indices.length / 3} triangles, ${N} bones; ${crowd.clips.map((c) => `${c.name} ${c.frameCount} frames`).join(', ')}`);
 console.log(`palette parity ${parity.toExponential(1)}; walk swings a foot ${swing.toFixed(3)} tiles, planted foot ${speed.toFixed(3)} tiles/s (declared ${WALK_SPEED.toFixed(3)}), worst slip ${(slip * 100).toFixed(1)} %`);
-console.log(`attack lifts the axe from ${rest[1].toFixed(3)} to ${top.toFixed(3)} and strikes at ${strike.map((v) => v.toFixed(3))}`);
+console.log(`attack lifts what the hand holds from ${rest[1].toFixed(3)} to ${top.toFixed(3)} and strikes at ${strike.map((v) => v.toFixed(3))}`);
 if (problems.length) {
   console.log(`\n${problems.length} problem(s):`);
   for (const p of problems.slice(0, 40)) console.log(`  - ${p}`);
