@@ -1055,6 +1055,43 @@ remake's own differences:
 - the head, torso, legs and feet slots are shown and are not buttons (nothing in the table can be worn in play);
 - a refused press of the row of actions makes no sound; the row is dimmed while it waits.
 
+## 7g. What takes a cell, where things fall, what a change of record keeps
+
+**A cell** (`Node.java · Lb8/a;`) has its terrain (`o`), a lower slot (`p`) and an upper one (`q`). What the cell
+*is* (`r`, set by `F() · 0x0000–0x001a`) is the record of `q`, else of `p`, else the terrain.
+
+- **What takes a slot** (`PathFinder.java · Lb8/c;->s · 0x0000–0x005a`): not what is in a slot of a container; a
+  record with a `surface` (a floor: paving, wood floor, deck, raft) takes the **lower** one, whatever its density;
+  any other record with a `density` above 0 takes the **upper** one; everything else — creatures, items, seeds —
+  takes none. A taken slot changes hands only to something **denser**; otherwise the old thing stays in it.
+- **May a record be put on a cell?** (`PathFinder.m · 0x0000–0x0027`; `n` rounds the point and asks `m`): inside the
+  map, `r.density < 100`, and the record's `mobility` is 0, or `r.surface` is 0, or they share a bit. A floor's
+  mobility has no `ground` bit, so a floor does not go on a floor. Asked by `CraftTask.e`, `DropTask.d` and
+  `Entity.u` (a drop), `Entity.I0` (below) and the spawns of the survival mode. **`DragTask.d` does not ask**: a
+  thing may be dragged onto any cell.
+- **`Entity.e1(record, radius, always, free)`** (`0x0000–0x0082`) puts one entity at `x + uniform(−radius, radius)`,
+  the same for y, each held in `[1, size − 1]` — not rounded, and never tried again. `always`: at once. Otherwise
+  `free` asks of the rounded cell: `r.density < 100`; the record's mobility is 0 or shares a bit with `r.surface`
+  (a cell without a surface refuses it, unlike `m`); the upper slot is empty. Then: a record that starves has no young
+  when its parent's stamina is 0 (`0x0063`), and the population's cap holds (`Entities.l`). It is made by
+  `World.a` (a random age). The minute block's `interval` (`W · 0x0040–0x0072`) calls it with `free`; a death's
+  drops (`f1 · 0x0079–0x00ec`) with the entry's `always`; the pieces of a `split` (`0x00ed–0x0122`, unless it is
+  carried) with `always`.
+- **A change of record** (`Entity.I0 · 0x0000–0x012f`: a morph, a switch, a splash, a station that becomes its
+  product): it leaves its cell first. Carried, and the new record cannot be picked up (`actions & 2`) → it is
+  removed (`0x0007–0x002e`). The cell does not take the new record (`m`) → removed (`0x0032–0x00a5`). A new record
+  without a container → what the old one held is removed (`0x00a9–0x00d1`). Health and stamina keep their **ratio**
+  to the maximum (`0x00d4–0x010b`): a damaged door stays damaged when it is opened.
+- **A drop that splashes** (`Entity.J0 · 0x0020–0x0067`): the item changes record *before* it leaves the container,
+  so a splash that cannot be picked up (water, blood: both) is removed on the spot.
+
+### The remake
+
+Before this was read, `src/sim/path.js` had the slots the wrong way round: every walker and every item took a cell,
+and a floor without density — paving, wood floor, gravel, raft — took none, so it changed nothing. The remake asks
+`m` of what is carried only whether it can be picked up (`I0` also asks it of the cell the carrier is on), and a
+morph keeps the links and the task of the old record, which `AbstractEntity.h` clears.
+
 ## 8. Unknown / not established
 
 - The exact **A\* cost function** of `PathFinder.c`/`d` (not disassembled; only the call sites and the

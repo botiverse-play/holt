@@ -498,7 +498,6 @@ export class DragTask {
     this.y = message.y;
     if (!e || !e.valid() || e.inContainer) return false;
     if ((e.dna.actions & ACTION.drag) === 0) return false;
-    if (!world.canPlace(e.dna, this.x, this.y)) return false;
     return world.walkTo(player, this.x, this.y);
   }
 

@@ -126,7 +126,6 @@ Where the simulation is known to differ from the original's code, and why:
 - of what a tap on an entity offers (`PlayerAction.x`, read), enter, mount and label stand in their
   place and refuse — the remake does not have them yet — and a double tap does the first action it has; the buttons are words where the original has icons; the original's joypad and target joystick are not
   there (a drag looks elsewhere instead, the remake's own);
-- `World.h.m` / `n` (may this record be put on that cell?) was not read: the remake asks the walk grid;
 - how the original turns a particle record's numbers into motion was not read: the particle motion is this
   remake's reading of the field names (units per second), and `light` is ignored;
 - the conditions of the status emitters were read (temperature > 50 burns, < −1 freezes, infection > 0 infects);
