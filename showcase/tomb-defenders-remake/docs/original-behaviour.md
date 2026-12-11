@@ -1145,6 +1145,31 @@ morph keeps the links and the task of the old record, which `AbstractEntity.h` c
   the last one until the thing is taken out;
 - the listener is the player (the original's camera stands on it); a click sounds on every button that has an action.
 
+## 7j. Saved games
+
+- **What is written** (`World.java · Lq8/c;->c`): two files per map, `<map>_state.data` (`WorldStateSerializer`: the clock, the
+  wave's number and when the next is due) and `<map>_entities.data`, every entity (`EntitySerializer`, `Lk8/f;->i`): its number,
+  record, position, life (the four vitals as whole numbers, the counter, the flags), what holds it and in which slot, whom
+  it is linked to; a player's name. No task, path, target, timer, wave list or projectile's flight: a loaded world decides anew.
+- **When** (`Game.java · Lh8/a;->run`): every 200 seconds of play (`0x0059–0x006f`), when the server stops (`0x00ae`), when the game goes to
+  the background (`GameScreen.java · Ld7/b;->a`: pause and save), and when a world has been made (`World.f 0x01a0`).
+- **Reading it** (`World.m`, `.l`): when both files are there the world is loaded, else made new. Then what is held goes back into
+  its holders (`Entities.k`); a player that joins gets back the entity with its token (`World.j 0x019a`).
+- **Throwing it away** (`C.d`: both files and the map's objectives): "Restart" in the Story dialog, after "Are you sure you want to
+  delete the current and start a new game?" (`StartLevelDialog$c`); a Battle started from the menu, always (`MatchMaker.c 0x0026–0x002b`);
+  playing a game again (`GameManager.a`). The Story dialog says "Start game" without a saved world, "Continue Game" and "Restart" with one
+  (`StartLevelDialog.o1 0x006a–0x0092`). Restart only throws away; the dialog then offers "Start game".
+- **Objectives** are kept per map in the preferences `krafteers.objectives.<map>`, at once when one is complete.
+
+### The remake
+
+- one `.dl` sheet per map in the browser's storage, by the engine's `@holtjs/stage/save` (src/saves.js), with one copy of the sheet
+  before it; the objectives are in it, so they are written with the world and not before it;
+- "to the background" is the page hidden or left, so a refresh writes the game and goes on with it, a battle too;
+- it also keeps the wave's list and how far it is: the original makes the wave again, which in a battle would call it twice;
+- an arrow in flight lies where it was, as in the original; a bolt that ends with its flight is gone;
+- a battle that is over is not kept.
+
 ## 8. Unknown / not established
 
 - The exact **A\* cost function** of `PathFinder.c`/`d` (not disassembled; only the call sites and the

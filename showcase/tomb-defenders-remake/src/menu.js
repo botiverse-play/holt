@@ -15,6 +15,9 @@ export const TEXT = {
   battleAbout: { en: 'Join other players to fight one battle and prove your skills', zh: '和其他玩家一起打一场战斗，证明你的本事。' },
   join: { en: 'Join Game', zh: '加入游戏' },
   start: { en: 'Start game', zh: '开始游戏' },
+  resume: { en: 'Continue Game', zh: '继续游戏' },
+  reset: { en: 'Restart', zh: '重新开始' },
+  resetConfirm: { en: 'Are you sure you want to delete the current and start a new game?', zh: '确定要删掉现在这局，重新开始吗？' },
 };
 
 /**
@@ -112,18 +115,22 @@ export const yawOf = (rotation) => Math.PI / 2 - (rotation * Math.PI) / 180;
 
 /**
  * What a dialog's main button does: `{ label, go }` with `go` the page's query to open, or `{ label, disabled }`.
+ * A map with a saved game (`saves`, src/saves.js) is gone on with, or reset: StartLevelDialog. A battle always starts
+ * anew: `fresh` is the map whose saved game goes first (MatchMaker.c).
  * `pick` chooses among several levels (the original shuffles the Battle levels and takes the first).
  */
-export function actionsOf(entry, sheets, menu, pick = (list) => list[Math.floor(Math.random() * list.length)]) {
+export function actionsOf(entry, sheets, menu, pick = (list) => list[Math.floor(Math.random() * list.length)], saves = null) {
   const levels = levelsOf(sheets);
   if (entry.mode === 'Battle') {
     const battles = levels.filter((l) => l.mode === 'Battle' && l.key);
     if (battles.length === 0) return [{ label: TEXT.start.zh, disabled: true }];
-    return [{ label: TEXT.start.zh, go: `?map=${pick(battles).key}` }];
+    const { key } = pick(battles);
+    return [{ label: TEXT.start.zh, go: `?map=${key}`, fresh: key }];
   }
   if (entry.mode === 'Story') {
     const level = levels.find((l) => l.id === menu.world);
     // the story level the menu's world names; its map is played (what is still missing of the story is in the README)
+    if (level?.key && saves?.has(level.key)) return [{ label: TEXT.resume.zh, go: `?map=${level.key}` }, { label: TEXT.reset.zh, reset: level.key }];
     return level?.key ? [{ label: TEXT.start.zh, go: `?map=${level.key}` }] : [{ label: `${TEXT.start.zh}（未复刻）`, disabled: true }];
   }
   return [];

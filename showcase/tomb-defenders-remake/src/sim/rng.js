@@ -32,6 +32,10 @@ export function makeRng(seed = 1) {
     i: (v) => Math.floor(v + 0.5),
     c: () => float(),
     h: () => int(2) === 0,
+    state: () => state,
+    setState: (s) => {
+      state = s >>> 0;
+    },
   };
 }
 
