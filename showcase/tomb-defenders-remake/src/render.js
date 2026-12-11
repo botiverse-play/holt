@@ -232,11 +232,11 @@ export function buildScene(engine, world, { aspect, things = world.things, slots
   camera.far = 2500; // far enough to look at the whole of the 512-tile map
 
   // The light is set so that flat ground shows in the colour the sheet gives its terrain: a white sun from the
-  // side, a little fill, the neutral tone mapper (ACES shifted and greyed every colour) and no sky fill. Measured
+  // side, a fill (the engine's own), the neutral tone mapper (ACES shifted and greyed every colour). Measured
   // on eight terrains of the Archipelago map: each reads within 10 of the sheet's colour at a sun of 3.25; the
   // render check probes one terrain per map.
   scene.sky = { mode: 'gradient' };
-  scene.environmentIntensity = 0.15;
+  scene.environmentIntensity = 0.55; // engine 0.89.17's neutral fill; with 0.89.15 and before, whose fill was another, 0.15 gave the same picture
   scene.exposure = 1.0;
   scene.postProcessing = { toneMapping: 'neutral' };
   const sun = scene.createRootEntity('Sun').addComponent(DirectLight);
