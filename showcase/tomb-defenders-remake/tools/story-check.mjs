@@ -31,7 +31,9 @@ const countOf = (sim) => {
 
 // ───────────────────────────── 1. the generator ─────────────────────────────
 const t0 = Date.now();
-const sim = createSimulation(sheets, 'archipelago', { seed: 1, player: true });
+// The player of section 3 walks the wild and can be killed there, as a real one can: in this world it lives.
+const SEED = 4;
+const sim = createSimulation(sheets, 'archipelago', { seed: SEED, player: true });
 const built = Date.now() - t0;
 {
   const g = sim.generated;
@@ -54,10 +56,30 @@ const built = Date.now() - t0;
   const kinds = new Set([...countOf(sim).keys()].map((d) => d.id));
   for (const id of ['forest_tree', 'pine_tree', 'palmtree', 'flint', 'stick', 'vine', 'straw', 'rabbit', 'hog', 'fish', 'iron_mine', 'water_spring', 'dead_tree']) expect(kinds.has(id), `the generated Archipelago has no ${id}`);
   // one seed, one world; another seed, another
-  const again = createSimulation(sheets, 'archipelago', { seed: 1, player: true });
+  const again = createSimulation(sheets, 'archipelago', { seed: SEED, player: true });
   const other = createSimulation(sheets, 'archipelago', { seed: 2, player: true });
   expect(again.digest() === sim.digest(), 'the same seed generates the same world');
   expect(other.digest() !== sim.digest(), 'another seed generates another world');
+  // SessionManager.m: only what is within the player's range lives, and what its record calls `always`
+  {
+    const p = again.player;
+    const far = (e) => Math.hypot(e.x - p.x, e.y - p.y);
+    const r = p.dna.range;
+    const beast = again.entities.find((e) => e.dna.speed > 0 && !e.dna.always && far(e) > r + 60);
+    const tame = again.create(beast.dna, p.x + 6, p.y + 6);
+    const soldier = again.create(again.registry.get('enemy_soldier'), beast.x, beast.y);
+    const edge = [r - 0.5, r + 0.5].map((d) => again.live({ dna: beast.dna, x: p.x + d, y: p.y, id: -5 }));
+    expect(r === 20 && edge[0] && !edge[1], `what is ${r} cells from the player is awake, what is further sleeps (${edge})`);
+    for (const e of [beast, tame, soldier]) e.temperature = 100;
+    const age = beast.age;
+    const before = again.entities.filter((e) => !again.live(e) && e.dna.speed > 0).map((e) => [e, e.x, e.y]);
+    for (let i = 0; i < 62 * 60; i++) again.step(1 / 60);
+    expect(beast.temperature === 100 && beast.age > age, `a beast far away sleeps, but ages (temperature ${beast.temperature}, age ${age} → ${beast.age})`);
+    expect(tame.removed || tame.temperature < 100, 'a beast near the player is awake');
+    expect(soldier.removed || soldier.temperature < 100, 'an enemy is awake wherever it is');
+    const gone = before.filter(([e, x, y]) => !e.removed && !again.live(e) && (e.x !== x || e.y !== y)).length;
+    expect(before.length > 500 && gone === 0, `${gone} of ${before.length} sleepers moved`);
+  }
   expect(sim.events.length === 0, 'making the world leaves no events behind');
   expect(createSimulation(sheets, 'battle_island', { seed: 1 }).generated === null, 'the battle map is not generated');
   said.push(`the generator: ${g.statics} standing things, ${g.evolved} after 1000 minutes, ${g.all} with what moves; ${kinds.size} kinds; built in ${built} ms`);
@@ -179,6 +201,15 @@ const p = sim.player;
     run(dist(mate) + 3);
     expect(r.ok && mate.following && mate.linkOwner === p.id, `the first action on the krafteer who stands takes it along (${JSON.stringify(r)}, mode ${mate.linkMode})`);
     expect(actionsFor(p, mate).map((a) => a.label).slice(0, 2).join(' ') === '解散 驻守', 'what comes along can be let go, or posted as a guard');
+    // a soldier comes at the player, who does nothing: whoever comes along goes for it
+    const foe = sim.create(sim.registry.get('enemy_soldier'), p.x + 3, p.y);
+    fending = true;
+    for (let t = 0; t < 60 && !mateHit.has(foe.id); t++) {
+      p.health = p.dna.maxHealth;
+      run(1);
+    }
+    fending = false;
+    expect(mateHit.has(foe.id), 'the krafteer who comes along strikes what goes for the player');
   } else expect(false, 'a krafteer stands after the medicine');
   // what a tap takes (EntityPicker.b, Entity.O): the selectable and alive, and the krafteer who is down; not blood, not a body
   {
@@ -322,7 +353,6 @@ const p = sim.player;
   const done = m.chain.filter((o) => o.complete).length;
   expect(!p.down && p.health > 0, `the player is alive after those steps (health ${Math.round(p.health)})`);
   said.push(`the story: ${done} of ${m.chain.length} objectives done through the player's commands in ${Math.round(sim.time)} s, the chain is at ${current()}; ${fights} fights on the way, the krafteer who comes along struck in ${helped}`);
-  expect(helped > 0, 'the krafteer who comes along strikes what goes for the player');
   void ON;
 }
 

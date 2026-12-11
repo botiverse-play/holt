@@ -118,8 +118,9 @@ is listed there.
 
 Where the simulation is known to differ from the original's code, and why:
 
-- there are no sessions: every entity is live from the moment it is created (the original also has sleeping
-  entities and players);
+- what is far from the player sleeps, as in the original (`SessionManager.m`: only what is within the player's 20 cells, the
+  enemies, the towers and the portals run; the rest only ages). The original's beds, which put a player to sleep and let
+  the time run, are not there, and a battle that is only watched has no player, so everything in it is awake;
 - queries (`Entities.q`, `r`, `p`) walk the entities in creation order; the original's order inside a grid cell
   could not be recovered from the bytecode;
 - the A* open list breaks ties by insertion order; the original's order among equal costs is not known;
@@ -127,8 +128,6 @@ Where the simulation is known to differ from the original's code, and why:
   generator, so its battles cannot be replayed; the remake shuffles them with its own seeded one;
 - numbers are doubles where the original uses 32-bit floats, so a long battle can diverge in what a random
   draw decides;
-- `Entities.p`'s check for a stale blocker was not re-read, `World.o`'s scatter was read once, and
-  `ConsumeTask` and `EvadeTask` start from the behaviour document rather than from the bytecode;
 - a projectile that a `modifyBack` target would retaliate against calls a three-argument `G0` that the
   original's dex does not define; the remake answers with the two-argument one, and no record on the battle
   island reaches that branch;

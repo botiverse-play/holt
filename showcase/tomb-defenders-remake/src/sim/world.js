@@ -541,7 +541,7 @@ export class Simulation {
     let best = null;
     let bestA = (attacker.x - target.x) ** 2 + (attacker.y - target.y) ** 2;
     let bestT = bestA;
-    for (const e of this.entities) {
+    for (const e of this.near(attacker.x, attacker.y, attacker.dna.range)) {
       if (!e.canBeSeen()) continue;
       if (e.id === attacker.id || e.id === target.id) continue;
       if (e.dna.dnaId === attacker.dna.dnaId) continue;
@@ -612,10 +612,11 @@ export class Simulation {
       const e = entities[i];
       if (!e.active || e.removed || e.dna === null) continue;
       if (e.inContainer) continue; // an item in a container is not simulated on its own
-      e.update(delta);
+      const live = this.live(e);
+      if (live) e.update(delta);
       if (this.tickAcc === 0 && e.phase === this.minute) e.evolve();
       if (e.removed) continue;
-      if (e.phase === this.frame && !e.down) {
+      if (live && e.phase === this.frame && !e.down) {
         e.decide();
         e.reachStep();
         e.vitals();
@@ -647,6 +648,18 @@ export class Simulation {
       if (this.regen) this.regenGround();
     }
     this.purge();
+  }
+
+  /**
+   * SessionManager.m: is the entity awake? One whose record says `always` is (the players, the enemies, the portals, the towers);
+   * any other only within the `range` of a player, or while the player looks into it (Entity.A). What sleeps still has
+   * its minute (it ages, grows, expires) and counts for the wave. A world without a player is all awake (the original's stands still).
+   */
+  live(e) {
+    const p = this.player;
+    if (p === null || e.dna.always || e.player || e.id === p.viewing) return true;
+    const r = p.dna.range;
+    return (e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= r * r;
   }
 
   purge() {
