@@ -26,6 +26,7 @@ import { Particles } from './particles.js';
 import { Play } from './play.js';
 import { VIEW, buildScene, focusOf } from './render.js';
 import { CAPACITY, SimulationView, groundAt } from './show.js';
+import { AUTOSAVE, Saves } from './saves.js';
 import { Simulation } from './sim/world.js';
 import { buildWorld, readSheets } from './world.js';
 
@@ -56,6 +57,11 @@ async function main() {
   const simulate = !menu && params.get('sim') !== '0' && (world.settings?.mode === 'Battle' || (story && playable));
   const play = simulate && playable;
   let seed = Number(params.get('seed') ?? 1);
+  // A game that is played is kept (src/saves.js): opening its map goes on with it. The tools' queries — a seed, a time,
+  // a single frame — ask for one exact run and neither read nor write one.
+  const saves = new Saves(globalThis.localStorage ?? null);
+  const keep = play && !capture && !params.has('seed') && !params.has('from');
+  const saved = keep ? saves.load(sheets, key) : null;
   const makeSim = () => new Simulation(sheets, key, { seed, player: play });
 
   const adapter = await navigator.gpu?.requestAdapter();
@@ -66,7 +72,7 @@ async function main() {
 
   const engine = await createEngine({ width: W, height: H, device, msaaSamples: 4 });
   const view = buildScene(engine, world, { aspect: W / H, ...(simulate ? { things: [], slots: CAPACITY, capacity: story ? 4096 : 1024 } : {}) });
-  const live = simulate ? new SimulationView(view, world, makeSim()) : null;
+  const live = simulate ? new SimulationView(view, world, saved?.sim ?? makeSim()) : null;
   // What is heard (src/audio.js): made when it is first needed, and only once the user has touched the page.
   const speaker = new Loudspeaker({ make: () => (globalThis.AudioContext ? new AudioContext() : null), store: globalThis.localStorage ?? null });
   for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, () => speaker.unlock());
@@ -91,19 +97,29 @@ async function main() {
   const ctx = canvas.getContext('2d');
   const blit = (rgba) => ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
   const hud = document.getElementById('hud');
+  let keepSaving = null; // writes the game down, when it is one that is kept
   let game = null; // the Play, when the page is played rather than watched
   const restart = () => {
     seed += 1;
+    if (keep) saves.clear(key);
     live.restart(makeSim());
     game?.reset();
   };
   if (play) {
-    game = new Play({ canvas, ui: document.getElementById('ui'), view, world, live, restart, speaker, toMenu: () => go(''), markers: new Markers(view.scene, world) });
+    game = new Play({ canvas, ui: document.getElementById('ui'), view, world, live, restart, speaker, done: saved?.objectives, toMenu: () => go(''), markers: new Markers(view.scene, world) });
     hud.style.display = 'none';
+    if (keep) {
+      const write = () => {
+        if (!saves.save(live.sim, game.done)) game.toast('存档失败：浏览器不让写，或者满了');
+      };
+      keepSaving = { next: live.sim.time + AUTOSAVE, write };
+      document.addEventListener('visibilitychange', () => document.hidden && write());
+      window.addEventListener('pagehide', write);
+    }
     window.__game = game; // what the page's own probes read (tools/, scratch/)
   }
 
-  const menuScreen = menu ? new MenuScreen({ canvas, ui: document.getElementById('ui'), view, world, sheets, menu, go, speaker }) : null;
+  const menuScreen = menu ? new MenuScreen({ canvas, ui: document.getElementById('ui'), view, world, sheets, menu, go, speaker, saves }) : null;
   if (menuScreen) {
     hud.style.display = 'none';
     window.__menu = {
@@ -310,13 +326,20 @@ async function main() {
   let last = performance.now();
   let overFor = 0;
   const loop = async (now) => {
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // the first frame can be older than the clock read before it
     last = now;
     controls?.update(dt);
     if (live) {
       live.advance(dt);
       live.sync();
       country.update(dt, live.sim);
+      if (keepSaving) {
+        if (live.sim.time < keepSaving.next - AUTOSAVE) keepSaving.next = live.sim.time + AUTOSAVE; // a new game began
+        if (live.sim.time >= keepSaving.next || live.sim.over) {
+          keepSaving.next = live.sim.time + AUTOSAVE;
+          keepSaving.write();
+        }
+      }
       // a finished battle starts the next one, with the next seed, after a few seconds (when it is watched)
       overFor = live.sim.over ? overFor + dt : 0;
       if (!game && overFor > 8) {

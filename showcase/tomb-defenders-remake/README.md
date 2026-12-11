@@ -186,8 +186,7 @@ all of this in Node, and `tools/render-check.mjs` the card and the figure in the
 - **Stand-ins**: the animals, most plants and a few built things had no model. They are drawn with simple
   ones made for this (`src/props.js`: `beast`, `critter`, `lizard`, `snake`, `spider`, `bird`, `pine`,
   `cactus`…), told apart by outline and colour; the animals are not animated.
-- **Not there yet**: a world is not saved (a reload starts it again, and the chain of objectives with it);
-  there is no day and night in the picture, no map, no button to call a wave early; trees do not give fruit
+- **Not there yet**: there is no day and night in the picture, no map, no button to call a wave early; trees do not give fruit
   into a container; the story check plays the chain up to the first cooked meal and no further; the
   Coast's `Castaway` and the Bridge's `CastawayFollow` are names the content sheet has no record for, and are
   not placed; an objective's icon is a letter tile when its record has no icon.
@@ -213,10 +212,18 @@ The sentences (`src/objective-text.js`) are the remake's own wording, in Chinese
 original also holds an opening text and a story per level (`intro.Story`, `level.<name>.Story`); nothing in
 the 4.0.3 code loads them, so they are not shown here either.
 
-Today only the Battle Island is played, so what is seen is its one objective and its wave objective; the
-Archipelago's chain is read, checked rule by rule (`tools/objective-check.mjs`) and waits for the story maps to
-be playable. A battle has no saved game, so its chain starts again with every battle; the original keeps what
-is complete per map.
+What is complete is saved with the game (see "Saved games"); a new battle starts its chain again.
+
+### Saved games
+
+A game goes on after a refresh, the story and a battle alike. `src/saves.js` keeps one game per map in the browser's
+storage, as a `.dl` sheet, with the engine's save module (`@holtjs/stage/save`: the header, the checksum, the copy of the
+sheet before); `src/sim/save.js` is what goes into it. It is written every 200 seconds of play and when the page is hidden
+or left, as the original does. In the menu the Story dialog then offers「继续游戏」and「重新开始」, and a battle always starts
+anew. A page opened with `seed`, `from` or `capture` (the tools) reads and writes none. What is kept, and how that differs from
+the original: `docs/original-behaviour.md` §7j.
+
+`tools/save-check.mjs` takes a battle and a story game through the sheet and back in Node, then refreshes the page.
 
 ### The main menu
 
@@ -241,8 +248,7 @@ its offset, at zoom 0.6 while the labels show; a label stands `h` tiles over its
 levels (BattleIsland in Battle mode, Archipelago and Coast in Story mode), the Story levels open one after the
 other as the one before is completed; Coast is in that list but nothing in the 4.0.3 menu opens it, and Bridge
 is not in the list at all. Not remade: the scene's time of day (`time` 1200) and weather, the three other
-players' labels (they show the hosts found on the local network), "Continue" and "Restart" (they need the
-original's saved world), and that the camera moves closer when the menu's interface is hidden. The way the
+players' labels (they show the hosts found on the local network), and that the camera moves closer when the menu's interface is hidden. The way the
 sheet's `rotation` turns a figure (0° faces +x, 90° +y) is inferred from the scene — with it the four players
 face the fire between them — not read. The house, the active portal, the apple tree, the skull, the bones and
 the raft are new models; the original's package has no sprite named for the raft, so that one follows nothing.

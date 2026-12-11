@@ -25,8 +25,9 @@ export const THING_RADIUS = 0.42;
 const REFUSED = { dead: '你倒下了：等人来治疗，或者点「重生」', gone: '它已经不在了', refused: '现在做不了', unknown: '现在做不了' };
 
 export class Play {
-  constructor({ canvas, ui, view, world, live, restart, toMenu = null, markers = null, speaker = null }) {
+  constructor({ canvas, ui, view, world, live, restart, toMenu = null, markers = null, speaker = null, done = [] }) {
     this.speaker = speaker; // the page's loudspeaker (src/audio.js): the HUD's two switches turn it
+    this.done = new Set(done); // the ids of the objectives that are complete: they are saved with the game
     this.toMenu = toMenu; // leaves the battle for the main menu
     this.canvas = canvas;
     this.markers = markers; // the ripple of a tap, the brackets round what is selected, the mark on what is attacked (src/markers.js)
@@ -158,6 +159,7 @@ export class Play {
     this.script = [];
     this.aimId = -1;
     this.objectivesOf = null;
+    this.done.clear();
     this.pointer = null;
     this.pointerAt = -1;
     this.markers?.reset();
@@ -459,14 +461,18 @@ export class Play {
   }
 
   /**
-   * The objectives of the simulation that is running. A battle has no saved game, so each one starts its chain
-   * again (the original keeps what is complete per map, for the saved worlds of its story maps).
+   * The objectives of the simulation that is running. What is complete is saved with the game; a new game starts
+   * the chain again (the original keeps it per map and forgets it with the map's saved world: C.d, GameManager.a).
    */
   followObjectives() {
     const sim = this.sim;
     if (this.objectivesOf !== sim) {
       this.objectivesOf = sim;
-      this.objectives = new Objectives(sim.map.objectives ?? [], sim.registry, null);
+      this.objectives = new Objectives(sim.map.objectives ?? [], sim.registry, {
+        get: (id) => this.done.has(id),
+        set: (id, complete) => (complete ? this.done.add(id) : this.done.delete(id)),
+        remove: (id) => this.done.delete(id),
+      });
       this.pointerAt = -1;
     }
     this.objectives.setWave(sim.state.waveActive);

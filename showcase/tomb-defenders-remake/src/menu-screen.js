@@ -1,7 +1,7 @@
 // The main menu on the page: a label over each of the scene's four entries, the dialog a tap opens, and the
 // way from a dialog into a game. What the entries are and what they start is src/menu.js.
 import { soundButtons } from './audio.js';
-import { MENU_ZOOM, actionsOf, menuTarget } from './menu.js';
+import { MENU_ZOOM, TEXT, actionsOf, menuTarget } from './menu.js';
 import { canvasPoint, fitOver, groundUnder, projectTo } from './pointer.js';
 import { groundAt } from './show.js';
 
@@ -12,8 +12,10 @@ const REACH = 1.1;
 
 export class MenuScreen {
   /** @param go  opens the page with a query ("?map=battle_island") */
-  constructor({ canvas, ui, view, world, sheets, menu, go, speaker = null }) {
+  constructor({ canvas, ui, view, world, sheets, menu, go, speaker = null, saves = null }) {
     this.speaker = speaker;
+    this.saves = saves;
+    this.asking = null; // the map whose saved game 「重新开始」 is about to throw away
     this.canvas = canvas;
     this.ui = ui;
     this.view = view;
@@ -63,6 +65,7 @@ export class MenuScreen {
       }
     }
     this.open = best ? best.tag : null;
+    this.asking = null;
     this.render();
     return this.open;
   }
@@ -77,17 +80,24 @@ export class MenuScreen {
   }
 
   onUi(d) {
+    const asked = this.asking;
+    this.asking = null;
     if (d.kind === 'sound') this.speaker?.toggle(d.what);
     else if (d.kind === 'entry') this.open = d.tag;
     else if (d.kind === 'close') this.open = null;
-    else if (d.kind === 'go') this.go(d.query);
+    else if (d.kind === 'reset') this.asking = d.map;
+    else if (d.kind === 'reset-yes' && asked) this.saves?.clear(asked); // the dialog then offers 「开始游戏」
+    else if (d.kind === 'go') {
+      if (d.fresh) this.saves?.clear(d.fresh);
+      this.go(d.query);
+    }
     this.render();
   }
 
   /** The buttons of the open dialog. */
   actions() {
     const e = this.entry(this.open);
-    return e ? actionsOf(e, this.sheets, this.menu) : [];
+    return e ? actionsOf(e, this.sheets, this.menu, undefined, this.saves) : [];
   }
 
   /** Aims the camera where the sheet says and brings the labels up to date. */
@@ -105,10 +115,16 @@ export class MenuScreen {
     }
     const e = this.entry(this.open);
     if (e) {
-      const buttons = this.actions()
-        .map((a) => (a.disabled ? `<button disabled>${esc(a.label)}</button>` : `<button data-kind="go" data-query="${esc(a.go)}">${esc(a.label)}</button>`))
-        .join('');
-      html += `<div class="mdialog" data-tag="${e.tag}"><div class="card"><h2>${esc(e.title)}</h2><p>${esc(e.about)}</p>${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}${e.missing ? `<p class="note">${esc(e.missing)}</p>` : ''}<div class="buttons">${buttons}<button class="quiet" data-kind="close">关闭</button></div></div></div>`;
+      const button = (a) => {
+        if (a.disabled) return `<button disabled>${esc(a.label)}</button>`;
+        if (a.reset) return `<button class="quiet" data-kind="reset" data-map="${esc(a.reset)}">${esc(a.label)}</button>`;
+        return `<button data-kind="go" data-query="${esc(a.go)}"${a.fresh ? ` data-fresh="${esc(a.fresh)}"` : ''}>${esc(a.label)}</button>`;
+      };
+      const buttons = this.asking
+        ? `<button data-kind="reset-yes">${TEXT.reset.zh}</button><button class="quiet" data-kind="reset-no">取消</button>`
+        : `${this.actions().map(button).join('')}<button class="quiet" data-kind="close">关闭</button>`;
+      const about = this.asking ? TEXT.resetConfirm.zh : e.about;
+      html += `<div class="mdialog" data-tag="${e.tag}"><div class="card"><h2>${esc(e.title)}</h2><p>${esc(about)}</p>${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}${e.missing ? `<p class="note">${esc(e.missing)}</p>` : ''}<div class="buttons">${buttons}</div></div></div>`;
     } else html += '<div class="hint"><span>点场景里带名字的东西</span></div>';
     if (this.speaker) html += `<div class="sound">${soundButtons(this.speaker)}</div>`;
     if (html === this.key) return;
