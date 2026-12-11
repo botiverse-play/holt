@@ -6,7 +6,7 @@
 //
 // What the remake leaves out, and why, is listed in README.md ("What runs today").
 import { ON } from './objectives.js';
-import { GROUP, buildDnas, filterMatches, parseCreateWith, shares } from './dna.js';
+import { ACTION, GROUP, buildDnas, filterMatches, parseCreateWith, shares } from './dna.js';
 import { Entity } from './entity.js';
 import { makeGrid, makePathFinder } from './path.js';
 import { makeRange, makeRng } from './rng.js';
@@ -283,8 +283,8 @@ export class Simulation {
   }
 
   /**
-   * World.h.m / n: may a record be put on that cell? The original's checks were not read; this asks the grid:
-   * the cell is inside the map, nothing solid stands on it, and the record can stand on its surface.
+   * PathFinder.m / n: may a record be put on that cell? The cell is inside the map, nothing of density 100 is on
+   * it, and the record's mobility knows its surface: a floor's when there is one and nothing dense stands on it.
    */
   canPlace(dna, x, y) {
     return this.grid.walkable(dna, round(x), round(y));
@@ -320,19 +320,32 @@ export class Simulation {
     return null;
   }
 
-  /** Entity.I0: the record is replaced. */
+  /**
+   * Entity.I0: the record is replaced. What cannot be where the old one was — carried and not to be picked up, or on
+   * a cell that does not take it — is gone. What it held is gone too when the new record holds nothing; its
+   * health and stamina stay the same part of the whole.
+   */
   morph(e, dna) {
     this.grid.leave(e);
+    if (e.inContainer ? (dna.actions & ACTION.pick) === 0 : !this.canPlace(dna, e.x, e.y)) {
+      this.remove(e);
+      return false;
+    }
+    const part = (value, whole, next) => (whole > 0 ? Math.min((value / whole) * next, next) : next);
+    const health = part(e.health, e.dna.maxHealth, dna.maxHealth);
+    const stamina = part(e.stamina, e.dna.maxStamina, dna.maxStamina);
+    if (dna.container === null) for (const item of this.itemsOf(e)) this.remove(item);
     this.counts.set(e.dna, (this.counts.get(e.dna) ?? 1) - 1);
     this.counts.set(dna, (this.counts.get(dna) ?? 0) + 1);
     e.dna = dna;
     e.applyDna();
-    e.health = dna.maxHealth;
-    e.stamina = dna.maxStamina;
+    e.health = health;
+    e.stamina = stamina;
     e.infection = 0;
     e.settle();
     this.grid.place(e);
     this.emit('morph', e.id, dna.dnaId);
+    return true;
   }
 
   /** Entities.l: not excluded by the map, fewer than 50000 entities, under the record's population cap. */
@@ -401,18 +414,26 @@ export class Simulation {
     this.events.length = 0; // what happened while the world was made is not news
   }
 
-  /** Entity.e1: scatter one record within `radius` of an entity, on the first free cell. (First reading, not re-read.) */
-  scatter(e, dna, radius) {
-    if (!this.allowed(dna)) return null;
-    for (let attempt = 0; attempt < 8; attempt++) {
-      const x = round(e.x + this.rng.e(-radius, radius));
-      const y = round(e.y + this.rng.e(-radius, radius));
-      if (!this.grid.walkable(dna, x, y)) continue;
-      const node = this.grid.node(x, y);
-      if (node.ground || node.upper) continue;
-      return this.create(dna, x, y);
+  /**
+   * Entity.e1: one entity of that record somewhere within `radius` of an entity, or none — the one place drawn is
+   * the only one tried. `always`: nothing can refuse it. `free`: the place drawn must be able to take it — not a
+   * cell of density 100 or of a surface its mobility does not know, and nothing but a floor may be on it.
+   */
+  scatter(e, dna, radius, { always = false, free = false } = {}) {
+    const within = (v) => Math.min(Math.max(v, 1), this.size - 1);
+    const x = within(e.x + this.rng.e(-radius, radius));
+    const y = within(e.y + this.rng.e(-radius, radius));
+    if (!always) {
+      if (free) {
+        const node = this.grid.node(round(x), round(y));
+        if (node.dna.density >= 100) return null;
+        if (dna.mobility > 0 && (dna.mobility & node.dna.surface) === 0) return null; // 0x0052: a cell without a surface too
+        if (node.upper !== null) return null;
+      }
+      if (dna.starve && e.stamina <= 0) return null; // what starves has no young
+      if (!this.allowed(dna)) return null;
     }
-    return null;
+    return this.create(dna, x, y);
   }
 
   // ───────────────────────────── queries ─────────────────────────────

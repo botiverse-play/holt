@@ -12,6 +12,7 @@
 //    of bounds, the wave spawns one enemy per second at the portals, and the battle's bookkeeping holds.
 // 5. The player: the container's arithmetic and every player task against the bytecode's rules, on an empty
 //    map with one player; and the player on the real battle island, holding what the map's settings say.
+// 6. What takes a cell, where things fall and what a change of record keeps (docs/original-behaviour.md §7g).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -382,7 +383,8 @@ function paths() {
     if (steps.length === 0) continue;
     if (steps[steps.length - 1].x !== mover.cellX || steps[steps.length - 1].y !== mover.cellY) fail('walk: the path does not start at the walker');
     for (let k = 0; k < steps.length; k++) {
-      if (!sim.grid.walkable(mover.dna, steps[k].x, steps[k].y)) fail(`walk: step ${k} is on a cell the mover cannot stand on`);
+      // (the last one is where the walker stands already, whatever is there)
+      if (k < steps.length - 1 && !sim.grid.walkable(mover.dna, steps[k].x, steps[k].y)) fail(`walk: step ${k} is on a cell the mover cannot stand on`);
       if (k > 0 && Math.max(Math.abs(steps[k].x - steps[k - 1].x), Math.abs(steps[k].y - steps[k - 1].y)) !== 1) fail('walk: two steps that are not neighbours');
     }
     const end = steps[0];
@@ -991,7 +993,8 @@ function player() {
     give(sim2, 'water', 1);
     ok('pouring water out', command(q, { type: 'drop', slot: slotOf(sim2, 'water'), count: 1, x: q.cellX + 1, y: q.cellY }));
     settle(sim2);
-    expect('water turns into a splash', [count(sim2, 'water'), sim2.entities.filter((e) => e.dna.id === 'water_splash').length], [0, 1]);
+    // Entity.J0: the water turns while it is still held, and a splash cannot be held (I0 0x000d): both are gone
+    expect('water that is poured out is gone', [count(sim2, 'water'), sim2.entities.filter((e) => !e.removed && e.dna.id.startsWith('water')).length], [0, 0]);
     notes.push('pick up, equip, eat, use, drop');
   }
 
@@ -1553,6 +1556,185 @@ function player() {
 
 const t0 = Date.now();
 // a section that throws is a failure of that section, and the others still run
+// ───────────────────────────── 6. what takes a cell, where things fall, what a change of record keeps ─────────────
+function placing() {
+  let done = 0;
+  const is = (label, got, want) => {
+    done++;
+    if (JSON.stringify(got) !== JSON.stringify(want)) fail(`placing: ${label} — got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+  };
+  const sim = empty(7);
+  const { grid, registry } = sim;
+  const rec = (id) => registry.get(id);
+  const at = (id, x, y) => sim.create(rec(id), x, y);
+  const cell = (x, y) => grid.dnaAt(x, y).id;
+  // a stretch of bare land to work on
+  const free = [];
+  for (let y = 4; y < sim.size - 4 && free.length < 40; y++) for (let x = 4; x < sim.size - 4; x++) if ((grid.dnaAt(x, y).surface & 2) && grid.dnaAt(x, y).density === 0 && !grid.node(x, y).ground && !grid.node(x, y).upper) free.push([x, y]);
+  let next = 0;
+  const spot = () => free[next++];
+  if (free.length < 30) return fail(`placing: only ${free.length} cells of bare land`);
+
+  // PathFinder.s: floors take the lower slot, dense things the upper, the rest none
+  {
+    const [x, y] = spot();
+    const land = cell(x, y);
+    const floor = at('stone_paving', x, y);
+    is('a floor of no density takes its cell', cell(x, y), 'stone_paving');
+    is('a second floor does not go on it', sim.canPlace(rec('wood_floor'), x, y), false);
+    is('an animal that does not know floors does not go on it', grid.walkable(rec('hog'), x, y), false);
+    is('the krafteer does', grid.walkable(rec('krafteer'), x, y), true);
+    const wall = at('stone_wall', x, y);
+    is('a wall on a floor is what the cell is', cell(x, y), 'stone_wall');
+    is('nothing goes on a wall', sim.canPlace(rec('stick'), x, y), false);
+    sim.remove(wall);
+    is('the floor is there again when the wall is gone', cell(x, y), 'stone_paving');
+    sim.remove(floor);
+    is('and the land when the floor is', cell(x, y), land);
+    const walker = at('krafteer', x, y);
+    const stick = at('stick', x, y);
+    walker.update(0.02);
+    stick.update(0.02);
+    is('what walks and what lies about takes no cell', [cell(x, y), grid.node(x, y).ground?.dna.id ?? null, grid.node(x, y).upper?.dna.id ?? null], [land, null, null]);
+    sim.remove(walker);
+    sim.remove(stick);
+  }
+  {
+    const [x, y] = spot();
+    const sapling = at('pine_sapling', x, y); // density 50
+    const walker = at('krafteer', x, y);
+    walker.update(0.02);
+    is('a walker does not take the cell of a sapling', cell(x, y), 'pine_sapling');
+    sim.remove(walker);
+    is('nor leave it bare', cell(x, y), 'pine_sapling');
+    const crop = at('bamboo_plant', x, y); // density 40
+    is('a thing less dense does not take the slot', grid.node(x, y).upper === sapling, true);
+    sim.remove(crop);
+    is('nor does it empty it when it goes', grid.node(x, y).upper === sapling, true);
+    const same = at('pine_sapling', x, y);
+    is('nor one as dense', grid.node(x, y).upper === sapling, true);
+    sim.remove(same);
+    const tree = at('boulder', x, y);
+    is('a denser one does', grid.node(x, y).upper === tree, true);
+    sim.remove(tree);
+    sim.remove(sapling);
+  }
+
+  // Entity.e1
+  {
+    const [x, y] = spot();
+    const parent = at('krafteer', x, y);
+    const apple = { ...rec('apple'), populationRatio: 0 };
+    const spread = Array.from({ length: 200 }, () => sim.scatter(parent, apple, 1.5));
+    const off = spread.map((e) => [e.x - x, e.y - y]);
+    is('a thing that falls lies within the radius, between the cells', [off.every(([a, b]) => Math.abs(a) <= 1.5 && Math.abs(b) <= 1.5), Math.max(...off.flat()) > 1.2, Math.min(...off.flat()) < -1.2, spread.some((e) => e.x !== Math.round(e.x))], [true, true, true, true]);
+    is('it starts at any age', new Set(spread.map((e) => e.age)).size > 20, true);
+    const corner = sim.scatter({ x: 0, y: 0, stamina: 1 }, apple, 0);
+    const far = sim.scatter({ x: sim.size, y: sim.size, stamina: 1 }, apple, 0, { always: true });
+    is('it stays inside the map', [corner.x, corner.y, far.x, far.y], [1, 1, sim.size - 1, sim.size - 1]);
+    for (const e of [...spread, corner, far]) sim.remove(e);
+    sim.remove(parent);
+    const bed = { x, y, stamina: 10 };
+    const tryIt = (id, opt, from = bed) => {
+      const e = sim.scatter(from, typeof id === 'string' ? rec(id) : id, 0, opt);
+      if (e) sim.remove(e);
+      return e !== null;
+    };
+    is('a free cell is sown', tryIt('pine_sapling', { free: true }), true);
+    const item = at('stick', x, y);
+    is('a stick does not keep a seed out', tryIt('apple_seed', { free: true }), true);
+    sim.remove(item);
+    const sapling = at('pine_sapling', x, y);
+    is('a sapling does, and anything else', [tryIt('apple_seed', { free: true }), tryIt('apple', { free: true })], [false, false]);
+    is('but not a drop', tryIt('apple', {}), true);
+    sim.remove(sapling);
+    const rock = at('boulder', x, y);
+    is('a boulder keeps a seed out', tryIt('apple_seed', { free: true }), false);
+    is('but not a drop, either', tryIt('apple', {}), true);
+    sim.remove(rock);
+    const floor = at('stone_paving', x, y);
+    is('a floor keeps out what does not know floors', [tryIt('hog', { free: true }), tryIt('krafteer', { free: true })], [false, true]);
+    sim.remove(floor);
+    is('what starves has no young', [tryIt('hog', { free: true }, { x, y, stamina: 0 }), tryIt('apple', { free: true }, { x, y, stamina: 0 }), tryIt('hog', { always: true }, { x, y, stamina: 0 })], [false, true, true]);
+    const before = sim.config.exclude;
+    sim.config.exclude = [rec('apple').dnaId];
+    is('what the map leaves out does not fall, unless it always does', [tryIt('apple', {}), tryIt('apple', { always: true })], [false, true]);
+    sim.config.exclude = before;
+  }
+  {
+    // f1: the drops of a death go through e1 — the population's cap counts, unless the record says always
+    const [x, y] = spot();
+    const apple = rec('apple');
+    const die = (over) => {
+      const body = sim.spawn(dnaOf(sim, 'hog', { drop: [], split: null, respawn: null, ...over }), x, y);
+      const had = new Set(sim.entities);
+      body.die();
+      const fell = sim.entities.filter((e) => !had.has(e) && !e.removed);
+      for (const e of fell) sim.remove(e);
+      return fell;
+    };
+    const exclude = sim.config.exclude;
+    is('a drop of 100 in 100 falls', die({ drop: [{ item: apple, chance: 100, radius: 0.5, always: false }] }).length, 1);
+    is('a drop of 0 does not', die({ drop: [{ item: apple, chance: 0, radius: 0.5, always: false }] }).length, 0);
+    sim.config.exclude = [apple.dnaId];
+    is('one the map leaves out does not', die({ drop: [{ item: apple, chance: 100, radius: 0.5, always: false }] }).length, 0);
+    is('unless it always does', die({ drop: [{ item: apple, chance: 100, radius: 0.5, always: true }] }).length, 1);
+    const pieces = die({ split: { dropItemsChance: 100, radius: 2, pieces: [{ count: 12, item: apple }] } });
+    is('the pieces always fall, all of them, spread over the radius', [pieces.length, pieces.some((e) => Math.abs(e.x - x) > 1), pieces.every((e) => Math.abs(e.x - x) <= 2 && Math.abs(e.y - y) <= 2)], [12, true, true]);
+    sim.config.exclude = exclude;
+  }
+
+  // Entity.I0
+  {
+    const [x, y] = spot();
+    const door = at('closed_door', x, y);
+    const open = door.dna.switchTo;
+    door.health = door.dna.maxHealth / 4;
+    is('a door opens', sim.morph(door, open) !== false && door.dna === open, true);
+    is('and keeps its damage', near(door.health / open.maxHealth, 0.25, 1e-6), true);
+    is('its cell is open', grid.walkable(rec('krafteer'), x, y), true);
+    const hog = at('hog', x, y);
+    hog.stamina = hog.dna.maxStamina / 2;
+    hog.health = hog.dna.maxHealth;
+    sim.morph(hog, rec('tamed_hog'));
+    is('a tamed hog is as hungry as the hog was', [near(hog.stamina / hog.dna.maxStamina, 0.5, 1e-6), hog.health === hog.dna.maxHealth], [true, true]);
+    sim.remove(hog);
+    sim.remove(door);
+  }
+  {
+    const [x, y] = spot();
+    const rock = at('boulder', x, y);
+    const seed = at('apple_seed', x, y);
+    is('what cannot be where it is becomes nothing', [sim.morph(seed, rec('stone_wall')), seed.removed, rock.removed], [false, true, false]);
+    is('and the boulder keeps its cell', cell(x, y), 'boulder');
+    sim.remove(rock);
+    const man = at('krafteer', x, y);
+    const held = sim.spawn(rec('apple'), x, y);
+    sim.give(man, held);
+    is('something held that cannot be held becomes nothing', [held.inContainer, sim.morph(held, rec('boulder')), held.removed, sim.itemsOf(man).includes(held)], [true, false, true, false]);
+    const other = sim.spawn(rec('apple'), x, y);
+    sim.give(man, other);
+    sim.morph(man, rec('boulder'));
+    is('a record that holds nothing loses what the old one held', [man.removed, other.removed], [false, true]);
+    sim.remove(man);
+  }
+
+  // DragTask.d asks nothing about the cell it drags to
+  {
+    const s = createSimulation(sheets, 'battle_island', { seed: 7, placed: false, groundRegen: false, player: true });
+    const p = s.player;
+    if (p) {
+      const thing = [...s.registry.dnas.values()].find((d) => (d.actions & 128) !== 0 && d.density >= 100);
+      const wall = s.create(s.registry.get('stone_wall'), p.cellX + 2, p.cellY);
+      const e = s.create(thing, p.cellX, p.cellY + 1);
+      is('a thing may be dragged onto a wall', command(p, { type: 'drag', entityId: e.id, x: p.cellX + 2, y: p.cellY }).ok, true);
+      for (let i = 0; i < 600 && e.x !== wall.x; i++) s.step(1 / 60);
+      is('and lies there', [e.x, e.y], [wall.x, wall.y]);
+    } else fail('placing: no player');
+  }
+  return done;
+}
+
 const attempt = (name, fn) => {
   const done = section(name);
   try {
@@ -1571,6 +1753,7 @@ const d = attempt('duels', duels) ?? { melee: 0, shots: 0, hitsPerShot: 0, retal
 const b = attempt('battles', battles) ?? [];
 const st = attempt('data', statics) ?? { casts: 0, pool: 0, towers: 0 };
 const pl = attempt('player', player) ?? [];
+const pc = attempt('placing', placing) ?? 0;
 
 if (problems.length) {
   console.log(`\n${problems.length} problem(s):`);
@@ -1594,5 +1777,5 @@ console.log(
     `the krafteer answers ${d.retaliation} hits, an iceball bursts over ${d.burst} enemies; ` +
     b.map((x) => `seed ${x.seed}: ${x.spawned} spawned, ${x.dead} dead, ${x.shots} shots, ${x.hits} hits, krafteer ${x.krafteer}${x.krafteer === 'dead' ? '' : '/500'}`).join('; ') +
     `; ${st.casts} casting records, ${st.pool} in the wave pool, ${st.towers} towers; ` +
-    `the player: ${pl.join(', ')} — the simulation holds (${Date.now() - t0} ms)`,
+    `the player: ${pl.join(', ')}; ${pc} rules of what takes a cell, where things fall and what a change of record keeps — the simulation holds (${Date.now() - t0} ms)`,
 );

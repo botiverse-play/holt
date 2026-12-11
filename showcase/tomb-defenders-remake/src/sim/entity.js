@@ -301,11 +301,12 @@ export class Entity {
     const world = this.world;
     if (!world.canPlace(item.dna, x, y)) return false;
     const splash = item.dna.splash;
+    if (!splash) world.emit('dropItem', this.id, item.id);
+    else if (splash.dnaId === 0 || !world.morph(item, splash)) {
+      world.remove(item); // J0 0x0020–0x0067: it turns while it is still held, and what cannot be held is gone
+      return true;
+    }
     world.detach(item, x, y);
-    if (splash) {
-      if (splash.dnaId === 0) world.remove(item);
-      else world.morph(item, splash);
-    } else world.emit('dropItem', this.id, item.id);
     return true;
   }
 
@@ -596,9 +597,10 @@ export class Entity {
       this.world.emit('death', this.id, this.lastAttacker?.id ?? -1);
       this.endReach();
     }
-    // Taking its cell again only matters when it does not hold it: it moved, or something else took the cell.
+    // what takes a cell takes the one it is on
+    const grid = this.world.grid;
     const n = this.node;
-    if (n === null || (n.ground !== this && n.upper !== this) || n.x !== Math.round(this.x) || n.y !== Math.round(this.y)) this.world.grid.place(this);
+    if (grid.occupies(this.dna) ? n === null || n.x !== Math.round(this.x) || n.y !== Math.round(this.y) : n !== null) grid.place(this);
   }
 
   /** Entity.X0: an objective event — only a player's deeds count, and they carry a record's number. */
@@ -634,17 +636,17 @@ export class Entity {
       if (rng.d(100) >= chance) world.remove(item);
       else if (!this.dropItem(item, this.x + rng.e(-0.6, 0.6), this.y + rng.e(-0.6, 0.6))) world.remove(item);
     }
+    // f1 0x0079–0x00ec: a record's drops; 0x00ed–0x0122: the pieces it splits into, unless it is carried
     for (const entry of d.drop) {
-      if (rng.d(100) < entry.chance) {
-        const item = world.spawn(entry.item, this.x + rng.e(-entry.radius, entry.radius), this.y + rng.e(-entry.radius, entry.radius));
-        world.emit('drop', item.id, this.id);
-      }
+      if (rng.d(100) > entry.chance) continue;
+      const item = world.scatter(this, entry.item, entry.radius, { always: entry.always });
+      if (item) world.emit('drop', item.id, this.id);
     }
-    if (d.split) {
+    if (d.split && !this.inContainer) {
       for (const piece of d.split.pieces) {
         for (let i = 0; i < piece.count; i++) {
-          const item = world.spawn(piece.item, this.x, this.y);
-          world.emit('drop', item.id, this.id);
+          const item = world.scatter(this, piece.item, d.split.radius, { always: true });
+          if (item) world.emit('drop', item.id, this.id);
         }
       }
     }
@@ -873,7 +875,7 @@ export class Entity {
     const d = this.dna;
     if (!this.inContainer && world.entities.length < 50000) {
       if (d.interval && d.interval.every > 0 && this.age % d.interval.every === 0) {
-        world.scatter(this, d.interval.dnas[world.rng.f(d.interval.dnas.length - 1)], d.interval.radius);
+        world.scatter(this, d.interval.dnas[world.rng.f(d.interval.dnas.length - 1)], d.interval.radius, { free: true });
       }
       // (a0(): a record with `generate` puts an item into its container — not simulated)
     }

@@ -33,20 +33,26 @@ export function makeGrid(size, terrainAt) {
       if (n.dna.density >= 100) return false;
       return dna.mobility === 0 || n.dna.surface === 0 || (dna.mobility & n.dna.surface) > 0;
     },
-    /** PathFinder.s: an entity takes a slot on the cell it is on. */
+    /** Does something with this dna take a cell? A floor (it has a surface) always, anything else by its density. */
+    occupies: (dna) => dna.surface > 0 || dna.density > 0,
+    /**
+     * PathFinder.s: an entity takes a slot on the cell it is on — a floor (`surface` above 0) the lower one,
+     * anything else with a `density` the upper one. What walks, and what lies about, takes none. A slot that is
+     * taken changes hands only to something denser.
+     */
     place(entity) {
       const n = node(round(entity.x), round(entity.y));
       if (!n) return;
       grid.leave(entity);
       if (entity.parent >= 0) return; // in a container: occupies nothing
       const dna = entity.dna;
-      if (dna.surface <= 0) {
-        if (n.ground && dna.density > n.ground.dna.density) grid.leave(n.ground);
-        n.ground = entity;
-      } else if (dna.density > 0) {
-        if (n.upper && dna.density > n.upper.dna.density) grid.leave(n.upper);
-        n.upper = entity;
-      } else return;
+      if (!grid.occupies(dna)) return;
+      const slot = dna.surface > 0 ? 'ground' : 'upper';
+      const there = n[slot];
+      if (there === null || dna.density > there.dna.density) {
+        if (there !== null) grid.leave(there);
+        n[slot] = entity;
+      }
       entity.node = n;
       n.dna = n.upper ? n.upper.dna : n.ground ? n.ground.dna : n.terrain;
     },
