@@ -145,6 +145,7 @@ if (!args.includes('--node')) {
   const browser = await chromium.launch({ executablePath: chromePath(), args: CHROME_ARGS });
   try {
     const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+    page.setDefaultNavigationTimeout(180000); // the story's page is long in loading on a busy machine
     const consoleErrors = [];
     page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
     page.on('pageerror', (e) => consoleErrors.push(String(e)));
