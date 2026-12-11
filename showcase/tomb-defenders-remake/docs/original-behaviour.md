@@ -1154,6 +1154,28 @@ morph keeps the links and the task of the old record, which `AbstractEntity.h` c
   the last one until the thing is taken out;
 - the listener is the player (the original's camera stands on it); a click sounds on every button that has an action.
 
+## 7k. The HUD of a story: the wave button, the map, the icons
+
+- **The wave button** (`WaveButton.java · Ly6/h0;`): shown in a land that has waves (`levels.end > 0`) to the player whose
+  own session it is (`y · 0x0021–0x0027`; `GameSession.g`: the host is "localhost"); it slides in from the left while a
+  wave can be called (`l1`, §5 "Early start") and out when not (`y · 0x002e–0x004b`). It says the time to the next wave,
+  `max(next − total, 0)` as m:ss. A press sends the wave request (`h0$a.l · 0x0012–0x0027`); in a battle (mode 7) it
+  does nothing. An objective whose `on` is WaveStart (33) points at it (`y · 0x0062`, `Highlight.e1`).
+- **The map** (`MiniMap.java · Ly6/y;`, `MiniMapTexture.java · Ly6/z;`): visible while the player's container holds record 110,
+  the Map (`y · 0x0011–0x0030`). A 140-pixel square at the top right with the whole land, one pixel a cell in its
+  record's colour, at twice the square's size (`T1`), turned 45°, moved by the player's place
+  (`y · 0x003a–0x0082`). On it, upright and 10 pixels wide, the icons of at most 64 entities whose record's `visibility`
+  is "always" (`GameScene.N · 0x00ad`).
+- **A record's colour** is stored A B G R (`DnaUtils.java · Lk7/b;->a · 0x0002–0x001a`: red is the lowest byte).
+- **An objective's icon** is its `icon` record's, else the first of its `dnas`, else none (`ObjectivePanel.java · Lz6/b;->T1`).
+
+### The remake
+
+`src/minimap.js`, `Simulation.canCallWave`, `Hud.call`. The map is turned the way the remake's camera looks. The pictures on the
+tiles (`src/icons.js`) are drawn from the models the game shows, not the original's sprites; a record without a
+model keeps the first characters of its name. Until this the sheet's colours were read with red and blue changed over, so
+the sand was pale blue and the sea's bed brown.
+
 ## 7j. Saved games
 
 - **What is written** (`World.java · Lq8/c;->c`): two files per map, `<map>_state.data` (`WorldStateSerializer`: the clock, the

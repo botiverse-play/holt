@@ -182,6 +182,7 @@ export class Objectives {
  *   { entity }            the nearest thing in the world to go to
  *   { button: 'craft' }   the craft button (a product made by hand)
  *   { button: 'bag' }     the backpack (something to eat)
+ *   { button: 'wave' }    the button that calls the wave
  * or null. `near(dnas)` gives the nearest valid entity of those records to the player.
  */
 export function highlightOf(o, near) {
@@ -200,6 +201,8 @@ export function highlightOf(o, near) {
       return o.highlightDna ? wrap(station()) : { button: 'craft' };
     case ON.Consume:
       return { button: 'bag' };
+    case ON.WaveStart: // WaveButton.y 0x0062 -> Highlight.e1
+      return { button: 'wave' };
     default:
       return null;
   }

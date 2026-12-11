@@ -511,6 +511,8 @@ export function heldLookOf(id, record = null) {
   const argb = parseInt(String(record?.color ?? '#ff9aa5b1').slice(1), 16);
   return { shape: 'heldThing', colors: [argb & 0xffffff] };
 }
+/** The look of a record as a thing to hold, when it has one of its own (a tool, a weapon), or null. */
+export const heldShape = (id) => (HELD[id] ? heldLookOf(id) : null);
 
 /**
  * A shape's layers: which of its parts are drawn as one, because they share a colour (a tree of twenty leaves is

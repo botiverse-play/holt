@@ -20,6 +20,7 @@
   #ui button:hover { filter: brightness(1.18); }
   #ui button:active { transform: scale(.9); filter: brightness(1.45); }
   .tile { position: relative; box-sizing: border-box; width: 40px; height: 40px; padding: 0; border: 1px solid #000a; border-radius: 6px; background: var(--c, #0006); color: #fff; font-size: 12px; text-shadow: 0 1px 2px #000; }
+  .tile.pic { background-color: #24344aee; background-size: contain; background-position: center; background-repeat: no-repeat; }
   .tile b { position: absolute; right: 3px; bottom: 0; font-size: 11px; }
   .tile.empty { display: inline-grid; place-items: center; color: #fff8; }
   .tile.worn { outline: 2px solid #ffd166; }
@@ -41,6 +42,12 @@
   @keyframes goalOut { to { opacity: 0; } }
   .point { outline: 2px solid #ffd166; outline-offset: 2px; animation: point 1s ease-in-out infinite; }
   @keyframes point { 50% { outline-color: #ffd16640; } }
+  .callwave { left: 12px; top: 112px; animation: callIn .3s; }
+  .callwave button { display: flex; gap: 8px; align-items: center; width: 140px; height: 40px; padding: 0 12px; border: 1px solid #fff6; border-radius: 8px; background: #9b2c2c; }
+  .callwave b { font-size: 16px; }
+  @keyframes callIn { from { transform: translateX(-200%); } }
+  .map { right: 12px; top: 42px; width: 140px; height: 140px; border: 2px solid #fff6; border-radius: 8px; overflow: hidden; }
+  .map canvas { display: block; width: 100%; height: 100%; }
   .hotbar { left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 6px; background: #0009; border-radius: 8px; pointer-events: auto; }
   .bag, .equip { display: grid; grid-template-columns: repeat(10, 40px); gap: 3px; }
   .equip { grid-template-columns: repeat(5, 40px); }

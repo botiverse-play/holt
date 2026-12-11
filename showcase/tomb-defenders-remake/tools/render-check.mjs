@@ -42,7 +42,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 const sheets = readSheets(Object.fromEntries(['content', 'maps', 'game', 'rules'].map((n) => [n, readFileSync(path.join(root, 'data', `${n}.dl`), 'utf8')])));
 
 // The colour a terrain must show, read from the sheet itself and not through the world model, so that a mistake
-// in the model cannot make the comparison agree with itself. "#ffc1e8f7" is ARGB.
+// in the model cannot make the comparison agree with itself. "#fff7e8c1" is ARGB.
 const recordOf = new Map(Object.values(sheets.content).filter(Array.isArray).flat().map((r) => [r.id, r]));
 const sheetRgb = (hex) => {
   const n = parseInt(hex.slice(1), 16);

@@ -844,6 +844,15 @@ export class Simulation {
     return wave;
   }
 
+  /**
+   * May the player call the next wave (WaveButton.l1)? A land that has waves, the winning side standing, no wave on.
+   * In a battle the waves come by themselves, and the button only shows the time (WaveButton$a.l 0x000a).
+   */
+  canCallWave() {
+    const s = this.state;
+    return this.config.mode !== MODE.Battle && this.config.levels.end > 0 && (s.gameState & 1) !== 0 && !s.waveActive;
+  }
+
   /** World.p: a player starts the wave now. */
   startWaveNow() {
     this.state.nextWave = this.state.total;

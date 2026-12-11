@@ -7,6 +7,7 @@
 import { soundButtons } from './audio.js';
 import { ACTION } from './sim/dna.js';
 import { recipesFor } from './sim/player.js';
+import { hasMap } from './minimap.js';
 import { objectiveText } from './objective-text.js';
 
 /** Names for the records a player meets on the battle map; anything else shows the sheet's own name. */
@@ -33,10 +34,17 @@ export const labelOf = (dna) => NAMES[dna.id] ?? dna.name;
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-/** An item's tile: the colour its record gives it, the first characters of its name, and how many there are. */
+let pictures = null;
+/** Gives the tiles their pictures: `icons` is src/icons.js's Icons. Without it a tile is letters. */
+export const usePictures = (icons) => {
+  pictures = icons;
+};
+
+/** An item's tile: its picture, or the colour its record gives it, the first characters of its name, and how many there are. */
 function tile(dna, count = 1, attrs = '', cls = '') {
   const color = dna.record.color ? `#${String(dna.record.color).slice(3)}` : '#7b8794';
-  return `<button class="tile ${cls}" ${attrs} style="--c:${color}" title="${esc(labelOf(dna))}">${esc(labelOf(dna).slice(0, 2))}${count > 1 ? `<b>${count}</b>` : ''}</button>`;
+  const picture = pictures?.classOf(dna) ?? null;
+  return `<button class="tile ${cls}${picture ? ` pic ${picture}` : ''}" ${attrs} style="--c:${color}" title="${esc(labelOf(dna))}">${picture ? '' : esc(labelOf(dna).slice(0, 2))}${count > 1 ? `<b>${count}</b>` : ''}</button>`;
 }
 
 const TEMPLATE = `
@@ -44,6 +52,8 @@ const TEMPLATE = `
 <div class="wave" data-part="wave"></div>
 <div class="sound" data-part="sound"></div>
 <div class="objective" data-part="objective"></div>
+<div class="callwave" data-part="call"></div>
+<div class="map" data-part="map"></div>
 <div class="panel" data-part="panel"></div>
 <div class="actions" data-part="actions"></div>
 <div class="toasts" data-part="toasts"></div>
@@ -143,7 +153,7 @@ export class Hud {
     const { sim } = play;
     const p = play.player;
     if (!p) {
-      for (const part of ['bars', 'wave', 'objective', 'panel', 'actions', 'toasts', 'hint', 'hotbar', 'banner']) this.set(part, '');
+      for (const part of ['bars', 'wave', 'objective', 'call', 'map', 'panel', 'actions', 'toasts', 'hint', 'hotbar', 'banner']) this.set(part, '');
       return;
     }
     const pct = (v, max) => `${Math.max(0, Math.min(100, (v / max) * 100)).toFixed(1)}%`;
@@ -168,6 +178,8 @@ export class Hud {
     );
     if (play.speaker) this.set('sound', soundButtons(play.speaker));
     this.set('objective', this.objective(play));
+    this.set('call', this.call(play));
+    this.set('map', hasMap(p) ? '<canvas width="280" height="280"></canvas>' : '');
     this.set('hotbar', this.hotbar(p, play));
     this.set('panel', this.panel(play, p));
     this.set('actions', this.actions(play));
@@ -197,6 +209,14 @@ export class Hud {
     const [done, all] = play.objectives.progress;
     const count = !o.wave && all > 1 ? `<small>${done + 1}/${all}</small>` : '';
     return `<div class="goal${o.autoHide ? ' hide' : ''}" data-id="${esc(o.id)}">${icon ? tile(icon, 1, '', 'static') : ''}<span>${esc(objectiveText(o, play.sim.registry, labelOf))}</span>${count}</div>`;
+  }
+
+  /** WaveButton (Ly6/h0;): while a wave can be called it is there, with the time that is left till the next (WorldState.k). */
+  call(play) {
+    if (!play.sim.canCallWave?.()) return '';
+    const s = play.sim.state;
+    const wait = Math.round(Math.max(0, s.nextWave - s.total));
+    return `<button class="${play.pointer?.button === 'wave' ? 'point' : ''}" data-kind="wave"><b>${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}</b>开始进攻</button>`;
   }
 
   hotbar(p, play) {

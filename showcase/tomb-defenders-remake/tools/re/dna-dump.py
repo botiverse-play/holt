@@ -238,7 +238,9 @@ def present(d, records):
     if d['actions']:
         o['actions'] = bits(d['actions'], ACTIONS)
     if d['color']:
-        o['color'] = '#%08x' % (d['color'] & 0xFFFFFFFF)
+        # the file holds it as A B G R (DnaUtils.a, Lk7/b; 0x0002-0x000d: red is the lowest byte); the sheet writes #aarrggbb
+        c = d['color'] & 0xFFFFFFFF
+        o['color'] = '#%08x' % (c & 0xFF00FF00 | (c & 0xFF) << 16 | (c >> 16) & 0xFF)
     if d['targeting']:
         o['targeting'] = TARGETING.get(d['targeting'], d['targeting'])
     if d['pathfindMode']:

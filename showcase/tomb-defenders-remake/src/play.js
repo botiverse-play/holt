@@ -8,10 +8,12 @@
 // Every choice is one command to the simulation, which runs the original's task for it.
 import { ACTION, SLOT } from './sim/dna.js';
 import { actionsFor, command, messageFor, recipesFor, tappable, toolFor } from './sim/player.js';
-import { Hud, labelOf } from './hud.js';
+import { Hud, labelOf, usePictures } from './hud.js';
 import { basisOf, canvasPoint, fitOver, groundUnder, pickBody, projectTo } from './pointer.js';
 import { groundAt } from './show.js';
 import { PICK_REACH, Taps, nearestTo } from './taps.js';
+import { MiniMap } from './minimap.js';
+import { Icons } from './icons.js';
 import { Slots, bagTap, dragTo, handTap, viewTap } from './slots.js';
 import { Objectives, highlightOf } from './sim/objectives.js';
 
@@ -85,6 +87,9 @@ export class Play {
     this.lastTime = 0;
     this.script = [];
     this.scriptT0 = 0;
+    const icons = new Icons();
+    usePictures(icons);
+    this.map = new MiniMap(world, (dna) => icons.of(dna));
     this.objectives = null; // the map's chain of objectives (src/sim/objectives.js), for the simulation that is running
     this.objectivesOf = null;
     this.pointer = null; // what the current objective points at: { entity } | { button } | null
@@ -337,6 +342,9 @@ export class Play {
       case 'hand':
         this.panel = { kind: 'recipes', stationId: p.id, x: p.cellX, y: p.cellY };
         break;
+      case 'wave': // WaveButton$a.l
+        if (this.sim.canCallWave()) this.sim.startWaveNow();
+        break;
       case 'respawn':
         this.pending = null;
         this.queue.length = 0;
@@ -529,6 +537,8 @@ export class Play {
       this.markers.update(this.sim);
     }
     this.hud.render(this);
+    const map = this.hud.root.querySelector('[data-part="map"] canvas');
+    if (map && this.player) this.map.paint(map, this.sim, this.player);
   }
 
   // ───────────────────────────── scripted play (the tools) ─────────────────────────────
