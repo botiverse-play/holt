@@ -336,8 +336,8 @@ async function play(key) {
     const at = [play.state().player.x + 0.5, 1.3, play.state().player.y + 0.5];
     // a red chip, put through the game's own particle code (so that the colour it hands the renderer is what is read)
     fx.particles.live.push({
-      def: { throw: false, minOffset: [0, 0], maxOffset: [0, 0], minDirection: [0, 0], maxDirection: [0, 0], speed: [0, 0], maxSpeed: [0, 0], startSize: 0.6, endSize: 0.6, startColor: [1, 0, 0, 1], endColor: [1, 0, 0, 1], time: [100, 100], delay: [0, 0], fadeInTime: 0, pow4: false, sprite: 'Shrapnel', gravity: 0 },
-      x: at[0], y: at[1], z: at[2], age: 0, life: 100, tile: 1, scale: 1, follow: null, fx: 0, fy: 0, rgb: [255, 0, 0], alpha: 1, size: 0.6, size0: 0.6, size1: 0.6, ox: 0, oz: 0, dx: 0, dz: 0,
+      def: { startColor: [1, 0, 0, 1], endColor: [1, 0, 0, 1], gravity: 0, interpolation: 'linear' },
+      x: at[0], y: at[1], z: at[2], vx: 0, vy: 0, vz: 0, age: 0, life: 100, fadeIn: 0, size0: 0.6, size1: 0.6, tile: 1, follow: null, fx: 0, fy: 0,
     });
     await window.__renderFrame(6, 20);
     const [x, y] = play.project(at);

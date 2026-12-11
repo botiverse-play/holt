@@ -1092,6 +1092,34 @@ and a floor without density — paving, wood floor, gravel, raft — took none, 
 `m` of what is carried only whether it can be picked up (`I0` also asks it of the cell the carrier is on), and a
 morph keeps the links and the task of the old record, which `AbstractEntity.h` clears.
 
+## 7h. Particles and effects
+
+- **What a particle record holds** (`GameContext.java · Lr6/e;->h`): `sprite` (default: the record's id), `amount` 1,
+  `time` 1, `delay` 0, `fadeInTime` 0, `size` 1, `startSize` 1, `endSize` 1, `offsetX/Y/Z` 0, `velX/Y/Z` 0,
+  `gravity` 0, `startColor` white, `endColor` clear white, `light` 0, `interpolation` linear (or `pow2`, `pow4`).
+  `minOffset`, `maxOffset`, `minDirection`, `maxDirection`, `minSpeed`, `maxSpeed` are in the data and **never read**.
+- **A burst** (`ParticleEffect.java · Li7/b;->b`): the whole part of min + (max − min) × random particles. Each is at the
+  entity plus `offsetX/Y` × the entity's sprite size, at the entity's height + the effect's `height` + half the sprite
+  + `offsetZ`; its size is `size` × the effect's `scale`; `attach` makes it follow the entity.
+- **A frame** (`->d`): first the delay, unseen. Then e = interpolation(age / time); upward speed −= `gravity` × dt;
+  place += speed × dt; size × lerp(`startSize`, `endSize`, e); colour lerp(e), its opacity × age / `fadeInTime` while
+  younger than that. `pow2`/`pow4` are libGDX's `Pow`, in and out.
+- **An effect** (`Effect.java · Lq6/f;->a · 0x0039–0x00ea`): its particles, then `vibrate` (seconds), `shake`, `flash`,
+  and one of `wobble` (preferred) or `bounce` — each a range, drawn once. `wobble` is a time: for so long the sprite's
+  width and height are SwingOut(2, 10, 5, 0.35)(age / time) (`WobbleEffect.java · Lq6/l;`). `bounce` is a time too: the
+  thing hangs 1 − BounceOut(3)(age / time) higher (`BounceEffect.java · Lq6/d;`).
+- **`on`** may name several events, separated by spaces (`Reaction.java · Lg8/h;->a`). A `<cause>` is put on the other
+  entity's emitter, for `duration` seconds (default 1). An entity runs at most **10** emitters (`Lq6/j;->a · 0x0002`).
+- **The states** (`Effects.java · Lq6/h;->g`): Freezing (< −1), Burning (> 50), Infecting (infection > 0) and Injured
+  (health ≤ 0 and the record is `savable`) are tested independently; each has one countdown for all entities, run
+  down before the frame and started again after it (`StateEmitter.java · Lq6/k;->b`, `->c`, `->d`).
+- **Footsteps** (`EntityRenderer.java · Lc7/b;->q · 0x0045–0x007a`, `Entity.java · Lp6/a;->y · 0x0013`, `Effects.d`):
+  while a walker's displacement is above 0.005, its frame is round(sin(212.06 × M) + 1), where M sums displacement ×
+  dt (`c0 · 0x004f`); each time that becomes 0 the ground's `<footsteps>` plays. The ground's list is the one with
+  the ground's own **name** (not its `fx`), and nothing is heard more than 5 above the ground's height. The player's
+  displacement is its speed × 0.02 (`f0 · 0x0025–0x0032`), another's speed × dt on both axes (`Lz7/a;->a`): at 60
+  frames a second, 4.2 and 5.0 radians for each cell walked.
+
 ## 8. Unknown / not established
 
 - The exact **A\* cost function** of `PathFinder.c`/`d` (not disassembled; only the call sites and the

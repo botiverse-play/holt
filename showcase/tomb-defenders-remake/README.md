@@ -79,7 +79,8 @@ one beside the player too.
 What happens when something happens is the sheet's too (`src/fx.js`, `src/particles.js`): `game.dl`'s 39
 particle records and 188 effect lists. A hit, a death, a shot, a craft, a step on grass show the particles the
 record names (the list named like the record, and the lists its `fx` names: `DnaEffects`), with its camera shake, its wobble of what was struck and its phone vibration; a campfire smokes,
-a portal fogs, a burning or frozen or infected body shows it. A figure that is hit flashes, one that dies
+a portal fogs, a burning, frozen or infected body shows it, and a downed friend calls for help. How a record
+becomes motion is read from the original's bytecode (`docs/original-behaviour.md`, §7h). A figure that is hit flashes, one that dies
 sinks into the ground. The original's sounds are not used, so the remake is silent.
 
 `tools/sim-check.mjs` recomputes every formula of the combat, vitals, movement and wave code independently and
@@ -89,7 +90,8 @@ checks the container's arithmetic and every player task against the bytecode's r
 200 ms wait beside the last pick, what gives way when the selection is gone) with a clock the check moves.
 `tools/fx-check.mjs` requires every particle record to spawn and age, and every effect the battle island can
 reach to play (an enemy's blood, a fence's wood chips and wobble, a campfire's smoke, a portal's fog, the
-burning and freezing of bodies, a fireball's four seconds of fire).
+burning and freezing of bodies), and checks the motion, the emitters' clocks, the footsteps, the wobble and the
+shake against numbers worked out by hand.
 `tools/view-check.mjs` checks, in Node with a stand-in for the scene, what the picture does with the simulation:
 a figure is turned the way it walks, who strikes leans towards the target and comes back (who shoots does not),
 and a tap hits the body under it — the bare ground beside a thing, in its own cell, is ground.
@@ -126,10 +128,8 @@ Where the simulation is known to differ from the original's code, and why:
 - of what a tap on an entity offers (`PlayerAction.x`, read), enter, mount and label stand in their
   place and refuse — the remake does not have them yet — and a double tap does the first action it has; the buttons are words where the original has icons; the original's joypad and target joystick are not
   there (a drag looks elsewhere instead, the remake's own);
-- how the original turns a particle record's numbers into motion was not read: the particle motion is this
-  remake's reading of the field names (units per second), and `light` is ignored;
-- the conditions of the status emitters were read (temperature > 50 burns, < −1 freezes, infection > 0 infects);
-  the Injured emitter needs an entity with health ≤ 0 that is still shown, and is not shown;
+- of the particles and effects, `light` (an explosion lights the map) and `bounce` (a dropped item's hop) are not
+  shown, the weather's are not there, and a particle's picture is a soft puff or a hard chip;
 - a blow reaches 1.1 cells on each axis, as in the original (`AbstractEntity.f`), which is up to a cell and a
   half across a corner; the original's sprites fill that distance and these figures are slim, so the one who
   strikes leans towards the target for the time of the blow (`src/show.js`, the picture only — the simulation's

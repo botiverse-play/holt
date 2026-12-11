@@ -57,6 +57,12 @@ function shown(e) {
   return e.active && !e.removed && e.dna !== null && e.parent < 0 && !e.inContainer;
 }
 
+/** How many cells wide the original's sprite of an entity is. */
+const spriteSize = (e) => e.dna.sprite?.scale ?? 1;
+/** What a camera shake does (GameCamera.i): every so many seconds a new offset, as far as this on each axis. */
+const SHAKE_EVERY = 0.03;
+const SHAKE_REACH = 10 * SHAKE_EVERY;
+
 const CLIP_INDEX = Object.fromEntries(CLIPS.map((c, i) => [c.name, i]));
 const SKIN = new Float32Array(16);
 
@@ -113,10 +119,10 @@ export class SimulationView {
     this.particles = null;
     this.seen = -1; // the last simulation event looked at
     this.flash = new Map(); // entity id -> when it was hit
-    this.wobbles = new Map(); // entity id -> { at, amount }
+    this.wobbles = new Map(); // entity id -> { at, seconds }
     this.ghosts = []; // figures that died: { figure, scale, pose, at }
-    this.shake = 0; // how hard the camera is shaking, and for how long
-    this.shakeLeft = 0;
+    this.shakeLeft = 0; // for how many seconds the camera still shakes
+    this.shakeNext = 0; // and in how many it jumps to another place
     this.shakeX = 0;
     this.shakeZ = 0;
     this.playerAt = null;
@@ -132,12 +138,13 @@ export class SimulationView {
       // on a large map the page only shows, and only hears of, what is near the player (see sync)
       around: (sim) => this.nearList ?? sim.entities,
       hears: (e) => !this.nearCenter || (Math.abs(e.x - this.nearCenter.x) <= DRAW_RADIUS && Math.abs(e.y - this.nearCenter.y) <= DRAW_RADIUS),
-      place: (e) => [e.x + 0.5, groundAt(this.world, e.x + 0.5, e.y + 0.5) + this.bodyHeight(e), e.y + 0.5],
-      shake: (amount) => {
-        this.shake = Math.max(this.shake, amount);
-        this.shakeLeft = 0.35;
+      // where an effect starts: what an entity stands on; a shot flies where the picture draws it
+      place: (e) => [e.x + 0.5, groundAt(this.world, e.x + 0.5, e.y + 0.5) + (e.projectile ? Math.max(0, this.bodyHeight(e) - spriteSize(e) / 2) : 0), e.y + 0.5],
+      size: spriteSize,
+      shake: (seconds) => {
+        this.shakeLeft = seconds;
       },
-      wobble: (e, amount) => this.wobbles.set(e.id, { at: this.sim.time, amount }),
+      wobble: (e, seconds) => this.wobbles.set(e.id, { at: this.sim.time, seconds }),
       vibrate: (seconds) => {
         if (typeof navigator === 'undefined' || !navigator.vibrate) return;
         // a browser lets a page vibrate only after the user has touched it; before that it refuses and logs the call
@@ -171,17 +178,16 @@ export class SimulationView {
     }
   }
 
-  /** How far a struck thing is pushed aside at time `t`: 0.35 s of decaying shake. */
+  /** How many times its size a struck thing is drawn: it swings about its own for as long as the effect says (WobbleEffect). */
   wobbleOf(e) {
     const w = this.wobbles.get(e.id);
-    if (!w) return null;
-    const age = this.sim.time - w.at;
-    if (age > 0.35) {
+    if (!w) return 1;
+    const k = (this.sim.time - w.at) / w.seconds;
+    if (k > 1) {
       this.wobbles.delete(e.id);
-      return null;
+      return 1;
     }
-    const k = (1 - age / 0.35) * w.amount;
-    return [Math.sin(age * 70) * 0.05 * k, Math.cos(age * 53) * 0.05 * k, Math.sin(age * 61) * 0.3 * k];
+    return 1 + 0.35 * 2 ** (-10 * k) * Math.sin(5 * Math.PI * (1 - k)); // libGDX's SwingOut(2, 10, 5, 0.35)
   }
 
   /** Shows another simulation (a new battle) in the same scene. */
@@ -198,6 +204,9 @@ export class SimulationView {
     this.wobbles.clear();
     this.ghosts = [];
     this.seen = -1;
+    this.shakeLeft = 0;
+    this.shakeX = 0;
+    this.shakeZ = 0;
     this.walked.clear();
     this.effects?.reset();
     this.sync();
@@ -247,10 +256,15 @@ export class SimulationView {
     this.particles.update(STEP);
     if (this.shakeLeft > 0) {
       this.shakeLeft -= STEP;
-      const k = this.shake * 0.09 * Math.max(0, this.shakeLeft / 0.35);
-      this.shakeX = Math.sin(this.sim.time * 91) * k;
-      this.shakeZ = Math.cos(this.sim.time * 77) * k;
-      if (this.shakeLeft <= 0) this.shake = 0;
+      this.shakeNext -= STEP;
+      if (this.shakeNext <= 0) {
+        this.shakeNext = SHAKE_EVERY;
+        this.shakeX = (Math.random() * 2 - 1) * SHAKE_REACH;
+        this.shakeZ = (Math.random() * 2 - 1) * SHAKE_REACH;
+      }
+    } else {
+      this.shakeX = 0;
+      this.shakeZ = 0;
     }
   }
 
@@ -306,11 +320,12 @@ export class SimulationView {
       if (slot >= entry.crowd.capacity) continue;
       used.set(entry, slot + 1);
       const pose = ghostPose ?? this.pose(e);
+      const scale = ghostPose ? pose.scale : (entry.scale ?? 1) * this.wobbleOf(e);
       const hit = !ghostPose && t - (this.flash.get(e.id) ?? -100) < 0.16;
-      entry.crowd.setAgent(slot, { position: pose.position, yawRad: pose.yaw, clip: pose.clip, phase: pose.phase, color: hit ? [1, 0.45, 0.45] : 0xffffff, scale: ghostPose ? pose.scale : entry.scale });
+      entry.crowd.setAgent(slot, { position: pose.position, yawRad: pose.yaw, clip: pose.clip, phase: pose.phase, color: hit ? [1, 0.45, 0.45] : 0xffffff, scale });
       if (!ghostPose) {
         drawn.push(e);
-        if (EMPTY_HANDED.has(look.figure)) this.hold(e, pose, entry.scale ?? 1, holding);
+        if (EMPTY_HANDED.has(look.figure)) this.hold(e, pose, scale, holding);
       }
     }
     for (const [id, d] of this.held) {
@@ -387,12 +402,7 @@ export class SimulationView {
       clip = 'walk';
       phase = this.stridePhase(e);
     }
-    const wobble = this.wobbleOf(e);
-    if (wobble) {
-      x += wobble[0];
-      z += wobble[1];
-    }
-    return { position: [x, groundAt(this.world, x, z), z], yaw: Math.atan2(fx, fy) + (wobble ? wobble[2] : 0), clip, phase };
+    return { position: [x, groundAt(this.world, x, z), z], yaw: Math.atan2(fx, fy), clip, phase };
   }
 
   /**
@@ -414,13 +424,9 @@ export class SimulationView {
   draw(e, look, seen) {
     seen.add(e.id);
     const { view, world } = this;
-    let x = e.x + 0.5;
-    let z = e.y + 0.5;
-    const wobble = this.wobbleOf(e);
-    if (wobble) {
-      x += wobble[0];
-      z += wobble[1];
-    }
+    const x = e.x + 0.5;
+    const z = e.y + 0.5;
+    const scale = this.wobbleOf(e);
     const base = look.shape === 'deck' ? WATER_LEVEL + 0.02 : groundAt(world, x, z);
     let yaw = 0;
     if (look.shape === 'arrow') {
@@ -432,18 +438,19 @@ export class SimulationView {
     const parts = view.parts(look.shape);
     let d = this.drawn.get(e.id);
     if (!d) {
-      d = { ids: [], x: NaN, z: NaN, base: NaN, yaw: NaN };
+      d = { ids: [], x: NaN, z: NaN, base: NaN, yaw: NaN, scale: NaN };
       view.shapeIds(look.shape).forEach((geometry, i) => {
-        d.ids.push(view.batch.addInstance(geometry, { position: [x, base, z], yawRad: yaw, color: parts[i].color ?? look.colors[i] }));
+        d.ids.push(view.batch.addInstance(geometry, { position: [x, base, z], yawRad: yaw, scale, color: parts[i].color ?? look.colors[i] }));
       });
       this.drawn.set(e.id, d);
-    } else if (d.x !== x || d.z !== z || d.base !== base || d.yaw !== yaw) {
-      d.ids.forEach((instance, i) => view.batch.setPoseAt(instance, { position: [x, base, z], yawRad: yaw, color: parts[i].color ?? look.colors[i] }));
+    } else if (d.x !== x || d.z !== z || d.base !== base || d.yaw !== yaw || d.scale !== scale) {
+      d.ids.forEach((instance, i) => view.batch.setPoseAt(instance, { position: [x, base, z], yawRad: yaw, scale, color: parts[i].color ?? look.colors[i] }));
     }
     d.x = x;
     d.z = z;
     d.base = base;
     d.yaw = yaw;
+    d.scale = scale;
   }
 
   /** Where the camera's subject is: the player when there is one, else the krafteer, or where it last stood. */
