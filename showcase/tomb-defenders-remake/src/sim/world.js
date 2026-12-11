@@ -6,7 +6,7 @@
 //
 // What the remake leaves out, and why, is listed in README.md ("What runs today").
 import { ON } from './objectives.js';
-import { ACTION, GROUP, buildDnas, filterMatches, parseCreateWith, shares } from './dna.js';
+import { ACTION, GROUP, SURFACE, buildDnas, filterMatches, parseCreateWith, shares } from './dna.js';
 import { Entity } from './entity.js';
 import { makeGrid, makePathFinder } from './path.js';
 import { makeRange, makeRng } from './rng.js';
@@ -18,6 +18,9 @@ import { recordsOf } from '../world.js';
 const BUCKET = 8;
 
 export const MODE = { Story: 1, TowerDefense: 2, Sandbox: 3, Survival: 4, TeamArena: 5, Arena: 6, Battle: 7 };
+/** StoryBehavior's timer at the start, and after a night visitor it found no place for; the steps it looks round the player in. */
+const NIGHT_WAIT = 60;
+const NIGHT_STEP = Math.PI / 10;
 const round = (v) => Math.floor(v + 0.5);
 const num = (v, fallback) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? fallback : Number(v));
 
@@ -102,6 +105,7 @@ export class Simulation {
     this.lastGameState = 0;
     this.armed = false;
     this.battle = { started: false, timer: 0 };
+    this.night = { timer: NIGHT_WAIT }; // StoryBehavior.d
     this.over = false;
     this.events = [];
     this.eventSeq = 0;
@@ -366,7 +370,7 @@ export class Simulation {
    * A cell whose node holds something of density above 75 is skipped. On the others one record is drawn from
    * the terrain's `generate` list and made (World.a) if the generator's own count of that record is under the
    * record's population cap (DnaCounter.f; World.g asks nothing else — not whether the cell is free).
-   * (World.b, between 1 and 2, places a terrain's second list; no terrain of the shipped data has one.)
+   * (World.b, between 1 and 2, places the second list of a terrain that has no first one; the shipped data has no such terrain.)
    */
   generateWorld() {
     const size = this.size;
@@ -607,6 +611,7 @@ export class Simulation {
     this.frame++;
     this.towerDefenseStart();
     this.battleStart();
+    this.night.timer -= delta; // StoryBehavior.c
     const entities = this.entities;
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i];
@@ -626,6 +631,7 @@ export class Simulation {
     }
     this.towerDefenseEnd();
     this.battleEnd(delta);
+    this.storyEnd();
     // World.i: when winning or losing changes, the players' objectives hear of it (not when both bits are set)
     const gs = this.state.gameState;
     if (gs !== this.lastGameState) {
@@ -712,6 +718,47 @@ export class Simulation {
       this.over = true;
       this.emit('battleEnd', this.state.gameState, this.state.waveIndex);
     }
+  }
+
+  /** Is it the time of day at which a story's land sends its beasts (StoryBehavior.b)? */
+  get late() {
+    const t = Math.ceil(this.config.startTime + this.state.total) % 1440;
+    return (t > 0 && t < 300) || t > 1140;
+  }
+
+  /** StoryBehavior.b: at night the land round the player sends something out, and then waits as long as it says. */
+  storyEnd() {
+    if (this.config.mode !== MODE.Story || this.night.timer > 0) return;
+    this.night.timer = 0;
+    if (!this.late || this.player === null || this.player.removed) return;
+    const terrain = this.nightVisit(this.player);
+    this.night.timer = terrain ? terrain.interval.every * 60 : NIGHT_WAIT;
+  }
+
+  /**
+   * StoryBehavior.e: one of what the terrain `interval` names, on the first cell that will do of a circle round the
+   * player — as wide as the player's light. Not on a floor someone built, and not in the light of anything else.
+   * Returns the terrain it came out of, or null.
+   */
+  nightVisit(p) {
+    const r = p.dna.record.light ? num(p.dna.record.light.radius) : p.dna.range;
+    const start = this.rng.c() * Math.PI * 2;
+    for (let turn = 0; turn < Math.PI * 2; turn += NIGHT_STEP) {
+      const x = Math.trunc(p.x + Math.sin(start + turn) * r);
+      const y = Math.trunc(p.y + Math.cos(start + turn) * r);
+      if (!this.grid.inside(x, y)) continue;
+      if (shares(this.grid.node(x, y).dna.surface, SURFACE.ground)) continue;
+      const terrain = this.terrainAt(x, y);
+      if (!terrain.interval) continue;
+      if (this.entities.some((e) => e !== p && e.active && !e.removed && !e.inContainer && e.dna?.record.light && e.within(x, y, r))) continue;
+      const list = terrain.interval.dnas;
+      const dna = list[this.rng.g(0, list.length - 1)];
+      const e = this.create(dna, x, y);
+      e.health = round(this.rng.e(0.9, 1.1) * dna.maxHealth);
+      e.stamina = round(this.rng.e(0.9, 1.1) * dna.maxStamina);
+      return terrain;
+    }
+    return null;
   }
 
   /** World.o: one random cell grows one of its terrain's records, if the cell is open and the cap allows. */

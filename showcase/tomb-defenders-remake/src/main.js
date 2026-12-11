@@ -9,6 +9,7 @@
 //   ?play=0          watch the battle from outside instead of playing it (the player is then not in the battle)
 //   ?seed=<n>        the simulation's seed (default 1)
 //   ?from=<seconds>  where in the battle a clip starts (default 0): the simulation is run to that time first
+//   ?clock=<seconds> the picture's time of day, of 1440 (720 is noon); without it, the simulation's
 //   ?capture=1       no loop: the tools drive frames with window.__renderFrame(t) and read window.__RENDER_DONE__
 //   ?w=1280&h=720    the size of the frame
 import { OrbitControls3D, createEngine, isRgbaFrameBlank3D } from '@holtjs/stage/entity';
@@ -22,6 +23,7 @@ import { Effects, readEffects } from './fx.js';
 import { Markers } from './markers.js';
 import { readMenu } from './menu.js';
 import { MenuScreen } from './menu-screen.js';
+import { Night } from './night.js';
 import { Particles } from './particles.js';
 import { Play } from './play.js';
 import { VIEW, buildScene, focusOf } from './render.js';
@@ -96,6 +98,16 @@ async function main() {
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   const blit = (rgba) => ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+  // the hour: what the frame shows by day is darkened and lit as the original does it
+  const night = live ? new Night({ canvas, world, clock: params.has('clock') ? Number(params.get('clock')) : null }) : null;
+  let orbit = null; // the controls of a battle that is watched, which move the camera themselves
+  const shade = (dt) => {
+    if (!night) return;
+    const seen = orbit ? { pose: { position: view.camera.entity.transform.position, target: view.camera.lookAtTarget ?? orbit.target } } : view;
+    night.update(dt, live.sim, seen.pose.target);
+    night.paint(ctx, seen, live.sim, live.nearList ?? live.sim.entities, live.particles?.live ?? []);
+  };
+  window.__night = night;
   const hud = document.getElementById('hud');
   let keepSaving = null; // writes the game down, when it is one that is kept
   let game = null; // the Play, when the page is played rather than watched
@@ -159,6 +171,7 @@ async function main() {
     engine.update(1 / 30);
     const rgba = await engine.renderFrameAsync();
     blit(rgba);
+    shade(1 / 30);
     return { ...engine.lastRenderStats, blank: isRgbaFrameBlank3D(rgba, W, H), errors };
   };
   /** Puts the figures where they are at time `t`: the simulation is run up to `t`, motion.js is asked. */
@@ -322,6 +335,7 @@ async function main() {
 
   if (live && from > 0) live.advanceTo(from); // the page can start a battle at any point in it, as a clip does
   const controls = game || menuScreen ? null : new OrbitControls3D({ camera: view.camera, target: focus, minDistance: 6, maxDistance: 900 });
+  orbit = controls;
   hud.textContent = `${caption} · drag to orbit, wheel to zoom`;
   let last = performance.now();
   let overFor = 0;
@@ -354,6 +368,7 @@ async function main() {
     }
     engine.update(dt);
     blit(await engine.renderFrameAsync());
+    shade(dt);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

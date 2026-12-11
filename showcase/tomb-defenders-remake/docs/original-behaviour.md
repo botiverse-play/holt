@@ -81,7 +81,7 @@ Data examples come from the original's `assets/data/dna.dat` and `maps/*.xml`, w
      when the path node's DNA has `density > 75`; else `World.d(x, y, terrainDna, 0, counter)`.
   2. `World.d` (`Lq8/c;->d · 0x0000–0x003e`): when the terrain DNA has `generate` (`l0`), one DNA of its list at
      `randint(0, n−1)` goes to `World.g`; otherwise, on kind 0 only, a terrain with the second list `k0` is noted
-     for `World.b` (no terrain of the shipped data has one).
+     for `World.b` (of the shipped terrains only `forest` has one, and it has `generate` too, so none is noted).
   3. `World.g(dna, x, y, kind, counter)` (`0x0000–0x0026`): kind 0 refuses a DNA whose `speed` (`K`) is above 0,
      kind 1 one whose `speed` is 0; then `counter.f(size, dna)` — the generator's **own** `DnaCounter`, the
      population cap of §2 — must allow it; `counter.b(dnaId)`; `World.a(dna, x, y)`. Nothing asks whether the cell
@@ -176,6 +176,13 @@ Data examples come from the original's `assets/data/dna.dat` and `maps/*.xml`, w
 - **Light map** (`LightMap.java · La7/b;->e(Lr6/c;)V · 0x0000–0x0039`): `a = DayColor.b(env.f)`; if `env.d > 0` the
   "clear" colour `b` becomes `(1, 1−d, 1−d)` and `a` is lerped toward key `h` by `d` (`DayColor.a`, `0x0007–0x0021`);
   `a.alpha += env.h`, clamped to 1 (`0x002a–0x0037`).
+- **What lights the map** (`GameScene.java · Lr6/g;->N(F)V · 0x00bd–0x00ea`, `Entity.java · Lp6/a;->z()Z`): everything in
+  view whose record has `light`, at most 64 (`LightMap.java · La7/b;-><init>()V · 0x0013`); what is worn or held
+  lights where its holder is, what is in a bag or has entered a structure does not. Each is drawn into a black target
+  with `data/terrain/light.png` as a square `radius` cells wide (so it reaches `radius / 2`), tinted with the record's
+  colour and blended `SRC_ALPHA, ONE` (`LightRenderer.java · Lc7/e;->i(...) · 0x0022–0x004e`, `-><init>()V · 0x003b`).
+  A particle with `light` gives one `light² / 4` cells wide in its colour of the moment
+  (`LightMap.java · La7/b;->a(...) · 0x000e–0x0012`, `ParticleController.java · Li7/b;->c(...) · 0x0029–0x0035`).
 - **Desaturation** (`Environment.c`, uniform `u_desaturation`), `c += (target − c)·delta·0.25`
   (`Environment.java · Lr6/c;->c(...) · 0x0157–0x015f`):
   - `target = 0.2` while a wave is active, `0.9` when `WorldState.f == 2`, else `0` (`0x00e6–0x00fb`);
@@ -309,6 +316,8 @@ Data examples come from the original's `assets/data/dna.dat` and `maps/*.xml`, w
   find a cell within the player's light radius (or `range`) that is walkable, not a built floor (surface bit 16),
   whose terrain DNA has `interval`, and not within that radius of another light; spawn one random DNA of that
   terrain's `interval.dnas`; next delay = `interval.b·60` s (or 60 s if none); `health/stamina = round(rand(0.9,1.1)·max)`, `U = 1`.
+  Of the shipped terrains only `forest` has an `interval` (5 minutes, `puma`), so on a story map a puma comes out of the
+  forest every five minutes of the night. The circle is tried from a random angle in steps of π/10; its cells are truncated.
   `StoryBehavior.java · Li8/f;->b(Lq8/c;, F)V · 0x0000–0x005d`, `->e(Lq8/c;, Lk8/d;)Lo7/e; · 0x0000–0x00d7`, `->c(Lq8/c;, F)V · 0x0000–0x0012`.
 - `deploy` blocks (unused by any shipped DNA): per minute block, when the per-entity countdown `LifeState.t` reaches 0
   and `waveIndex ≥ minLevel` and (if `triggers` non-empty) one trigger DNA exists:
