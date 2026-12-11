@@ -32,9 +32,9 @@ export const SAMPLE_FPS = 30;
 
 // ---------------------------------------------------------------- geometry
 
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+export const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 function normalOf(a, b, c) {
   const u = sub(b, a);
   const v = sub(c, a);
@@ -44,7 +44,7 @@ function normalOf(a, b, c) {
 }
 
 /** The side quads and the two caps of a prism between two n-gon rings: [x, y, z, rx, rz] each. */
-function prism(sides, lo, hi) {
+export function prism(sides, lo, hi) {
   const ring = ([x, y, z, rx, rz]) => Array.from({ length: sides }, (_, i) => {
     const a = ((i + 0.5) / sides) * TAU; // a flat side faces forward
     return [x + Math.cos(a) * rx, y, z + Math.sin(a) * rz];
@@ -63,7 +63,7 @@ function prism(sides, lo, hi) {
 const BOX_FACES = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 4, 7, 3]];
 
 /** The six faces of a box with centre `c` and full sizes `s`. */
-function box(c, s) {
+export function box(c, s) {
   const [x, y, z] = c;
   const [a, b, d] = s.map((v) => v / 2);
   const p = [
@@ -91,7 +91,7 @@ function frame(c, s, az, ay = [0, 1, 0]) {
 }
 
 /** A low-poly ball: four stacked rings of six. */
-function orb(c, r) {
+export function orb(c, r) {
   const rings = [[-r, 0.02], [-r * 0.5, r * 0.87], [0, r], [r * 0.5, r * 0.87], [r, 0.02]];
   return rings.slice(0, -1).flatMap(([y0, r0], i) => prism(6, [c[0], c[1] + y0, c[2], r0, r0], [c[0], c[1] + rings[i + 1][0], c[2], rings[i + 1][1], rings[i + 1][1]]));
 }
@@ -100,7 +100,7 @@ function orb(c, r) {
  * Flat-shaded triangles for convex polygons, each wound so that its normal points away from `centre`. Every
  * vertex points at the middle of cell `tone` of a palette of `cells` cells.
  */
-function solid(polys, centre, tone = 0, cells = 1) {
+export function solid(polys, centre, tone = 0, cells = 1) {
   const vertices = [];
   const indices = [];
   const u = (tone + 0.5) / cells;
@@ -121,11 +121,11 @@ function solid(polys, centre, tone = 0, cells = 1) {
 }
 
 // The parts every kind is made of: [bone, solid]. `t` names the palette cells.
-const limb = (bone, top, bottom, r0, r1, tone, cells) => [bone, solid(prism(5, [bottom[0], bottom[1], bottom[2], r1, r1], [top[0], top[1], top[2], r0, r0]), mid(top, bottom), tone, cells)];
+export const limb = (bone, top, bottom, r0, r1, tone, cells) => [bone, solid(prism(5, [bottom[0], bottom[1], bottom[2], r1, r1], [top[0], top[1], top[2], r0, r0]), mid(top, bottom), tone, cells)];
 const barrel = (bone, lo, hi, tone, cells) => [bone, solid(prism(6, lo, hi), mid(lo, hi), tone, cells)];
-const slab = (bone, c, s, tone, cells) => [bone, solid(box(c, s), c, tone, cells)];
-const beam = (bone, a, b, w, tone, cells) => [bone, solid(frame(mid(a, b), [w, w, Math.hypot(...sub(b, a))], sub(b, a)), mid(a, b), tone, cells)];
-const ball = (bone, c, r, tone, cells) => [bone, solid(orb(c, r), c, tone, cells)];
+export const slab = (bone, c, s, tone, cells) => [bone, solid(box(c, s), c, tone, cells)];
+export const beam = (bone, a, b, w, tone, cells) => [bone, solid(frame(mid(a, b), [w, w, Math.hypot(...sub(b, a))], sub(b, a)), mid(a, b), tone, cells)];
+export const ball = (bone, c, r, tone, cells) => [bone, solid(orb(c, r), c, tone, cells)];
 
 /** A body on the skeleton: the sizes of its parts, and the palette cell of each. */
 function humanoid({ hip, waist, chest, arm, fore, hand, leg, shin, foot, tone, cells }) {
@@ -390,7 +390,7 @@ export function buildFigure(kind = 'castaway1') {
 // ---------------------------------------------------------------- skeleton
 
 /** Column-major a · b. */
-function mul(a, b) {
+export function mul(a, b) {
   const o = new Array(16);
   for (let c = 0; c < 4; c++) {
     for (let r = 0; r < 4; r++) {
@@ -401,7 +401,7 @@ function mul(a, b) {
 }
 
 /** Column-major translate · Ry · Rx · Rz. A limb hangs along -y: +x swings it back, -x forward, +z toward +x. */
-function local(tx, ty, tz, rx, ry, rz) {
+export function local(tx, ty, tz, rx, ry, rz) {
   const cx = Math.cos(rx), sx = Math.sin(rx);
   const cy = Math.cos(ry), sy = Math.sin(ry);
   const cz = Math.cos(rz), sz = Math.sin(rz);
@@ -447,9 +447,9 @@ export function worldOf(pose) {
 
 // ---------------------------------------------------------------- clips
 
-const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+export const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** A value through keyframes [[phase, value], ...] (first at 0, last at 1), eased between neighbours. */
-function keys(p, ks) {
+export function keys(p, ks) {
   for (let i = 1; i < ks.length; i++) {
     if (p <= ks[i][0]) {
       const [p0, v0] = ks[i - 1];

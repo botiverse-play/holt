@@ -228,13 +228,13 @@ async function main() {
     return stats;
   };
 
-  /** Every kind of figure in two rows across the cell (x, y), facing the camera: the tools look at the models. */
+  /** Every kind of figure and of beast in rows across the cell (x, y), facing the camera: the tools look at the models. */
   const lineUp = async (x, y, zoom = 2) => {
     if (live) live.clear();
     const kinds = [...view.crowds.keys()];
     const across = [Math.cos(Math.PI / 4), -Math.sin(Math.PI / 4)]; // a row runs across the view
-    const behind = [-Math.sin(Math.PI / 4), -Math.cos(Math.PI / 4)]; // and the second row stands behind the first
-    const perRow = Math.ceil(kinds.length / 2);
+    const behind = [-Math.sin(Math.PI / 4), -Math.cos(Math.PI / 4)]; // and the next row stands behind it
+    const perRow = Math.ceil(kinds.length / 3);
     kinds.forEach((kind, i) => {
       const entry = view.crowds.get(kind);
       const row = Math.floor(i / perRow);
@@ -244,7 +244,7 @@ async function main() {
       entry.crowd.setAgent(0, { position: [px, groundAt(world, px, pz), pz], yawRad: Math.PI / 4, color: 0xffffff, scale: entry.scale, clip: 'idle', phase: (i * 0.37) % 1 });
       entry.crowd.count = 1;
     });
-    view.setView([x + 0.5 + behind[0] * 0.75, 0.45, y + 0.5 + behind[1] * 0.75], zoom);
+    view.setView([x + 0.5 + behind[0] * 1.5, 0.45, y + 0.5 + behind[1] * 1.5], zoom);
     return draw();
   };
 

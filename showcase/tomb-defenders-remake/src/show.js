@@ -4,8 +4,9 @@
 // Nothing in here decides anything. Where a figure stands, which way it faces, what it plays and what is drawn
 // are read from the simulation's entities every frame; the simulation itself is src/sim/.
 import { loudness } from './audio.js';
+import { BEASTS } from './beasts.js';
 import { CLIPS, EMPTY_HANDED, GRIP, WALK_CYCLE, evaluateJointMatrix } from './figure.js';
-import { heldLookOf, lookOf, runCells, runYaw } from './props.js';
+import { heldLookOf, lookOf, runCells, runYaw, tones } from './props.js';
 import { WATER_LEVEL } from './world.js';
 
 /** The simulation's step, in seconds. */
@@ -22,7 +23,7 @@ const LUNGE_FROM = 2; // a blow from farther off is a shot: whoever shoots stand
 const LUNGE_MAX = 0.7;
 const LUNGE_TIME = 0.45;
 const WALK_SHOWN = 0.25;
-const NATURAL = new Set(['tree', 'deadTree', 'boulder', 'pebble', 'sprout', 'stick', 'straw', 'gravel', 'bush', 'stone', 'coconut', 'flower', 'palm', 'coral', 'pine', 'cactus', 'bamboo', 'corn', 'desertTree', 'sapling', 'stump', 'fern', 'ore']);
+const NATURAL = new Set(['tree', 'vineTree', 'appleTree', 'hiveTree', 'deadTree', 'deadPalm', 'deadPine', 'boulder', 'pebble', 'sprout', 'stick', 'straw', 'gravel', 'bush', 'shrub', 'stone', 'coconut', 'flower', 'palm', 'coral', 'pine', 'cactus', 'bamboo', 'cornTree', 'desertTree', 'sapling', 'stump', 'palmStump', 'fern', 'ore', 'egg']);
 
 const durationOf = (name) => CLIPS.find((c) => c.name === name).duration;
 
@@ -164,13 +165,17 @@ export class SimulationView {
 
   /** Is this entity drawn as a figure? */
   isFigure(e) {
-    return !e.projectile && lookOf(e.dna.id, e.dna.record)?.shape === 'figure';
+    const look = e.projectile ? null : lookOf(e.dna.id, e.dna.record);
+    return look?.shape === 'figure' && !look.lying; // a dead animal is a thing that lies there
   }
 
   /** How high above the ground an effect on this entity starts. */
   bodyHeight(e) {
     if (e.projectile) return 0.4;
-    return lookOf(e.dna.id, e.dna.record)?.shape === 'figure' ? 0.45 : 0.3;
+    const look = lookOf(e.dna.id, e.dna.record);
+    const beast = BEASTS[look?.figure];
+    if (beast && !look.lying) return Math.max(0.2, beast.middle * look.scale);
+    return look?.shape === 'figure' && !look.lying ? 0.45 : 0.3;
   }
 
   /** One simulation event, for what only the picture reacts to. */
@@ -180,8 +185,8 @@ export class SimulationView {
     else if (ev.type === 'death') {
       const e = this.sim.entity(ev.a);
       const look = e && e.dna ? lookOf(e.dna.id, e.dna.record) : null;
-      // one that stays down (Entity.down) is still drawn, crouched: no body sinks away
-      if (look?.shape === 'figure' && e.parent < 0 && !e.down && !e.dna.savable) this.ghosts.push({ figure: look.figure, scale: this.view.crowds.get(look.figure)?.scale ?? 1, pose: this.pose(e), at: t });
+      // an animal that leaves its body lies there dead already; one that stays down (Entity.down) is still drawn, crouched: no body sinks away
+      if (look?.shape === 'figure' && e.parent < 0 && !e.down && !e.dna.savable && !look.lying && !look.body) this.ghosts.push({ figure: look.figure, scale: (this.view.crowds.get(look.figure)?.scale ?? 1) * (look.scale ?? 1), pose: this.pose(e), at: t });
     }
   }
 
@@ -327,7 +332,7 @@ export class SimulationView {
       if (slot >= entry.crowd.capacity) continue;
       used.set(entry, slot + 1);
       const pose = ghostPose ?? this.pose(e);
-      const scale = ghostPose ? pose.scale : (entry.scale ?? 1) * this.wobbleOf(e);
+      const scale = ghostPose ? pose.scale : (entry.scale ?? 1) * (look.scale ?? 1) * this.wobbleOf(e);
       const hit = !ghostPose && t - (this.flash.get(e.id) ?? -100) < 0.16;
       entry.crowd.setAgent(slot, { position: pose.position, yawRad: pose.yaw, clip: pose.clip, phase: pose.phase, color: hit ? [1, 0.45, 0.45] : 0xffffff, scale });
       if (!ghostPose) {
@@ -367,9 +372,8 @@ export class SimulationView {
     }
     if (!d) {
       const look = heldLookOf(item.dna.id, item.dna.record);
-      const parts = view.parts(look.shape);
-      let k = 0; // the look's colours go to the parts that do not fix their own, in order
-      d = { item: item.dna.id, shape: look.shape, ids: view.shapeIds(look.shape).map((geometry, i) => view.batch.addInstance(geometry, { position: pose.position, yawRad: pose.yaw, color: parts[i]?.color ?? look.colors[k++] ?? 0xffffff })) };
+      const colors = tones(view.parts(look.shape), look.colors);
+      d = { item: item.dna.id, shape: look.shape, ids: view.shapeIds(look.shape).map((geometry, i) => view.batch.addInstance(geometry, { position: pose.position, yawRad: pose.yaw, color: colors[i] })) };
       this.held.set(e.id, d);
     }
     d.matrix = handMatrix(pose.position, pose.yaw, scale, pose.clip, pose.phase, d.matrix);
@@ -381,6 +385,8 @@ export class SimulationView {
     const t = this.sim.time;
     let x = e.x + 0.5;
     let z = e.y + 0.5;
+    const look = lookOf(e.dna.id, e.dna.record);
+    if (look?.lying) return { position: [x, groundAt(this.world, x, z), z], yaw: turn(Math.floor(e.x), Math.floor(e.y)) * Math.PI * 2, clip: 'down', phase: 0 };
     let fx = e.facingX;
     let fy = e.facingY;
     let clip = 'idle';
@@ -407,7 +413,7 @@ export class SimulationView {
       }
     } else if (t - e.movedAt < WALK_SHOWN) {
       clip = 'walk';
-      phase = this.stridePhase(e);
+      phase = this.stridePhase(e, look);
     }
     return { position: [x, groundAt(this.world, x, z), z], yaw: Math.atan2(fx, fy), clip, phase };
   }
@@ -417,14 +423,14 @@ export class SimulationView {
    * planted then stays where it is whatever the figure's speed (the player walks at 1.2 tiles a second, the
    * clip's own pace is WALK_SPEED).
    */
-  stridePhase(e) {
+  stridePhase(e, look) {
     const w = this.walked.get(e.id) ?? { x: e.x, y: e.y, dist: 0 };
     const d = Math.hypot(e.x - w.x, e.y - w.y);
     if (d < 1) w.dist += d; // a step, not a jump to another place
     w.x = e.x;
     w.y = e.y;
     this.walked.set(e.id, w);
-    return (w.dist / WALK_CYCLE) % 1;
+    return (w.dist / (BEASTS[look?.figure] ? BEASTS[look.figure].cycle * look.scale : WALK_CYCLE)) % 1;
   }
 
   /** One thing that is not a figure: an instance per layer of its shape, moved when the entity moves. */
@@ -433,7 +439,7 @@ export class SimulationView {
     const { view, world } = this;
     const x = e.x + 0.5;
     const z = e.y + 0.5;
-    const scale = this.wobbleOf(e);
+    const scale = this.wobbleOf(e) * (look.scale ?? 1);
     const base = look.shape === 'deck' ? WATER_LEVEL + 0.02 : groundAt(world, x, z);
     let yaw = 0;
     if (look.shape === 'arrow') {
@@ -442,16 +448,16 @@ export class SimulationView {
     } else if (e.dna.speed > 0) yaw = Math.atan2(e.facingX, e.facingY); // what walks, swims or flies faces where it goes
     else if (NATURAL.has(look.shape)) yaw = turn(Math.floor(e.x), Math.floor(e.y)) * Math.PI * 2;
     else yaw = runYaw(e.dna.id, Math.floor(e.x), Math.floor(e.y), this.runs); // walls, fences and doors run with their neighbours
-    const parts = view.parts(look.shape);
+    const colors = tones(view.parts(look.shape), look.colors);
     let d = this.drawn.get(e.id);
     if (!d) {
       d = { ids: [], x: NaN, z: NaN, base: NaN, yaw: NaN, scale: NaN };
       view.shapeIds(look.shape).forEach((geometry, i) => {
-        d.ids.push(view.batch.addInstance(geometry, { position: [x, base, z], yawRad: yaw, scale, color: parts[i].color ?? look.colors[i] }));
+        d.ids.push(view.batch.addInstance(geometry, { position: [x, base, z], yawRad: yaw, scale, color: colors[i] }));
       });
       this.drawn.set(e.id, d);
     } else if (d.x !== x || d.z !== z || d.base !== base || d.yaw !== yaw || d.scale !== scale) {
-      d.ids.forEach((instance, i) => view.batch.setPoseAt(instance, { position: [x, base, z], yawRad: yaw, scale, color: parts[i].color ?? look.colors[i] }));
+      d.ids.forEach((instance, i) => view.batch.setPoseAt(instance, { position: [x, base, z], yawRad: yaw, scale, color: colors[i] }));
     }
     d.x = x;
     d.z = z;
