@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>35 · Zero-GC 3D ProjectileSystem3D, 1-VBO 3D Survival Camp Kit &amp; Zero-Pass HD-2D Retro CRT — @holtjs/stage (v0.64.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="35-ballistic-projectiles-camp-kit-retro-crt" />
+  <meta name="holt-example-version" content="v0.64.0" />
+  <meta name="holt-example-title" content="35 · Zero-GC 3D ProjectileSystem3D, 1-VBO 3D Survival Camp Kit &amp; Zero-Pass HD-2D Retro CRT" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #090b13;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(12, 14, 24, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.2px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.6px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.74);
+      color: #a7f3d0;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(251, 191, 36, 0.76);
+      color: #fde68a;
+    }
+    .pill-cyan {
+      background: rgba(6, 182, 212, 0.24);
+      border-color: rgba(34, 211, 238, 0.76);
+      color: #a5f3fc;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(12, 14, 24, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.3px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.cyan { color: #67e8f9; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.64.0</span>
+      <span class="pill">ProjectileSystem3D</span>
+      <span class="pill pill-amber">1-VBO Survival Camp Kit</span>
+      <span class="pill pill-cyan">0-Pass HD-2D Retro CRT</span>
+    </div>
+    <div class="bar" id="stats">Initializing Homestead Ballistic Range...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="emerald">Ballistic &amp; Homing:</b> 1-draw SoA high/low-arc lead &amp; pursuit</div>
+    <div class="tag"><b class="amber">Camp Kit:</b> windmill · campfire · tent · stone-well · workbench</div>
+    <div class="tag"><b class="cyan">Retro CRT:</b> 0-pass HD-2D 2px grid · scanlines · Trinitron mask</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralCampRenderer3D, ProjectileSystem3D, Script, createCylinderGeometry, createEngine, createIcosphereGeometry, createRingGeometry, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const _defineProperty = (obj, key, value) => (key in obj ? Object.defineProperty(obj, key, {
+	value,
+	enumerable: true,
+	configurable: true,
+	writable: true
+}) : obj[key] = value, obj);
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.ambientTopColor = 4351122;
+		scene.ambientBottomColor = 1709344;
+		scene.ambientIntensity = .96;
+		scene.exposure = 1.16;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2,
+			contactShadows: {
+				enabled: true,
+				intensity: .44,
+				maxDistance: .55
+			}
+		};
+		scene.sky = {
+			mode: "physical",
+			sunDirection: [
+				.54,
+				.34,
+				-.77
+			],
+			rayleigh: 1.5,
+			turbidity: 2.9,
+			mieCoefficient: .006,
+			mieDirectionalG: .8
+		};
+		scene.studioFloor = {
+			enabled: true,
+			y: -.02,
+			size: 30,
+			baseColor: [
+				.06,
+				.08,
+				.12
+			],
+			gridMajorColor: [
+				.16,
+				.24,
+				.36
+			],
+			gridMinorColor: [
+				.09,
+				.13,
+				.2
+			]
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .85,
+			knee: .45,
+			intensity: .52,
+			radius: 1.55
+		};
+		// Zero-Extra-Pass HD-2D Virtual Pixelation & Energy-Compensated CRT Scanline / Trinitron Phosphor Mask
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				multiBounce: true,
+				intensity: .86,
+				radius: .52
+			},
+			retroCrt: {
+				enabled: true,
+				pixelSize: 2,
+				scanlineIntensity: .26,
+				scanlinePitchPx: 3,
+				phosphorMask: .22
+			},
+			vignette: {
+				intensity: .22,
+				smoothness: .58
+			}
+		};
+		// 1. Camera (3/4 oblique overlook capturing full parabolic & homing arcs + all 5 camp structures with clean HUD margins)
+		const camEnt = scene.createRootEntity("MainCamera");
+		camEnt.transform.setPosition(.08, 4.35, 8.75);
+		camEnt.transform.lookAt([
+			.05,
+			1.48,
+			-.22
+		]);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .1;
+		cam.far = 90;
+		// 2. Golden Twilight Sun + Campfire & Target Beacon Point Lights
+		const sunEnt = scene.createRootEntity("SunLight");
+		sunEnt.transform.setPosition(8, 7.5, -9);
+		sunEnt.transform.lookAt([
+			0,
+			.9,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = [
+			1,
+			.88,
+			.7
+		];
+		sun.intensity = 3.25;
+		sun.castShadow = true;
+		// 3. Homestead Meadow Clearing Platform
+		const groundMat = createTriplanarMaterial3D({
+			color: [
+				.22,
+				.27,
+				.2
+			],
+			topColor: [
+				.28,
+				.36,
+				.24
+			],
+			roughness: .84,
+			metalness: .04,
+			scale: .55
+		});
+		const daisEnt = scene.createRootEntity("HomesteadClearing");
+		daisEnt.transform.setPosition(0, -.08, -.15);
+		const daisMr = daisEnt.addComponent(MeshRenderer);
+		daisMr.geometry = createCylinderGeometry(5.1, 5.4, .16, 44);
+		daisMr.material = groundMat;
+		daisMr.receiveShadow = true;
+		// Shared PBR Materials for the 1-VBO 2-Material Survival Camp & Village Kit
+		const seasonedTimberMat = new PhysicalMaterial3D({
+			color: [
+				.54,
+				.36,
+				.21
+			],
+			roughness: .64,
+			metalness: .06
+		});
+		const masonryStoneMat = new PhysicalMaterial3D({
+			color: [
+				.52,
+				.54,
+				.58
+			],
+			roughness: .68,
+			metalness: .08
+		});
+		const warmCanvasMat = new PhysicalMaterial3D({
+			color: [
+				.9,
+				.76,
+				.52
+			],
+			roughness: .62,
+			metalness: .04,
+			emissive: [
+				.32,
+				.18,
+				.05
+			],
+			emissiveIntensity: .22
+		});
+		const forgedIronMat = new PhysicalMaterial3D({
+			color: [
+				.48,
+				.53,
+				.6
+			],
+			roughness: .34,
+			metalness: .86
+		});
+		const hearthFlameMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.72,
+				.28
+			],
+			roughness: .26,
+			metalness: .18,
+			emissive: [
+				1,
+				.52,
+				.12
+			],
+			emissiveIntensity: 3.6
+		});
+		const sailClothMat = new PhysicalMaterial3D({
+			color: [
+				.94,
+				.88,
+				.74
+			],
+			roughness: .52,
+			metalness: .1
+		});
+		// 4. All 5 Parameterized 1-VBO 2-Material Survival Camp & Village Presets (`ProceduralCampRenderer3D`)
+		let totalCampTris = 0;
+		const spawnCampProp = (name, pos, rotY, opts) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, rotY, 0);
+			const comp = ent.addComponent(ProceduralCampRenderer3D).configure({
+				...opts,
+				buildBvh: true
+			});
+			totalCampTris += comp.getGeometry().indices.length / 3;
+			return {
+				ent,
+				comp
+			};
+		};
+		// (a) Center-Background: Windmill Tower (`windmill-tower`)
+		const windmill = spawnCampProp("WindmillTower", [
+			-.45,
+			0,
+			-1.85
+		], .16, {
+			preset: "windmill-tower",
+			radius: .94,
+			height: 3.32,
+			phaseDeg: 26,
+			primaryMaterial: masonryStoneMat,
+			accentMaterial: sailClothMat
+		});
+		// (b) Center-Foreground: Campfire Tripod & Suspended Cauldron (`campfire-tripod`)
+		const campfire = spawnCampProp("CampfireTripod", [
+			-.3,
+			0,
+			.55
+		], .25, {
+			preset: "campfire-tripod",
+			radius: .8,
+			height: 1.44,
+			primaryMaterial: seasonedTimberMat,
+			accentMaterial: hearthFlameMat
+		});
+		const fireFocal = campfire.comp.getFocalWorldPosition();
+		const fireLightEnt = scene.createRootEntity("CampfireLight");
+		fireLightEnt.transform.setPosition(fireFocal[0], fireFocal[1] + .15, fireFocal[2]);
+		const fireLight = fireLightEnt.addComponent(PointLight);
+		fireLight.color = [
+			1,
+			.62,
+			.24
+		];
+		fireLight.intensity = 4.6;
+		fireLight.range = 7.5;
+		// (c) Left-Midground: A-Frame Ridge Tent (`ridge-tent`)
+		const ridgeTent = spawnCampProp("RidgeTent", [
+			-2.85,
+			0,
+			-.55
+		], .72, {
+			preset: "ridge-tent",
+			radius: 1.02,
+			height: 1.52,
+			primaryMaterial: seasonedTimberMat,
+			accentMaterial: warmCanvasMat
+		});
+		const tentLanternPos = ridgeTent.comp.getFocalWorldPosition();
+		const tentLightEnt = scene.createRootEntity("TentLanternLight");
+		tentLightEnt.transform.setPosition(tentLanternPos[0], tentLanternPos[1], tentLanternPos[2]);
+		const tentLight = tentLightEnt.addComponent(PointLight);
+		tentLight.color = [
+			1,
+			.78,
+			.42
+		];
+		tentLight.intensity = 2.6;
+		tentLight.range = 4.8;
+		// (d) Left-Foreground: Craftsman Workbench & Battery Station (`work-bench`)
+		const workbench = spawnCampProp("WorkBench", [
+			-2.15,
+			0,
+			1.55
+		], .48, {
+			preset: "work-bench",
+			radius: .84,
+			height: 1.14,
+			primaryMaterial: seasonedTimberMat,
+			accentMaterial: forgedIronMat
+		});
+		// (e) Right-Background: Masonry Stone Well with Windlass & Canopy (`stone-well`)
+		const stoneWell = spawnCampProp("StoneWell", [
+			2.05,
+			0,
+			-1.35
+		], -.46, {
+			preset: "stone-well",
+			radius: .82,
+			height: 2.06,
+			primaryMaterial: masonryStoneMat,
+			accentMaterial: forgedIronMat
+		});
+		// 5. Animated Glowing Practice Target Beacon on the Right (`[2.65, 1.15, 0.95]`)
+		const beaconMat = new PhysicalMaterial3D({
+			color: [
+				.35,
+				.95,
+				1
+			],
+			roughness: .18,
+			metalness: .12,
+			emissive: [
+				.18,
+				.88,
+				1
+			],
+			emissiveIntensity: 3.8
+		});
+		const ringMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.75,
+				.25
+			],
+			roughness: .28,
+			metalness: .72,
+			emissive: [
+				1,
+				.45,
+				.1
+			],
+			emissiveIntensity: 1.6
+		});
+		const targetBeacon = scene.createRootEntity("TargetBeacon");
+		targetBeacon.transform.setPosition(2.65, 1.18, .92);
+		const beaconCoreMr = targetBeacon.addComponent(MeshRenderer);
+		beaconCoreMr.geometry = createIcosphereGeometry(.24, 2);
+		beaconCoreMr.material = beaconMat;
+		const targetRingEnt = scene.createRootEntity("TargetRing");
+		targetRingEnt.parent = targetBeacon;
+		targetRingEnt.transform.setRotationEuler(0, -.55, 0);
+		const ringMr = targetRingEnt.addComponent(MeshRenderer);
+		ringMr.geometry = createRingGeometry(.32, .44, 24);
+		ringMr.material = ringMat;
+		const beaconLight = targetBeacon.addComponent(PointLight);
+		beaconLight.color = [
+			.25,
+			.88,
+			1
+		];
+		beaconLight.intensity = 3.4;
+		beaconLight.range = 5.5;
+		// 6. Zero-GC SoA Single-Draw `ProjectileSystem3D` firing High-Arc Mortar Bolts, Low-Arc Direct Bolts & Homing Arcane Bolts!
+		const projectileMaterial = new PhysicalMaterial3D({
+			color: [
+				1,
+				1,
+				1
+			],
+			roughness: .22,
+			metalness: .16,
+			emissive: [
+				.06,
+				.05,
+				.05
+			],
+			emissiveIntensity: .24
+		});
+		const volleyEnt = scene.createRootEntity("ProjectileVolleySystem");
+		const projSys = volleyEnt.addComponent(ProjectileSystem3D).configure({
+			capacity: 128,
+			preset: "bolt",
+			projectileGeometryOptions: {
+				length: .62,
+				radius: .082
+			},
+			material: projectileMaterial,
+			gravity: 11.6,
+			groundY: .02,
+			targetEntities: [{
+				id: 1,
+				entity: targetBeacon,
+				radius: .32
+			}],
+			retireOnImpact: true
+		});
+		const launchOriginHigh = [
+			-1.92,
+			1.05,
+			1.24
+		];
+		const launchOriginLow = [
+			-2.25,
+			.98,
+			.42
+		];
+		const launchOriginHoming = [
+			.05,
+			2.92,
+			-1.15
+		];
+		class HomesteadVolleyDirector extends Script {
+			constructor(..._args) {
+				super(..._args);
+				_defineProperty(this, "timer", 0);
+				_defineProperty(this, "elapsed", 0);
+				_defineProperty(this, "salvoIndex", 0);
+			}
+			fireSalvo(salvoIdx) {
+				const tp = targetBeacon.transform.getWorldPosition();
+				const spreadZ = (salvoIdx % 3 - 1) * .1;
+				// (1) High-arc golden plunging volley (`arc: 'high'`, apex ~2.75m cleanly framed inside viewport!)
+				projSys.fireBallistic({
+					origin: [
+						launchOriginHigh[0],
+						launchOriginHigh[1],
+						launchOriginHigh[2] + spreadZ
+					],
+					targetPosition: [
+						tp[0],
+						tp[1],
+						tp[2] + spreadZ * .4
+					],
+					speed: 7.55,
+					arc: "high",
+					color: [
+						1.85,
+						1.22,
+						.16
+					],
+					scale: 1.05,
+					spinRateRad: 8.5,
+					lifetime: 4.5
+				});
+				// (2) Low-arc direct crimson ballista bolt (`arc: 'low'`)
+				projSys.fireBallistic({
+					origin: [
+						launchOriginLow[0],
+						launchOriginLow[1],
+						launchOriginLow[2] - spreadZ * .5
+					],
+					targetPosition: [
+						tp[0],
+						tp[1] - .06,
+						tp[2]
+					],
+					speed: 10.2,
+					arc: "low",
+					color: [
+						1.95,
+						.24,
+						.2
+					],
+					scale: .96,
+					spinRateRad: 12,
+					lifetime: 3.5
+				});
+				// (3) Bounded-rate homing electric-cyan bolt curving down from windmill spire toward moving target beacon
+				const upYaw = (salvoIdx % 3 - 1) * .14;
+				projSys.fire({
+					position: launchOriginHoming,
+					velocity: [
+						1.85,
+						2.15 + upYaw,
+						.75 - upYaw
+					],
+					gravityScale: .08,
+					homingTurnRateRad: 3.65,
+					homingEntity: targetBeacon,
+					color: [
+						.12,
+						1.65,
+						2.15
+					],
+					scale: 1.02,
+					spinRateRad: 10,
+					lifetime: 4
+				});
+			}
+			onUpdate(dt) {
+				this.elapsed += dt;
+				this.timer += dt;
+				// Gentle bobbing target beacon & rotating windmill sails
+				const bz = .92 + Math.sin(this.elapsed * 1.4) * .38;
+				const by = 1.18 + Math.cos(this.elapsed * 2.1) * .16;
+				targetBeacon.transform.setPosition(2.65, by, bz);
+				while (this.timer >= .095) {
+					this.timer -= .095;
+					this.fireSalvo(this.salvoIndex++);
+				}
+			}
+		}
+		const director = volleyEnt.addComponent(HomesteadVolleyDirector);
+		// Pre-warm 1.45s of staggered volleys so the initial frame captures crisp multi-ribbon ballistic & homing arcs in flight!
+		for (let step = 0; step < 29; step++) {
+			director.onUpdate(.05);
+			projSys.stepSystem(.05);
+		}
+		void windmill;
+		void stoneWell;
+		void workbench;
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			statsEl.textContent = `${projSys.activeCount} Bolts (1 Draw · ${projSys.totalImpacts} Hits) · ${totalCampTris.toLocaleString()} Camp-Tris · 2px CRT · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			retroCrtActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.retroCrtActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			activeProjectiles: projSys.activeCount,
+			totalFired: projSys.totalFired,
+			totalImpacts: projSys.totalImpacts,
+			totalCampTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

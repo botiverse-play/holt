@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>30 · N-Bone Constrained FABRIK ChainIk3D, 1-VBO 3D Bioluminescent Flora &amp; Zero-Pass CAS Sharpen — @holtjs/stage (v0.59.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="30-fabrik-chain-ik-procedural-flora-cas-sharpen" />
+  <meta name="holt-example-version" content="v0.59.0" />
+  <meta name="holt-example-title" content="30 · N-Bone Constrained FABRIK ChainIk3D, 1-VBO 3D Bioluminescent Flora &amp; Zero-Pass CAS Sharpen" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #070d16;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(8, 16, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.2px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.6px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.74);
+      color: #a7f3d0;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.72);
+      color: #fde68a;
+    }
+    .pill-cyan {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.74);
+      color: #bae6fd;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(8, 16, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.4px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.cyan { color: #7dd3fc; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.59.0</span>
+      <span class="pill">7+8 Joint ChainIk3D</span>
+      <span class="pill pill-amber">1-VBO Bioluminescent Flora</span>
+      <span class="pill pill-cyan">0-Pass CAS Sharpen</span>
+    </div>
+    <div class="bar" id="stats">Initializing Bioluminescent Conservatory...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="emerald">ChainIk3D:</b> 7-bone crane &amp; 8-bone cyber-vine FABRIK (cone-clamped)</div>
+    <div class="tag"><b class="amber">Flora:</b> mushroom · lotus · coral · saguaro cactus · bamboo</div>
+    <div class="tag"><b class="cyan">CAS:</b> 0-pass 5-tap headroom-clamped sharpening (0.85)</div>
+  </div>
+
+  <script type="module">import { Camera, ChainIk3D, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralFloraRenderer3D, ProceduralPropRenderer3D, Script, createBoxGeometry, createCapsuleGeometry, createCylinderGeometry, createEngine, createIcosphereGeometry, createSphereGeometry, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const _defineProperty = (obj, key, value) => (key in obj ? Object.defineProperty(obj, key, {
+	value,
+	enumerable: true,
+	configurable: true,
+	writable: true
+}) : obj[key] = value, obj);
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.ambientTopColor = 3499150;
+		scene.ambientBottomColor = 1448742;
+		scene.ambientIntensity = .92;
+		scene.exposure = 1.15;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2
+		};
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.46,
+				.4,
+				-.79
+			],
+			turbidity: 2.5,
+			rayleigh: 1.45,
+			clouds: {
+				enabled: true,
+				coverage: .32,
+				density: .72,
+				altitude: 170
+			}
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: 1.05,
+			intensity: .34,
+			anamorphic: .35,
+			tint: 0xd8fff6
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				radius: .62,
+				intensity: .68,
+				multiBounce: true
+			},
+			colorGrading: {
+				toneMapping: "agx",
+				contrast: 1.05,
+				saturation: 1.1,
+				lut: "teal-orange",
+				lutIntensity: .46
+			},
+			sharpen: {
+				enabled: true,
+				intensity: .85,
+				clampLimit: .16
+			},
+			vignette: {
+				intensity: .22,
+				smoothness: .5
+			}
+		};
+		// Conservatory Camera framing both N-joint FABRIK arms & all 5 1-VBO 2-material flora specimens
+		const camEnt = scene.createRootEntity("ConservatoryCamera");
+		camEnt.transform.setPosition(0, 2.45, 6.45);
+		camEnt.transform.lookAt([
+			0,
+			1.18,
+			-.35
+		]);
+		const cam = camEnt.addComponent(Camera);
+		// Warm twilight sunlight + bioluminescent specimen point lights
+		const sunEnt = scene.createRootEntity("SunKey");
+		sunEnt.transform.setPosition(6.5, 8.2, 5.8);
+		sunEnt.transform.lookAt([
+			0,
+			1,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = 0xffe8c2;
+		sun.intensity = 2.65;
+		const addGlowLight = (name, pos, color, intensity, range) => {
+			const e = scene.createRootEntity(name);
+			e.transform.setPosition(pos[0], pos[1], pos[2]);
+			const pl = e.addComponent(PointLight);
+			pl.color = color;
+			pl.intensity = intensity;
+			pl.range = range;
+			return e;
+		};
+		addGlowLight("MushroomCyanGlow", [
+			-1.36,
+			1.65,
+			.72
+		], 3076832, 2.35, 4.8);
+		addGlowLight("LotusRoseGlow", [
+			1.36,
+			1.25,
+			.72
+		], 0xff9a62, 2.25, 4.8);
+		addGlowLight("CoralVioletGlow", [
+			0,
+			1.75,
+			-1.35
+		], 0xf472b6, 2.05, 5.2);
+		// Shared PBR Materials
+		const terraceFloorMat = createTriplanarMaterial3D({
+			preset: "stone",
+			scale: .85,
+			roughness: .76,
+			tint: [
+				.34,
+				.42,
+				.52
+			]
+		});
+		const marbleStone = new PhysicalMaterial3D({
+			color: [
+				.68,
+				.72,
+				.78
+			],
+			roughness: .54,
+			metalness: .06
+		});
+		const brassGold = new PhysicalMaterial3D({
+			color: [
+				.88,
+				.68,
+				.28
+			],
+			roughness: .26,
+			metalness: .86
+		});
+		const ivoryCeramic = new PhysicalMaterial3D({
+			color: [
+				.88,
+				.9,
+				.93
+			],
+			roughness: .34,
+			metalness: .14
+		});
+		const vineTealArmor = new PhysicalMaterial3D({
+			color: [
+				.2,
+				.56,
+				.54
+			],
+			roughness: .36,
+			metalness: .38
+		});
+		const cyanCoreGlow = new PhysicalMaterial3D({
+			color: [
+				.25,
+				.96,
+				.9
+			],
+			emissive: [
+				.16,
+				.86,
+				.8
+			],
+			emissiveIntensity: 1.8,
+			roughness: .2,
+			metalness: .1
+		});
+		const amberTipGlow = new PhysicalMaterial3D({
+			color: [
+				1,
+				.72,
+				.28
+			],
+			emissive: [
+				.96,
+				.54,
+				.16
+			],
+			emissiveIntensity: 1.8,
+			roughness: .2,
+			metalness: .1
+		});
+		// Conservatory Terrace Floor & Twin Classical Framing Columns
+		const floor = scene.createRootEntity("TerraceFloor");
+		floor.transform.setPosition(0, -.15, -.4);
+		const floorMr = floor.addComponent(MeshRenderer);
+		floorMr.geometry = createBoxGeometry(11.5, .3, 8.5);
+		floorMr.material = terraceFloorMat;
+		for (const side of [-1, 1]) {
+			const col = scene.createRootEntity(`ConservatoryColumn_${side < 0 ? "L" : "R"}`);
+			col.transform.setPosition(side * 3.42, 0, -2.15);
+			col.addComponent(ProceduralPropRenderer3D).configure({
+				preset: "fluted-column",
+				radius: .34,
+				height: 3.15,
+				flutes: 16,
+				primaryMaterial: marbleStone,
+				trimMaterial: brassGold
+			});
+		}
+		// Specimen Stone Pedestals
+		const addPedestal = (name, x, z, r, h) => {
+			const p = scene.createRootEntity(name);
+			p.transform.setPosition(x, h * .5, z);
+			const mr = p.addComponent(MeshRenderer);
+			mr.geometry = createCylinderGeometry(r * .94, r * 1.06, h, 18);
+			mr.material = marbleStone;
+			return p;
+		};
+		addPedestal("MushroomPedestal", -1.42, .66, .64, .24);
+		addPedestal("LotusPedestal", 1.42, .66, .74, .24);
+		addPedestal("CoralDais", -.92, -1.55, .76, .42);
+		// ---- 5-Preset 1-VBO 2-Material Bioluminescent & Botanical Flora Gallery ----
+		let totalFloraTris = 0;
+		const spawnFlora = (name, pos, yaw, cfg) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, yaw, 0);
+			const pfr = ent.addComponent(ProceduralFloraRenderer3D).configure({
+				...cfg,
+				buildBvh: true
+			});
+			totalFloraTris += pfr.getGeometry().indices.length / 3;
+			return {
+				ent,
+				pfr
+			};
+		};
+		// 1. Glowing Bioluminescent Mushroom Cluster (Foreground Left)
+		const mushroom = spawnFlora("GlowingMushroom", [
+			-1.42,
+			.24,
+			.66
+		], .25, {
+			preset: "glowing-mushroom",
+			seed: 17,
+			radius: .54,
+			height: 1.24,
+			clusterCount: 4,
+			bloomRatio: .78,
+			stemMaterial: new PhysicalMaterial3D({
+				color: [
+					.84,
+					.86,
+					.78
+				],
+				roughness: .68,
+				metalness: .04
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: [
+					.18,
+					.92,
+					.84
+				],
+				emissive: [
+					.08,
+					.72,
+					.68
+				],
+				emissiveIntensity: 1.45,
+				roughness: .28,
+				metalness: .06
+			})
+		});
+		// 2. Sacred Crystal Lotus & Lily Pad (Foreground Right)
+		const lotus = spawnFlora("CrystalLotus", [
+			1.42,
+			.24,
+			.66
+		], -.32, {
+			preset: "crystal-lotus",
+			seed: 29,
+			radius: .66,
+			height: .78,
+			clusterCount: 8,
+			bloomRatio: .8,
+			stemMaterial: new PhysicalMaterial3D({
+				color: [
+					.16,
+					.48,
+					.34
+				],
+				roughness: .56,
+				metalness: .06
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: [
+					.98,
+					.64,
+					.44
+				],
+				emissive: [
+					.88,
+					.4,
+					.22
+				],
+				emissiveIntensity: 1.25,
+				roughness: .24,
+				metalness: .12
+			})
+		});
+		// 3. Reef Staghorn & Trumpet Coral Cluster (Unobstructed Left-Center Rear Dais)
+		const coral = spawnFlora("CoralCluster", [
+			-.92,
+			.42,
+			-1.55
+		], .22, {
+			preset: "coral-cluster",
+			seed: 64,
+			radius: .62,
+			height: 1.48,
+			clusterCount: 7,
+			bloomRatio: .84,
+			stemMaterial: new PhysicalMaterial3D({
+				color: [
+					.54,
+					.52,
+					.58
+				],
+				roughness: .82,
+				metalness: .04
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: [
+					.94,
+					.38,
+					.7
+				],
+				emissive: [
+					.58,
+					.14,
+					.44
+				],
+				emissiveIntensity: .95,
+				roughness: .34,
+				metalness: .08
+			})
+		});
+		// 4. Ribbed Saguaro Desert Cactus & Crown Blossom (Left Midground)
+		const cactus = spawnFlora("SaguaroCactus", [
+			-2.68,
+			0,
+			-.82
+		], .32, {
+			preset: "desert-cactus",
+			seed: 91,
+			radius: .33,
+			height: 2.18,
+			bloomRatio: .85,
+			stemMaterial: new PhysicalMaterial3D({
+				color: [
+					.26,
+					.58,
+					.34
+				],
+				roughness: .64,
+				metalness: .04
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: [
+					.98,
+					.78,
+					.24
+				],
+				emissive: [
+					.76,
+					.46,
+					.08
+				],
+				emissiveIntensity: 1.1,
+				roughness: .3,
+				metalness: .08
+			})
+		});
+		// 5. Zen Segmented Bamboo Grove (Right-Center & Right Midground)
+		const bamboo = spawnFlora("BambooClump", [
+			2.36,
+			0,
+			-.92
+		], -.28, {
+			preset: "bamboo-clump",
+			seed: 108,
+			radius: .46,
+			height: 2.42,
+			clusterCount: 5,
+			bloomRatio: .82,
+			stemMaterial: new PhysicalMaterial3D({
+				color: [
+					.36,
+					.68,
+					.32
+				],
+				roughness: .46,
+				metalness: .06
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: [
+					.2,
+					.8,
+					.42
+				],
+				roughness: .42,
+				metalness: .04
+			})
+		});
+		// ---- Central Botanical Synthesis Hub + Twin N-Joint Constrained FABRIK `ChainIk3D` Harvesters ----
+		const hub = scene.createRootEntity("BotanicalSynthesisHub");
+		hub.transform.setPosition(0, 0, .08);
+		const hubPlinth = hub.createChild("HubPlinth");
+		hubPlinth.transform.setPosition(0, .2, 0);
+		const hpMr = hubPlinth.addComponent(MeshRenderer);
+		hpMr.geometry = createCylinderGeometry(.46, .56, .4, 20);
+		hpMr.material = marbleStone;
+		const hubPillar = hub.createChild("HubPillar");
+		hubPillar.transform.setPosition(0, .76, 0);
+		const hpilMr = hubPillar.addComponent(MeshRenderer);
+		hpilMr.geometry = createCylinderGeometry(.28, .36, .74, 18);
+		hpilMr.material = ivoryCeramic;
+		const hubShoulder = hub.createChild("HubShoulder");
+		hubShoulder.transform.setPosition(0, 1.22, 0);
+		const hsMr = hubShoulder.addComponent(MeshRenderer);
+		hsMr.geometry = createBoxGeometry(.76, .22, .36);
+		hsMr.material = brassGold;
+		const hubCore = hub.createChild("HubCoreJewel");
+		hubCore.transform.setPosition(0, 1.54, 0);
+		const hcMr = hubCore.addComponent(MeshRenderer);
+		hcMr.geometry = createIcosphereGeometry(.16, 1);
+		hcMr.material = cyanCoreGlow;
+		/**
+		* Build an articulated `jointCount`-bone hierarchical `Entity` manipulator chain (`bones[0 .. N-1]`)
+		* with visible ball-socket joints, tapered links, and a glowing end-effector probe sphere!
+		*/
+		const buildArticulatedChain = (namePrefix, mountLocalPos, segLengths, linkMat, jointMat, tipMat) => {
+			const mount = hub.createChild(`${namePrefix}_Mount`);
+			mount.transform.setPosition(mountLocalPos[0], mountLocalPos[1], mountLocalPos[2]);
+			const bones = [];
+			let parentNode = mount;
+			for (let i = 0; i <= segLengths.length; i++) {
+				const bone = parentNode.createChild(`${namePrefix}_Joint_${i}`);
+				if (i > 0) {
+					bone.transform.setPosition(0, segLengths[i - 1], 0);
+				}
+				const isTip = i === segLengths.length;
+				const radiusScale = 1 - i / (segLengths.length + 1) * .38;
+				// Ball joint or glowing end-effector sensor tip
+				const ball = bone.createChild("Ball");
+				const bMr = ball.addComponent(MeshRenderer);
+				bMr.geometry = createSphereGeometry(isTip ? .088 : .074 * radiusScale, 14, 10);
+				bMr.material = isTip ? tipMat : jointMat;
+				// Articulated segment link connecting `Joint_i` (`y = 0`) to `Joint_{i+1}` (`y = segLen`)
+				if (!isTip) {
+					const len = segLengths[i];
+					const link = bone.createChild("SegmentLink");
+					link.transform.setPosition(0, len * .5, 0);
+					const lMr = link.addComponent(MeshRenderer);
+					lMr.geometry = createCapsuleGeometry(.048 * radiusScale, Math.max(.06, len * .68), 8, 12);
+					lMr.material = linkMat;
+				}
+				bones.push(bone);
+				parentNode = bone;
+			}
+			return {
+				mount,
+				bones
+			};
+		};
+		// Left: 7-Joint (6-Segment) Ivory & Brass Research Crane Arm reaching Glowing Mushroom Crown
+		const leftChainRig = buildArticulatedChain("LeftCrane7", [
+			-.34,
+			1.24,
+			.04
+		], [
+			.36,
+			.34,
+			.32,
+			.3,
+			.28,
+			.26
+		], ivoryCeramic, brassGold, cyanCoreGlow);
+		// Right: 8-Joint (7-Segment) Cyber-Vine Tentacle Manipulator reaching Crystal Lotus Blossom
+		const rightChainRig = buildArticulatedChain("RightVine8", [
+			.34,
+			1.24,
+			.04
+		], [
+			.33,
+			.31,
+			.29,
+			.27,
+			.25,
+			.24,
+			.22
+		], vineTealArmor, brassGold, amberTipGlow);
+		// Live target entities locked to `mushroom.pfr.getApexWorldPosition()` and `lotus.pfr.getApexWorldPosition()`
+		const mushroomTarget = scene.createRootEntity("MushroomApexTarget");
+		const lotusTarget = scene.createRootEntity("LotusApexTarget");
+		const syncFloraApexTargets = (elapsed = 0) => {
+			const mp = mushroom.pfr.getApexWorldPosition();
+			const orbitL = elapsed > 0 ? Math.sin(elapsed * 1.6) * .08 : 0;
+			mushroomTarget.transform.setPosition(mp[0] + orbitL, mp[1] + .05, mp[2]);
+			const lp = lotus.pfr.getApexWorldPosition();
+			const orbitR = elapsed > 0 ? Math.cos(elapsed * 1.5) * .08 : 0;
+			lotusTarget.transform.setPosition(lp[0] + orbitR, lp[1] + .05, lp[2]);
+		};
+		syncFloraApexTargets(0);
+		const leftChainIk = leftChainRig.mount.addComponent(ChainIk3D).configure({
+			bones: leftChainRig.bones,
+			targetEntity: mushroomTarget,
+			polePosition: [
+				-.92,
+				2.75,
+				.42
+			],
+			poleWeight: .24,
+			maxConeAngleRad: .95,
+			tolerance: 1e-4,
+			maxIterations: 20,
+			reachSpeed: 14
+		});
+		const rightChainIk = rightChainRig.mount.addComponent(ChainIk3D).configure({
+			bones: rightChainRig.bones,
+			targetEntity: lotusTarget,
+			polePosition: [
+				.92,
+				2.68,
+				.42
+			],
+			poleWeight: .24,
+			maxConeAngleRad: .9,
+			tolerance: 1e-4,
+			maxIterations: 20,
+			reachSpeed: 14
+		});
+		// Interactive animation loop: breathing flora bloom & smooth multi-joint FABRIK botanical sampling!
+		class ConservatoryDriver extends Script {
+			constructor(..._args) {
+				super(..._args);
+				_defineProperty(this, "elapsed", 0);
+			}
+			onUpdate(dt) {
+				this.elapsed += dt;
+				const pulse = .5 + .5 * Math.sin(this.elapsed * 1.4);
+				lotus.pfr.rebuild({ bloomRatio: .68 + pulse * .24 });
+				mushroom.pfr.rebuild({ bloomRatio: .7 + (1 - pulse) * .22 });
+				hubCore.transform.setRotationEuler(this.elapsed * .8, this.elapsed * 1.3, 0);
+				syncFloraApexTargets(this.elapsed);
+			}
+		}
+		hub.addComponent(ConservatoryDriver);
+		// Snap deterministic initial N-bone FABRIK poses (`Tip Δ0mm`!)
+		leftChainIk.stepChainIk(0, true);
+		rightChainIk.stepChainIk(0, true);
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const maxMm = Math.round(Math.max(leftChainIk.lastTipError, rightChainIk.lastTipError) * 1e3);
+			const backend = engine.backendLabel;
+			statsEl.textContent = `FABRIK 7+8 Joints · Tip Δ${maxMm}mm · ${totalFloraTris.toLocaleString()} Flora-Tris · CAS 0.85 · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			sharpenActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.sharpenActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			leftJoints: leftChainRig.bones.length,
+			rightJoints: rightChainRig.bones.length,
+			leftTipErrorM: Number(leftChainIk.lastTipError.toFixed(5)),
+			rightTipErrorM: Number(rightChainIk.lastTipError.toFixed(5)),
+			totalFloraTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

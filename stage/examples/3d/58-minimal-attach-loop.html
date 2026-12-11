@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="holt-example-slug" content="58-minimal-attach-loop" />
+    <meta name="holt-example-version" content="v0.89.0" />
+    <meta name="holt-example-title" content="58 · Minimal Real-Time Page: createEngine + attach + start" />
+    <title>58 · Minimal Real-Time Page (createEngine + attach + start) — @holtjs/stage (v0.89.0)</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js"
+        }
+      }
+    </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #9cc4e8;
+      }
+      /* The engine's canvas fills this box; resize the window and the scene re-renders at the new size and aspect. */
+      #stage {
+        position: fixed;
+        inset: 0;
+      }
+    </style>
+    <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+  <body>
+    <div id="stage"></div>
+    <!--
+      This page deliberately does not load the gallery's studio shell: it is the whole real-time setup a game needs.
+      1. createEngine()        picks WebGPU, WebGL2 or the software rasterizer
+      2. engine.attach(el)     puts the right canvas for that backend into `el` and keeps it sized to it
+      3. engine.start(onFrame) runs the loop: onFrame(dt, time), engine.update(dt), render, present
+    -->
+    <script type="module">import { Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, createBoxGeometry, createEngine, createSphereGeometry } from "@holtjs/stage/entity";
+(async function() {
+	try {
+		const engine = await createEngine({ msaaSamples: 4 });
+		const scene = engine.activeScene;
+		scene.sky = {
+			mode: "physical",
+			sunDirection: [
+				.45,
+				.62,
+				.55
+			],
+			turbidity: 2.4,
+			rayleigh: 1.4
+		};
+		scene.floor = { enabled: false };
+		scene.shadows = {
+			enabled: true,
+			frustumSize: 9,
+			near: .5,
+			far: 30,
+			darkness: .6,
+			focusTarget: [
+				0,
+				.5,
+				0
+			]
+		};
+		const camEntity = scene.createRootEntity("Camera");
+		camEntity.transform.setPosition(4.2, 2.6, 6.4);
+		const camera = camEntity.addComponent(Camera);
+		camera.fovDeg = 42;
+		camera.lookAtTarget = [
+			0,
+			.7,
+			0
+		];
+		const sunEntity = scene.createRootEntity("Sun");
+		sunEntity.transform.setPosition(4.5, 6.2, 5.5).lookAt([
+			0,
+			.5,
+			0
+		]);
+		const sun = sunEntity.addComponent(DirectLight);
+		sun.color = 0xfff1d6;
+		sun.intensity = 2.4;
+		sun.castShadow = true;
+		const skyFillEntity = scene.createRootEntity("SkyFill");
+		skyFillEntity.transform.setPosition(-5, 4, -3).lookAt([
+			0,
+			.5,
+			0
+		]);
+		const skyFill = skyFillEntity.addComponent(DirectLight);
+		skyFill.color = 0x9cc4e8;
+		skyFill.intensity = .7;
+		const groundEntity = scene.createRootEntity("Ground");
+		groundEntity.transform.setPosition(0, -.1, 0);
+		const ground = groundEntity.addComponent(MeshRenderer);
+		ground.geometry = createBoxGeometry(40, .2, 40);
+		ground.material = new PhysicalMaterial3D({
+			color: 7313996,
+			roughness: .92
+		});
+		const crate = scene.createRootEntity("Crate");
+		crate.transform.setPosition(-.9, .6, 0);
+		const crateRenderer = crate.addComponent(MeshRenderer);
+		crateRenderer.geometry = createBoxGeometry(1.2, 1.2, 1.2);
+		crateRenderer.material = new PhysicalMaterial3D({
+			color: 0xd9822b,
+			roughness: .55
+		});
+		const ball = scene.createRootEntity("Ball");
+		const ballRenderer = ball.addComponent(MeshRenderer);
+		ballRenderer.geometry = createSphereGeometry(.55, 40, 28);
+		ballRenderer.material = new PhysicalMaterial3D({
+			color: 3900150,
+			roughness: .25,
+			metalness: .1
+		});
+		engine.attach(document.getElementById("stage"));
+		let frames = 0;
+		engine.start(function(dt, time) {
+			crate.transform.setRotationEuler(0, time * .6, 0);
+			ball.transform.setPosition(1.1, .55 + Math.abs(Math.sin(time * 2.2)) * .9, .4);
+			frames++;
+			if (frames === 3) {
+				window.__RENDER_DONE__ = {
+					backend: engine.backend,
+					width: engine.width,
+					height: engine.height
+				};
+			}
+		});
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack || err);
+	}
+})();
+</script>
+  </body>
+</html>

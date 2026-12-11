@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>38 · Zero-GC 3D BuoyancyRig3D, 1-VBO 3D Botanical Conservatory Kit &amp; Zero-Pass Copperplate Crosshatching — @holtjs/stage (v0.67.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="38-buoyancy-rig-conservatory-kit-crosshatch" />
+  <meta name="holt-example-version" content="v0.67.0" />
+  <meta name="holt-example-title" content="38 · Zero-GC 3D BuoyancyRig3D, 1-VBO 3D Botanical Conservatory Kit &amp; Zero-Pass Copperplate Crosshatching" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0d1218;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 4.5px;
+      padding: 3.5px 8px; border-radius: 99px;
+      background: rgba(12, 16, 24, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 6.7px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 5.5px; border-radius: 99px;
+      font-size: 6.2px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.74);
+      color: #a7f3d0;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(251, 191, 36, 0.76);
+      color: #fde68a;
+    }
+    .pill-rose {
+      background: rgba(244, 63, 94, 0.24);
+      border-color: rgba(251, 113, 133, 0.78);
+      color: #fecdd3;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 6.5px; border-radius: 99px;
+      background: rgba(12, 16, 24, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 5.9px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.rose { color: #fda4af; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.67.0</span>
+      <span class="pill">BuoyancyRig3D</span>
+      <span class="pill pill-amber">1-VBO Conservatory &amp; Apothecary</span>
+      <span class="pill pill-rose">0-Pass Copperplate Crosshatch</span>
+    </div>
+    <div class="bar" id="stats">Initializing Sunken Botanical Conservatory...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="emerald">BuoyancyRig3D:</b> 4-pontoon Archimedes cap + Gerstner roll/pitch</div>
+    <div class="tag"><b class="amber">Conservatory Kit:</b> glasshouse · alembic · planter · shelf · sundial</div>
+    <div class="tag"><b class="rose">Crosshatch NPR:</b> 0-pass 4-tier copperplate engraving &amp; parchment</div>
+  </div>
+
+  <script type="module">import { BuoyancyRig3D, Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralConservatoryRenderer3D, ProceduralHarborRenderer3D, WaterRenderer3D, createBoxGeometry, createCylinderGeometry, createEngine, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.timeSec = 1.85;
+		scene.ambientTopColor = 8103112;
+		scene.ambientBottomColor = 2498841;
+		scene.ambientIntensity = 1.12;
+		scene.exposure = 1.22;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2,
+			contactShadows: {
+				enabled: true,
+				intensity: .44,
+				maxDistance: .55
+			}
+		};
+		scene.sky = {
+			mode: "physical",
+			sunDirection: [
+				.58,
+				.48,
+				-.66
+			],
+			rayleigh: 1.25,
+			turbidity: 2.6,
+			mieCoefficient: .005,
+			mieDirectionalG: .8
+		};
+		scene.studioFloor = {
+			enabled: true,
+			y: -1.75,
+			size: 36,
+			baseColor: [
+				.08,
+				.11,
+				.14
+			],
+			gridMajorColor: [
+				.24,
+				.36,
+				.46
+			],
+			gridMinorColor: [
+				.12,
+				.19,
+				.25
+			]
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .92,
+			knee: .45,
+			intensity: .42,
+			radius: 1.45
+		};
+		// Zero-Extra-Pass 4-Tier Copperplate Engraving & Pen-and-Ink Crosshatching
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				multiBounce: true,
+				intensity: .82,
+				radius: .48
+			},
+			crosshatch: {
+				enabled: true,
+				linePitchPx: 5,
+				inkStrength: .68,
+				paperWarmth: .3,
+				thresholdShift: -.04
+			},
+			vignette: {
+				intensity: .16,
+				smoothness: .65
+			}
+		};
+		// 1. Elevated 3/4 Conservatory Lagoon Camera
+		const camEnt = scene.createRootEntity("MainCamera");
+		camEnt.transform.setPosition(.15, 4.75, 8.95);
+		camEnt.transform.lookAt([
+			0,
+			1.15,
+			-.35
+		]);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .1;
+		cam.far = 90;
+		// 2. Crisp Botanical Morning Sun
+		const sunEnt = scene.createRootEntity("SunLight");
+		sunEnt.transform.setPosition(8.8, 9.6, -7.8);
+		sunEnt.transform.lookAt([
+			0,
+			.9,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = [
+			1,
+			.94,
+			.82
+		];
+		sun.intensity = 3.5;
+		sun.castShadow = true;
+		// 3. U-Shaped Carved Limestone Conservatory Quay Framing the Sunken Gerstner Lagoon
+		const limestoneQuayMat = createTriplanarMaterial3D({
+			color: [
+				.64,
+				.59,
+				.5
+			],
+			topColor: [
+				.76,
+				.71,
+				.61
+			],
+			roughness: .76,
+			metalness: .04,
+			scale: .65
+		});
+		const basinBedMat = new PhysicalMaterial3D({
+			color: [
+				.16,
+				.25,
+				.27
+			],
+			roughness: .85,
+			metalness: .05
+		});
+		const addQuayBlock = (name, pos, size) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			const mr = ent.addComponent(MeshRenderer);
+			mr.geometry = createBoxGeometry(size[0], size[1], size[2]);
+			mr.material = limestoneQuayMat;
+			mr.castShadow = true;
+			mr.receiveShadow = true;
+			return ent;
+		};
+		// Deep sunken basin floor under lagoon (`y = -1.55`) + rear & side limestone quay walls (`top y = +0.28`)
+		const bedEnt = scene.createRootEntity("LagoonBasinFloor");
+		bedEnt.transform.setPosition(0, -1.55, .25);
+		const bedMr = bedEnt.addComponent(MeshRenderer);
+		bedMr.geometry = createBoxGeometry(10.8, .16, 8.6);
+		bedMr.material = basinBedMat;
+		bedMr.receiveShadow = true;
+		addQuayBlock("RearConservatoryTerrace", [
+			0,
+			-.62,
+			-2.35
+		], [
+			10.8,
+			1.8,
+			3.3
+		]);
+		addQuayBlock("WestBotanicalQuay", [
+			-3.75,
+			-.62,
+			1.15
+		], [
+			3.3,
+			1.8,
+			3.8
+		]);
+		addQuayBlock("EastApothecaryQuay", [
+			3.75,
+			-.62,
+			1.15
+		], [
+			3.3,
+			1.8,
+			3.8
+		]);
+		addQuayBlock("FrontCanalSill", [
+			0,
+			-.72,
+			3.25
+		], [
+			10.8,
+			1.6,
+			.46
+		]);
+		// 4. Live 4-Octave Gerstner Canal Lagoon (`WaterRenderer3D` at `y = +0.06`)
+		const waterEnt = scene.createRootEntity("ConservatoryLagoonWater");
+		waterEnt.transform.setPosition(0, .06, 1.15);
+		const lagoonWater = waterEnt.addComponent(WaterRenderer3D).configure({
+			width: 4.35,
+			depth: 3.85,
+			segmentsX: 56,
+			segmentsZ: 48,
+			shallowColor: 4116408,
+			deepColor: 738137,
+			foamColor: 0xfaf6eb,
+			foamWidth: .26,
+			absorptionScale: .55,
+			waveAmplitude: .1,
+			waveFrequency: 1.05,
+			waveSpeed: 1.45,
+			waveSteepness: .5,
+			windDirection: [.88, .47],
+			opacity: .88
+		});
+		// 5. PBR Materials for the 5 Botanical Conservatory & Apothecary Presets
+		const wroughtIronMat = new PhysicalMaterial3D({
+			color: [
+				.2,
+				.25,
+				.23
+			],
+			roughness: .46,
+			metalness: .72
+		});
+		const conservatoryGlassMat = new PhysicalMaterial3D({
+			color: [
+				.58,
+				.88,
+				.8
+			],
+			emissive: [
+				.14,
+				.34,
+				.26
+			],
+			roughness: .18,
+			metalness: .15
+		});
+		const walnutCabinetMat = new PhysicalMaterial3D({
+			color: [
+				.4,
+				.24,
+				.14
+			],
+			roughness: .62,
+			metalness: .08
+		});
+		const burnishedCopperMat = new PhysicalMaterial3D({
+			color: [
+				.92,
+				.55,
+				.28
+			],
+			emissive: [
+				.16,
+				.06,
+				.02
+			],
+			roughness: .26,
+			metalness: .86
+		});
+		const botanicalFoliageMat = new PhysicalMaterial3D({
+			color: [
+				.24,
+				.76,
+				.42
+			],
+			emissive: [
+				.04,
+				.15,
+				.06
+			],
+			roughness: .48,
+			metalness: .06
+		});
+		const glowingElixirMat = new PhysicalMaterial3D({
+			color: [
+				.96,
+				.72,
+				.24
+			],
+			emissive: [
+				.55,
+				.34,
+				.06
+			],
+			roughness: .2,
+			metalness: .18
+		});
+		const carvedStoneMat = new PhysicalMaterial3D({
+			color: [
+				.78,
+				.74,
+				.66
+			],
+			roughness: .66,
+			metalness: .05
+		});
+		const gildedBrassMat = new PhysicalMaterial3D({
+			color: [
+				.94,
+				.78,
+				.36
+			],
+			roughness: .28,
+			metalness: .88
+		});
+		let totalConservatoryTris = 0;
+		const spawnConservatoryProp = (name, pos, yawDeg, opts) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, yawDeg * Math.PI / 180, 0);
+			const comp = ent.addComponent(ProceduralConservatoryRenderer3D).configure({
+				...opts,
+				buildBvh: true
+			});
+			totalConservatoryTris += comp.getGeometry().indices.length / 3;
+			return {
+				ent,
+				comp
+			};
+		};
+		// (A) Center-Rear Terrace: Grand Octagonal Glasshouse Pavilion
+		const pavilion = spawnConservatoryProp("GlasshousePavilion", [
+			0,
+			.28,
+			-2.25
+		], 22.5, {
+			preset: "glasshouse-pavilion",
+			radius: 1.58,
+			height: 2.68,
+			primaryMaterial: wroughtIronMat,
+			accentMaterial: conservatoryGlassMat
+		});
+		const domeGlow = scene.createRootEntity("GlasshouseGlow");
+		const domeFocal = pavilion.comp.getFocalWorldPosition();
+		domeGlow.transform.setPosition(domeFocal[0], domeFocal[1], domeFocal[2] + .45);
+		const dgLight = domeGlow.addComponent(PointLight);
+		dgLight.color = [
+			.65,
+			1,
+			.84
+		];
+		dgLight.intensity = 4.2;
+		dgLight.range = 6.5;
+		// (B) Rear-Left Terrace: Multi-Tier Apothecary Reagent Cabinet
+		spawnConservatoryProp("ApothecaryShelf", [
+			-3.35,
+			.28,
+			-1.55
+		], 28, {
+			preset: "apothecary-shelf",
+			radius: .94,
+			height: 1.98,
+			primaryMaterial: walnutCabinetMat,
+			accentMaterial: glowingElixirMat
+		});
+		// (C) Rear-Right Terrace: Alchemical Copper Alembic Distillery
+		const alembic = spawnConservatoryProp("AlembicDistillery", [
+			3.3,
+			.28,
+			-1.5
+		], -28, {
+			preset: "alembic-distillery",
+			radius: .94,
+			height: 1.66,
+			primaryMaterial: wroughtIronMat,
+			accentMaterial: burnishedCopperMat
+		});
+		const alembicGlow = scene.createRootEntity("AlembicFireGlow");
+		const alFocal = alembic.comp.getFocalWorldPosition();
+		alembicGlow.transform.setPosition(alFocal[0], alFocal[1] - .35, alFocal[2] + .35);
+		const alLight = alembicGlow.addComponent(PointLight);
+		alLight.color = [
+			1,
+			.68,
+			.28
+		];
+		alLight.intensity = 3.2;
+		alLight.range = 4.8;
+		// (D) West Quay Promenade: Raised Botanical Specimen Planter
+		spawnConservatoryProp("RaisedPlanter", [
+			-3.55,
+			.28,
+			1.35
+		], 78, {
+			preset: "raised-planter",
+			radius: 1.04,
+			height: 1.16,
+			primaryMaterial: walnutCabinetMat,
+			accentMaterial: botanicalFoliageMat
+		});
+		// (E) East Quay Promenade: Classical Equatorial Sundial & Birdbath
+		spawnConservatoryProp("SundialBirdbath", [
+			3.55,
+			.28,
+			1.35
+		], -22, {
+			preset: "sundial-birdbath",
+			radius: .72,
+			height: 1.3,
+			phaseDeg: 35,
+			primaryMaterial: carvedStoneMat,
+			accentMaterial: gildedBrassMat
+		});
+		// 6. Two Live 6-DOF Floating Vessels Driven by `BuoyancyRig3D` Bound to `WaterRenderer3D`!
+		// Vessel 1 (Port Lagoon): Botanical Cargo Skiff with 4 fore/aft/port/starboard pontoons
+		const skiffEnt = scene.createRootEntity("BotanicalCargoSkiff");
+		skiffEnt.transform.setPosition(-.98, .32, 1.02);
+		skiffEnt.transform.setRotationEuler(.08, .42, -.18);
+		const skiffHull = skiffEnt.addComponent(ProceduralHarborRenderer3D).configure({
+			preset: "sailboat-hull",
+			radius: .56,
+			height: 1.16,
+			primaryMaterial: walnutCabinetMat,
+			accentMaterial: carvedStoneMat
+		});
+		const skiffCrate = skiffEnt.createChild("SkiffElixirCargo");
+		skiffCrate.transform.setPosition(0, .24, .14);
+		const scMr = skiffCrate.addComponent(MeshRenderer);
+		scMr.geometry = createBoxGeometry(.26, .2, .26);
+		scMr.material = glowingElixirMat;
+		scMr.castShadow = true;
+		const skiffBuoyancy = skiffEnt.addComponent(BuoyancyRig3D).configure({
+			waterRenderer: lagoonWater,
+			mass: 135,
+			buoyancyRatio: 2.25,
+			linearDrag: 3.4,
+			angularDrag: 4.2,
+			lockHorizontalTranslation: true,
+			pontoons: [
+				{
+					localOffset: [
+						-.42,
+						.06,
+						-.58
+					],
+					radius: .26
+				},
+				{
+					localOffset: [
+						.42,
+						.06,
+						-.58
+					],
+					radius: .26
+				},
+				{
+					localOffset: [
+						-.42,
+						.06,
+						.58
+					],
+					radius: .26
+				},
+				{
+					localOffset: [
+						.42,
+						.06,
+						.58
+					],
+					radius: .26
+				}
+			]
+		});
+		// Vessel 2 (Starboard Lagoon): Copper-Pontoon Apothecary Specimen Raft
+		const raftEnt = scene.createRootEntity("CopperPontoonRaft");
+		raftEnt.transform.setPosition(1.04, .3, 1.48);
+		raftEnt.transform.setRotationEuler(-.12, -.28, .22);
+		const raftDeck = raftEnt.createChild("RaftTimberDeck");
+		raftDeck.transform.setPosition(0, .13, 0);
+		const rdMr = raftDeck.addComponent(MeshRenderer);
+		rdMr.geometry = createBoxGeometry(.92, .08, 1.06);
+		rdMr.material = walnutCabinetMat;
+		rdMr.castShadow = true;
+		rdMr.receiveShadow = true;
+		for (const sx of [-.46, .46]) {
+			const pontoonVis = raftEnt.createChild(`CopperPontoon_${sx > 0 ? "R" : "L"}`);
+			pontoonVis.transform.setPosition(sx, .02, 0);
+			pontoonVis.transform.setRotationEuler(Math.PI * .5, 0, 0);
+			const pvMr = pontoonVis.addComponent(MeshRenderer);
+			pvMr.geometry = createCylinderGeometry(.13, .13, 1.22, 16);
+			pvMr.material = burnishedCopperMat;
+			pvMr.castShadow = true;
+		}
+		const raftSpecimen = raftEnt.createChild("RaftBotanicalPlanter");
+		raftSpecimen.transform.setPosition(0, .17, 0);
+		const raftPlanterComp = raftSpecimen.addComponent(ProceduralConservatoryRenderer3D).configure({
+			preset: "raised-planter",
+			radius: .34,
+			height: .52,
+			primaryMaterial: wroughtIronMat,
+			accentMaterial: botanicalFoliageMat
+		});
+		const raftBuoyancy = raftEnt.addComponent(BuoyancyRig3D).configure({
+			waterRenderer: lagoonWater,
+			mass: 95,
+			buoyancyRatio: 2.05,
+			linearDrag: 3.1,
+			angularDrag: 3.8,
+			lockHorizontalTranslation: true,
+			pontoons: [
+				{
+					localOffset: [
+						-.46,
+						0,
+						-.54
+					],
+					radius: .24
+				},
+				{
+					localOffset: [
+						.46,
+						0,
+						-.54
+					],
+					radius: .24
+				},
+				{
+					localOffset: [
+						-.46,
+						0,
+						.54
+					],
+					radius: .24
+				},
+				{
+					localOffset: [
+						.46,
+						0,
+						.54
+					],
+					radius: .24
+				}
+			]
+		});
+		// Pre-settle both vessels onto the live `t = 1.85s` 4-octave Gerstner wave surface!
+		skiffBuoyancy.simTimeSec = .25;
+		raftBuoyancy.simTimeSec = .25;
+		for (let step = 0; step < 32; step++) {
+			skiffBuoyancy.stepBuoyancy(.05);
+			raftBuoyancy.stepBuoyancy(.05);
+		}
+		const extraTris = (skiffHull.getGeometry().indices.length + raftPlanterComp.getGeometry().indices.length) / 3;
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			const subPct = Math.round(skiffBuoyancy.totalSubmergence01 * 100);
+			statsEl.textContent = `2 Vessels (${subPct}% Draft) · 5 Kits (${(totalConservatoryTris + extraTris).toLocaleString()} Tris) · Crosshatch · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			crosshatchActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.crosshatchActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			floatingVessels: 2,
+			skiffSubmergence01: skiffBuoyancy.totalSubmergence01,
+			raftSubmergence01: raftBuoyancy.totalSubmergence01,
+			conservatoryPresets: 5,
+			totalConservatoryTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

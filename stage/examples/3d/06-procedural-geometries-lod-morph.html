@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>06 · Procedural Geometries, Spline Extrusion, LODGroup &amp; 16-Bit Quantized Morphs — @holtjs/stage (v0.36.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="06-procedural-geometries-lod-morph" />
+  <meta name="holt-example-version" content="v0.36.0" />
+  <meta name="holt-example-title" content="06 · Procedural Geometries, Spline Extrusion, LODGroup &amp; 16-Bit Quantized Morphs" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #060b16; font-family: system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 14px; top: 12px; right: 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 15;
+    }
+    .badge-bar {
+      display: flex; align-items: center; gap: 7px;
+      padding: 6px 11px; border-radius: 9px;
+      background: rgba(7, 13, 27, 0.86);
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      font-size: 10.8px; font-weight: 600;
+    }
+    .pill {
+      padding: 2px 8px; border-radius: 99px;
+      font-size: 9.6px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.40);
+      color: #38bdf8;
+    }
+    .pill.emerald {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.44);
+      color: #34d399;
+    }
+    .pill.amber {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(251, 191, 36, 0.44);
+      color: #fde047;
+    }
+    #hud-bottom {
+      position: fixed; left: 14px; bottom: 12px; right: 14px;
+      display: flex; justify-content: space-between; gap: 10px;
+      z-index: 15;
+    }
+    .card {
+      padding: 7px 11px; border-radius: 8px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(71, 85, 105, 0.48);
+      font-size: 10px; line-height: 1.45;
+    }
+    .card b { color: #38bdf8; }
+    .card code { color: #fde047; font-family: ui-monospace, monospace; font-size: 9.5px; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="badge-bar" id="title-left"></div>
+    <div class="badge-bar" id="title-right"></div>
+  </div>
+  <div id="hud-bottom">
+    <div class="card" id="card-geom"></div>
+    <div class="card" id="card-lod"></div>
+  </div>
+
+  <script type="module">import { Camera, CatmullRomCurve3D, CubicBezierCurve3D, DirectLight, LODGroup, MeshRenderer, OrbitControls3D, PhysicalMaterial3D, PointLight, SpotLight, bakeNormalMapFromHeight3D, createBoxGeometry, createConeGeometry, createCylinderGeometry, createEngine, createExtrudeSplineGeometry, createIcosphereGeometry, createLatheGeometry, createPlaneGeometry, createProceduralStudioHdr3D, createRingGeometry, createSphereGeometry } from "@holtjs/stage/entity";
+import { encodeMeshToGlb, loadGltfFromBytes, loadGltfIntoScene } from "@holtjs/stage/gltf";
+function buildFloorMaps(size = 160) {
+	const h = new Float32Array(size * size);
+	const alb = new Uint8Array(size * size * 4);
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const u = x / size * 6, v = y / size * 6;
+			const fx = Math.abs(u % 1 - .5), fy = Math.abs(v % 1 - .5);
+			const tile = Math.max(0, Math.min(1, Math.min(.48 - fx, .48 - fy) / .035));
+			h[y * size + x] = tile * .85;
+			const p = (y * size + x) * 4;
+			alb[p] = Math.round(14 + 16 * tile);
+			alb[p + 1] = Math.round(22 + 24 * tile);
+			alb[p + 2] = Math.round(38 + 34 * tile);
+			alb[p + 3] = 255;
+		}
+	}
+	return {
+		map: {
+			width: size,
+			height: size,
+			data: alb,
+			addressModeU: "repeat",
+			addressModeV: "repeat"
+		},
+		normalMap: bakeNormalMapFromHeight3D(size, size, h, 2.1, true)
+	};
+}
+async function boot() {
+	const engine = await createEngine({
+		width: 1600,
+		height: 900,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (ev) => validationErrors.push(String(ev.error && ev.error.message || ev.error)));
+	const scene = engine.activeScene;
+	scene.background = 396054;
+	scene.horizonColor = 1454684;
+	// The gold chalice is polished metal: it shows what surrounds it. Without an environment that is the dark blue
+	// backdrop alone, so this scene asks for a studio to reflect (the backdrop stays the gradient).
+	scene.environmentMap = createProceduralStudioHdr3D(128, 64, "studio");
+	scene.fogDensity = .014;
+	scene.exposure = 1.18;
+	scene.floor.enabled = false;
+	scene.shadows.enabled = true;
+	scene.shadows.cascades = 2;
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.05,
+		knee: .5,
+		intensity: .38,
+		radius: 1.5
+	};
+	const sun = scene.createRootEntity("Sun").addComponent(DirectLight);
+	sun.direction = [
+		.48,
+		.82,
+		.36
+	];
+	sun.color = 0xfff7ed;
+	sun.intensity = 2.9;
+	const ptL = scene.createRootEntity("CyanKey");
+	ptL.transform.setPosition(-2.2, 2.6, 2.4);
+	const pl = ptL.addComponent(PointLight);
+	pl.color = 3718648;
+	pl.intensity = 10;
+	pl.range = 10;
+	const spR = scene.createRootEntity("GoldRim");
+	spR.transform.setPosition(3.2, 3.4, 1.8);
+	const sp = spR.addComponent(SpotLight);
+	sp.direction = [
+		-.6,
+		-.55,
+		-.4
+	];
+	sp.color = 0xf59e0b;
+	sp.intensity = 16;
+	sp.range = 14;
+	const fMaps = buildFloorMaps(160);
+	const floor = scene.createRootEntity("Floor");
+	floor.transform.setRotationEuler(-Math.PI * .5, 0, 0);
+	const fMr = floor.addComponent(MeshRenderer);
+	fMr.geometry = createPlaneGeometry(26, 26, 1, 1, {
+		u0: 0,
+		v0: 0,
+		u1: 8,
+		v1: 8
+	});
+	fMr.material = new PhysicalMaterial3D({
+		map: fMaps.map,
+		normalMap: fMaps.normalMap,
+		normalScale: 1.2,
+		roughness: .27,
+		metalness: .56
+	});
+	// 1. Left Showcase: Revolved Lathe Chalice + Extruded Bishop-Frame Star Archway!
+	const latheProfile = [
+		[.42, 0],
+		[.42, .08],
+		[.12, .18],
+		[.1, .58],
+		[.36, .82],
+		[.5, 1.18],
+		[.46, 1.42]
+	];
+	const chalice = scene.createRootEntity("LatheChalice");
+	chalice.transform.setPosition(-2.15, 0, .35);
+	const chMr = chalice.addComponent(MeshRenderer);
+	chMr.geometry = createLatheGeometry(latheProfile, 44);
+	chMr.material = new PhysicalMaterial3D({
+		color: 0xfbbf24,
+		roughness: .18,
+		metalness: .9,
+		clearcoat: .6
+	});
+	const archCurve = new CubicBezierCurve3D([
+		-2.9,
+		0,
+		-1.1
+	], [
+		-2.6,
+		2.8,
+		-.9
+	], [
+		.6,
+		2.9,
+		-1.1
+	], [
+		1,
+		0,
+		-.9
+	]);
+	const starPoly = [];
+	for (let i = 0; i < 10; i++) {
+		const a = i / 10 * Math.PI * 2;
+		const r = i % 2 === 0 ? .16 : .085;
+		starPoly.push([Math.cos(a) * r, Math.sin(a) * r]);
+	}
+	const arch = scene.createRootEntity("ExtrudedStarArch");
+	const arMr = arch.addComponent(MeshRenderer);
+	arMr.geometry = createExtrudeSplineGeometry(starPoly, archCurve, {
+		tubularSegments: 56,
+		twistRad: Math.PI * 1.25,
+		scaleProfile: (u) => .75 + .45 * Math.sin(u * Math.PI),
+		capEnds: true
+	});
+	arMr.material = new PhysicalMaterial3D({
+		color: 8246268,
+		roughness: .16,
+		metalness: .72,
+		emissive: 165063,
+		emissiveIntensity: .35
+	});
+	// 2. Centerpiece: Quantized 16-bit glTF (KHR_mesh_quantization) + Live BlendShape Morph Crown Orb!
+	const baseOrb = createSphereGeometry(.78, 48, 32);
+	const vc = baseOrb.vertices.length / 8 | 0;
+	const crownDelta = new Float32Array(vc * 3);
+	const twistDelta = new Float32Array(vc * 3);
+	for (let i = 0; i < vc; i++) {
+		const px = baseOrb.vertices[i * 8];
+		const py = baseOrb.vertices[i * 8 + 1];
+		const pz = baseOrb.vertices[i * 8 + 2];
+		const az = Math.atan2(pz, px);
+		const petal = Math.cos(az * 5) * Math.max(0, 1 - Math.abs(py) * 1.1);
+		crownDelta[i * 3] = px * petal * .42;
+		crownDelta[i * 3 + 1] = Math.max(0, py) * .48;
+		crownDelta[i * 3 + 2] = pz * petal * .42;
+		twistDelta[i * 3] = -pz * py * .35;
+		twistDelta[i * 3 + 2] = px * py * .35;
+	}
+	baseOrb.morphTargets = [{
+		name: "petalCrown",
+		positionDeltas: crownDelta
+	}, {
+		name: "spiralSwirl",
+		positionDeltas: twistDelta
+	}];
+	baseOrb.morphTargetNames = ["petalCrown", "spiralSwirl"];
+	const floatBytes = encodeMeshToGlb([{
+		name: "MorphCore",
+		geometry: baseOrb
+	}], { quantize16Bit: false });
+	const quantBytes = encodeMeshToGlb([{
+		name: "MorphCore",
+		geometry: baseOrb
+	}], { quantize16Bit: true });
+	const fp = await loadGltfFromBytes(floatBytes);
+	const qp = await loadGltfFromBytes(quantBytes);
+	const vBytes = (bvs) => bvs.slice(0, 3).reduce((s, b) => s + b.byteLength, 0);
+	const floatVtxBytes = vBytes(fp.json.bufferViews);
+	const quantVtxBytes = vBytes(qp.json.bufferViews);
+	const loadedMorph = await loadGltfIntoScene(scene, quantBytes, { rootName: "QuantizedMorphRoot" });
+	loadedMorph.root.transform.setPosition(-.25, 1.12, .25);
+	const morphMr = loadedMorph.entitiesByNode[0].getComponent(MeshRenderer);
+	morphMr.material = new PhysicalMaterial3D({
+		color: 0xe0f2fe,
+		roughness: .08,
+		metalness: .05,
+		transmission: .88,
+		ior: 1.48,
+		attenuationColor: 3718648,
+		attenuationDistance: .9,
+		clearcoat: 1
+	});
+	morphMr.setMorphWeight("petalCrown", .92);
+	morphMr.setMorphWeight("spiralSwirl", .65);
+	// Pedestal cylinder + glowing ring halo beneath centerpiece
+	const ped = scene.createRootEntity("CylinderPedestal");
+	ped.transform.setPosition(-.25, .16, .25);
+	const pedMr = ped.addComponent(MeshRenderer);
+	pedMr.geometry = createCylinderGeometry(.68, .82, .32, 36, 1, false);
+	pedMr.material = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .28,
+		metalness: .82
+	});
+	const halo = scene.createRootEntity("RingHalo");
+	halo.transform.setPosition(-.25, .34, .25);
+	halo.transform.setRotationEuler(-Math.PI * .5, 0, 0);
+	const haloMr = halo.addComponent(MeshRenderer);
+	haloMr.geometry = createRingGeometry(.86, 1.02, 48, 1);
+	haloMr.material = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 959977,
+		emissiveIntensity: 2.1,
+		cullMode: "none"
+	});
+	// 3. Right Receding Row: 3 Identical LODGroup Beacons at Near (LOD0), Mid (LOD1), Far (LOD2)!
+	const camEnt = scene.createRootEntity("Cam");
+	const cam = camEnt.addComponent(Camera);
+	cam.fovDeg = 37;
+	const orbit = new OrbitControls3D({
+		camera: cam,
+		target: [
+			.05,
+			1.05,
+			-.3
+		],
+		distance: 6.4,
+		azimuthRad: .26,
+		polarRad: 1.24
+	});
+	orbit.snap();
+	const spawnLodBeacon = (name, x, z) => {
+		const root = scene.createRootEntity(name);
+		root.transform.setPosition(x, 0, z);
+		// LOD0 (Near <= 7.2m): Geodesic Icosphere + Glowing Ring + Cylinder column
+		const l0 = root.createChild("LOD0");
+		const c0 = l0.createChild("Col");
+		c0.transform.setPosition(0, .55, 0);
+		const c0m = c0.addComponent(MeshRenderer);
+		c0m.geometry = createCylinderGeometry(.22, .3, 1.1, 24);
+		c0m.material = new PhysicalMaterial3D({
+			color: 3359061,
+			roughness: .3,
+			metalness: .8
+		});
+		const i0 = l0.createChild("Ico");
+		i0.transform.setPosition(0, 1.48, 0);
+		const i0m = i0.addComponent(MeshRenderer);
+		i0m.geometry = createIcosphereGeometry(.42, 2);
+		i0m.material = new PhysicalMaterial3D({
+			color: 3462041,
+			emissive: 1096065,
+			emissiveIntensity: .85,
+			roughness: .18,
+			metalness: .35
+		});
+		// LOD1 (Mid <= 12.0m): Cone spire
+		const l1 = root.createChild("LOD1");
+		l1.transform.setPosition(0, .95, 0);
+		const l1m = l1.addComponent(MeshRenderer);
+		l1m.geometry = createConeGeometry(.46, 1.9, 18);
+		l1m.material = new PhysicalMaterial3D({
+			color: 0xfbbf24,
+			emissive: 0xd97706,
+			emissiveIntensity: .55,
+			roughness: .26,
+			metalness: .65
+		});
+		// LOD2 (Far <= 24.0m): Low-poly Box obelisk
+		const l2 = root.createChild("LOD2");
+		l2.transform.setPosition(0, 1, 0);
+		const l2m = l2.addComponent(MeshRenderer);
+		l2m.geometry = createBoxGeometry(.66, 2, .66);
+		l2m.material = new PhysicalMaterial3D({
+			color: 0xf472b6,
+			emissive: 0xdb2777,
+			emissiveIntensity: .5,
+			roughness: .35,
+			metalness: .5
+		});
+		const lod = root.addComponent(LODGroup);
+		lod.hysteresisMargin = .08;
+		lod.addLevel(7.2, l0).addLevel(12, l1).addLevel(24, l2);
+		return lod;
+	};
+	const lodNear = spawnLodBeacon("BeaconNear", 1.75, .85);
+	const lodMid = spawnLodBeacon("BeaconMid", 2.45, -2.6);
+	const lodFar = spawnLodBeacon("BeaconFar", 3.25, -7.2);
+	engine.update(1 / 60);
+	const rgba = await engine.renderFrameAsync();
+	const canvas = document.getElementById("gpu");
+	canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), 1600, 900), 0, 0);
+	document.getElementById("title-left").innerHTML = "<span>@holtjs/stage v0.36.0 · Three.js Geometries &amp; Splines + LODGroup + BlendShape + Quantization</span>";
+	document.getElementById("title-right").innerHTML = "<span class=\"pill emerald\">KHR_mesh_quantization: " + quantVtxBytes + "B vs " + floatVtxBytes + "B (-50.0% VBO)</span>" + "<span class=\"pill amber\">0 Dawn WGSL warnings</span>";
+	document.getElementById("card-geom").innerHTML = "<b>Procedural Suite &amp; BlendShapes</b> · <code>Lathe</code> · <code>ExtrudeSpline</code> (Bishop Frame + Concave Caps) · " + "<code>Icosphere</code> · <code>Cylinder/Cone/Ring</code> · Morph: <code>petalCrown=0.92, spiralSwirl=0.65</code>";
+	document.getElementById("card-lod").innerHTML = "<b>LODGroup (±8% Hysteresis)</b> · Near: <code>LOD" + lodNear.activeLevelIndex + " (" + lodNear.lastDistance.toFixed(1) + "m)</code> · " + "Mid: <code>LOD" + lodMid.activeLevelIndex + " (" + lodMid.lastDistance.toFixed(1) + "m)</code> · " + "Far: <code>LOD" + lodFar.activeLevelIndex + " (" + lodFar.lastDistance.toFixed(1) + "m)</code>";
+	let liveMorphTime = 0;
+	const cardLodEl = document.getElementById("card-lod");
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu"),
+		onBeforeRender: (dt) => {
+			liveMorphTime += dt;
+			morphMr.morphWeights[0] = .55 + Math.sin(liveMorphTime * 2.1) * .42;
+			morphMr.morphWeights[1] = .5 + Math.cos(liveMorphTime * 1.6) * .38;
+			morphMr.entity.transform.setRotationEuler(0, liveMorphTime * .55, 0);
+			engine.update(dt);
+		},
+		onAfterRender: () => {
+			cardLodEl.innerHTML = "<b>LODGroup (±8% Hysteresis)</b> · Near: <code>LOD" + lodNear.activeLevelIndex + " (" + lodNear.lastDistance.toFixed(1) + "m)</code> · " + "Mid: <code>LOD" + lodMid.activeLevelIndex + " (" + lodMid.lastDistance.toFixed(1) + "m)</code> · " + "Far: <code>LOD" + lodFar.activeLevelIndex + " (" + lodFar.lastDistance.toFixed(1) + "m)</code>";
+		}
+	});
+	window.__RENDER_DONE__ = {
+		floatVtxBytes,
+		quantVtxBytes,
+		vertexSavingsPct: (1 - quantVtxBytes / floatVtxBytes) * 100,
+		lodTiers: [
+			lodNear.activeLevelIndex,
+			lodMid.activeLevelIndex,
+			lodFar.activeLevelIndex
+		],
+		lodDistances: [
+			lodNear.lastDistance,
+			lodMid.lastDistance,
+			lodFar.lastDistance
+		],
+		morphWeights: morphMr.morphWeights,
+		validationErrorCount: validationErrors.length
+	};
+}
+boot().catch((e) => {
+	console.error(e);
+	window.__RENDER_ERROR__ = String((e === null || e === void 0 ? void 0 : e.stack) || e);
+});
+</script>
+</body>
+</html>

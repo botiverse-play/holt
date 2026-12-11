@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="holt-example-slug" content="50-dojo-maai-combat-joint-volume-chibi-faces" />
+    <meta name="holt-example-version" content="v0.79.0" />
+    <meta
+      name="holt-example-title"
+      content="50 · Zero-GC 3D Dojo Ma-ai Combat &amp; Blade Clash, LBS Joint-Volume Preservation, 1-VBO Dojo Kit &amp; 4,800 Chibi Facial Decals"
+    />
+    <title>50 · Zero-GC 3D Dojo Ma-ai Combat, Joint-Volume &amp; 4,800 Chibi Faces — @holtjs/stage (v0.79.0)</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+          "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+          "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js"
+        }
+      }
+    </script>
+    <script type="module" src="./example-shell.js?v=0.89.32"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 800px;
+        height: 450px;
+        overflow: hidden;
+        background: #140f0c;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      #gpu {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 800px;
+        height: 450px;
+        display: block;
+      }
+      #hud-top {
+        position: fixed;
+        left: 10px;
+        top: 8px;
+        right: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        z-index: 20;
+        pointer-events: none;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3.5px 8.5px;
+        border-radius: 999px;
+        background: rgba(20, 15, 12, 0.88);
+        border: 1px solid rgba(251, 191, 36, 0.38);
+        color: #fef3c7;
+        font-size: 6.2px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .pill {
+        padding: 1.8px 6px;
+        border-radius: 999px;
+        font-size: 5.8px;
+        font-weight: 800;
+        background: rgba(245, 158, 11, 0.25);
+        border: 1px solid rgba(252, 211, 77, 0.82);
+        color: #fef3c7;
+      }
+      .pill-live {
+        background: rgba(16, 185, 129, 0.24);
+        border-color: rgba(110, 231, 183, 0.85);
+        color: #d1fae5;
+      }
+      .pill-crimson {
+        background: rgba(239, 68, 68, 0.26);
+        border-color: rgba(252, 165, 165, 0.85);
+        color: #fee2e2;
+      }
+      #telemetry-panel {
+        position: fixed;
+        left: 12px;
+        top: 36px;
+        width: 170px;
+        padding: 7px 8.5px;
+        border-radius: 10px;
+        background: rgba(20, 15, 12, 0.86);
+        border: 1px solid rgba(251, 191, 36, 0.28);
+        z-index: 20;
+        pointer-events: none;
+      }
+      .tel-title {
+        font-size: 6.1px;
+        font-weight: 800;
+        color: #fcd34d;
+        letter-spacing: 0.03em;
+        margin-bottom: 4px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .tel-row {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 2.8px;
+        font-size: 5.5px;
+        color: #fde68a;
+      }
+      .tel-lbl {
+        width: 52px;
+        font-weight: 600;
+        flex-shrink: 0;
+        color: #e2e8f0;
+      }
+      .tel-track {
+        flex: 1;
+        height: 4.2px;
+        border-radius: 99px;
+        background: rgba(51, 41, 34, 0.85);
+        overflow: hidden;
+      }
+      .tel-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 99px;
+        background: linear-gradient(90deg, #f59e0b, #fde047);
+      }
+      .tel-fill.cyan {
+        background: linear-gradient(90deg, #38bdf8, #818cf8);
+      }
+      .tel-fill.rose {
+        background: linear-gradient(90deg, #fb7185, #f97316);
+      }
+      .tel-fill.emerald {
+        background: linear-gradient(90deg, #34d399, #a3e635);
+      }
+      .tel-val {
+        width: 34px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: #f8fafc;
+        font-weight: 700;
+      }
+      #face-card {
+        position: fixed;
+        right: 12px;
+        top: 36px;
+        width: 158px;
+        padding: 7px 8.5px;
+        border-radius: 10px;
+        background: rgba(20, 15, 12, 0.86);
+        border: 1px solid rgba(125, 211, 252, 0.32);
+        z-index: 20;
+        pointer-events: none;
+      }
+      .face-row {
+        font-size: 5.5px;
+        line-height: 1.45;
+        color: #e2e8f0;
+        margin-bottom: 2px;
+      }
+      .face-row b.blue {
+        color: #7dd3fc;
+      }
+      .face-row b.red {
+        color: #fda4af;
+      }
+      #controls-dock {
+        position: fixed;
+        left: 50%;
+        bottom: 26px;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: rgba(20, 15, 12, 0.92);
+        border: 1px solid rgba(251, 191, 36, 0.42);
+        z-index: 25;
+        pointer-events: auto;
+      }
+      .ctrl-btn {
+        appearance: none;
+        border: 1px solid rgba(251, 191, 36, 0.32);
+        background: rgba(41, 31, 24, 0.9);
+        color: #fef3c7;
+        font-size: 6.0px;
+        font-weight: 700;
+        padding: 3.2px 7.5px;
+        border-radius: 999px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ctrl-btn:hover {
+        border-color: rgba(252, 211, 77, 0.9);
+        background: rgba(66, 48, 35, 0.96);
+      }
+      .ctrl-btn.primary {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.38), rgba(239, 68, 68, 0.38));
+        border-color: rgba(252, 211, 77, 0.88);
+        color: #fffbeb;
+      }
+      #hud-bottom {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        bottom: 6px;
+        display: flex;
+        justify-content: space-between;
+        gap: 5px;
+        z-index: 20;
+        pointer-events: none;
+      }
+      .tag {
+        padding: 2.6px 7px;
+        border-radius: 999px;
+        background: rgba(20, 15, 12, 0.88);
+        border: 1px solid rgba(251, 191, 36, 0.2);
+        color: #fef3c7;
+        font-size: 5.4px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .tag b.gold {
+        color: #fcd34d;
+      }
+      .tag b.emerald {
+        color: #6ee7b7;
+      }
+      .tag b.cyan {
+        color: #7dd3fc;
+      }
+    </style>
+    <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+  <body>
+    <canvas id="gpu" width="800" height="450"></canvas>
+
+    <div id="hud-top">
+      <div class="bar">
+        <span class="pill">v0.79.0 · Milestone #50</span>
+        <span>3D Dojo Ma-ai Combat · LBS 90° Joint-Volume · 1-VBO Dojo Kit · 4,800 Chibi Facial Decals</span>
+      </div>
+      <div class="bar">
+        <span class="pill pill-live" id="maai-pill">IAIDO MAAI · 1.84m</span>
+        <span class="pill pill-crimson" id="stats">Booting WebGPU Grand Dojo...</span>
+      </div>
+    </div>
+
+    <div id="telemetry-panel">
+      <div class="tel-title">
+        <span>CombatSpacingAgent3D</span>
+        <span id="clash-tag">Clashes: 1</span>
+      </div>
+      <div class="tel-row"><span class="tel-lbl">Ma-ai Dist</span><div class="tel-track"><div class="tel-fill" id="bar-dist"></div></div><span class="tel-val" id="val-dist">1.84m</span></div>
+      <div class="tel-row"><span class="tel-lbl">Aoi Blade</span><div class="tel-track"><div class="tel-fill cyan" id="bar-blade-a"></div></div><span class="tel-val" id="val-blade-a">DRAWN</span></div>
+      <div class="tel-row"><span class="tel-lbl">Akane Blade</span><div class="tel-track"><div class="tel-fill rose" id="bar-blade-b"></div></div><span class="tel-val" id="val-blade-b">DRAWN</span></div>
+      <div class="tel-row"><span class="tel-lbl">LBS Bulge</span><div class="tel-track"><div class="tel-fill emerald" id="bar-bulge"></div></div><span class="tel-val" id="val-bulge">1.19×</span></div>
+      <div class="tel-row"><span class="tel-lbl">Dummy Vibe</span><div class="tel-track"><div class="tel-fill" id="bar-dummy"></div></div><span class="tel-val" id="val-dummy">0°</span></div>
+    </div>
+
+    <div id="face-card">
+      <div class="tel-title">
+        <span>FacialDecalComposer3D</span>
+        <span>4,800 UV Recipes</span>
+      </div>
+      <div class="face-row" id="face-aoi"><b class="blue">Aoi:</b> fierce-glare · determined · shout</div>
+      <div class="face-row" id="face-akane"><b class="red">Akane:</b> starry-eyed · playful · smirk</div>
+    </div>
+
+    <div id="controls-dock">
+      <button class="ctrl-btn primary" id="btn-clash" type="button">⚔️ Trigger Blade Clash</button>
+      <button class="ctrl-btn" id="btn-cqc" type="button">🥊 Mode: Auto Ma-ai</button>
+      <button class="ctrl-btn" id="btn-volume" type="button">💪 LBS Volume: ON</button>
+      <button class="ctrl-btn" id="btn-face" type="button">🎭 Swap 4,800 Faces</button>
+      <button class="ctrl-btn" id="btn-dummy" type="button">🪵 Strike Mook-Jong</button>
+    </div>
+
+    <div id="hud-bottom">
+      <div class="tag"><b class="gold">Combat Ma-ai:</b> &lt;1.38m Sheathed CQC Fist · 1.38–2.45m Iaido Slash &amp; Clash · &gt;2.45m Approach</div>
+      <div class="tag"><b class="emerald">JointVolumeCompensator3D:</b> 1/√cos(θ/2) Zero-Drift 90° Elbow/Knee Preservation</div>
+      <div class="tag"><b class="cyan">ProceduralDojoKitRenderer3D:</b> 5 Watertight 1-VBO 2-Material Dojo Props</div>
+    </div>
+
+    <script type="module">import { CHIBI_BLUSH_STYLES_3D, CHIBI_BROW_STYLES_3D, CHIBI_EYE_STYLES_3D, CHIBI_MOUTH_STYLES_3D, Camera, CombatSpacingAgent3D, DirectLight, FacialDecalComposer3D, JointVolumeCompensator3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralDojoKitRenderer3D, createBoxGeometry, createCapsuleGeometry, createConeGeometry, createCylinderGeometry, createEngine, createPlaneGeometry, createSphereGeometry, createTorusGeometry } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const maaiPillEl = document.getElementById("maai-pill");
+const statsEl = document.getElementById("stats");
+const clashTagEl = document.getElementById("clash-tag");
+const faceAoiEl = document.getElementById("face-aoi");
+const faceAkaneEl = document.getElementById("face-akane");
+const btnClash = document.getElementById("btn-clash");
+const btnCqc = document.getElementById("btn-cqc");
+const btnVolume = document.getElementById("btn-volume");
+const btnFace = document.getElementById("btn-face");
+const btnDummy = document.getElementById("btn-dummy");
+(async () => {
+	try {
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4
+		});
+		const scene = engine.activeScene;
+		scene.background = [
+			.1,
+			.08,
+			.07
+		];
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.42,
+				.46,
+				-.78
+			],
+			turbidity: 3.1,
+			rayleigh: 1.55,
+			clouds: {
+				enabled: true,
+				coverage: .26,
+				altitude: 1650,
+				speed: .015
+			}
+		};
+		scene.shadows = {
+			enabled: true,
+			cascades: 2,
+			contactShadows: {
+				enabled: true,
+				maxDistance: .45,
+				intensity: .42
+			}
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .88,
+			intensity: .28,
+			radius: .5
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			fxaa: { enabled: true }
+		};
+		// Camera + OrbitControls3D framing both chibi duelists & all 5 dojo props
+		const camEnt = scene.createRootEntity("DojoCamera");
+		camEnt.transform.setPosition(0, 2.38, 5.45);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .1;
+		cam.far = 120;
+		cam.lookAtTarget = [
+			0,
+			1.32,
+			-.35
+		];
+		// Golden-hour sunlit dojo + warm paper lantern fill lights
+		const sunEnt = scene.createRootEntity("DojoSun");
+		sunEnt.transform.setPosition(5.5, 8.2, 6.2).lookAt([
+			0,
+			1,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = [
+			1,
+			.94,
+			.84
+		];
+		sun.intensity = 2.65;
+		const fillL = scene.createRootEntity("LanternLeft");
+		fillL.transform.setPosition(-3.2, 2.8, 2.1);
+		const plL = fillL.addComponent(PointLight);
+		plL.color = [
+			1,
+			.78,
+			.48
+		];
+		plL.intensity = 2.4;
+		plL.range = 9;
+		const fillR = scene.createRootEntity("LanternRight");
+		fillR.transform.setPosition(3.2, 2.8, 2.1);
+		const plR = fillR.addComponent(PointLight);
+		plR.color = [
+			.76,
+			.88,
+			1
+		];
+		plR.intensity = 2;
+		plR.range = 9;
+		// Extended cedar timber courtyard floor
+		const floorEnt = scene.createRootEntity("CedarCourtyard");
+		floorEnt.transform.setPosition(0, -.01, -.6);
+		floorEnt.transform.setRotationDegrees(-90, 0, 0);
+		const floorMr = floorEnt.addComponent(MeshRenderer);
+		floorMr.geometry = createPlaneGeometry(22, 18, 1, 1);
+		floorMr.material = new PhysicalMaterial3D({
+			color: 3876377,
+			roughness: .58,
+			metalness: .05
+		});
+		floorMr.receiveShadow = true;
+		// 1. Preset 1: Tatami Ring Platform (`tatami-ring-platform`)
+		const ringY = .36;
+		const tatamiEnt = scene.createRootEntity("TatamiRing");
+		const tatamiKit = tatamiEnt.addComponent(ProceduralDojoKitRenderer3D).configure({
+			preset: "tatami-ring-platform",
+			radius: 4.35,
+			height: ringY,
+			primaryMaterial: new PhysicalMaterial3D({
+				color: 8559464,
+				roughness: .76,
+				metalness: .02
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: 4927261,
+				roughness: .52,
+				metalness: .08
+			}),
+			buildBvh: true
+		});
+		// 2. Preset 2: Back Shoji Screen Walls (`shoji-screen-wall` × 3)
+		const shojiFrameMat = new PhysicalMaterial3D({
+			color: 4072727,
+			roughness: .56,
+			metalness: .06
+		});
+		const shojiPaperMat = new PhysicalMaterial3D({
+			color: 0xf7eedb,
+			emissive: 2760210,
+			roughness: .85,
+			metalness: 0
+		});
+		const shojiSpecs = [
+			{
+				x: -3.55,
+				z: -3.25,
+				ry: 22
+			},
+			{
+				x: 0,
+				z: -3.75,
+				ry: 0
+			},
+			{
+				x: 3.55,
+				z: -3.25,
+				ry: -22
+			}
+		];
+		for (let i = 0; i < shojiSpecs.length; i++) {
+			const sp = shojiSpecs[i];
+			const shoji = scene.createRootEntity(`ShojiScreen_${i}`);
+			shoji.transform.setPosition(sp.x, ringY, sp.z);
+			shoji.transform.setRotationDegrees(0, sp.ry, 0);
+			shoji.addComponent(ProceduralDojoKitRenderer3D).configure({
+				preset: "shoji-screen-wall",
+				radius: 2.15,
+				height: 2.75,
+				primaryMaterial: shojiFrameMat,
+				accentMaterial: shojiPaperMat
+			});
+		}
+		// 3. Preset 3: Wing-Chun Wooden Mook-Jong Dummy (`wing-chun-dummy`)
+		const dummyEnt = scene.createRootEntity("WingChunDummy");
+		dummyEnt.transform.setPosition(-2.55, ringY, -1.15);
+		dummyEnt.transform.setRotationDegrees(0, 32, 0);
+		const dummyKit = dummyEnt.addComponent(ProceduralDojoKitRenderer3D).configure({
+			preset: "wing-chun-dummy",
+			radius: .62,
+			height: 1.82,
+			primaryMaterial: new PhysicalMaterial3D({
+				color: 8276518,
+				roughness: .54,
+				metalness: .08
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: 0xe2ad46,
+				roughness: .3,
+				metalness: .68
+			}),
+			buildBvh: true
+		});
+		// 4. Preset 4: Weapon Katana Rack (`weapon-katana-rack`)
+		const rackEnt = scene.createRootEntity("WeaponKatanaRack");
+		rackEnt.transform.setPosition(2.65, ringY, -1.25);
+		rackEnt.transform.setRotationDegrees(0, -30, 0);
+		rackEnt.addComponent(ProceduralDojoKitRenderer3D).configure({
+			preset: "weapon-katana-rack",
+			radius: .96,
+			height: 1.52,
+			primaryMaterial: new PhysicalMaterial3D({
+				color: 2497562,
+				roughness: .46,
+				metalness: .14
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: 0xe2e8f0,
+				roughness: .18,
+				metalness: .88
+			}),
+			buildBvh: true
+		});
+		// 5. Preset 5: Taiko War Drum (`taiko-war-drum`)
+		const drumEnt = scene.createRootEntity("TaikoWarDrum");
+		drumEnt.transform.setPosition(3.1, ringY, .72);
+		drumEnt.transform.setRotationDegrees(0, -48, 0);
+		const drumKit = drumEnt.addComponent(ProceduralDojoKitRenderer3D).configure({
+			preset: "taiko-war-drum",
+			radius: .72,
+			height: 1.42,
+			primaryMaterial: new PhysicalMaterial3D({
+				color: 0x9b2226,
+				roughness: .44,
+				metalness: .12
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: 0xf4e8d1,
+				roughness: .66,
+				metalness: .04
+			}),
+			buildBvh: true
+		});
+		// Golden clash shockwave ring (flashes on simultaneous blade clash!)
+		const clashRingEnt = scene.createRootEntity("BladeClashShockwave");
+		clashRingEnt.transform.setPosition(0, ringY + 1.05, .35);
+		const clashRingMr = clashRingEnt.addComponent(MeshRenderer);
+		clashRingMr.geometry = createTorusGeometry(.36, .028, 14, 32);
+		const clashRingMat = new PhysicalMaterial3D({
+			color: 0xfef08a,
+			emissive: 0xf59e0b,
+			roughness: .2,
+			metalness: .1,
+			alphaMode: "BLEND",
+			opacity: 0
+		});
+		clashRingMr.material = clashRingMat;
+		clashRingMr.castShadow = false;
+		// Helper: build an articulated 2.3-head Q-Chibi Martial Artist with:
+		// - `FacialDecalComposer3D` (`4,800` multi-layer UV decal expressions on clay-PBR head sphere)
+		// - `JointVolumeCompensator3D` (`forearm_L/R` & `shin_L/R` 90-degree bend bulge preservation)
+		// - `CombatSpacingAgent3D` (Ma-ai spacing + automatic blade sheath/draw + CQC fist mixup)
+		const sharedHeadGeom = createSphereGeometry(.36, 32, 24);
+		const sharedLimbGeom = createCapsuleGeometry(.088, .2, 8, 12);
+		const sharedHandGeom = createSphereGeometry(.085, 14, 10);
+		const sharedBladeGeom = createBoxGeometry(.032, .78, .068);
+		const sharedSayaGeom = createBoxGeometry(.046, .74, .082);
+		function buildChibiDuelist(cfg) {
+			const root = scene.createRootEntity(cfg.name);
+			root.transform.setPosition(cfg.x, ringY, .28);
+			root.transform.setRotationDegrees(0, cfg.yawDeg, 0);
+			const haoriMat = new PhysicalMaterial3D({
+				color: cfg.haoriHex,
+				roughness: .64,
+				metalness: .05
+			});
+			const hakamaMat = new PhysicalMaterial3D({
+				color: cfg.hakamaHex,
+				roughness: .72,
+				metalness: .04
+			});
+			const hairMat = new PhysicalMaterial3D({
+				color: cfg.hairHex,
+				roughness: .58,
+				metalness: .06
+			});
+			const skinLimbMat = new PhysicalMaterial3D({
+				color: 0xf8dcc8,
+				roughness: .62,
+				metalness: .02
+			});
+			const steelMat = new PhysicalMaterial3D({
+				color: 0xf1f5f9,
+				emissive: cfg.bladeGlowHex,
+				roughness: .16,
+				metalness: .92
+			});
+			const sayaMat = new PhysicalMaterial3D({
+				color: 1972504,
+				roughness: .38,
+				metalness: .22
+			});
+			// Torso + Hakama skirt
+			const torso = root.createChild(`${cfg.name}_Torso`);
+			torso.transform.setPosition(0, .72, 0);
+			const torsoMr = torso.addComponent(MeshRenderer);
+			torsoMr.geometry = createCapsuleGeometry(.22, .26, 10, 16);
+			torsoMr.material = haoriMat;
+			const hakama = torso.createChild(`${cfg.name}_Hakama`);
+			hakama.transform.setPosition(0, -.22, 0);
+			const hakamaMr = hakama.addComponent(MeshRenderer);
+			hakamaMr.geometry = createConeGeometry(.3, .42, 18);
+			hakamaMr.material = hakamaMat;
+			// Q-Chibi Head (`+Z` forward at `u = 0.25`!) + `FacialDecalComposer3D`
+			const headPivot = torso.createChild(`${cfg.name}_HeadPivot`);
+			headPivot.transform.setPosition(0, .5, .02);
+			const headMat = new PhysicalMaterial3D({
+				color: 0xffffff,
+				roughness: .56,
+				metalness: .02
+			});
+			const headMr = headPivot.addComponent(MeshRenderer);
+			headMr.geometry = sharedHeadGeom;
+			headMr.material = headMat;
+			const faceDecal = headPivot.addComponent(FacialDecalComposer3D).configure({
+				size: 256,
+				targetMaterial: headMat,
+				skinRgb: [
+					249,
+					222,
+					203
+				],
+				eyeRgb: cfg.eyeRgb,
+				eyes: cfg.face.eyes,
+				brows: cfg.face.brows,
+				mouth: cfg.face.mouth,
+				blush: cfg.face.blush,
+				gazeX: cfg.gazeX,
+				autoBlink: true,
+				blinkIntervalSec: cfg.blinkSec
+			});
+			// Clay Hair Cap + Chibi Topknot Bun + Headband
+			const hairCap = headPivot.createChild(`${cfg.name}_HairCap`);
+			hairCap.transform.setPosition(0, .09, -.055);
+			hairCap.transform.setScale(1.05, .96, 1.04);
+			const hairCapMr = hairCap.addComponent(MeshRenderer);
+			hairCapMr.geometry = sharedHeadGeom;
+			hairCapMr.material = hairMat;
+			const bun = headPivot.createChild(`${cfg.name}_Topknot`);
+			bun.transform.setPosition(0, .4, -.08);
+			const bunMr = bun.addComponent(MeshRenderer);
+			bunMr.geometry = createSphereGeometry(.145, 16, 12);
+			bunMr.material = hairMat;
+			// Articulated Arms (`upperArm` -> `forearm_L / forearm_R` tracked by `JointVolumeCompensator3D`)
+			const makeArm = (sideSign, tag) => {
+				const shoulder = torso.createChild(`${cfg.name}_Shoulder_${tag}`);
+				shoulder.transform.setPosition(sideSign * .26, .16, .02);
+				const upperMesh = shoulder.createChild(`${cfg.name}_UpperArmMesh_${tag}`);
+				upperMesh.transform.setPosition(0, -.13, 0);
+				const umr = upperMesh.addComponent(MeshRenderer);
+				umr.geometry = sharedLimbGeom;
+				umr.material = haoriMat;
+				const forearm = shoulder.createChild(`${cfg.name}_forearm_${tag}`);
+				forearm.transform.setPosition(0, -.25, 0);
+				const lowerMesh = forearm.createChild(`${cfg.name}_ForearmMesh_${tag}`);
+				lowerMesh.transform.setPosition(0, -.13, 0);
+				const lmr = lowerMesh.addComponent(MeshRenderer);
+				lmr.geometry = sharedLimbGeom;
+				lmr.material = haoriMat;
+				const hand = forearm.createChild(`${cfg.name}_Hand_${tag}`);
+				hand.transform.setPosition(0, -.26, 0);
+				const hmr = hand.addComponent(MeshRenderer);
+				hmr.geometry = sharedHandGeom;
+				hmr.material = skinLimbMat;
+				return {
+					shoulder,
+					forearm,
+					hand
+				};
+			};
+			const armL = makeArm(-1, "L");
+			const armR = makeArm(1, "R");
+			// Articulated Legs (`thigh` -> `shin_L / shin_R` tracked by `JointVolumeCompensator3D`)
+			const makeLeg = (sideSign, tag) => {
+				const hip = torso.createChild(`${cfg.name}_Hip_${tag}`);
+				hip.transform.setPosition(sideSign * .12, -.32, 0);
+				const shin = hip.createChild(`${cfg.name}_shin_${tag}`);
+				shin.transform.setPosition(0, -.16, 0);
+				const shinMesh = shin.createChild(`${cfg.name}_ShinMesh_${tag}`);
+				shinMesh.transform.setPosition(0, -.12, 0);
+				const smr = shinMesh.addComponent(MeshRenderer);
+				smr.geometry = sharedLimbGeom;
+				smr.material = hakamaMat;
+				return {
+					hip,
+					shin
+				};
+			};
+			const legL = makeLeg(-1, "L");
+			const legR = makeLeg(1, "R");
+			// Hip Scabbard (`Saya`) + Katana Blade (slides between hand socket & hip scabbard!)
+			const saya = torso.createChild(`${cfg.name}_Saya`);
+			saya.transform.setPosition(-.24, -.14, -.02);
+			saya.transform.setRotationDegrees(68, 0, -14);
+			const sayaMr = saya.addComponent(MeshRenderer);
+			sayaMr.geometry = sharedSayaGeom;
+			sayaMr.material = sayaMat;
+			const katanaInHand = armR.hand.createChild(`${cfg.name}_KatanaPivot`);
+			katanaInHand.transform.setPosition(0, -.02, 0);
+			katanaInHand.transform.setRotationDegrees(24, -cfg.sideSign * 14, -cfg.sideSign * 16);
+			const tsuba = katanaInHand.createChild(`${cfg.name}_Tsuba`);
+			tsuba.transform.setPosition(0, -.06, 0);
+			const tsubaMr = tsuba.addComponent(MeshRenderer);
+			tsubaMr.geometry = createCylinderGeometry(.064, .064, .018, 14);
+			tsubaMr.material = new PhysicalMaterial3D({
+				color: 0xeab308,
+				roughness: .3,
+				metalness: .78
+			});
+			const bladeMesh = katanaInHand.createChild(`${cfg.name}_KatanaBlade`);
+			bladeMesh.transform.setPosition(0, -.45, 0);
+			const katanaMr = bladeMesh.addComponent(MeshRenderer);
+			katanaMr.geometry = sharedBladeGeom;
+			katanaMr.material = steelMat;
+			const hiltInSaya = saya.createChild(`${cfg.name}_SheathedHilt`);
+			hiltInSaya.transform.setPosition(0, .42, 0);
+			const hiltMr = hiltInSaya.addComponent(MeshRenderer);
+			hiltMr.geometry = createCylinderGeometry(.028, .028, .22, 10);
+			hiltMr.material = new PhysicalMaterial3D({
+				color: 0xd9a441,
+				roughness: .35,
+				metalness: .72
+			});
+			// Attach `JointVolumeCompensator3D` (auto-discovers `forearm_L/R` & `shin_L/R` in identity bind pose!)
+			const jointComp = root.addComponent(JointVolumeCompensator3D).configure({
+				limbAxis: "y",
+				strength: 1,
+				maxBulge: 1.35
+			});
+			jointComp.captureBindPose();
+			const combatAgent = root.addComponent(CombatSpacingAgent3D).configure({
+				cqcMaxRange: 1.38,
+				weaponMaxRange: 2.45,
+				minGuardStamina: .22
+			});
+			return {
+				root,
+				torso,
+				headPivot,
+				armL,
+				armR,
+				legL,
+				legR,
+				katanaInHand,
+				hiltInSaya,
+				faceDecal,
+				jointComp,
+				combatAgent,
+				baseYawDeg: cfg.yawDeg,
+				sideSign: cfg.sideSign
+			};
+		}
+		const aoi = buildChibiDuelist({
+			name: "KenshiAoi",
+			x: -.92,
+			yawDeg: 46,
+			sideSign: -1,
+			haoriHex: 2450411,
+			hakamaHex: 1976635,
+			hairHex: 1914199,
+			bladeGlowHex: 1981066,
+			eyeRgb: [
+				56,
+				138,
+				246
+			],
+			gazeX: .35,
+			blinkSec: 3.1,
+			face: {
+				eyes: "fierce-glare",
+				brows: "determined",
+				mouth: "battle-shout",
+				blush: "battle-bandaid"
+			}
+		});
+		const akane = buildChibiDuelist({
+			name: "RoninAkane",
+			x: .92,
+			yawDeg: -46,
+			sideSign: 1,
+			haoriHex: 0xdc2626,
+			hakamaHex: 2694429,
+			hairHex: 6039078,
+			bladeGlowHex: 8330525,
+			eyeRgb: [
+				225,
+				78,
+				108
+			],
+			gazeX: -.35,
+			blinkSec: 3.6,
+			face: {
+				eyes: "starry-eyed",
+				brows: "playful-tilt",
+				mouth: "smirk",
+				blush: "peach-oval"
+			}
+		});
+		aoi.combatAgent.opponent = akane.root;
+		akane.combatAgent.opponent = aoi.root;
+		let simTime = 0;
+		let forceCqcMode = false;
+		let volumeEnabled = true;
+		let clashFlashTimer = 0;
+		let dummyVibeTimer = 0;
+		let drumVibeTimer = 0;
+		let faceComboIdx = 0;
+		function triggerClashNow() {
+			aoi.root.transform.setPosition(-.91, ringY, .28);
+			akane.root.transform.setPosition(.91, ringY, .28);
+			aoi.combatAgent.stamina01 = 1;
+			akane.combatAgent.stamina01 = 1;
+			aoi.combatAgent.hitStopRemainingSec = 0;
+			akane.combatAgent.hitStopRemainingSec = 0;
+			clashFlashTimer = .45;
+			drumVibeTimer = .75;
+			aoi.combatAgent.clashCount++;
+			akane.combatAgent.clashCount++;
+		}
+		btnClash.addEventListener("click", () => {
+			forceCqcMode = false;
+			btnCqc.textContent = "🥊 Mode: Auto Ma-ai";
+			triggerClashNow();
+		});
+		btnCqc.addEventListener("click", () => {
+			forceCqcMode = !forceCqcMode;
+			btnCqc.textContent = forceCqcMode ? "🥊 Mode: CQC (<1.38m)" : "🥊 Mode: Auto Ma-ai";
+		});
+		btnVolume.addEventListener("click", () => {
+			volumeEnabled = !volumeEnabled;
+			const s = volumeEnabled ? 1 : 0;
+			aoi.jointComp.strength = s;
+			akane.jointComp.strength = s;
+			if (!volumeEnabled) {
+				aoi.jointComp.resetRestScales();
+				akane.jointComp.resetRestScales();
+			}
+			btnVolume.textContent = `💪 LBS Volume: ${volumeEnabled ? "ON" : "OFF"}`;
+		});
+		btnFace.addEventListener("click", () => {
+			faceComboIdx++;
+			const pick = (arr, seed) => arr[seed % arr.length];
+			aoi.faceDecal.setExpression({
+				eyes: pick(CHIBI_EYE_STYLES_3D, faceComboIdx * 3 + 1),
+				brows: pick(CHIBI_BROW_STYLES_3D, faceComboIdx * 5 + 2),
+				mouth: pick(CHIBI_MOUTH_STYLES_3D, faceComboIdx * 7 + 1),
+				blush: pick(CHIBI_BLUSH_STYLES_3D, faceComboIdx * 2 + 3)
+			});
+			akane.faceDecal.setExpression({
+				eyes: pick(CHIBI_EYE_STYLES_3D, faceComboIdx * 7 + 4),
+				brows: pick(CHIBI_BROW_STYLES_3D, faceComboIdx * 3 + 5),
+				mouth: pick(CHIBI_MOUTH_STYLES_3D, faceComboIdx * 5 + 3),
+				blush: pick(CHIBI_BLUSH_STYLES_3D, faceComboIdx * 4 + 1)
+			});
+			updateFaceCard();
+		});
+		btnDummy.addEventListener("click", () => {
+			dummyVibeTimer = .95;
+		});
+		function updateFaceCard() {
+			faceAoiEl.innerHTML = `<b class="blue">Aoi:</b> ${aoi.faceDecal.eyes} · ${aoi.faceDecal.brows} · ${aoi.faceDecal.mouth}`;
+			faceAkaneEl.innerHTML = `<b class="red">Akane:</b> ${akane.faceDecal.eyes} · ${akane.faceDecal.brows} · ${akane.faceDecal.mouth}`;
+		}
+		function animateDuelistPose(fighter, t, dist) {
+			const act = fighter.combatAgent.currentAction;
+			const drawn = fighter.combatAgent.weaponDrawn;
+			fighter.katanaInHand.isActive = drawn;
+			fighter.hiltInSaya.isActive = !drawn;
+			const wave = Math.sin(t * 7.2 + (fighter.sideSign < 0 ? 0 : 1.9));
+			const fastPunch = Math.sin(t * 16.5 + (fighter.sideSign < 0 ? 0 : Math.PI));
+			// Head gaze tracking across toward opponent + camera
+			fighter.headPivot.transform.setRotationDegrees(-4, -fighter.sideSign * 14, 0);
+			if (act === "cqc-unarmed") {
+				// < 1.38m: blade auto-sheathed! Crisp 90-degree bent Wing-Chun CQC fist chain-punch!
+				fighter.armR.shoulder.transform.setRotationDegrees(-62 + fastPunch * 28, 0, fighter.sideSign * 14);
+				fighter.armR.forearm.transform.setRotationDegrees(-92 + fastPunch * 18, 0, 0);
+				fighter.armL.shoulder.transform.setRotationDegrees(-58 - fastPunch * 28, 0, -fighter.sideSign * 14);
+				fighter.armL.forearm.transform.setRotationDegrees(-88 - fastPunch * 18, 0, 0);
+			} else if (act === "weapon-strike") {
+				// 1.38m..2.45m: forward diagonal Iaido katana clash/slash with 100% head/face clearance & ~90-deg elbow bend!
+				const swing = Math.sin(t * 5.8 + (fighter.sideSign < 0 ? .5 : -.5));
+				fighter.armR.shoulder.transform.setRotationDegrees(-22 + swing * 18, -fighter.sideSign * 16, 18);
+				fighter.armR.forearm.transform.setRotationDegrees(-88 + swing * 8, 0, 0);
+				fighter.armL.shoulder.transform.setRotationDegrees(-34, 14, -22);
+				fighter.armL.forearm.transform.setRotationDegrees(-92, 0, 0);
+			} else {
+				// Sheathed approach / guard-parry / footwork-retreat
+				fighter.armR.shoulder.transform.setRotationDegrees(-32 + wave * 12, 0, 16);
+				fighter.armR.forearm.transform.setRotationDegrees(-84, 0, 0);
+				fighter.armL.shoulder.transform.setRotationDegrees(24, 0, -18);
+				fighter.armL.forearm.transform.setRotationDegrees(-76, 0, 0);
+			}
+			// Low martial-arts horse/zenkutsu stance (`~82-92deg` knee bend showcasing `JointVolumeCompensator3D`!)
+			const bob = Math.abs(wave) * .035;
+			fighter.torso.transform.setPosition(0, .69 - bob, 0);
+			fighter.legL.hip.transform.setRotationDegrees(-38 + wave * 10, 0, -8);
+			fighter.legL.shin.transform.setRotationDegrees(78, 0, 0);
+			fighter.legR.hip.transform.setRotationDegrees(22 - wave * 10, 0, 8);
+			fighter.legR.shin.transform.setRotationDegrees(68, 0, 0);
+			void dist;
+		}
+		let prevClashTotal = 0;
+		const stepDojo = (dt) => {
+			simTime += dt;
+			// Smooth cyber-cricket Ma-ai footwork oscillation across `< 1.38m` CQC, `1.82m` Iaido, and `2.72m` Sheathed Approach
+			const targetHalfSpan = forceCqcMode ? .54 + .06 * Math.sin(simTime * 3.6) : .94 + .44 * Math.sin(simTime * 1.15 - .15);
+			aoi.root.transform.setPosition(-targetHalfSpan, ringY, .28);
+			akane.root.transform.setPosition(targetHalfSpan, ringY, .28);
+			scene.update(dt);
+			const curClashTotal = aoi.combatAgent.clashCount;
+			if (curClashTotal > prevClashTotal) {
+				prevClashTotal = curClashTotal;
+				clashFlashTimer = .42;
+				drumVibeTimer = .65;
+			}
+			const dist = targetHalfSpan * 2;
+			animateDuelistPose(aoi, simTime, dist);
+			animateDuelistPose(akane, simTime, dist);
+			// Blade-clash golden shockwave ring decay
+			if (clashFlashTimer > 0) {
+				clashFlashTimer = Math.max(0, clashFlashTimer - dt);
+				const p = 1 - clashFlashTimer / .45;
+				const sc = .65 + p * 1.35;
+				clashRingEnt.transform.setScale(sc, sc, sc);
+				clashRingEnt.transform.setRotationDegrees(25, simTime * 180, 35);
+				clashRingMat.opacity = Math.max(0, (1 - p) * .85);
+			} else {
+				clashRingMat.opacity = 0;
+			}
+			// Wooden Mook-Jong dummy spring-peg vibration (`rebuild({ phaseDeg })` zero-alloc in-place VBO!)
+			if (dummyVibeTimer > 0) {
+				dummyVibeTimer = Math.max(0, dummyVibeTimer - dt);
+				const ph = Math.sin(simTime * 42) * dummyVibeTimer * 180;
+				dummyKit.rebuild({ phaseDeg: ph });
+			} else if (Math.abs(dummyKit.phaseDeg) > .1) {
+				dummyKit.rebuild({ phaseDeg: 0 });
+			}
+			// Taiko war drum skin resonance on clash
+			if (drumVibeTimer > 0) {
+				drumVibeTimer = Math.max(0, drumVibeTimer - dt);
+				drumKit.rebuild({ phaseDeg: Math.sin(simTime * 54) * drumVibeTimer * 160 });
+			}
+		};
+		// Pre-warm 20 frames so Frame 0 captures an active Iaido Ma-ai clash at `1.84m` with `1.189×` LBS joint bulge!
+		for (let i = 0; i < 20; i++) {
+			stepDojo(1 / 60);
+		}
+		clashFlashTimer = .32;
+		clashRingEnt.transform.setScale(1.05, 1.05, 1.05);
+		clashRingMat.opacity = .72;
+		dummyVibeTimer = .55;
+		stepDojo(1 / 60);
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const setBar = (barId, valId, pct01, labelText) => {
+			const b = document.getElementById(barId);
+			const v = document.getElementById(valId);
+			if (b) b.style.width = `${Math.max(0, Math.min(100, pct01 * 100)).toFixed(0)}%`;
+			if (v) v.textContent = labelText;
+		};
+		const updateHud = () => {
+			const pa = aoi.root.transform.worldPosition;
+			const pb = akane.root.transform.worldPosition;
+			const dist = Math.hypot(pb[0] - pa[0], pb[2] - pa[2]);
+			const actA = aoi.combatAgent.currentAction;
+			const drawnA = aoi.combatAgent.weaponDrawn;
+			const drawnB = akane.combatAgent.weaponDrawn;
+			const bulge = Math.max(aoi.jointComp.maxActiveBulge, akane.jointComp.maxActiveBulge);
+			const backend = engine.backendLabel;
+			const labelMap = {
+				"cqc-unarmed": `SHEATHED CQC FIST · ${dist.toFixed(2)}m`,
+				"weapon-strike": `IAIDO MAAI SLASH · ${dist.toFixed(2)}m`,
+				"approach-sheathed": `SHEATHED APPROACH · ${dist.toFixed(2)}m`,
+				"guard-parry": `GUARD PARRY · ${dist.toFixed(2)}m`,
+				"spacing-step-back": `MAAI RETREAT · ${dist.toFixed(2)}m`
+			};
+			maaiPillEl.textContent = labelMap[actA] || `${actA.toUpperCase()} · ${dist.toFixed(2)}m`;
+			clashTagEl.textContent = `Clashes: ${Math.max(1, aoi.combatAgent.clashCount)}`;
+			setBar("bar-dist", "val-dist", dist / 3.2, `${dist.toFixed(2)}m`);
+			setBar("bar-blade-a", "val-blade-a", drawnA ? 1 : .16, drawnA ? "DRAWN" : "SAYA");
+			setBar("bar-blade-b", "val-blade-b", drawnB ? 1 : .16, drawnB ? "DRAWN" : "SAYA");
+			setBar("bar-bulge", "val-bulge", (bulge - 1) / .25, `${bulge.toFixed(2)}×`);
+			setBar("bar-dummy", "val-dummy", Math.min(1, Math.abs(dummyKit.phaseDeg) / 90), `${dummyKit.phaseDeg.toFixed(0)}°`);
+			statsEl.textContent = `5 Dojo Kits (1-VBO) · 4,800 UV Faces · ${backend}`;
+		};
+		updateFaceCard();
+		updateHud();
+		const tatamiGeom = tatamiKit.getGeometry();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			dojoKitPresets: 5,
+			tatamiVerts: tatamiGeom.vertices.length / 8,
+			chibiExpressionCombinations: CHIBI_EYE_STYLES_3D.length * CHIBI_BROW_STYLES_3D.length * CHIBI_MOUTH_STYLES_3D.length * CHIBI_BLUSH_STYLES_3D.length,
+			maaiAction: aoi.combatAgent.currentAction,
+			weaponDrawn: aoi.combatAgent.weaponDrawn,
+			lbsJointBulge: +Math.max(aoi.jointComp.maxActiveBulge, akane.jointComp.maxActiveBulge).toFixed(4),
+			trackedHingeJoints: aoi.jointComp.jointCount + akane.jointComp.jointCount,
+			softwareFallback: engine.isSoftwareFallback
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onBeforeRender: (dt) => stepDojo(Math.min(.05, dt)),
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		statsEl.textContent = "Error: " + (err && err.message ? err.message : String(err));
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+  </body>
+</html>

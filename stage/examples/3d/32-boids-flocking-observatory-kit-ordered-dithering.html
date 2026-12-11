@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>32 · Zero-GC 3D Boids FlockController3D, 1-VBO 3D Celestial Observatory Kit &amp; Zero-Pass 8×8 Bayer Ordered Dithering — @holtjs/stage (v0.61.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="32-boids-flocking-observatory-kit-ordered-dithering" />
+  <meta name="holt-example-version" content="v0.61.0" />
+  <meta name="holt-example-title" content="32 · Zero-GC 3D Boids FlockController3D, 1-VBO 3D Celestial Observatory Kit &amp; Zero-Pass 8×8 Bayer Ordered Dithering" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #070d19;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(8, 16, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.2px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.6px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.74);
+      color: #a7f3d0;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.72);
+      color: #fde68a;
+    }
+    .pill-cyan {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.74);
+      color: #bae6fd;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(8, 16, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.4px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.cyan { color: #7dd3fc; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.61.0</span>
+      <span class="pill">72-Agent 3D Boids Flock</span>
+      <span class="pill pill-amber">1-VBO Celestial Observatory</span>
+      <span class="pill pill-cyan">0-Pass 8×8 Bayer Dither</span>
+    </div>
+    <div class="bar" id="stats">Initializing Celestial Observatory...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="emerald">FlockController3D:</b> 72 banked starlings (1 draw · O(N) hash · 0 GC)</div>
+    <div class="tag"><b class="amber">Observatory:</b> armillary · telescope · orrery · sundial · astrolabe</div>
+    <div class="tag"><b class="cyan">Dithering:</b> 0-pass 8×8 Bayer dither (14-level quantized)</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, FlockController3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralObservatoryRenderer3D, Script, createCylinderGeometry, createEngine, createRingGeometry, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const _defineProperty = (obj, key, value) => (key in obj ? Object.defineProperty(obj, key, {
+	value,
+	enumerable: true,
+	configurable: true,
+	writable: true
+}) : obj[key] = value, obj);
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta, _engine$lastRenderSta2;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.ambientTopColor = 3892121;
+		scene.ambientBottomColor = 1251883;
+		scene.ambientIntensity = .96;
+		scene.exposure = 1.14;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2
+		};
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.54,
+				.3,
+				-.78
+			],
+			turbidity: 2.5,
+			rayleigh: 1.65,
+			clouds: {
+				enabled: true,
+				coverage: .28,
+				density: .7,
+				altitude: 175
+			}
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: 1.06,
+			intensity: .34,
+			anamorphic: .3,
+			tint: 0xffe8ba
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				radius: .6,
+				intensity: .66,
+				multiBounce: true
+			},
+			colorGrading: {
+				toneMapping: "agx",
+				contrast: 1.06,
+				saturation: 1.08
+			},
+			sharpen: {
+				enabled: true,
+				intensity: .55,
+				clampLimit: .14
+			},
+			dithering: {
+				enabled: true,
+				levels: 14,
+				strength: .95,
+				scale: 1
+			},
+			vignette: {
+				intensity: .22,
+				smoothness: .5
+			}
+		};
+		// Observatory Overlook Camera framing all 5 celestial instruments & the 72-agent golden starling swarm
+		const camEnt = scene.createRootEntity("ObservatoryCamera");
+		camEnt.transform.setPosition(0, 3.72, 8.35);
+		camEnt.transform.lookAt([
+			0,
+			1.42,
+			-.25
+		]);
+		const cam = camEnt.addComponent(Camera);
+		// Twilight golden sun + glowing solar armillary & astrolabe point lights
+		const sunEnt = scene.createRootEntity("SunKey");
+		sunEnt.transform.setPosition(7, 8.2, 5.2);
+		sunEnt.transform.lookAt([
+			0,
+			1.2,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = 0xffe4b8;
+		sun.intensity = 3.1;
+		sun.castShadow = true;
+		const fillEnt = scene.createRootEntity("AstralFill");
+		fillEnt.transform.setPosition(-5.8, 5, 4.6);
+		fillEnt.transform.lookAt([
+			0,
+			1.2,
+			0
+		]);
+		const fill = fillEnt.addComponent(DirectLight);
+		fill.color = 8173823;
+		fill.intensity = 1.05;
+		fill.castShadow = false;
+		// Shared observatory PBR materials
+		const terraceStone = createTriplanarMaterial3D({
+			color: 3884377,
+			topColor: 5003376,
+			roughness: .8,
+			metalness: .08,
+			scale: .52
+		});
+		const obsidianMarble = new PhysicalMaterial3D({
+			color: [
+				.19,
+				.23,
+				.32
+			],
+			roughness: .36,
+			metalness: .18
+		});
+		const alabasterStone = new PhysicalMaterial3D({
+			color: [
+				.76,
+				.78,
+				.84
+			],
+			roughness: .52,
+			metalness: .06
+		});
+		const mahoganyWood = new PhysicalMaterial3D({
+			color: [
+				.44,
+				.22,
+				.12
+			],
+			roughness: .48,
+			metalness: .08
+		});
+		const gildedBrass = new PhysicalMaterial3D({
+			color: [
+				.96,
+				.76,
+				.32
+			],
+			roughness: .24,
+			metalness: .88,
+			emissive: [
+				.35,
+				.22,
+				.05
+			],
+			emissiveIntensity: .32
+		});
+		const solarBrassGlow = new PhysicalMaterial3D({
+			color: [
+				.98,
+				.8,
+				.36
+			],
+			roughness: .22,
+			metalness: .82,
+			emissive: [
+				.95,
+				.62,
+				.16
+			],
+			emissiveIntensity: .72
+		});
+		const astralCyanBrass = new PhysicalMaterial3D({
+			color: [
+				.58,
+				.9,
+				.98
+			],
+			roughness: .2,
+			metalness: .72,
+			emissive: [
+				.22,
+				.78,
+				.96
+			],
+			emissiveIntensity: .88
+		});
+		const starlingGoldMat = new PhysicalMaterial3D({
+			color: [
+				.98,
+				.82,
+				.38
+			],
+			roughness: .24,
+			metalness: .84,
+			emissive: [
+				.58,
+				.38,
+				.08
+			],
+			emissiveIntensity: .52
+		});
+		// Circular Celestial Observatory Terrace + golden azimuth ring inlay
+		const terraceEnt = scene.createRootEntity("ObservatoryTerrace");
+		terraceEnt.transform.setPosition(0, -.18, -.35);
+		const terraceMr = terraceEnt.addComponent(MeshRenderer);
+		terraceMr.geometry = createCylinderGeometry(5.5, 5.85, .36, 36);
+		terraceMr.material = terraceStone;
+		const inlayEnt = scene.createRootEntity("AzimuthInlay");
+		inlayEnt.transform.setPosition(0, .008, -.35);
+		inlayEnt.transform.setRotationEuler(-Math.PI * .5, 0, 0);
+		const inlayMr = inlayEnt.addComponent(MeshRenderer);
+		inlayMr.geometry = createRingGeometry(2.15, 2.32, 48);
+		inlayMr.material = gildedBrass;
+		inlayMr.castShadow = false;
+		let totalObservatoryTris = 0;
+		const spawnObservatory = (name, pos, yaw, opts) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			if (yaw) ent.transform.setRotationEuler(0, yaw, 0);
+			const comp = ent.addComponent(ProceduralObservatoryRenderer3D).configure({
+				...opts,
+				buildBvh: true
+			});
+			totalObservatoryTris += comp.getGeometry().indices.length / 3 | 0;
+			return {
+				ent,
+				comp
+			};
+		};
+		// 1. Centerpiece: Armillary Sphere (`[0.0, 0.0, -0.30]`)
+		const armillary = spawnObservatory("ArmillarySphere", [
+			0,
+			0,
+			-.3
+		], .22, {
+			preset: "armillary-sphere",
+			radius: .92,
+			height: 2.65,
+			tiltDeg: 28,
+			phaseDeg: 24,
+			ringCount: 3,
+			primaryMaterial: obsidianMarble,
+			accentMaterial: solarBrassGlow
+		});
+		const armillaryCore = armillary.comp.getFocalWorldPosition();
+		const coreLightEnt = scene.createRootEntity("ArmillaryCoreLight");
+		coreLightEnt.transform.setPosition(armillaryCore[0], armillaryCore[1], armillaryCore[2]);
+		const coreLight = coreLightEnt.addComponent(PointLight);
+		coreLight.color = 0xffc864;
+		coreLight.intensity = 3.2;
+		coreLight.range = 6.5;
+		// 2. Left-Foreground: Brass Refractor Telescope (`[-1.82, 0.0, 1.48]`, 3/4 broadside profile aimed up toward the Armillary!)
+		const telescope = spawnObservatory("BrassTelescope", [
+			-1.82,
+			0,
+			1.48
+		], 0, {
+			preset: "brass-telescope",
+			radius: .68,
+			height: 1.82,
+			tiltDeg: 30,
+			phaseDeg: 118,
+			primaryMaterial: mahoganyWood,
+			accentMaterial: gildedBrass
+		});
+		// 3. Right-Foreground: Classical Sundial Pedestal (`[1.88, 0.0, 1.42]`, 3/4 profile showing bronze gnomon blade!)
+		const sundial = spawnObservatory("SundialPedestal", [
+			1.88,
+			0,
+			1.42
+		], 1.05, {
+			preset: "sundial-pedestal",
+			radius: .62,
+			height: 1.32,
+			primaryMaterial: alabasterStone,
+			accentMaterial: gildedBrass
+		});
+		// 4. Left-Midground: Clockwork Orrery Planetarium (`[-3.12, 0.0, -0.82]`)
+		const orrery = spawnObservatory("OrreryPlanetarium", [
+			-3.12,
+			0,
+			-.82
+		], .15, {
+			preset: "orrery-planetarium",
+			radius: .88,
+			height: 1.76,
+			phaseDeg: 42,
+			primaryMaterial: obsidianMarble,
+			accentMaterial: gildedBrass
+		});
+		// 5. Right-Midground: Twin-Pillar Astrolabe Monolith (`[3.02, 0.0, -0.98]`)
+		const astrolabe = spawnObservatory("AstrolabeMonolith", [
+			3.02,
+			0,
+			-.98
+		], -.44, {
+			preset: "astrolabe-monolith",
+			radius: .84,
+			height: 2.85,
+			phaseDeg: -22,
+			primaryMaterial: alabasterStone,
+			accentMaterial: astralCyanBrass
+		});
+		const astroCore = astrolabe.comp.getFocalWorldPosition();
+		const astroLightEnt = scene.createRootEntity("AstrolabeLight");
+		astroLightEnt.transform.setPosition(astroCore[0], astroCore[1], astroCore[2]);
+		const astroLight = astroLightEnt.addComponent(PointLight);
+		astroLight.color = 5691647;
+		astroLight.intensity = 2.4;
+		astroLight.range = 5.2;
+		// 6. Zero-GC 72-Agent Hardware-Instanced 3D Boids Swarm wheeling around the Armillary Sphere!
+		const flockEnt = scene.createRootEntity("ClockworkStarlingFlock");
+		const flockCtrl = flockEnt.addComponent(FlockController3D).configure({
+			count: 72,
+			seed: 2026061,
+			goalEntity: armillary.ent,
+			goalOffsetWorld: [
+				0,
+				2.38,
+				0
+			],
+			spawnRadius: 2.35,
+			spawnHeightRange: .95,
+			orbitRadius: 2.35,
+			orbitSwirlWeight: 1.3,
+			minSpeed: 1.75,
+			maxSpeed: 3.45,
+			maxForce: 8,
+			neighborRadius: 1.45,
+			separationRadius: .62,
+			separationWeight: 2.25,
+			alignmentWeight: 1.25,
+			cohesionWeight: .95,
+			goalWeight: 1.15,
+			boundsRadius: 4.35,
+			minY: 1.48,
+			maxY: 3.45,
+			bankFactor: .16,
+			agentScale: .72,
+			material: starlingGoldMat,
+			agentGeometryOptions: {
+				wingspan: .56,
+				length: .46,
+				thickness: .12,
+				dihedralRad: .22
+			},
+			obstacles: [{
+				center: armillaryCore,
+				radius: 1.04,
+				margin: .52
+			}, {
+				center: astroCore,
+				radius: .92,
+				margin: .48
+			}]
+		});
+		// Pre-warm 84 deterministic ticks so the 72 clockwork starlings settle into banked orbital streams
+		for (let step = 0; step < 84; step++) {
+			flockCtrl.stepFlock(1 / 60);
+		}
+		// Subtle interactive rotation of the armillary sphere & orrery gears during live playback
+		class ObservatoryClockworkDriver extends Script {
+			constructor(..._args) {
+				super(..._args);
+				_defineProperty(this, "elapsed", 0);
+			}
+			onUpdate(dt) {
+				this.elapsed += dt;
+				armillary.ent.transform.setRotationEuler(0, .22 + this.elapsed * .24, 0);
+				orrery.ent.transform.setRotationEuler(0, .15 - this.elapsed * .3, 0);
+			}
+		}
+		armillary.ent.addComponent(ObservatoryClockworkDriver);
+		void telescope;
+		void sundial;
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			const spd = flockCtrl.averageSpeed.toFixed(1);
+			statsEl.textContent = `72 Boids (${spd} m/s · 1 Draw) · ${totalObservatoryTris.toLocaleString()} Obs-Tris · 8×8 Bayer · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			ditheringActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.ditheringActive)),
+			sharpenActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta2 = engine.lastRenderStats) === null || _engine$lastRenderSta2 === void 0 ? void 0 : _engine$lastRenderSta2.sharpenActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			boidCount: flockCtrl.count,
+			averageSpeed: Number(flockCtrl.averageSpeed.toFixed(3)),
+			minObstacleClearance: Number(flockCtrl.minObstacleClearance.toFixed(3)),
+			totalObservatoryTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,989 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>46 · Zero-GC 3D VehiclePursuit3D (Ackermann Drift &amp; Lead-Intercept), 1-VBO Roadside Service Kit &amp; Thermal Heat-Haze — @holtjs/stage (v0.75.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="46-vehicle-pursuit-roadside-kit-heat-haze" />
+  <meta name="holt-example-version" content="v0.75.0" />
+  <meta name="holt-example-title" content="46 · Zero-GC 3D VehiclePursuit3D (Ackermann Drift &amp; Lead-Intercept), 1-VBO Roadside Service Kit &amp; Thermal Heat-Haze" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0d1322;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block; cursor: pointer;
+    }
+    #hud-top {
+      position: fixed; left: 10px; top: 8px; right: 10px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 3.5px 8.5px; border-radius: 99px;
+      background: rgba(11, 16, 29, 0.88);
+      border: 1px solid rgba(251, 191, 36, 0.30);
+      color: #f8fafc; font-size: 6.4px; font-weight: 700;
+      letter-spacing: 0.015em; white-space: nowrap;
+    }
+    .pill {
+      padding: 1.8px 5.5px; border-radius: 99px;
+      font-size: 6.0px; font-weight: 700;
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(251, 191, 36, 0.78);
+      color: #fde68a;
+    }
+    .pill-rose {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: rgba(251, 113, 133, 0.80);
+      color: #fecdd3;
+    }
+    .pill-cyan {
+      background: rgba(14, 165, 233, 0.22);
+      border-color: rgba(56, 189, 248, 0.80);
+      color: #bae6fd;
+    }
+    #hud-bottom {
+      position: fixed; left: 10px; right: 10px; bottom: 8px;
+      display: flex; justify-content: space-between; gap: 5px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(11, 16, 29, 0.88);
+      border: 1px solid rgba(226, 232, 240, 0.18);
+      color: #e2e8f0; font-size: 5.7px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.rose { color: #fda4af; }
+    .tag b.cyan { color: #7dd3fc; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span class="pill">v0.75.0 · Wave 42</span>
+      <span>Zero-GC 3D VehiclePursuit3D (Drift &amp; Intercept) · 1-VBO Roadside Service Kit · Heat-Haze</span>
+    </div>
+    <div class="bar">
+      <span class="pill pill-rose" id="drift-pill">PURSUIT LIVE</span>
+      <span class="pill pill-cyan" id="stats">Booting Route-66 Sunset Service Plaza...</span>
+    </div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="rose">VehiclePursuit3D:</b> Ackermann Bicycle Model · Hairpin Handbrake Drift &amp; Lead-Intercept</div>
+    <div class="tag"><b class="amber">1-VBO Roadside Kit:</b> Gas Station · Auto Garage · Drive-Thru Diner · Billboard · Car Wash</div>
+    <div class="tag"><b class="cyan">Click Lens:</b> Depth-Gated Asphalt Mirage · Exhaust Plume · Desert Horizon · Clean AgX PBR</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralRoadsideKitRenderer3D, ProceduralServiceCraftRenderer3D, VehiclePursuit3D, createBoxGeometry, createCylinderGeometry, createEngine } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const driftPillEl = document.getElementById("drift-pill");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+const HAZE_MODES = [
+	"asphalt-mirage",
+	"exhaust-plume",
+	"desert-horizon",
+	"off"
+];
+const queryMode = params.get("mode");
+let hazeIdx = queryMode === "exhaust" || queryMode === "exhaust-plume" ? 1 : queryMode === "desert" || queryMode === "desert-horizon" ? 2 : queryMode === "off" || queryMode === "clean" ? 3 : 0;
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.timeSec = 1.6;
+		// Golden desert-highway twilight sky & crisp horizon glow (foreground < 14m remains 100% razor-sharp!)
+		scene.background = 1186608;
+		scene.horizonColor = 0x9c4d28;
+		scene.ambientTopColor = 9350882;
+		scene.ambientBottomColor = 3350552;
+		scene.ambientIntensity = .72;
+		scene.exposure = 1.14;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2,
+			darkness: .72,
+			contactShadows: {
+				enabled: true,
+				intensity: .36,
+				maxDistance: .55
+			}
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: 1.04,
+			knee: .42,
+			intensity: .34,
+			radius: 1.2
+		};
+		const applyHeatHazeMode = () => {
+			const m = HAZE_MODES[hazeIdx];
+			if (m === "off") {
+				scene.postProcessing = {
+					toneMapping: "agx",
+					heatHaze: { enabled: false },
+					vignette: {
+						intensity: .14,
+						smoothness: .6
+					}
+				};
+			} else {
+				scene.postProcessing = {
+					toneMapping: "agx",
+					heatHaze: {
+						enabled: true,
+						mode: m,
+						intensity: m === "exhaust-plume" ? 1.15 : .92,
+						nearDepth: 13,
+						frequency: m === "desert-horizon" ? 20 : 16,
+						riseSpeed: 2.1,
+						blend: .84
+					},
+					vignette: {
+						intensity: .14,
+						smoothness: .6
+					}
+				};
+			}
+		};
+		applyHeatHazeMode();
+		canvas.addEventListener("click", () => {
+			hazeIdx = (hazeIdx + 1) % HAZE_MODES.length;
+			applyHeatHazeMode();
+		});
+		// Elevated Route-66 highway plaza camera framing all 5 roadside kits + oval pursuit drift circuit
+		const camEnt = scene.createRootEntity("PlazaPursuitCamera");
+		camEnt.transform.setPosition(14.8, 9.6, 17.2);
+		camEnt.transform.lookAt([
+			-.2,
+			.9,
+			-.6
+		]);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .25;
+		cam.far = 140;
+		// Warm golden sunset key light + highway plaza sodium/neon point lights
+		const sunEnt = scene.createRootEntity("SunsetKeyLight");
+		sunEnt.transform.setPosition(-16, 13, -14);
+		sunEnt.transform.lookAt([
+			0,
+			0,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = [
+			1,
+			.84,
+			.64
+		];
+		sun.intensity = 2.45;
+		sun.castShadow = true;
+		const addPointGlow = (name, pos, color, intensity, range) => {
+			const e = scene.createRootEntity(name);
+			e.transform.setPosition(pos[0], pos[1], pos[2]);
+			const pl = e.addComponent(PointLight);
+			pl.color = color;
+			pl.intensity = intensity;
+			pl.range = range;
+			return pl;
+		};
+		// 1. Sun-Baked Desert Mesa Apron, Highway Service Asphalt & Oval Drift Track Stripes
+		const desertMesaMat = new PhysicalMaterial3D({
+			color: [
+				.36,
+				.26,
+				.2
+			],
+			roughness: .88,
+			metalness: .04
+		});
+		const asphaltMat = new PhysicalMaterial3D({
+			color: [
+				.15,
+				.17,
+				.21
+			],
+			roughness: .56,
+			metalness: .08,
+			clearcoat: .18,
+			clearcoatRoughness: .35
+		});
+		const concretePadMat = new PhysicalMaterial3D({
+			color: [
+				.3,
+				.33,
+				.38
+			],
+			roughness: .72,
+			metalness: .06
+		});
+		const stripeAmberMat = new PhysicalMaterial3D({
+			color: [
+				.98,
+				.76,
+				.2
+			],
+			emissive: [
+				.22,
+				.14,
+				.02
+			],
+			roughness: .52
+		});
+		const addSlab = (name, size, pos, mat, yawRad = 0) => {
+			const e = scene.createRootEntity(name);
+			e.transform.setPosition(pos[0], pos[1], pos[2]);
+			if (yawRad) e.transform.setRotationEuler(0, yawRad, 0);
+			const mr = e.addComponent(MeshRenderer);
+			mr.geometry = createBoxGeometry(size[0], size[1], size[2]);
+			mr.material = mat;
+			mr.receiveShadow = true;
+			mr.castShadow = false;
+			return e;
+		};
+		addSlab("DesertMesaGround", [
+			90,
+			.2,
+			90
+		], [
+			0,
+			-.16,
+			-8
+		], desertMesaMat);
+		addSlab("PlazaAsphaltMain", [
+			27.5,
+			.1,
+			22
+		], [
+			0,
+			-.05,
+			-.5
+		], asphaltMat);
+		addSlab("FarHighwayStrip", [
+			76,
+			.1,
+			6.4
+		], [
+			0,
+			-.04,
+			-14.8
+		], asphaltMat);
+		addSlab("CenterServiceIsland", [
+			8.4,
+			.14,
+			5.2
+		], [
+			0,
+			.03,
+			-.6
+		], concretePadMat);
+		// Highway lane dashes along the oval drift loop & distant highway horizon
+		for (let i = -5; i <= 5; i++) {
+			addSlab(`HwyDash_${i}`, [
+				1.9,
+				.02,
+				.16
+			], [
+				i * 5.2,
+				.015,
+				-14.8
+			], stripeAmberMat);
+		}
+		for (const zLane of [-6.8, 5.6]) {
+			for (let i = -3; i <= 3; i++) {
+				addSlab(`LoopDash_${zLane}_${i}`, [
+					1.45,
+					.02,
+					.14
+				], [
+					i * 3.1,
+					.015,
+					zLane
+				], stripeAmberMat);
+			}
+		}
+		// 2. All 5 Parameterized 1-VBO 2-Material `ProceduralRoadsideKitRenderer3D` Presets!
+		const canopySteelMat = new PhysicalMaterial3D({
+			color: [
+				.84,
+				.87,
+				.92
+			],
+			roughness: .36,
+			metalness: .48
+		});
+		const canopyCoralNeon = new PhysicalMaterial3D({
+			color: [
+				1,
+				.42,
+				.16
+			],
+			emissive: [
+				1.25,
+				.38,
+				.08
+			],
+			roughness: .24
+		});
+		const garageBrickMat = new PhysicalMaterial3D({
+			color: [
+				.34,
+				.37,
+				.43
+			],
+			roughness: .62,
+			metalness: .26
+		});
+		const garageLiftTeal = new PhysicalMaterial3D({
+			color: [
+				.22,
+				.86,
+				.96
+			],
+			emissive: [
+				.16,
+				.68,
+				.88
+			],
+			roughness: .28
+		});
+		const dinerCreamMat = new PhysicalMaterial3D({
+			color: [
+				.88,
+				.82,
+				.74
+			],
+			roughness: .44,
+			metalness: .18
+		});
+		const dinerRoseNeon = new PhysicalMaterial3D({
+			color: [
+				1,
+				.34,
+				.64
+			],
+			emissive: [
+				1.45,
+				.24,
+				.68
+			],
+			roughness: .22
+		});
+		const gantryIronMat = new PhysicalMaterial3D({
+			color: [
+				.24,
+				.28,
+				.34
+			],
+			roughness: .45,
+			metalness: .72
+		});
+		const billboardAmberNeon = new PhysicalMaterial3D({
+			color: [
+				1,
+				.82,
+				.3
+			],
+			emissive: [
+				1.18,
+				.76,
+				.16
+			],
+			roughness: .26
+		});
+		const washShellMat = new PhysicalMaterial3D({
+			color: [
+				.28,
+				.34,
+				.44
+			],
+			roughness: .42,
+			metalness: .46
+		});
+		const washAquaBrushMat = new PhysicalMaterial3D({
+			color: [
+				.18,
+				.92,
+				.78
+			],
+			emissive: [
+				.14,
+				.72,
+				.58
+			],
+			roughness: .3
+		});
+		let totalRoadsideTris = 0;
+		const spawnRoadsideKit = (name, pos, yawDeg, opts) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, yawDeg * Math.PI / 180, 0);
+			const comp = ent.addComponent(ProceduralRoadsideKitRenderer3D).configure({
+				buildBvh: true,
+				...opts
+			});
+			totalRoadsideTris += comp.getGeometry().indices.length / 3;
+			return {
+				ent,
+				comp
+			};
+		};
+		// (1) Center Island: Illuminated Gas Station Canopy & Twin Fuel Dispensers (`gas-station-canopy`)
+		const gasCanopy = spawnRoadsideKit("CentralGasStationCanopy", [
+			0,
+			.1,
+			-.6
+		], 0, {
+			preset: "gas-station-canopy",
+			radius: 2.85,
+			height: 3.35,
+			primaryMaterial: canopySteelMat,
+			accentMaterial: canopyCoralNeon
+		});
+		const canopyFocal = gasCanopy.comp.getFocalWorldPosition();
+		addPointGlow("GasCanopyLight", [
+			canopyFocal[0],
+			canopyFocal[1] - .35,
+			canopyFocal[2]
+		], [
+			1,
+			.68,
+			.36
+		], 4.8, 8.5);
+		// (2) West Apron: Auto-Repair Service Garage with Open Roll-Up Door & Hydraulic Lift (`auto-repair-garage`)
+		const autoGarage = spawnRoadsideKit("WestAutoRepairGarage", [
+			-10.6,
+			0,
+			-3.2
+		], 76, {
+			preset: "auto-repair-garage",
+			radius: 2.65,
+			height: 3.05,
+			phaseDeg: 78,
+			primaryMaterial: garageBrickMat,
+			accentMaterial: garageLiftTeal
+		});
+		const garageFocal = autoGarage.comp.getFocalWorldPosition();
+		addPointGlow("GarageBayGlow", [
+			garageFocal[0] + .6,
+			garageFocal[1] + .4,
+			garageFocal[2]
+		], [
+			.28,
+			.88,
+			1
+		], 3.6, 7);
+		// (3) North-East Corner: Retro Neon Drive-Thru Diner with Rotating Rooftop Sign (`drive-thru-diner`)
+		const diner = spawnRoadsideKit("RetroDriveThruDiner", [
+			9.8,
+			0,
+			-5.8
+		], -32, {
+			preset: "drive-thru-diner",
+			radius: 2.55,
+			height: 2.85,
+			phaseDeg: 18,
+			buildBvh: false,
+			primaryMaterial: dinerCreamMat,
+			accentMaterial: dinerRoseNeon
+		});
+		const dinerFocal = diner.comp.getFocalWorldPosition();
+		addPointGlow("DinerNeonGlow", [
+			dinerFocal[0] - .5,
+			2.2,
+			dinerFocal[2] + .8
+		], [
+			1,
+			.38,
+			.72
+		], 4.4, 8.5);
+		// (4) North-West Highway Verge: Tall Monopole Illuminated Highway Billboard Gantry (`billboard-gantry`)
+		spawnRoadsideKit("HighwayBillboardGantry", [
+			-8.2,
+			0,
+			-10.8
+		], 18, {
+			preset: "billboard-gantry",
+			radius: 2.85,
+			height: 5.15,
+			phaseDeg: 8,
+			primaryMaterial: gantryIronMat,
+			accentMaterial: billboardAmberNeon
+		});
+		// (5) South-East Service Lane: Automated Drive-Through Car-Wash Tunnel & Foam Brushes (`car-wash-tunnel`)
+		const carWash = spawnRoadsideKit("EastCarWashTunnel", [
+			10.4,
+			0,
+			3.8
+		], -14, {
+			preset: "car-wash-tunnel",
+			radius: 2.25,
+			height: 2.95,
+			phaseDeg: 25,
+			buildBvh: false,
+			primaryMaterial: washShellMat,
+			accentMaterial: washAquaBrushMat
+		});
+		// 3. Getaway Muscle Coupe (`VehiclePursuit3D` `'circuit'` Hairpin Drift) + 2 Interceptor Patrol Cruisers (`'pursuit'` Lead-Intercept)!
+		const buildGetawayCoupe = () => {
+			const root = scene.createRootEntity("GetawayMuscleCoupe");
+			root.transform.setPosition(8.2, 0, 0);
+			const bodyMat = new PhysicalMaterial3D({
+				color: [
+					.96,
+					.24,
+					.18
+				],
+				roughness: .22,
+				metalness: .62,
+				clearcoat: .85,
+				clearcoatRoughness: .08
+			});
+			const cabinMat = new PhysicalMaterial3D({
+				color: [
+					.1,
+					.14,
+					.22
+				],
+				roughness: .16,
+				metalness: .78
+			});
+			const lampMat = new PhysicalMaterial3D({
+				color: [
+					1,
+					.94,
+					.72
+				],
+				emissive: [
+					1.85,
+					1.55,
+					.85
+				],
+				roughness: .2
+			});
+			const tailMat = new PhysicalMaterial3D({
+				color: [
+					1,
+					.16,
+					.22
+				],
+				emissive: [
+					1.75,
+					.12,
+					.18
+				],
+				roughness: .2
+			});
+			const tireMat = new PhysicalMaterial3D({
+				color: [
+					.12,
+					.13,
+					.16
+				],
+				roughness: .65,
+				metalness: .2
+			});
+			const addPart = (n, geo, mat, pos, rotZ = 0) => {
+				const p = root.createChild(n);
+				p.transform.setPosition(pos[0], pos[1], pos[2]);
+				if (rotZ) p.transform.setRotationEuler(0, 0, rotZ);
+				const mr = p.addComponent(MeshRenderer);
+				mr.geometry = geo;
+				mr.material = mat;
+				mr.castShadow = true;
+				return p;
+			};
+			addPart("Chassis", createBoxGeometry(1.56, .44, 3.45), bodyMat, [
+				0,
+				.42,
+				0
+			]);
+			addPart("Cabin", createBoxGeometry(1.26, .36, 1.65), cabinMat, [
+				0,
+				.78,
+				-.15
+			]);
+			addPart("RearWing", createBoxGeometry(1.48, .07, .28), cabinMat, [
+				0,
+				.74,
+				-1.56
+			]);
+			addPart("Headlamps", createBoxGeometry(1.28, .11, .08), lampMat, [
+				0,
+				.44,
+				1.73
+			]);
+			addPart("Taillamps", createBoxGeometry(1.36, .11, .08), tailMat, [
+				0,
+				.48,
+				-1.73
+			]);
+			const wheelGeo = createCylinderGeometry(.28, .28, .24, 16);
+			const makeWheel = (n, pos) => {
+				const pivot = root.createChild(n);
+				pivot.transform.setPosition(pos[0], pos[1], pos[2]);
+				const mesh = pivot.createChild(`${n}_Cyl`);
+				mesh.transform.setRotationEuler(0, 0, Math.PI * .5);
+				const mr = mesh.addComponent(MeshRenderer);
+				mr.geometry = wheelGeo;
+				mr.material = tireMat;
+				mr.castShadow = true;
+				return pivot;
+			};
+			const fl = makeWheel("WheelFL", [
+				.76,
+				.28,
+				1.08
+			]);
+			const fr = makeWheel("WheelFR", [
+				-.76,
+				.28,
+				1.08
+			]);
+			const rl = makeWheel("WheelRL", [
+				.76,
+				.28,
+				-1.08
+			]);
+			const rr = makeWheel("WheelRR", [
+				-.76,
+				.28,
+				-1.08
+			]);
+			return {
+				root,
+				fl,
+				fr,
+				rl,
+				rr
+			};
+		};
+		const coupe = buildGetawayCoupe();
+		// Tight oval + hairpin chicane waypoints around the central gas station canopy (`VehiclePursuit3D` pulls handbrake in hairpins!)
+		const driftCircuitWaypoints = [
+			[
+				7.6,
+				0,
+				-5.8
+			],
+			[
+				0,
+				0,
+				-6.9
+			],
+			[
+				-7.4,
+				0,
+				-5.6
+			],
+			[
+				-7.8,
+				0,
+				4.8
+			],
+			[
+				0,
+				0,
+				6.2
+			],
+			[
+				7.8,
+				0,
+				4.8
+			]
+		];
+		const islandObstacles = [{
+			x: 0,
+			z: -.6,
+			radius: 3.6
+		}];
+		const coupePursuit = coupe.root.addComponent(VehiclePursuit3D).configure({
+			mode: "circuit",
+			wheelbase: 2.25,
+			wheelRadius: .28,
+			desiredSpeed: 13.8,
+			maxSpeed: 17.5,
+			engineAccel: 13.5,
+			hairpinAngleRad: .72,
+			minDriftSpeed: 4.5,
+			waypointTolerance: 3,
+			waypoints: driftCircuitWaypoints,
+			obstacles: islandObstacles,
+			obstacleMargin: 1.35,
+			frontLeftWheelEntity: coupe.fl,
+			frontRightWheelEntity: coupe.fr,
+			rearLeftWheelEntity: coupe.rl,
+			rearRightWheelEntity: coupe.rr
+		});
+		// 2 Police Interceptor Patrol Cruisers (`ProceduralServiceCraftRenderer3D` + `VehiclePursuit3D` `'pursuit'` Lead-Intercept)
+		const cruiserBodyMat = new PhysicalMaterial3D({
+			color: [
+				.13,
+				.17,
+				.26
+			],
+			roughness: .3,
+			metalness: .58
+		});
+		const strobeMatA = new PhysicalMaterial3D({
+			color: [
+				.22,
+				.64,
+				1
+			],
+			emissive: [
+				.2,
+				.62,
+				1.45
+			],
+			roughness: .22
+		});
+		const strobeMatB = new PhysicalMaterial3D({
+			color: [
+				1,
+				.2,
+				.28
+			],
+			emissive: [
+				1.45,
+				.14,
+				.2
+			],
+			roughness: .22
+		});
+		const spawnInterceptor = (name, startPos, yawRad, desiredSpd, lead, strobeMat) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(startPos[0], startPos[1], startPos[2]);
+			ent.transform.setRotationEuler(0, yawRad, 0);
+			const craft = ent.addComponent(ProceduralServiceCraftRenderer3D).configure({
+				preset: "patrol-cruiser",
+				radius: 1.68,
+				height: 1.42,
+				primaryMaterial: cruiserBodyMat,
+				accentMaterial: strobeMat
+			});
+			totalRoadsideTris += craft.getGeometry().indices.length / 3;
+			const pursuit = ent.addComponent(VehiclePursuit3D).configure({
+				mode: "pursuit",
+				targetEntity: coupe.root,
+				wheelbase: 2.45,
+				desiredSpeed: desiredSpd,
+				maxSpeed: 16.2,
+				leadFactor: lead,
+				stopDistance: 3.4,
+				hairpinAngleRad: .78,
+				minDriftSpeed: 4.8,
+				obstacles: islandObstacles,
+				obstacleMargin: 1.5
+			});
+			return {
+				ent,
+				pursuit
+			};
+		};
+		const cruiserAlpha = spawnInterceptor("InterceptorAlpha", [
+			6.8,
+			0,
+			5.4
+		], 3.05, 12.6, .95, strobeMatA);
+		const cruiserBravo = spawnInterceptor("InterceptorBravo", [
+			-2.2,
+			0,
+			6.2
+		], 1.62, 12.1, .65, strobeMatB);
+		cruiserAlpha.pursuit.obstacleEntities.push({
+			entity: cruiserBravo.ent,
+			radius: 1.6
+		});
+		cruiserBravo.pursuit.obstacleEntities.push({
+			entity: cruiserAlpha.ent,
+			radius: 1.6
+		});
+		const strobeGlow = addPointGlow("PursuitStrobeGlow", [
+			6.8,
+			1.9,
+			5.4
+		], [
+			.25,
+			.65,
+			1
+		], 3.4, 7.5);
+		let peakSlipDeg = 0;
+		const stepPursuitPlaza = (dt) => {
+			scene.update(dt);
+			const slipAbs = Math.abs(coupePursuit.slipAngleDeg);
+			if (slipAbs > peakSlipDeg) peakSlipDeg = slipAbs;
+			// Rotate retro diner rooftop neon sign & car-wash foam brushes using zero-alloc in-place VBO updates!
+			const signDeg = scene.timeSec * 52 % 360;
+			if (Math.abs(signDeg - diner.comp.phaseDeg) > 3) {
+				diner.comp.rebuild({ phaseDeg: signDeg });
+			}
+			const brushDeg = scene.timeSec * 140 % 360;
+			if (Math.abs(brushDeg - carWash.comp.phaseDeg) > 6) {
+				carWash.comp.rebuild({ phaseDeg: brushDeg });
+			}
+			// Alternate police interceptor red/blue emergency strobes
+			const beat = Math.sin(scene.timeSec * 13.5) > 0;
+			strobeMatA.color = beat ? [
+				.22,
+				.64,
+				1
+			] : [
+				1,
+				.2,
+				.28
+			];
+			strobeMatA.emissive = beat ? [
+				.2,
+				.62,
+				1.45
+			] : [
+				1.45,
+				.12,
+				.18
+			];
+			strobeMatB.color = beat ? [
+				1,
+				.2,
+				.28
+			] : [
+				.22,
+				.64,
+				1
+			];
+			strobeMatB.emissive = beat ? [
+				1.45,
+				.12,
+				.18
+			] : [
+				.2,
+				.62,
+				1.45
+			];
+			const ap = cruiserAlpha.ent.transform.position;
+			strobeGlow.entity.transform.setPosition(ap[0], 1.95, ap[2]);
+			strobeGlow.color = beat ? [
+				.24,
+				.64,
+				1
+			] : [
+				1,
+				.2,
+				.28
+			];
+		};
+		// Pre-warm `0.70s` (`42` frames @ 60Hz) so the crimson getaway coupe & both interceptors drift right across the foreground plaza!
+		for (let i = 0; i < 42; i++) {
+			stepPursuitPlaza(1 / 60);
+		}
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			const pp = scene.postProcessing || {};
+			const hhOn = Boolean(pp.heatHaze && pp.heatHaze.enabled !== false);
+			const hhLabel = hhOn ? `Heat-Haze (${pp.heatHaze.mode || "asphalt-mirage"})` : "Clean AgX PBR";
+			const driftingNow = coupePursuit.isDrifting || cruiserAlpha.pursuit.isDrifting;
+			driftPillEl.textContent = driftingNow ? `DRIFT ${Math.abs(coupePursuit.slipAngleDeg).toFixed(0)}° · ${(coupePursuit.speed * 3.6).toFixed(0)} km/h` : `CHASE ${(coupePursuit.speed * 3.6).toFixed(0)} km/h · GAP ${cruiserAlpha.pursuit.distanceToTarget.toFixed(1)}m`;
+			statsEl.textContent = `${hhLabel} · 3 Cars · 5 Roadside Kits (${Math.round(totalRoadsideTris).toLocaleString()} Tris) · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			heatHazeActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.heatHazeActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			vehicleCount: 3,
+			roadsidePresets: 5,
+			totalRoadsideTris,
+			peakSlipDeg: +peakSlipDeg.toFixed(2),
+			coupeSpeedKmh: +(coupePursuit.speed * 3.6).toFixed(1)
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onBeforeRender: (dt) => stepPursuitPlaza(Math.min(.05, dt)),
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		statsEl.textContent = "Error: " + (err && err.message ? err.message : String(err));
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

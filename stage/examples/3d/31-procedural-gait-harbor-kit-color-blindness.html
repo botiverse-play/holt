@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>31 · Multi-Leg ProceduralGait3D Hexapod Walker, 1-VBO 3D Harbor Kit &amp; Zero-Pass CVD Daltonization — @holtjs/stage (v0.60.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="31-procedural-gait-harbor-kit-color-blindness" />
+  <meta name="holt-example-version" content="v0.60.0" />
+  <meta name="holt-example-title" content="31 · Multi-Leg ProceduralGait3D Hexapod Walker, 1-VBO 3D Harbor Kit &amp; Zero-Pass CVD Daltonization" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #070e1a;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(8, 16, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.2px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.6px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.74);
+      color: #a7f3d0;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.72);
+      color: #fde68a;
+    }
+    .pill-cyan {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.74);
+      color: #bae6fd;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(8, 16, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.4px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.cyan { color: #7dd3fc; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.60.0</span>
+      <span class="pill">6-Leg Tripod ProceduralGait3D</span>
+      <span class="pill pill-amber">1-VBO Nautical Harbor Kit</span>
+      <span class="pill pill-cyan">0-Pass CVD Daltonize</span>
+    </div>
+    <div class="bar" id="stats">Initializing Clockwork Harbor...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="emerald">ProceduralGait3D:</b> 6×4-bone hexapod (3 planted · 3 swinging · 0mm slip)</div>
+    <div class="tag"><b class="amber">Harbor:</b> pier · sailboat · lighthouse · anchor · bollard</div>
+    <div class="tag"><b class="cyan">Accessibility:</b> 0-pass Deuteranopia Daltonize (Port vs Starboard)</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralGait3D, ProceduralHarborRenderer3D, Script, createBoxGeometry, createCapsuleGeometry, createCylinderGeometry, createEngine, createSphereGeometry, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const _defineProperty = (obj, key, value) => (key in obj ? Object.defineProperty(obj, key, {
+	value,
+	enumerable: true,
+	configurable: true,
+	writable: true
+}) : obj[key] = value, obj);
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta, _engine$lastRenderSta2;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.ambientTopColor = 4551844;
+		scene.ambientBottomColor = 1515824;
+		scene.ambientIntensity = .94;
+		scene.exposure = 1.12;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2
+		};
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.52,
+				.36,
+				-.77
+			],
+			turbidity: 2.7,
+			rayleigh: 1.45,
+			clouds: {
+				enabled: true,
+				coverage: .34,
+				density: .74,
+				altitude: 165
+			}
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: 1.08,
+			intensity: .32,
+			anamorphic: .35,
+			tint: 0xffe9c2
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				radius: .62,
+				intensity: .68,
+				multiBounce: true
+			},
+			colorGrading: {
+				toneMapping: "agx",
+				contrast: 1.05,
+				saturation: 1.06
+			},
+			sharpen: {
+				enabled: true,
+				intensity: .65,
+				clampLimit: .15
+			},
+			colorBlindness: {
+				enabled: true,
+				mode: "deuteranopia",
+				daltonize: true,
+				intensity: .55
+			},
+			vignette: {
+				intensity: .2,
+				smoothness: .5
+			}
+		};
+		// Harbor Overlook Camera framing the 6-legged walker on the timber pier, sailboat, anchor, bollard & full lighthouse spire
+		const camEnt = scene.createRootEntity("HarborCamera");
+		camEnt.transform.setPosition(.1, 3.05, 7.55);
+		camEnt.transform.lookAt([
+			0,
+			1.46,
+			-.35
+		]);
+		const cam = camEnt.addComponent(Camera);
+		// Golden-hour coastal sun + lighthouse Fresnel beacon & port/starboard navigation lights
+		const sunEnt = scene.createRootEntity("SunKey");
+		sunEnt.transform.setPosition(7.2, 8, 5.5);
+		sunEnt.transform.lookAt([
+			0,
+			1,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = 0xffe6bd;
+		sun.intensity = 2.65;
+		// Sapphire Harbor Water Plane & Right Coastal Headland Quay
+		const bayWaterMat = new PhysicalMaterial3D({
+			color: [
+				.09,
+				.3,
+				.48
+			],
+			roughness: .18,
+			metalness: .14
+		});
+		const graniteQuayMat = createTriplanarMaterial3D({
+			preset: "stone",
+			scale: .85,
+			roughness: .78,
+			tint: [
+				.46,
+				.5,
+				.56
+			]
+		});
+		const weatheredTimber = new PhysicalMaterial3D({
+			color: [
+				.46,
+				.31,
+				.19
+			],
+			roughness: .76,
+			metalness: .05
+		});
+		const mahoganyHull = new PhysicalMaterial3D({
+			color: [
+				.48,
+				.22,
+				.14
+			],
+			roughness: .48,
+			metalness: .08
+		});
+		const ivorySailCanvas = new PhysicalMaterial3D({
+			color: [
+				.95,
+				.92,
+				.84
+			],
+			roughness: .62,
+			metalness: .02
+		});
+		const brassHardware = new PhysicalMaterial3D({
+			color: [
+				.88,
+				.7,
+				.3
+			],
+			roughness: .28,
+			metalness: .85
+		});
+		const forgedIron = new PhysicalMaterial3D({
+			color: [
+				.24,
+				.27,
+				.32
+			],
+			roughness: .46,
+			metalness: .78
+		});
+		const hempRopeMat = new PhysicalMaterial3D({
+			color: [
+				.78,
+				.64,
+				.38
+			],
+			roughness: .82,
+			metalness: .04
+		});
+		const lighthouseWhite = new PhysicalMaterial3D({
+			color: [
+				.88,
+				.9,
+				.92
+			],
+			roughness: .58,
+			metalness: .04
+		});
+		const lighthouseBeaconMat = new PhysicalMaterial3D({
+			color: [
+				.96,
+				.42,
+				.22
+			],
+			emissive: [
+				.95,
+				.62,
+				.18
+			],
+			emissiveIntensity: 1.15,
+			roughness: .28,
+			metalness: .12
+		});
+		const waterEnt = scene.createRootEntity("HarborBayWater");
+		waterEnt.transform.setPosition(0, -.02, -.8);
+		const waterMr = waterEnt.addComponent(MeshRenderer);
+		waterMr.geometry = createBoxGeometry(16, .28, 12);
+		waterMr.material = bayWaterMat;
+		// Right Coastal Stone Quay Platform supporting the Lighthouse & Admiralty Iron Anchor
+		const quayEnt = scene.createRootEntity("StoneHeadlandQuay");
+		quayEnt.transform.setPosition(2.55, .22, -.35);
+		const quayMr = quayEnt.addComponent(MeshRenderer);
+		quayMr.geometry = createBoxGeometry(2.65, .44, 4.6);
+		quayMr.material = graniteQuayMat;
+		// ---- 5-Preset 1-VBO 2-Material Nautical & Harbor Gallery ----
+		let totalHarborTris = 0;
+		const spawnHarbor = (name, pos, yaw, cfg) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, yaw, 0);
+			const phr = ent.addComponent(ProceduralHarborRenderer3D).configure({
+				...cfg,
+				buildBvh: true
+			});
+			totalHarborTris += phr.getGeometry().indices.length / 3;
+			return {
+				ent,
+				phr
+			};
+		};
+		const PIER_HEIGHT = .96;
+		// 1. Timber Trestle Pier (Center Foreground, walkable deck at y = 0.96)
+		const pier = spawnHarbor("WoodenTrestlePier", [
+			0,
+			0,
+			.52
+		], 0, {
+			preset: "wooden-pier",
+			width: 2.65,
+			height: PIER_HEIGHT,
+			length: 4.35,
+			plankCount: 11,
+			primaryMaterial: weatheredTimber,
+			accentMaterial: brassHardware
+		});
+		// 2. Sloop Sailboat in 3/4 Broadside Profile showing Billowing Mainsail & Jib (Left Harbor Bay)
+		const sailboat = spawnHarbor("HarborSailboat", [
+			-2.85,
+			.08,
+			-.55
+		], 1.18, {
+			preset: "sailboat-hull",
+			width: 1.28,
+			height: 2.75,
+			length: 3.15,
+			sailBillow: .78,
+			primaryMaterial: mahoganyHull,
+			accentMaterial: ivorySailCanvas
+		});
+		// 3. Coastal Lighthouse Tower & Glowing Fresnel Lantern (Right Headland Promontory, full spire framed cleanly!)
+		const lighthouse = spawnHarbor("HeadlandLighthouse", [
+			2.76,
+			.44,
+			-1.45
+		], -.25, {
+			preset: "lighthouse-beacon",
+			radius: .54,
+			height: 2.88,
+			primaryMaterial: lighthouseWhite,
+			accentMaterial: lighthouseBeaconMat
+		});
+		const beaconFocal = lighthouse.phr.getAnchorWorldPosition();
+		const beaconLight = scene.createRootEntity("LighthouseFresnelLight");
+		beaconLight.transform.setPosition(beaconFocal[0], beaconFocal[1], beaconFocal[2]);
+		const bl = beaconLight.addComponent(PointLight);
+		bl.color = 0xffc864;
+		bl.intensity = 2.8;
+		bl.range = 7.5;
+		// 4. Monumental Forged-Iron Admiralty Ship Anchor (Front-Right Stone Quay)
+		const anchor = spawnHarbor("AdmiraltyIronAnchor", [
+			2.25,
+			.44,
+			.96
+		], -.38, {
+			preset: "iron-anchor",
+			width: 1.18,
+			height: 1.56,
+			primaryMaterial: forgedIron,
+			accentMaterial: brassHardware
+		});
+		// 5. Cast-Iron Twin-Horn Mooring Bollard & Hemp Hawser (Unobstructed Front-Left Pier Deck)
+		const bollard = spawnHarbor("PierMooringBollard", [
+			-.74,
+			PIER_HEIGHT,
+			1.88
+		], .18, {
+			preset: "mooring-bollard",
+			radius: .2,
+			height: .56,
+			primaryMaterial: forgedIron,
+			accentMaterial: hempRopeMat
+		});
+		// ---- Centerpiece 6-Legged Hexapod Harbor Cargo-Walker (`ProceduralGait3D` `'tripod'`) ----
+		const walker = scene.createRootEntity("HexapodHarborWalker");
+		walker.transform.setPosition(0, PIER_HEIGHT + .46, .36);
+		const hullCeramic = new PhysicalMaterial3D({
+			color: [
+				.86,
+				.89,
+				.93
+			],
+			roughness: .34,
+			metalness: .18
+		});
+		const legSlate = new PhysicalMaterial3D({
+			color: [
+				.26,
+				.34,
+				.44
+			],
+			roughness: .4,
+			metalness: .62
+		});
+		// Maritime Port (Red) & Starboard (Green) navigation beacons — separated cleanly by Daltonization!
+		const portRedGlow = new PhysicalMaterial3D({
+			color: [
+				.95,
+				.18,
+				.16
+			],
+			emissive: [
+				.92,
+				.14,
+				.12
+			],
+			emissiveIntensity: 1.9,
+			roughness: .22
+		});
+		const starboardGreenGlow = new PhysicalMaterial3D({
+			color: [
+				.16,
+				.86,
+				.24
+			],
+			emissive: [
+				.12,
+				.82,
+				.2
+			],
+			emissiveIntensity: 1.9,
+			roughness: .22
+		});
+		const chassis = walker.createChild("Chassis");
+		const chMr = chassis.addComponent(MeshRenderer);
+		chMr.geometry = createBoxGeometry(.76, .26, 1.06);
+		chMr.material = hullCeramic;
+		const dome = walker.createChild("CommandDome");
+		dome.transform.setPosition(0, .2, .08);
+		const dmMr = dome.addComponent(MeshRenderer);
+		dmMr.geometry = createSphereGeometry(.28, 16, 12);
+		dmMr.material = brassHardware;
+		// Port (Left = Red) & Starboard (Right = Green) Maritime Navigation Lamps
+		const portLamp = walker.createChild("PortRedBeacon");
+		portLamp.transform.setPosition(-.4, .14, .38);
+		const plMr = portLamp.addComponent(MeshRenderer);
+		plMr.geometry = createSphereGeometry(.105, 14, 10);
+		plMr.material = portRedGlow;
+		const stbdLamp = walker.createChild("StarboardGreenBeacon");
+		stbdLamp.transform.setPosition(.4, .14, .38);
+		const slMr = stbdLamp.addComponent(MeshRenderer);
+		slMr.geometry = createSphereGeometry(.105, 14, 10);
+		slMr.material = starboardGreenGlow;
+		// Build 6 articulated 4-bone (`3`-segment: hip -> femur -> tibia -> footpad) hexapod walker legs
+		const legRowsZ = [
+			.42,
+			0,
+			-.42
+		];
+		const segLengths = [
+			.34,
+			.42,
+			.48
+		];
+		const legConfigs = [];
+		for (let r = 0; r < legRowsZ.length; r++) {
+			const rz = legRowsZ[r];
+			for (const side of [-1, 1]) {
+				const sideTag = side < 0 ? "L" : "R";
+				const socket = walker.createChild(`LegSocket_${r}_${sideTag}`);
+				socket.transform.setPosition(side * .36, -.04, rz);
+				const bones = [];
+				let parentNode = socket;
+				for (let j = 0; j <= segLengths.length; j++) {
+					const joint = parentNode.createChild(`Joint_${j}`);
+					if (j > 0) {
+						joint.transform.setPosition(0, -segLengths[j - 1], 0);
+					}
+					const isFoot = j === segLengths.length;
+					const ball = joint.createChild("JointBall");
+					const bMr = ball.addComponent(MeshRenderer);
+					bMr.geometry = isFoot ? createCylinderGeometry(.082, .095, .055, 12) : createSphereGeometry(.068, 12, 10);
+					bMr.material = brassHardware;
+					if (!isFoot) {
+						const len = segLengths[j];
+						const limb = joint.createChild("LimbStrut");
+						limb.transform.setPosition(0, -len * .5, 0);
+						const lMr = limb.addComponent(MeshRenderer);
+						lMr.geometry = createCapsuleGeometry(.045, Math.max(.06, len * .68), 8, 12);
+						lMr.material = legSlate;
+					}
+					bones.push(joint);
+					parentNode = joint;
+				}
+				legConfigs.push({
+					homeOffsetLocal: [
+						side * .88,
+						0,
+						rz * 1.32
+					],
+					bones
+				});
+			}
+		}
+		// Ground sampler returning the exact Timber Pier deck height (`y = 0.96`) on the pier & quay height elsewhere
+		const sampleHarborDeckY = (wx, wz) => {
+			if (Math.abs(wx) <= 1.32 && wz >= -1.65 && wz <= 2.7) return PIER_HEIGHT;
+			if (wx >= 1.22 && wz >= -2.65 && wz <= 1.95) return .44;
+			return .12;
+		};
+		const gait = walker.addComponent(ProceduralGait3D).configure({
+			pattern: "tripod",
+			legs: legConfigs,
+			dutyFactor: .58,
+			stepHeight: .26,
+			strideLength: .78,
+			cycleFrequency: .85,
+			velocityOverride: [
+				0,
+				0,
+				.66
+			],
+			groundSampler: sampleHarborDeckY,
+			kneeArchHeight: .66,
+			kneeOutwardBias: .42,
+			maxConeAngleRad: 2.65,
+			initialPhase: .79
+		});
+		// Interactive patrol along the timber pier + gentle sailboat roll in harbor swell
+		class HarborPatrolDriver extends Script {
+			constructor(..._args) {
+				super(..._args);
+				_defineProperty(this, "elapsed", 0);
+			}
+			onUpdate(dt) {
+				this.elapsed += dt;
+				const zPatrol = .36 + Math.sin(this.elapsed * .75) * .62;
+				const vz = Math.cos(this.elapsed * .75) * .75 * .62;
+				walker.transform.setPosition(0, PIER_HEIGHT + .46 + Math.sin(this.elapsed * 3.4) * .02, zPatrol);
+				gait.velocityOverride = [
+					0,
+					0,
+					vz
+				];
+				sailboat.ent.transform.setRotationEuler(Math.sin(this.elapsed * 1.3) * .04, 1.18, Math.cos(this.elapsed * 1.1) * .05);
+			}
+		}
+		walker.addComponent(HarborPatrolDriver);
+		// Snap deterministic mid-stride tripod pose (`3` legs planted flat on pier at `y = 0.96`, `3` legs mid-swing!)
+		gait.stepGait(0, .79);
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const maxMm = Math.round(gait.maxFootError * 1e3);
+			const backend = engine.backendLabel;
+			statsEl.textContent = `Tripod ${gait.plantedLegCount}P/${gait.swingingLegCount}S · Foot Δ${maxMm}mm · ${totalHarborTris.toLocaleString()} Harbor-Tris · Daltonize · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			colorBlindnessActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.colorBlindnessActive)),
+			sharpenActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta2 = engine.lastRenderStats) === null || _engine$lastRenderSta2 === void 0 ? void 0 : _engine$lastRenderSta2.sharpenActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			plantedLegs: gait.plantedLegCount,
+			swingingLegs: gait.swingingLegCount,
+			maxFootErrorM: Number(gait.maxFootError.toFixed(5)),
+			totalHarborTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

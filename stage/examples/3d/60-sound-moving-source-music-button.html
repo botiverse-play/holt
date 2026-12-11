@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="holt-example-slug" content="60-sound-moving-source-music-button" />
+    <meta name="holt-example-version" content="v0.89.29" />
+    <meta name="holt-example-title" content="60 · Sound: a Moving Source, a Music Loop and a Button" />
+    <title>60 · Sound: a Moving Source, a Music Loop and a Button — @holtjs/stage (v0.89.29)</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+          "@holtjs/stage/audio-output": "/stage/assets/v0.89.32/audio-output.js",
+          "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js"
+        }
+      }
+    </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #9cc4e8;
+        font: 15px/1.4 system-ui, sans-serif;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+      }
+      #panel {
+        position: fixed;
+        left: 16px;
+        top: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: rgba(16, 24, 40, 0.78);
+        color: #f4f6fa;
+        max-width: 300px;
+      }
+      #panel button {
+        font: inherit;
+        padding: 7px 12px;
+        border: 0;
+        border-radius: 7px;
+        background: #f4f6fa;
+        color: #101828;
+        cursor: pointer;
+        text-align: left;
+      }
+      #panel button.off {
+        background: #667085;
+        color: #f4f6fa;
+      }
+      #status {
+        font-weight: 600;
+      }
+    </style>
+    <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+  <body>
+    <div id="stage"></div>
+    <div id="panel">
+      <button id="bell" type="button">Ring the bell</button>
+      <button id="music" type="button"></button>
+      <button id="sound" type="button"></button>
+      <!-- Below the buttons: a line of text that changes on the first press must not move the button being pressed. -->
+      <div id="status"></div>
+      <div id="note"></div>
+    </div>
+    <!--
+      Sound, the whole of it:
+      1. createAudioOutput()      opens the audio device by itself on the first key or pointer press
+      2. audio.follow(engine)     every AudioSource3D of the scene is heard where it is, from where the listener is
+      3. audio.music(...)         the piece of music that should be on; asked for before a press, it starts with it
+      4. audio.play(...)          a sound, now
+      Nothing here checks whether sound is allowed yet, and nothing here calls a mixer.
+    -->
+    <script type="module">import { renderVoices, tune } from "@holtjs/stage/audio";
+import { createAudioOutput } from "@holtjs/stage/audio-output";
+import { AudioListener3D, AudioSource3D, Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, createBoxGeometry, createEngine, createSphereGeometry } from "@holtjs/stage/entity";
+(async function() {
+	try {
+		// `createEngine()` alone picks WebGPU, WebGL2 or the software rasterizer. (`?backend=webgl2` asks for one.)
+		const wanted = (new URLSearchParams(location.search).get("backend") || "").toLowerCase();
+		const engine = await createEngine(wanted === "webgl2" || wanted === "webgpu" ? { backendPreference: wanted } : {});
+		const scene = engine.activeScene;
+		scene.sky = {
+			mode: "physical",
+			sunDirection: [
+				.45,
+				.62,
+				.55
+			],
+			turbidity: 2.4,
+			rayleigh: 1.4
+		};
+		scene.floor = { enabled: false };
+		scene.shadows = {
+			enabled: true,
+			frustumSize: 12,
+			near: .5,
+			far: 40,
+			darkness: .6,
+			focusTarget: [
+				0,
+				.5,
+				0
+			]
+		};
+		// The camera is also the ears.
+		const camEntity = scene.createRootEntity("Camera");
+		camEntity.transform.setPosition(0, 2.2, 7.5);
+		const camera = camEntity.addComponent(Camera);
+		camera.fovDeg = 46;
+		camera.lookAtTarget = [
+			0,
+			.9,
+			0
+		];
+		camEntity.transform.lookAt([
+			0,
+			.9,
+			0
+		]);
+		camEntity.addComponent(AudioListener3D);
+		const sunEntity = scene.createRootEntity("Sun");
+		sunEntity.transform.setPosition(4.5, 6.2, 5.5).lookAt([
+			0,
+			.5,
+			0
+		]);
+		const sun = sunEntity.addComponent(DirectLight);
+		sun.color = 0xfff1d6;
+		sun.intensity = 2.4;
+		sun.castShadow = true;
+		const fillEntity = scene.createRootEntity("SkyFill");
+		fillEntity.transform.setPosition(-5, 4, -3).lookAt([
+			0,
+			.5,
+			0
+		]);
+		const fill = fillEntity.addComponent(DirectLight);
+		fill.color = 0x9cc4e8;
+		fill.intensity = .7;
+		const groundEntity = scene.createRootEntity("Ground");
+		groundEntity.transform.setPosition(0, -.1, 0);
+		const ground = groundEntity.addComponent(MeshRenderer);
+		ground.geometry = createBoxGeometry(40, .2, 40);
+		ground.material = new PhysicalMaterial3D({
+			color: 7313996,
+			roughness: .92
+		});
+		const post = scene.createRootEntity("Post");
+		post.transform.setPosition(0, .6, 0);
+		const postRenderer = post.addComponent(MeshRenderer);
+		postRenderer.geometry = createBoxGeometry(.5, 1.2, .5);
+		postRenderer.material = new PhysicalMaterial3D({
+			color: 0xd9822b,
+			roughness: .55
+		});
+		// The moving source: a ball that beeps, flying a circle around the post.
+		const beacon = scene.createRootEntity("Beacon");
+		const beaconRenderer = beacon.addComponent(MeshRenderer);
+		beaconRenderer.geometry = createSphereGeometry(.4, 32, 20);
+		beaconRenderer.material = new PhysicalMaterial3D({
+			color: 0xe5484d,
+			roughness: .3
+		});
+		const beep = new Float32Array(Math.round(44100 * .45));
+		beep.set(renderVoices([{
+			w: "sin",
+			f: 880,
+			a: .005,
+			h: .07,
+			d: .12,
+			vol: .7
+		}]).subarray(0, beep.length));
+		const beaconSound = beacon.addComponent(AudioSource3D);
+		beaconSound.loop = true;
+		beaconSound.refDistance = 2;
+		beaconSound.play(beep);
+		// The music: four bars from the engine's synthesizer, cut to the bar so that the loop is seamless.
+		const STEP = .25;
+		const bars = [
+			...tune([
+				["c4", 2],
+				["e4", 2],
+				["g4", 2],
+				["e4", 2],
+				["a3", 2],
+				["c4", 2],
+				["e4", 2],
+				["c4", 2]
+			], STEP, {
+				w: "tri",
+				vol: .32,
+				a: .01,
+				d: .22
+			}),
+			...tune([["c3", 8], ["a2", 8]], STEP, {
+				w: "sin",
+				vol: .3,
+				a: .02,
+				h: 1.4,
+				d: .4
+			}),
+			...Array.from({ length: 16 }, (_, i) => ({
+				w: "noise",
+				t: i * STEP,
+				f: 9e3,
+				a: .001,
+				h: .01,
+				d: .05,
+				vol: .12,
+				hp: 4e3,
+				seed: i + 1
+			}))
+		];
+		const song = renderVoices(bars).slice(0, Math.round(44100 * STEP * 16));
+		const bellVoices = [
+			{
+				w: "sin",
+				f: 1318.5,
+				a: .002,
+				h: .02,
+				d: 1.1,
+				vol: .45
+			},
+			{
+				w: "sin",
+				f: 1975.5,
+				a: .002,
+				h: .02,
+				d: .7,
+				vol: .25
+			},
+			{
+				w: "tri",
+				f: 659.25,
+				a: .002,
+				h: .02,
+				d: .5,
+				vol: .2
+			}
+		];
+		// ---- sound ----------------------------------------------------------------------------------------------
+		const status = document.getElementById("status");
+		const musicButton = document.getElementById("music");
+		const soundButton = document.getElementById("sound");
+		const STATUS = {
+			silent: "There is no sound here.",
+			locked: "Click, tap or press a key to switch sound on.",
+			running: "Sound is on.",
+			suspended: "Sound is held (the tab is hidden)."
+		};
+		const audio = createAudioOutput({
+			storageKey: "stage-example-60.sound",
+			onStateChange: (state) => status.textContent = STATUS[state]
+		});
+		status.textContent = STATUS[audio.state];
+		audio.follow(engine);
+		audio.music(song, {
+			volume: .5,
+			fade: 1.5
+		});
+		const showSwitches = () => {
+			const musicOff = audio.bus("music").muted;
+			const soundOff = audio.bus("master").muted;
+			musicButton.textContent = musicOff ? "Music: off" : "Music: on";
+			musicButton.classList.toggle("off", musicOff);
+			soundButton.textContent = soundOff ? "All sound: off" : "All sound: on";
+			soundButton.classList.toggle("off", soundOff);
+		};
+		showSwitches();
+		document.getElementById("bell").addEventListener("click", () => audio.play(bellVoices, {
+			volume: .9,
+			minGap: .08
+		}));
+		musicButton.addEventListener("click", () => (audio.toggleMute("music"), showSwitches()));
+		soundButton.addEventListener("click", () => (audio.toggleMute("master"), showSwitches()));
+		engine.attach(document.getElementById("stage"));
+		document.getElementById("note").textContent = "Drawn with " + engine.backendLabel + ". The red ball beeps: with headphones you hear it pass from one side to the other, nearer and farther.";
+		let frames = 0;
+		engine.start(function(dt, time) {
+			const a = time * .9;
+			beacon.transform.setPosition(Math.sin(a) * 5, 1.2 + Math.sin(a * 2) * .3, Math.cos(a) * 3.2);
+			post.transform.setRotationEuler(0, time * .4, 0);
+			frames++;
+			if (frames === 3) {
+				window.__RENDER_DONE__ = {
+					backend: engine.backend,
+					width: engine.width,
+					height: engine.height,
+					sound: audio.state
+				};
+			}
+		});
+		window.__audio = audio;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack || err);
+	}
+})();
+</script>
+  </body>
+</html>

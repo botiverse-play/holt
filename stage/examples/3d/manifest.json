@@ -1,0 +1,728 @@
+[
+  {
+    "number": "01",
+    "slug": "01-open-world-vehicles-mods",
+    "version": "v0.31.0",
+    "category": "Physics, Vehicles & Open-World Streaming",
+    "title": "3D Open-World Physics, 4-Wheel Vehicle & Sandboxed Mod Prefabs",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d",
+      "@holtjs/stage/gltf",
+      "@holtjs/stage/physics3d",
+      "@holtjs/stage/mod3d"
+    ],
+    "summary": "4-wheel RaycastVehicle3D suspension & rear drift, CharacterMotor3D capsule controller, glTF 2.0 humanoid skinning, and capability-sandboxed ModHost3D .dl prefabs."
+  },
+  {
+    "number": "02",
+    "slug": "02-dual-cascade-shadows-ragdoll-hlod",
+    "version": "v0.32.0",
+    "category": "Physics, Vehicles & Open-World Streaming",
+    "title": "Dual-Cascade Shadows, 64 Punctual Lights, Live HLOD & 11-Body Ragdoll3D",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d",
+      "@holtjs/stage/physics3d",
+      "@holtjs/stage/mod3d"
+    ],
+    "summary": "Texel-snapped Dual-Cascade CSM shadows, 64 dynamic PointLight/SpotLights + half-res HDR Bloom, live-invalidatable ChunkStreamer3D HLOD, analytical solveTwoBoneIk3D, and 11-body Ragdoll3D + chassis impact denting."
+  },
+  {
+    "number": "03",
+    "slug": "03-custom-wgsl-shaders-compute",
+    "version": "v0.33.0",
+    "category": "GPU Compute, Batching & Custom WGSL",
+    "title": "Custom WGSL ShaderMaterial3D, PBR shaderHook & WebGPU @compute",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Custom WGSL ShaderMaterial3D, PhysicalMaterial3D.shaderHook inheriting CSM + 64 lights + IBL, zero-copy WebGPU @compute StorageBuffer3D particle simulation, and procedural tangent-space normalMap."
+  },
+  {
+    "number": "04",
+    "slug": "04-camera-director-story-raycaster",
+    "version": "v0.34.0",
+    "category": "Animation, AI Agents & Narrative",
+    "title": "Cinematic CameraDirector3D, .dl Branching StoryRunner & 3D Raycaster3D",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d",
+      "@holtjs/stage/story"
+    ],
+    "summary": "Over-the-shoulder CameraDirector3D dialogue framing & spline dollies, .dl DataSheet branching StoryRunner + QuestJournal + deterministic StoryCheckpointManager, and exact 3D Raycaster3D."
+  },
+  {
+    "number": "05",
+    "slug": "05-isomorphic-sdl3-gpui-studio",
+    "version": "v0.35.0",
+    "category": "Desktop UI, Typography & Editor Tools",
+    "title": "LÖVE-Style @holtjs/stage/sdl3 StageAppHost & 0% Idle GPUI Studio",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d",
+      "@holtjs/stage/sdl3"
+    ],
+    "summary": "Isomorphic Web + native SDL3 + wgpu-native StageAppHost with on-demand 0% idle desktop UI sleep, CJK IME candidate positioning, native file drop, and embedded 3D PBR viewport."
+  },
+  {
+    "number": "06",
+    "slug": "06-procedural-geometries-lod-morph",
+    "version": "v0.36.0",
+    "category": "Geometry, Terrain & Materials",
+    "title": "Procedural Geometries, Spline Extrusion, LODGroup & 16-Bit Quantized Morphs",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/gltf"
+    ],
+    "summary": "Three.js-parity Lathe/ExtrudeSpline/Icosphere/Cylinder/Cone/Ring geometries, hysteresis LODGroup switching, BlendShape morph targets, and 50%-smaller KHR_mesh_quantization .glb round-trip."
+  },
+  {
+    "number": "07",
+    "slug": "07-render-target-portals-postfx-decals",
+    "version": "v0.37.0",
+    "category": "Lighting, Sky, Water & Post-Processing",
+    "title": "Offscreen RenderTarget3D Portals, .hdr IBL, SSAO/FXAA, Particles & Decals",
+    "subpaths": [
+      "@holtjs/stage/entity"
+    ],
+    "summary": "Zero-copy offscreen RenderTarget3D portal camera, Radiance .hdr 5-mip GGX IBL, world-space SSAO + ColorGrading + Vignette + FXAA, frosted rough-glass pyramid, ParticleSystem3D, and 6-plane OBB DecalProjector3D."
+  },
+  {
+    "number": "08",
+    "slug": "08-orthographic-flipbook-spatial-audio",
+    "version": "v0.38.0",
+    "category": "Desktop UI, Typography & Editor Tools",
+    "title": "OrthographicCamera3D Diorama, Flipbook Particles & 3D Binaural Spatial Audio",
+    "subpaths": [
+      "@holtjs/stage/entity"
+    ],
+    "summary": "Isometric OrthographicCamera3D diorama, sprite-sheet flipbook sub-UV ParticleSystem3D fire/smoke, and Woodworth binaural ITD/ILD + radial Doppler + raycast wall-occluded stereo spatial audio."
+  },
+  {
+    "number": "09",
+    "slug": "09-planar-reflectors-navmesh-light-culling",
+    "version": "v0.39.0",
+    "category": "Physics, Vehicles & Open-World Streaming",
+    "title": "PlanarReflector3D Mirrors, Multi-Floor 3D NavMesh3D & 256-Light Frustum Culling",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/physics3d"
+    ],
+    "summary": "Inverse-ACES HDR PlanarReflector3D mirrors & wet marble floors, zero-WASM multi-story 3D triangle NavMesh3D funnel string-pulling + NavAgent3D steering, and 6-plane frustum punctual light culling."
+  },
+  {
+    "number": "10",
+    "slug": "10-gpu-indirect-culling-principled-pbr",
+    "version": "v0.40.0",
+    "category": "GPU Compute, Batching & Custom WGSL",
+    "title": "GPU @compute + drawIndexedIndirect (12,288 Instances) & Principled PBR",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "12,288 GPU-resident instances frustum-culled and compacted via WGSL @compute + drawIndexedIndirect (0 CPU readbacks), Anisotropy / Charlie velvet Sheen / Airy thin-film Iridescence, and live 3D debug helpers."
+  },
+  {
+    "number": "11",
+    "slug": "11-gltf-gpu-instancing-dof-text3d",
+    "version": "v0.41.0",
+    "category": "Desktop UI, Typography & Editor Tools",
+    "title": "glTF EXT_mesh_gpu_instancing, Thin-Lens Bokeh DoF & 3D Beveled Typography",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/gltf"
+    ],
+    "summary": "Zero-Entity glTF 2.0 EXT_mesh_gpu_instancing loader & 16-bit .glb encoder, physical thin-lens Vogel-disk Bokeh Depth-of-Field, and zero-DOM 45°-beveled createText3DGeometry + Vector-SDF TextRenderer3D."
+  },
+  {
+    "number": "12",
+    "slug": "12-animated-crowd-ssr-height-fog-gizmos",
+    "version": "v0.42.0",
+    "category": "GPU Compute, Batching & Custom WGSL",
+    "title": "GPU Animated Skeletal Crowd (600 Agents in 1 Draw), Zero-MRT SSR & TransformControls3D",
+    "subpaths": [
+      "@holtjs/stage/entity"
+    ],
+    "summary": "600 independently phased skeletal characters rendered in 1 drawIndexedIndirect call (InstancedCrowdRenderer3D, 0 CPU bone loops), linear-HDR zero-MRT Screen-Space Reflections, height-exp Mie fog, and interactive TransformControls3D."
+  },
+  {
+    "number": "13",
+    "slug": "13-batched-mesh-rect-area-light-godrays",
+    "version": "v0.43.0",
+    "category": "Lighting, Sky, Water & Post-Processing",
+    "title": "Single-Draw Multi-Geometry BatchedMesh3D, Studio RectAreaLight & Volumetric God-Rays",
+    "subpaths": [
+      "@holtjs/stage/entity"
+    ],
+    "summary": "480 heterogeneous props across 5 distinct geometries rendered in 1 drawIndexed call (0 VBOs bound), analytical studio RectAreaLight softboxes, zero-MRT Contact Shadows, and Crepuscular Volumetric Sun God-Rays."
+  },
+  {
+    "number": "14",
+    "slug": "14-instance-raycasting-reflection-probe-sss",
+    "version": "v0.44.0",
+    "category": "Lighting, Sky, Water & Post-Processing",
+    "title": "Zero-Entity BatchedMesh Raycasting, Live Box-Parallax ReflectionProbe3D & Subsurface PBR",
+    "subpaths": [
+      "@holtjs/stage/entity"
+    ],
+    "summary": "Exact instanceId & geometryId 3D raycasting directly against BatchedMesh3D template pools (0 child Entities), live 6-face indoor AABB Box-Parallax ReflectionProbe3D, and backlit jade/wax subsurface translucency."
+  },
+  {
+    "number": "15",
+    "slug": "15-stylized-chibi-autorig-ai-agent-npcs",
+    "version": "v0.44.1",
+    "category": "Animation, AI Agents & Narrative",
+    "title": "Cozy-Chibi & Quadruped Auto-Rig Retargeting + Live AI Agent NPCs (@holtjs/stage/agent)",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/gltf",
+      "@holtjs/stage/agent",
+      "@holtjs/craft/ai3d"
+    ],
+    "summary": "19-bone stylized cozy-chibi humanoid & 16-bone quadruped .glb synthesis and leg-length Auto-Rig retargeting, bound live to streaming AI Agent NPC dialogue bubbles, lip-sync, and MCP world tools."
+  },
+  {
+    "number": "16",
+    "slug": "16-gpu-skinning-selection-outline-physical-sky",
+    "version": "v0.45.0",
+    "category": "Animation, AI Agents & Narrative",
+    "title": "Hardware GPU Vertex Skinning, Per-Instance Selection Outline3D (X-Ray) & Physical Sky + Clouds",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/gltf",
+      "@holtjs/craft/ai3d"
+    ],
+    "summary": "Zero-CPU-loop hardware GPU vertex skinning & Morph-before-Skin storage, FP16-safe per-entity & single-instance BatchedMesh Outline3D (visible rings + behind-pillar X-ray + depth ink), and Rayleigh/Mie sky + volumetric FBM cumulus clouds."
+  },
+  {
+    "number": "17",
+    "slug": "17-splat-terrain-submeshes-occluder-water",
+    "version": "v0.46.0",
+    "category": "Geometry, Terrain & Materials",
+    "title": "4-Biome Splat TerrainRenderer3D, Multi-Material SubMeshes + Occluder3D & Depth-Foam Water3D",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/physics3d"
+    ],
+    "summary": "4-layer altitude/slope splat-blended TerrainRenderer3D (live brush sculpting, crack-free LOD skirts & zero-copy PhysicsWorld3D heightfield sync), 1-VBO/IBO Geometry3D.groups multi-material lighthouse + Occluder3D wall culling, and depth-refracted Gerstner WaterRenderer3D with surf foam."
+  },
+  {
+    "number": "18",
+    "slug": "18-foliage-scatter-ribbon-trails-sh-gi",
+    "version": "v0.47.0",
+    "category": "Geometry, Terrain & Materials",
+    "title": "Biome-Aware GPU Foliage + MeshSurfaceSampler, 3D Ribbon Trails & Spherical Harmonics GI",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "3,500+ GPU wind-animated & orb-trampled meadow blades (FoliageRenderer3D + MeshSurfaceSampler3D rooftop moss, 0 CPU blade loops), Catmull-Rom smoothed HDR TrailRenderer3D motion ribbons, and L2 9-band LightProbe3D + 3D trilinear LightProbeVolume3D sanctuary GI."
+  },
+  {
+    "number": "19",
+    "slug": "19-mesh-bvh-gpu-weather-lens-flares",
+    "version": "v0.48.0",
+    "category": "Lighting, Sky, Water & Post-Processing",
+    "title": "Flat-TypedArray SAH MeshBVH3D, Zero-CPU 3D Weather & Occluded Lens Flares",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-dependency flat-TypedArray 8-bin SAH MeshBVH3D (19,300+ triangle picking & wall occlusion with <0.25% triangles tested), zero-CPU camera-wrapped toroidal 3D rain/snow + harbor splash rings (WeatherRenderer3D), and 5-ray aperture-occluded cinematic LensFlare3D."
+  },
+  {
+    "number": "20",
+    "slug": "20-csg-booleans-fat-lines-cinema-postfx",
+    "version": "v0.49.0",
+    "category": "Geometry, Terrain & Materials",
+    "title": "Multi-Material 3D CSG Booleans, Screen-Space FatLineRenderer3D & Cinema Post-FX",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-dependency multi-material 3D CSG boolean solids (csgUnion3D, csgSubtract3D, csgIntersect3D preserving Geometry3D.groups & SAH MeshBVH3D through-arch picking), Line2-parity anti-aliased & dashed FatLineRenderer3D, zero-extra-pass Chromatic Aberration / Split-Toning / Film Grain, and automatic Canvas2D 3D fallback."
+  },
+  {
+    "number": "21",
+    "slug": "21-cloth-physics-gtao-volumetric-beams",
+    "version": "v0.50.0",
+    "category": "Geometry, Terrain & Materials",
+    "title": "XPBD 3D Cloth Simulation, Horizon Multi-Bounce GTAO & Volumetric Spotlight Beams + TubeLight",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-WASM compliant XPBD 3D silk/velvet banners & flags (ClothRenderer3D with sphere/capsule collider draping & travelling wind gusts), Three.js GTAOPass-parity horizon-based GTAO with Jimenez multi-bounce color bleeding, Fresnel/floor-feathered VolumetricSpotCone3D Tyndall beams, and 360° capsule TubeLight area lighting."
+  },
+  {
+    "number": "22",
+    "slug": "22-qem-mesh-simplifier-triplanar-billboards",
+    "version": "v0.51.0",
+    "category": "Geometry, Terrain & Materials",
+    "title": "Garland-Heckbert QEM Mesh Simplification & Auto-LOD, Triplanar PBR & BillboardBatchRenderer3D",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-dependency Garland-Heckbert QEM 3D mesh simplification & 4-tier distance-hysteresis Auto-LOD (simplifyGeometry3D, generateAutoLodChain3D, LODGroup.buildAutoLod), zero-UV-stretch 3-axis Triplanar world-space PBR + UDN normal mapping & mossy top ledges on CSG-carved stone arches, and 340+ single-draw GPU-instanced forest/beacon BillboardBatchRenderer3D sprites with alpha-cutout raycasting & Outline3D."
+  },
+  {
+    "number": "23",
+    "slug": "23-voronoi-destruction-marching-cubes-motion-blur",
+    "version": "v0.52.0",
+    "category": "Geometry, Terrain & Materials",
+    "title": "3D Voronoi Convex Mesh Destruction, Iso-Surface MarchingCubesRenderer3D & Depth-Reprojected MotionBlur",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-dependency volume-conserving 3D Voronoi convex mesh destruction (fractureGeometry3D & DestructibleMesh3D.shatter() with glowing gold/magma inner cutMaterialIndex fracture faces & ballistic floor-bounce shards), zero-WASM Dual Surface-Net 3D iso-surface & Wyvill metaball polygonizer (MarchingCubesRenderer3D with negative cavity carving & analytical gradient normals), and zero-MRT depth-reprojected screen-space camera MotionBlur with centerSafeRadius hero clarity."
+  },
+  {
+    "number": "24",
+    "slug": "24-spring-bones-spline-tracks-agx-tonemapping",
+    "version": "v0.53.0",
+    "category": "Animation, AI Agents & Narrative",
+    "title": "VRMSpringBone 3D Secondary Hair/Tail/Cape Physics, Multi-Material SplineTrackRenderer3D & AgX Filmic Tone-Mapping",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-dependency VRMSpringBone-class 3D secondary bone chain physics (SpringBone3D driving character twin-tails, ribbon streamers & cape chains around sphere/capsule body colliders with 100% inextensible bone lengths), procedural 2D-profile spline road & viaduct sweep builder (SplineTrackRenderer3D sweeping 3-material banked S-curve causeways & custom castle walls from 1 VBO/IBO), and Three.js r17x-parity AgX filmic tone-mapping preserving saturated neon/flame hues without ACES 6-primary clipping."
+  },
+  {
+    "number": "25",
+    "slug": "25-temporal-aa-procedural-trees-spatial-hud",
+    "version": "v0.54.0",
+    "category": "Lighting, Sky, Water & Post-Processing",
+    "title": "Zero-MRT Halton Subpixel TAA (YCoCg Clamping), Golden-Angle 3D Botanical Trees & Zero-DOM 3D Spatial HUD Waypoints",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-MRT 8-phase Halton (2, 3) subpixel Temporal Anti-Aliasing (Scene.postProcessing.taa with YCoCg 3x3 neighborhood variance clamping, closest-depth dilation, 5-tap Catmull-Rom history reprojection & unsharpened-history CAS), deterministic Golden-Angle (137.5°) 1-VBO 2-material botanical tree & deadwood generator (ProceduralTreeRenderer3D across oak, sakura, pine, birch & deadwood with zero-CPU WGSL canopy wind sway), and zero-DOM 3D spatial world-to-viewport HUD anchors (SpatialHudAnchor3D with MeshBVH3D wall-occlusion dimming & C^inf behind-camera offscreen compass waypoints)."
+  },
+  {
+    "number": "26",
+    "slug": "26-hit-reactions-modular-architecture-anamorphic-bloom",
+    "version": "v0.55.0",
+    "category": "Geometry, Terrain & Materials",
+    "title": "3D Skeletal Hit-Reaction Impulse Blending, 1-VBO Modular Architecture Kit & Anamorphic Cinema Bloom",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-dependency 3D skeletal hit-reaction & physical impulse pose blending (HitReaction3D layering Newtonian (lever_or_up) x F damped angular spring flinches, shield recoils & shoulder twists onto animated/static skeletons in onLateUpdate with 0 drift), procedural 1-VBO 3-material enterable modular architecture & staircase builder (ModularBuildingRenderer3D, createModularBuildingGeometry3D, createStaircaseGeometry3D with true vaulted voussoir archways, Doric colonnades, gabled/hipped roofs & NavMesh-ready stone stairs), and zero-extra-pass Panavision anamorphic cinema streak & tinted HDR Bloom (Scene.bloom.anamorphic & Scene.bloom.tint)."
+  },
+  {
+    "number": "27",
+    "slug": "27-foot-ground-ik-procedural-rocks-auto-exposure",
+    "version": "v0.56.0",
+    "category": "Animation, AI Agents & Narrative",
+    "title": "Uneven-Terrain & Staircase FootGroundIk3D, 1-VBO 3D Geological Rocks & Crystals + Eye-Adaptation AutoExposure",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-dependency, zero-drift 3D uneven-terrain & staircase two-bone foot/pelvis ground-snap IK (FootGroundIk3D sinking the pelvis to reach lower stair treads, solving two-bone knee flexion onto higher steps & tilting foot soles flush with surface normals in onLateUpdate), deterministic 1-VBO 2-material 3D geological rock, cliff, columnar basalt & radiating crystal cluster generator (ProceduralRockRenderer3D, createProceduralRockGeometry3D), and zero-extra-pass physiological log-luminance camera eye-adaptation AutoExposure (Scene.postProcessing.autoExposure)."
+  },
+  {
+    "number": "28",
+    "slug": "28-lookat-ik-procedural-props-3d-lut",
+    "version": "v0.57.0",
+    "category": "Animation, AI Agents & Narrative",
+    "title": "Constrained Multi-Bone LookAtIk3D, 1-VBO 3D Sanctuary Props & Ruins + Zero-Pass 3D Color-Grading .cube LUT",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-dependency, zero-drift constrained multi-bone skeletal Look-At & Aim-Twist tracking (LookAtIk3D & evaluateConstrainedLookAtQuat3D auto-discovering spine -> chest -> neck -> head chains with twist-free 2-DOF cone limits, rear blind-spot deadzone fade & exponential angular smoothing), deterministic 1-VBO 2-material 3D environment prop & ruin kit (ProceduralPropRenderer3D across stone-bridge, fluted-column, ruined-pillar, brazier-pedestal & barrel-crate with watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass 2-tap trilinear 3D Color-Grading .cube LUTs & cinema presets (parseCubeLut3D, createCinemaLut3D, Scene.postProcessing.colorGrading.lut)."
+  },
+  {
+    "number": "29",
+    "slug": "29-hand-reach-ik-mechanisms-lens-distortion",
+    "version": "v0.58.0",
+    "category": "Animation, AI Agents & Narrative",
+    "title": "Upper-Body Two-Bone HandReachIk3D, 1-VBO 3D Dungeon Mechanisms & Zero-Pass Brown-Conrady Lens Distortion",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-dependency, zero-drift upper-body two-bone hand reach & wrist grip alignment IK (HandReachIk3D & evaluateArmReachIk3D auto-discovering humanoid arm chains to pull levers, lift treasure chest lids & hold torches with anatomical elbow pole vectors, clavicle assist & out-of-range Hermite fade), parameterized 1-VBO 2-material 3D dungeon & mechanical interactive prop kit (ProceduralMechanismRenderer3D across treasure-chest, lever-pedestal, cogwheel-gear, portcullis-gate & obelisk-totem with getHandleWorldPosition() & SAH MeshBVH3D), and zero-extra-pass Brown-Conrady cinema barrel/pincushion lens distortion (Scene.postProcessing.lensDistortion)."
+  },
+  {
+    "number": "30",
+    "slug": "30-fabrik-chain-ik-procedural-flora-cas-sharpen",
+    "version": "v0.59.0",
+    "category": "Animation, AI Agents & Narrative",
+    "title": "N-Bone Constrained FABRIK ChainIk3D, 1-VBO 3D Bioluminescent Flora & Zero-Pass CAS Sharpen",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-dependency, zero-drift arbitrary-length N-bone constrained FABRIK chain IK (ChainIk3D & solveFabrikChain3D driving 3..32-joint tentacles, creature tails, whips & robotic crane arms with spherical cone limits, pole-plane anti-kink biasing & 100% inextensible segment lengths in onLateUpdate), parameterized 1-VBO 2-material 3D bioluminescent & botanical flora kit (ProceduralFloraRenderer3D across glowing-mushroom, coral-cluster, bamboo-clump, desert-cactus & crystal-lotus with getApexWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass 5-tap headroom-clamped Contrast-Adaptive Sharpening (Scene.postProcessing.sharpen & evaluateCasSharpenCPU3D)."
+  },
+  {
+    "number": "31",
+    "slug": "31-procedural-gait-harbor-kit-color-blindness",
+    "version": "v0.60.0",
+    "category": "Animation, AI Agents & Narrative",
+    "title": "Multi-Leg ProceduralGait3D Hexapod Walker, 1-VBO 3D Harbor Kit & Zero-Pass CVD Daltonization",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-dependency, zero-keyframe phase-locked multi-leg creature, arachnid & mech terrain-stepping gait (ProceduralGait3D, computeCanonicalGaitPhases3D & evaluateGaitPhaseFootTarget3D latching planted world footholds with 0.0mm stance slip and solving multi-joint FABRIK limbs along C1 Hermite + sinusoidal swing arcs across tripod/trot/ripple/biped patterns), parameterized 1-VBO 2-material 3D nautical & harbor kit (ProceduralHarborRenderer3D across wooden-pier, sailboat-hull, lighthouse-beacon, iron-anchor & mooring-bollard with getAnchorWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass accessibility Color-Vision Deficiency simulation & opponent-channel Daltonization (Scene.postProcessing.colorBlindness & evaluateColorBlindnessCPU3D)."
+  },
+  {
+    "number": "32",
+    "slug": "32-boids-flocking-observatory-kit-ordered-dithering",
+    "version": "v0.61.0",
+    "category": "Animation, AI Agents & Narrative",
+    "title": "Zero-GC 3D Boids FlockController3D, 1-VBO 3D Celestial Observatory Kit & Zero-Pass 8x8 Bayer Ordered Dithering",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC Structure-of-Arrays O(N) spatial-grid 3D Boids flocking, schooling & aerial swarm controller (FlockController3D, createBoidsFlock3D & stepBoidsFlock3D with aerodynamic inward turn-banking quaternions, orbital goal streaming, sphere obstacle avoidance & 1-draw hardware InstancedMeshRenderer packing), parameterized 1-VBO 2-material 3D celestial observatory & astral apparatus kit (ProceduralObservatoryRenderer3D across armillary-sphere, brass-telescope, orrery-planetarium, sundial-pedestal & astrolabe-monolith with getFocalWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass analytical 8x8 Bayer ordered dithering & stylized color quantization (Scene.postProcessing.dithering & evaluateOrderedDitherCPU3D)."
+  },
+  {
+    "number": "33",
+    "slug": "33-procedural-vitality-forge-kit-duotone",
+    "version": "v0.62.0",
+    "category": "Animation, AI Agents & Narrative",
+    "title": "Zero-Drift 3D ProceduralVitality3D, 1-VBO 3D Steampunk Foundry Kit & Zero-Pass Duotone / Bleach-Bypass",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-dependency, zero-drift 3D procedural breathing, mirror-symmetric dihedral wing-flap & traveling-sine tail/fin undulation secondary vitality rig (ProceduralVitality3D & evaluateVitalityWave3D layering exertion-aware asymmetric chest respiration, quadrature wing-feather pronation/supination pitch & distal whip lag onto animated or static skeletons in onLateUpdate), parameterized 1-VBO 2-material 3D steampunk foundry, forge & industrial alchemy kit (ProceduralForgeRenderer3D across anvil-block, blast-furnace, bellows-station, crucible-cauldron & waterwheel-mill with getHearthWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass Technicolor ENR Bleach-Bypass, Sepia & custom Duotone film print grading (Scene.postProcessing.duotone & evaluateDuotonePrintCPU3D)."
+  },
+  {
+    "number": "34",
+    "slug": "34-spline-path-follower-siege-kit-halation",
+    "version": "v0.63.0",
+    "category": "Animation, AI Agents & Narrative",
+    "title": "Zero-GC 3D SplinePathFollower3D, 1-VBO 3D Medieval Siege Kit & Zero-Pass Cinema Film Halation",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC arc-length-parameterized 3D spline path-following, convoy & V-formation controller (SplinePathFollower3D, createArcLengthSplineTable3D & evaluateSplineFrenetFrame3D delivering constant world travel speed across non-uniform Catmull-Rom spans, inward centripetal turn banking, shared-table multi-unit formationOffset [right, up, back] slots & loop/ping-pong/clamp modes), parameterized 1-VBO 2-material 3D medieval siege, castle defense & battlefield kit (ProceduralSiegeRenderer3D across ballista-turret, trebuchet-arm, battering-ram, watchtower-brazier & palisade-barricade with getMuzzleWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass Kodak Vision3 / CineStill 800T red-phosphor emulsion film halation (Scene.postProcessing.halation & evaluateFilmHalationCPU3D)."
+  },
+  {
+    "number": "35",
+    "slug": "35-ballistic-projectiles-camp-kit-retro-crt",
+    "version": "v0.64.0",
+    "category": "Physics, Destruction & Vehicles",
+    "title": "Zero-GC 3D ProjectileSystem3D, 1-VBO 3D Survival Camp Kit & Zero-Pass HD-2D Retro CRT",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC Structure-of-Arrays ballistic, homing & single-draw instanced 3D projectile system (ProjectileSystem3D, solveBallisticLaunchVelocity3D, createProjectilePool3D & stepProjectiles3D solving exact low-arc & high-arc parabolic moving-target lead interception, bounded-rate homing pursuit, velocity-tangent orientation, tunnel-free swept segment collision & 1-draw InstancedMeshRenderer matrix/RGBA color packing), parameterized 1-VBO 2-material 3D homestead, survival camp & village kit (ProceduralCampRenderer3D across campfire-tripod, ridge-tent, stone-well, work-bench & windmill-tower with getFocalWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass HD-2D virtual pixelation & energy-compensated CRT scanline / Trinitron phosphor mask (Scene.postProcessing.retroCrt & evaluateRetroCrtCPU3D)."
+  },
+  {
+    "number": "36",
+    "slug": "36-catenary-cables-market-kit-tilt-shift",
+    "version": "v0.65.0",
+    "category": "Procedural Worlds, Terrain & Foliage",
+    "title": "1-VBO 3D CatenaryCableRenderer3D, 1-VBO 3D Marketplace Kit & Zero-Pass Tilt-Shift Miniature Lens",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "1-VBO 2-material analytical hyperbolic catenary cable, suspension-rope & strung-lantern system (CatenaryCableRenderer3D, evaluateCatenaryPoint3D & createCatenaryCableGeometry3D solving exact hyperbolic cosine sag, concentrated point-load Green's deflection, pinned-endpoint harmonic wind sway & watertight hanging lanterns/pennants/insulators with getAttachmentWorldPositions()), parameterized 1-VBO 2-material 3D marketplace, tavern & town-square kit (ProceduralMarketRenderer3D across awning-stall, merchant-cart, fountain-basin, signpost-lantern & amphora-rack with getFocalWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass 12-tap Golden-Angle Vogel Tilt-Shift miniature diorama lens (Scene.postProcessing.tiltShift & evaluateTiltShiftFactor3D)."
+  },
+  {
+    "number": "37",
+    "slug": "37-mechanical-linkages-quarry-kit-kuwahara",
+    "version": "v0.66.0",
+    "category": "Physics, Destruction & Vehicles",
+    "title": "Zero-GC 3D MechanicalLinkage3D, 1-VBO 3D Quarry & Minecart Kit & Zero-Pass Kuwahara Oil-Paint Filter",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC, zero-drift analytical 3D mechanical linkage, gear-train, slider-crank piston & pendulum escapement rig (MechanicalLinkage3D, evaluateGearTrainAngle3D, evaluateSliderCrank3D, evaluateCamLifter3D & evaluatePendulumEscapement3D driving meshing spur/bevel gears, closed-form connecting rods & pistons, cam lifters & damped/driven pendulums in onLateUpdate with 0.0 cumulative drift), parameterized 1-VBO 2-material 3D quarry, minecart railway & industrial derrick kit (ProceduralQuarryRenderer3D across minecart-ore, timber-trestle, crane-derrick, ore-crusher-hopper & signal-semaphore with getFocalWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass 4-quadrant overlap Kuwahara oil-paint & watercolor brushstroke stylization (Scene.postProcessing.kuwahara & evaluateKuwaharaSectorWeights3D)."
+  },
+  {
+    "number": "38",
+    "slug": "38-buoyancy-rig-conservatory-kit-crosshatch",
+    "version": "v0.67.0",
+    "category": "Physics, Destruction & Vehicles",
+    "title": "Zero-GC 3D BuoyancyRig3D, 1-VBO 3D Botanical Conservatory Kit & Zero-Pass Copperplate Crosshatching",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC multi-pontoon 3D Archimedes hydrodynamic buoyancy & metacentric roll/pitch righting rig (BuoyancyRig3D, evaluateSphericalCapSubmergence3D & evaluateMultiPontoonBuoyancy3D evaluating exact C1 spherical-cap displaced volume fractions, point-velocity hydrodynamic drag & r × F righting torque across flat water, custom wave callbacks or live 4-octave GPU WaterRenderer3D Gerstner swells), parameterized 1-VBO 2-material 3D botanical conservatory & apothecary kit (ProceduralConservatoryRenderer3D across glasshouse-pavilion, alembic-distillery, raised-planter, apothecary-shelf & sundial-birdbath with getFocalWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass 4-tier copperplate engraving & pen-and-ink crosshatching (Scene.postProcessing.crosshatch, evaluateCrosshatchDensity3D & evaluateCrosshatchInkCPU3D)."
+  },
+  {
+    "number": "39",
+    "slug": "39-force-fields-airship-port-halftone",
+    "version": "v0.68.0",
+    "category": "Physics, Destruction & Vehicles",
+    "title": "Zero-GC 3D ForceField3D, 1-VBO 3D Sky-Port & Airship Kit & Zero-Pass CMYK Halftone Screen",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC 3D spatial force-field, vortex tornado, thermal updraft & directional wind-zone system (ForceField3D, ForceFieldReceiver3D, Scene.sampleForceFields3D, evaluateForceFieldVector3D & evaluateSceneForceFields3D driving moored airships & spiraling cyclone flyers with taut mooring-mast tether constraints & harmonic gust turbulence), parameterized 1-VBO 2-material 3D sky-port, airship gondola & mooring mast kit (ProceduralAirshipPortRenderer3D across zephyr-gondola, mooring-mast, wind-turbine-tower, aether-gasometer & boarding-gangway with getFocalWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass rotated CMYK (15°/75°/0°/45°) comic-book & monochrome newspaper halftone dot screen (Scene.postProcessing.halftone, evaluateHalftoneDotCoverage3D & evaluateHalftoneScreenCPU3D)."
+  },
+  {
+    "number": "40",
+    "slug": "40-surface-carriers-archive-kit-stained-glass",
+    "version": "v0.69.0",
+    "category": "Physics, Destruction & Vehicles",
+    "title": "Zero-GC 3D SurfaceCarrier3D Conveyors, 1-VBO 3D Clockwork Archive Kit & Zero-Pass Stained-Glass Mosaic",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC 3D conveyor-belt, inclined escalator, rotating turntable & moving-platform surface velocity carrier system (SurfaceCarrier3D, SurfaceRider3D, Scene.sampleSurfaceCarriers3D, evaluateSurfaceCarrierMotion3D & evaluateSceneSurfaceCarriers3D differentiating frame-to-frame SO(3) platform motion and transporting riders across inclined belts & yaw-coupled turntables with zero steady-state allocations), parameterized 1-VBO 2-material 3D clockwork library, scriptorium & grand archive kit (ProceduralArchiveRenderer3D across spiral-bookcase, lectern-codex, celestial-globe, printing-press & chandelier-candelabra with getFocalWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass cathedral stained-glass & Voronoi mosaic tesserae stylization (Scene.postProcessing.stainedGlass, evaluateVoronoiFacet3D & evaluateStainedGlassCPU3D)."
+  },
+  {
+    "number": "41",
+    "slug": "41-screen-space-gi-urban-cutaway-actuators",
+    "version": "v0.70.0",
+    "category": "Lighting, Sky, Water & Post-Processing",
+    "title": "EEVEE-Style Zero-MRT Screen-Space GI (SSGI), 3D Cutaway Urban Block Kit & SpatialActuator3D",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "EEVEE-style zero-MRT 1-bounce diffuse Screen-Space Global Illumination (Scene.postProcessing.ssgi & evaluateScreenSpaceGiBounce3D evaluating Golden-Angle Vogel hemisphere indirect bounce in shared linear-HDR before DoF/Bloom/tone-mapping with 0 extra MRT buffers and 0 bytes added to ExtFrameUniforms), zero-GC 3D interactive hinged/sliding door, security shutter, elevator & proximity sensor actuator system (SpatialActuator3D, SpatialTrigger3D & evaluateActuatorMotion3D with off-center hingePivotOffset pin kinematics and zero rest-pose drift), and parameterized 1-VBO 2-material 3D nighttime cross-section apartment, fire-escape & neon urban block kit (ProceduralUrbanBlockRenderer3D across cutaway-apartment, fire-escape-stair, rooftop-hvac-watertank, neon-storefront & streetlamp-kiosk with getFocalWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D)."
+  },
+  {
+    "number": "42",
+    "slug": "42-structural-collapse-pagoda-woodblock",
+    "version": "v0.71.0",
+    "category": "Physics, Destruction & Vehicles",
+    "title": "Zero-GC 3D StructuralSupportGraph3D Collapse, 1-VBO Pagoda Sanctuary Kit & Ukiyo-e Woodblock Print",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC 3D destructible structural support & gravity-cascade collapse graph (StructuralSupportGraph3D, StructuralPiece3D & evaluateStructuralLoadPropagation3D solving shortest-loss foundation stability, cantilever span limits, top-down compressive load redistribution overload buckling, staggered domino collapse waves & zero-drift resetStructure()), parameterized 1-VBO 2-material 3D East Asian pagoda, torii & courtyard sanctuary kit (ProceduralPagodaRenderer3D across tiered-pagoda, torii-archway, bell-belfry, stone-lantern & koi-bridge with getFocalWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass Edo Ukiyo-e polychrome woodblock & Sumi-e carbon ink-wash print stylization (Scene.postProcessing.woodblock, evaluateWoodblockQuantize3D & evaluateWoodblockPrintCPU3D)."
+  },
+  {
+    "number": "43",
+    "slug": "43-city-traffic-transit-kit-tactical-vision",
+    "version": "v0.72.0",
+    "category": "Physics, Destruction & Vehicles",
+    "title": "Zero-GC 3D City TrafficNetwork3D (IDM), 1-VBO Metro Transit Kit & Tactical LiDAR/NVG/FLIR Vision",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC 3D multi-lane city road intersection, 6-stage synchronized traffic-signal cycle & Treiber Intelligent Driver Model (IDM) collision-free vehicle platoon controller (TrafficNetwork3D, TrafficAgent3D, evaluateIdmCarFollowing3D & evaluateTrafficSignalCycle3D driving multi-vehicle platoons with red/amber stop-line braking, brake-light & suspension pitch squat, and multi-branch intersection turns), parameterized 1-VBO 2-material 3D metro highway, overpass & transit intersection kit (ProceduralTransitRenderer3D across traffic-gantry, bus-shelter, toll-booth-barrier, overpass-pier & subway-entrance with getFocalWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass Gen-3 P43 Night-Vision, FLIR Ironbow Thermal & 3D World-Depth LiDAR Rangefinder Scanner (Scene.postProcessing.tacticalVision & evaluateTacticalVisionCPU3D)."
+  },
+  {
+    "number": "44",
+    "slug": "44-pedestrian-crowd-civic-kit-rain-lens",
+    "version": "v0.73.0",
+    "category": "Physics, Destruction & Vehicles",
+    "title": "Zero-GC 3D PedestrianCrowd3D (Social Force), 1-VBO Civic & Helipad Kit & Rain-On-Lens Refraction",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC 3D Helbing & Molnár social-force sidewalk crowd & crosswalk signal-yielding pedestrian simulator (PedestrianCrowd3D, PedestrianAgent3D & evaluateSocialForceSteering3D coordinating bi-directional right-hand lane formation, red/amber curb wait-line yielding & brisk mid-crosswalk clearing, static street-furniture & live TrafficNetwork3D vehicle avoidance, and procedural stride bobbing), parameterized 1-VBO 2-material 3D civic street furniture & rooftop helipad kit (ProceduralCivicKitRenderer3D across fire-hydrant-callbox, newsstand-vending, police-barricade-lightbar, phone-booth-kiosk & rooftop-helipad-beacon with getFocalWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass convex Rain-On-Lens water droplet IOR refraction, sliding rivulets & oscillating windshield-wiper sweep (Scene.postProcessing.rainLens, evaluateRainLensDroplet3D & evaluateRainLensCPU3D)."
+  },
+  {
+    "number": "45",
+    "slug": "45-helicopter-flight-service-craft-speed-lines",
+    "version": "v0.74.0",
+    "category": "Physics, Destruction & Vehicles",
+    "title": "Zero-GC 6-DOF 3D HelicopterFlight3D (IGE Auto-Land), 1-VBO Aviation/Emergency Fleet Kit & Radial Speed-Lines",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC 6-DOF 3D helicopter & VTOL rotorcraft cyclic flight, Cheeseman-Bennett ground-effect lift amplification & precision rooftop helipad auto-land controller (HelicopterFlight3D, evaluateGroundEffectGain3D & evaluateHelicopterFlightStep3D driving banked aerial patrol & automated 'H'-pad flare touchdown with gimbal-lock-free intrinsic attitude & spinning rotors), parameterized 1-VBO 2-material 3D urban aviation & emergency service fleet kit (ProceduralServiceCraftRenderer3D across rescue-helicopter, patrol-cruiser, ambulance-van, delivery-scooter & broadcast-van with getFocalWorldPosition(), watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass high-speed boost / dive radial velocity streak wedges & manga action lines (Scene.postProcessing.speedLines, evaluateSpeedLinesPattern3D & evaluateSpeedLinesCPU3D)."
+  },
+  {
+    "number": "46",
+    "slug": "46-vehicle-pursuit-roadside-kit-heat-haze",
+    "version": "v0.75.0",
+    "category": "Physics, Destruction & Vehicles",
+    "title": "Zero-GC 3D VehiclePursuit3D (Ackermann Drift & Lead-Intercept), 1-VBO Roadside Service Kit & Thermal Heat-Haze",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC 3D Ackermann bicycle-model vehicle pursuit, handbrake rear-slip oversteer drift & predictive lead-intercept chase controller (VehiclePursuit3D, evaluateBicycleDriftStep3D & evaluatePursuitInterceptSteering3D driving hairpin power-slides, dynamic suspension roll/dive attitude, steerable spinning wheels & potential-field obstacle skirting), parameterized 1-VBO 2-material 3D highway service station, garage, diner & billboard roadside kit (ProceduralRoadsideKitRenderer3D across gas-station-canopy, auto-repair-garage, drive-thru-diner, billboard-gantry & car-wash-tunnel with getFocalWorldPosition(), in-place VBO reuse, watertight outward-CCW geometry & SAH MeshBVH3D), zero-copy GPUCanvasContext synchronous 60/120Hz renderToCanvas swapchain presentation, and zero-extra-pass depth-gated thermal mirage & hot-asphalt heat-haze refraction (Scene.postProcessing.heatHaze, evaluateHeatHazeOffset3D & evaluateHeatHazeCPU3D)."
+  },
+  {
+    "number": "47",
+    "slug": "47-portrait-rig-25d-lip-sync-cel-shade",
+    "version": "v0.76.0",
+    "category": "Characters, Skeletal Animation, IK & AI Agents",
+    "title": "Zero-GC 17-Layer 2.5D Auto-Rig Portraits (3D Skull Projection, Hair Inertia & A/I/U/E/O Lip-Sync) & Cel-Shade",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC 17-layer (9 body + 8 zoomed head) 2.5D deformable character portrait runtime (PortraitRigRenderer25D, createProceduralPortraitBundle25D, updatePortraitCompositeGeometry25D & evaluateVisemeWeightsFromSpeech25D deforming all 17 layers in-place inside 1 merged VBO/IBO draw call with smooth 3D cranial-dome & jaw perspective projection, sclera-clamped anti-convergence binocular gaze, 6-strand spring-pendulum hair/ribbon/cape inertia, 21-vertex A/I/U/E/O vowel lip-sync & bit-exact resetRig() for 60fps video presenters), paired with @holtjs/craft/portrait25d (npx @holtjs/craft rig-25d) and zero-extra-pass Anime Cel-Shade luminance banding, depth ink & directional rim catchlights (Scene.postProcessing.celShade, evaluateCelShadeBand3D & evaluateCelShadeCPU3D)."
+  },
+  {
+    "number": "48",
+    "slug": "48-rail-consist-railway-kit-wet-surface",
+    "version": "v0.77.0",
+    "category": "Physics, Destruction & Vehicles",
+    "title": "Zero-GC 3D RailConsist3D (Two-Bogie Chord Tracking & Station Stops), 1-VBO Railway Kit & Wet-Surface Rain-Ripples",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC 3D multi-carriage articulated train, tram & roller-coaster consist controller (RailConsist3D, RailCarriage3D & evaluateBogieChordTrack3D solving exact two-bogie 3D chord tracking, superelevation cant banking, reciprocating locomotive wheel-crank sync, 0.0mm coupler drift & smooth v^2=2ad station braking/dwell), parameterized 1-VBO 2-material 3D railway station, signal gantry & locomotive kit (ProceduralRailwayKitRenderer3D across steam-locomotive, passenger-coach, station-canopy-clock, lattice-signal-gantry & turntable-roundhouse with getFocalWorldPosition(), in-place VBO reuse, watertight outward-CCW geometry & SAH MeshBVH3D), and zero-extra-pass Wet-Surface raindrop puddle rings & vertical lamp reflection streaks (Scene.postProcessing.wetSurface, evaluateWetSurfaceRipple3D & evaluateWetSurfaceCPU3D)."
+  },
+  {
+    "number": "49",
+    "slug": "49-webgpu-live2d-webcam-mocap",
+    "version": "v0.81.0",
+    "category": "Characters, Skeletal Animation, IK & AI Agents",
+    "title": "WebGPU / WebGL2 Real-Time Browser Webcam -> Live2D Motion Capture (52 ARKit Blendshapes, 1-Euro Filter, Fine-Tune Drawer & Craft Bundle Drop)",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC real-time browser webcam -> WebGPU / WebGL2 17-layer Live2D facial motion-capture studio (WebcamMocapController25D, solveArkitBlendshapesToLive2D25D, extractHeadEulerFromTransformMatrix25D, OneEuroFilter25D & captureMocapNeutralCalibration25D mapping MediaPipe FaceLandmarker 52 ARKit blendshapes + 4x4 head pose matrix into smooth 2D-orthographic cranial yaw/pitch/roll, mirror-aware independent left/right eye winks, warm cheek/lip smile, binocular gaze & 5-vowel A/I/U/E/O articulation with 1-click neutral pose calibration), live 60Hz 12-knob PortraitDeformTune25D Fine-Tune drawer & Export JSON, and drag-and-drop @holtjs/craft portrait25d.json + atlas.png loading via deserializeCraftPortraitBundle25D."
+  },
+  {
+    "number": "50",
+    "slug": "50-dojo-maai-combat-joint-volume-chibi-faces",
+    "version": "v0.79.0",
+    "category": "Characters, Skeletal Animation, IK & AI Agents",
+    "title": "Zero-GC 3D Dojo Ma-ai Combat & Blade Clash, LBS Joint-Volume Preservation, 1-VBO Dojo Kit & 4,800 Chibi Facial Decals",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Zero-GC 3D action-combat Ma-ai weapon spacing, sheathed CQC fist mixup & simultaneous blade-clash controller (CombatSpacingAgent3D, evaluateCombatMaaiDecision3D & evaluateBladeClashOutcome3D), zero-drift LBS 90-degree joint-volume preservation preventing chibi elbow/knee bend collapse (JointVolumeCompensator3D & evaluateJointVolumeCompensationScale3D), parameterized 1-VBO 2-material 3D martial-arts dojo & wooden Mook-Jong dummy kit (ProceduralDojoKitRenderer3D across wing-chun-dummy, weapon-katana-rack, tatami-ring-platform, taiko-war-drum & shoji-screen-wall with watertight outward-CCW geometry), and zero-mesh-rebuild 4,800-combination multi-layer UV chibi facial decal compositor (FacialDecalComposer3D & composeChibiFaceTextureRgba3D)."
+  },
+  {
+    "number": "51",
+    "slug": "51-matcap-sculpt-gallery-webgl2-pcf-shadows",
+    "version": "v0.81.0",
+    "category": "Materials, Terrain, Atmosphere & Lighting",
+    "title": "3-Tier Studio MatCap Sculpting Gallery, Hardware WebGL2 1024x1024 PCF Shadows & Principled PBR Normal/Clearcoat/Sheen/SSS Parity",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Three.js MeshMatcapMaterial-parity spherical studio Material-Capture shading across WebGPU, WebGL2 & 2D Software tiers (PhysicalMaterial3D.matcap, matcapMix, evaluateMatcapUv3D, sampleMatcapTextureLinear3D & createProceduralMatcapTexture3D across jade-celadon, burnished-gold, sculpting-clay, chrome-studio, anime-rim & obsidian-pearl with rim-dilated borders and normalMap micro-relief), paired with Tier-2 WebGL2 (#version 300 es) 1024x1024 DEPTH_COMPONENT24 9-tap PCF directional shadow maps (static, hardware-instanced & 48/64-joint GPU-skinned casters + shadowed studio floor grid), screen-space dFdx/dFdy cotangent TBN normalMap, metallicRoughnessMap, aoMap, dual-lobe clearcoat, Charlie velvet sheen, subsurface wrap translucency, 6-plane camera frustum + 5-plane Occluder3D culling, Early-Z front-to-back sort & GL state/VAO/texture cache."
+  },
+  {
+    "number": "52",
+    "slug": "52-mtoon-outlines-webgl2-refractive-glass",
+    "version": "v0.83.0",
+    "category": "Materials, Terrain, Atmosphere & Lighting",
+    "title": "Storybook Alchemist Courtyard: 3-Tier MToon Ink Outlines & Hardware WebGL2 Two-Pass Refractive Crystal Glass",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d",
+      "@holtjs/stage/gltf"
+    ],
+    "summary": "Borderless game-world Storybook Alchemist Courtyard showcasing Three.js MeshToonMaterial & VRM MToon-parity per-material stylized ramp shading and single-pass inverted-hull comic ink outlines across WebGPU, WebGL2 & 2D Software tiers (costumed GPU-skinned chibi apprentice with FacialDecalComposer3D anime face + ProceduralTreeRenderer3D sakura/oak trees + ProceduralMarketRenderer3D striped awning stall), co-located inside the same 3D scene with Tier-2 hardware WebGL2 (#version 300 es) two-pass screen-grab mipmapped Snell glass refraction, Beer-Lambert optical volume absorption & Cauchy RGB chromatic dispersion (KHR_materials_dispersion)."
+  },
+  {
+    "number": "53",
+    "slug": "53-lantern-courtyard-webgl2-ibl-spotlights",
+    "version": "v0.83.0",
+    "category": "Materials, Terrain, Atmosphere & Lighting",
+    "title": "Twilight Lantern Sanctuary & Koi Bridge: Hardware WebGL2 HDR IBL, L2 Spherical Harmonics, SpotLight Cones & IGN Anti-Banding",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Borderless game-world Twilight Lantern Sanctuary & Koi-Bridge diorama combining Tier-2 hardware WebGL2 (#version 300 es) mipmapped equirectangular Scene.environmentMap HDR IBL reflections (createProceduralStudioHdr3D + environmentRotation), L2 9-band Spherical Harmonics diffuse GI (Scene.ambientSh + projectHdrToSh3D), exact glTF KHR_lights_punctual SpotLight inner/outer penumbra cones, 3-tier Jimenez Interleaved Gradient Noise (IGN) triangular-PDF 8-bit anti-banding sky/fog dithering (evaluateIgnTriangularDither3D), refractive koi-pond water, ProceduralPagodaRenderer3D sanctuary architecture, ProceduralTreeRenderer3D sakura/pine trees & expressive MToon chibi travelers."
+  },
+  {
+    "number": "54",
+    "slug": "54-lantern-festival-webgl2-crowd-bloom-arealights",
+    "version": "v0.84.0",
+    "category": "Materials, Terrain, Atmosphere & Lighting",
+    "title": "Water-Town Canal Lantern Festival: Hardware WebGL2 GPU Crowd Skinning, Analytic Area & Tube Lights, Triplanar Masonry & Anamorphic HDR Bloom",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Borderless game-world Water-Town Canal Lantern Festival & Night-Market Bridge combining Tier-2 hardware WebGL2 (#version 300 es) zero-vertex-uniform RGBA32F texelFetch GPU-driven animated skeletal crowd rendering (bakeSkinnedCrowd3D & InstancedCrowdRenderer3D drawing 16 costumed festival villagers in 1 gl.drawElementsInstanced call with sub-frame matrix interpolation, 1024x1024 PCF shadow casting & single-pass MToon comic ink outlines), analytic studio RectAreaLight shoji softboxes & 360-degree capsule TubeLight market bar lighting, zero-UV-stretch 3-axis Triplanar carved stone & moss canal embankments (createTriplanarMaterial3D) + anisotropic GGX brushed-brass finials, two-pass refractive canal water with floating glowing lotus lanterns, and lazy linear-HDR offscreen FBO soft-knee golden anamorphic Bloom (Scene.bloom) + AgX cinema composite."
+  },
+  {
+    "number": "55",
+    "slug": "55-alpine-village-webgl2-terrain-batched-morph-weather",
+    "version": "v0.85.0",
+    "category": "Materials, Terrain, Atmosphere & Lighting",
+    "title": "Alpine Lakeside Village: Hardware WebGL2 GPU BatchedMesh3D, 16-Target GPU BlendShapes, 4-Biome Terrain, Wind/Trampled Foliage & 3D Snow/Rain Weather",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Borderless game-world Alpine Lakeside Village & Flower Meadow combining Tier-2 hardware WebGL2 (#version 300 es) zero-CPU single-draw RGBA32F GPU vertex-pulling BatchedMesh3D / BatchedMeshRenderer3D (drawing 44 heterogeneous multi-geometry village props in 1 gl.drawArrays call with 0 per-frame CPU triangle loops, per-instance RGB colors, UVs, setVisibleAt culling, 1024x1024 PCF shadows & MToon ink outlines), 16-target RGBA32F GPU MorphTarget3D / glTF BlendShape deformation on both Morph-before-Skin SkinnedMeshRenderer (hasCpuDeformedCache === false) and static MeshRenderer (hasCpuMorphedCache === false), 4-biome splat-blended TerrainRenderer3D (Sand/Grass/Rock/Snow detail atlas + wet-sand shoreline gloss + painted cobblestone footpath), biome-scattered GPU wind & entity-trampled FoliageRenderer3D, two-pass refractive glacier lake water, and zero-CPU camera-wrapped 3D WeatherRenderer3D (6-petal alpine snowflakes & spring rain splash rings)."
+  },
+  {
+    "number": "56",
+    "slug": "56-coastal-harbor-webgl2-gerstner-water-gtao-ssr-godrays",
+    "version": "v0.86.0",
+    "category": "Lighting, Sky, Water & Post-Processing",
+    "title": "Cliffside Lighthouse Harbor Cove: Hardware WebGL2 4-Wave Gerstner Water, Shoreline Surf Foam, Zero-MRT GTAO, ContactShadows, Volumetric God-Rays, SSR & Bokeh DoF",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Borderless game-world Cliffside Lighthouse Harbor Cove & Wet-Cobblestone Quay showcasing Tier-2 hardware WebGL2 (#version 300 es) sampleable core ES 3.0 DEPTH_COMPONENT24 scene depth texture (sceneHdrDepthTex, 0 extensions, 0 G-buffer MRTs), 4-wave Trochoidal Gerstner WaterRenderer3D (waterProg with gl.blitFramebuffer feedback-free seabed depth snapshot, depth-guarded underwater refraction, Beer-Lambert shallow-turquoise-to-deep-sapphire absorption, back-lit wave-crest SSS, animated shoreline/piling/hull depth-intersection surf foam rings, 0..3.5cm shoreline feathering & 1:1 BuoyancyRig3D sailboat surfing), and zero-MRT depth-driven post-processing: half-res GTAO/SSAO with 5-tap depth-aware bilateral upsampling & Jimenez multi-bounce color-bleeding, screen-space ContactShadows, crepuscular volumetric sun God-Rays, linear-HDR Screen-Space Reflections (SSR across wet cobblestones & ocean waves), and physical thin-lens Golden-Angle Vogel-disk Bokeh Depth-of-Field (DoF)."
+  },
+  {
+    "number": "57",
+    "slug": "57-observatory-summit-webgl2-csm-lut-volumetrics-fatlines",
+    "version": "v0.87.0",
+    "category": "Lighting, Sky, Water & Post-Processing",
+    "title": "Starlit Alpine Observatory Summit: Hardware WebGL2 Dual-Cascade CSM, Native 3D LUT, CAS Sharpen, FXAA, Custom GLSL Shaders, Volumetric Cones, LensFlare & Constellation FatLines",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/pbr3d"
+    ],
+    "summary": "Borderless game-world Starlit Alpine Observatory Summit & Astral Constellation Dome showcasing Tier-2 hardware WebGL2 (#version 300 es) Dual-Cascade Directional Shadow Maps (Scene.shadows.cascades = 2 with snapped near courtyard + 3.8x far mountain pine ridge DEPTH_COMPONENT24 cascades and smooth border cross-fade across meshes, floor & water), native core ES 3.0 sampler3D (gl.TEXTURE_3D) trilinear 3D Color-Grading .cube & Cinema LUTs (Scene.postProcessing.colorGrading.lut across teal-orange, kodak-2383 & live parseCubeLut3D), SplitToning, 5-tap Contrast-Adaptive Sharpening (CAS) & luma-edge FXAA 3.11 evaluated inside WEBGL2_POST_COMPOSITE_FS_3D with 0 extra passes, dual-backend custom ShaderMaterial3D (fragmentGlsl + fragmentWgsl holographic astral star-globe with stageEncodeHdrGl2), depth-softened Fresnel VolumetricSpotCone3D telescope astral beam, 12-ray starburst & anamorphic LensFlare3D, and screen-space anti-aliased & animated dashed FatLineRenderer3D celestial constellation star-charts."
+  },
+  {
+    "number": "58",
+    "slug": "58-minimal-attach-loop",
+    "version": "v0.89.0",
+    "category": "Lighting, Sky, Water & Post-Processing",
+    "title": "Minimal Real-Time Page: createEngine + attach + start",
+    "subpaths": [
+      "@holtjs/stage/entity"
+    ],
+    "summary": "The smallest complete real-time page, without the studio shell: createEngine() negotiates WebGPU, WebGL2 or the software rasterizer, engine.attach(container) inserts the right canvas for that backend and keeps its backing store sized to the container (ResizeObserver + clamped devicePixelRatio through engine.resize, so resizing the window re-renders at the new size and aspect ratio), and engine.start(onFrame) runs the requestAnimationFrame loop with a clamped dt and a hidden-tab pause. A sunlit ground, a turning crate and a bouncing ball under a physical sky."
+  },
+  {
+    "number": "59",
+    "slug": "59-ray-marched-scene-one-source",
+    "version": "v0.89.27",
+    "category": "Lighting, Sky, Water & Post-Processing",
+    "title": "Ray-Marched Scene Written Once: One Pixel Program for WebGPU and WebGL2",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/shader3d"
+    ],
+    "summary": "A full-screen ray-marched scene (a 64-step march over a distance function, a soft shadow, ambient occlusion, a checkered ground and fog) written once with compileSharedPostShader3D and run as a postProcessing pass on whichever backend the browser gives: the same source becomes WGSL on WebGPU and GLSL on WebGL2. Without the studio shell; the note in the corner says which backend is drawing."
+  },
+  {
+    "number": "60",
+    "slug": "60-sound-moving-source-music-button",
+    "version": "v0.89.29",
+    "category": "Sound",
+    "title": "Sound: a Moving Source, a Music Loop and a Button",
+    "subpaths": [
+      "@holtjs/stage/entity",
+      "@holtjs/stage/audio",
+      "@holtjs/stage/audio-output"
+    ],
+    "summary": "Sound without a line of Web Audio: createAudioOutput() opens the audio device by itself on the first click, tap or key press; audio.follow(engine) makes an AudioSource3D that flies a circle around the scene heard where it is (left and right, near and far, with its Doppler shift) from the engine's own spatial maths; audio.music(...) loops four bars rendered by the engine's synthesizer, asked for before the first press and heard from it on; a button rings a bell with audio.play(...); two switches mute the music and all sound and are remembered between visits. Starts with the plain createEngine() and runs on WebGPU, WebGL2 or the software rasterizer alike."
+  }
+]

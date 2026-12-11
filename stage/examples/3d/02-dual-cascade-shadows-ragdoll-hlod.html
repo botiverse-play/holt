@@ -1,0 +1,1111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>02 · Dual-Cascade Shadows, 64 Punctual Lights, Live HLOD &amp; 11-Body Ragdoll3D — @holtjs/stage (v0.32.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="02-dual-cascade-shadows-ragdoll-hlod" />
+  <meta name="holt-example-version" content="v0.32.0" />
+  <meta name="holt-example-title" content="02 · Dual-Cascade Shadows, 64 Punctual Lights, Live HLOD &amp; 11-Body Ragdoll3D" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #070d1a; font-family: system-ui, -apple-system, sans-serif;
+    }
+    #gpu { width: 800px; height: 450px; display: block; }
+    #hud {
+      position: fixed; left: 16px; top: 14px;
+      max-width: 590px;
+      padding: 8px 13px; border-radius: 10px;
+      background: rgba(9, 15, 30, 0.80);
+      border: 1px solid rgba(125, 211, 252, 0.30);
+      backdrop-filter: blur(8px);
+      color: #f8fafc; font-size: 11.2px; line-height: 1.45;
+      letter-spacing: 0.01em;
+    }
+    #hud b { color: #38bdf8; font-weight: 600; }
+    #hud .accent { color: #fde047; font-weight: 600; }
+    #hud .sub { color: #cbd5e1; font-size: 10.2px; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud">Initializing WebGPU v0.32.0 Night Boulevard...</div>
+  <script type="module">import { Animator, Camera, DirectLight, Entity, InstancedMeshRenderer, MeshRenderer, PhysicalMaterial3D, PointLight, SpotLight, attachToHumanoidSocket, createEngine, detectHumanoidBoneMap, quatFromEulerXYZ, solveTwoBoneIk3D } from "@holtjs/stage/entity";
+import { createBoxGeometry, createCapsuleGeometry, createOceanMaterial3D, createSphereGeometry, updateGerstnerOceanGeometry } from "@holtjs/stage/pbr3d";
+import { CharacterMotor3D, PhysicsWorld3D, RaycastVehicle3D, SpringArmCamera3D, createHumanoidRagdoll3D } from "@holtjs/stage/physics3d";
+import { ChunkStreamer3D, ModHost3D, PrefabRegistry3D, defineMod3D, mergeStaticMeshes3D } from "@holtjs/stage/mod3d";
+function buildVisualHumanoid(parent, name, suitColor, shirtColor) {
+	const root = parent.createChild(name);
+	const suitMat = new PhysicalMaterial3D({
+		color: suitColor,
+		roughness: .48,
+		metalness: .12
+	});
+	const shirtMat = new PhysicalMaterial3D({
+		color: shirtColor,
+		roughness: .42,
+		metalness: .1
+	});
+	const skinMat = new PhysicalMaterial3D({
+		color: 0xfde68a,
+		roughness: .55
+	});
+	const darkMat = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .6,
+		metalness: .15
+	});
+	const addMesh = (ent, geo, mat, offset = [
+		0,
+		0,
+		0
+	]) => {
+		const v = ent.createChild("Vis");
+		v.transform.setPosition(offset[0], offset[1], offset[2]);
+		const mr = v.addComponent(MeshRenderer);
+		mr.geometry = geo;
+		mr.material = mat;
+	};
+	const hips = root.createChild("Hips");
+	hips.transform.setPosition(0, .94, 0);
+	addMesh(hips, createBoxGeometry(.32, .2, .22, .04, 2), darkMat);
+	const spine = hips.createChild("Spine");
+	spine.transform.setPosition(0, .2, 0);
+	addMesh(spine, createBoxGeometry(.34, .24, .22, .04, 2), shirtMat);
+	const chest = spine.createChild("Chest");
+	chest.transform.setPosition(0, .24, 0);
+	addMesh(chest, createBoxGeometry(.38, .28, .24, .05, 2), suitMat);
+	const neck = chest.createChild("Neck");
+	neck.transform.setPosition(0, .18, 0);
+	const head = neck.createChild("Head");
+	head.transform.setPosition(0, .13, 0);
+	addMesh(head, createSphereGeometry(.14, 18, 14), skinMat);
+	const uArmL = chest.createChild("LeftUpperArm");
+	uArmL.transform.setPosition(-.22, .1, 0);
+	addMesh(uArmL, createBoxGeometry(.26, .11, .11, .03, 2), suitMat, [
+		-.13,
+		0,
+		0
+	]);
+	const lArmL = uArmL.createChild("LeftLowerArm");
+	lArmL.transform.setPosition(-.26, 0, 0);
+	addMesh(lArmL, createBoxGeometry(.24, .1, .1, .03, 2), shirtMat, [
+		-.12,
+		0,
+		0
+	]);
+	const handL = lArmL.createChild("LeftHand");
+	handL.transform.setPosition(-.24, 0, 0);
+	addMesh(handL, createSphereGeometry(.055, 12, 10), skinMat);
+	const uArmR = chest.createChild("RightUpperArm");
+	uArmR.transform.setPosition(.22, .1, 0);
+	addMesh(uArmR, createBoxGeometry(.26, .11, .11, .03, 2), suitMat, [
+		.13,
+		0,
+		0
+	]);
+	const lArmR = uArmR.createChild("RightLowerArm");
+	lArmR.transform.setPosition(.26, 0, 0);
+	addMesh(lArmR, createBoxGeometry(.24, .1, .1, .03, 2), shirtMat, [
+		.12,
+		0,
+		0
+	]);
+	const handR = lArmR.createChild("RightHand");
+	handR.transform.setPosition(.24, 0, 0);
+	addMesh(handR, createSphereGeometry(.055, 12, 10), skinMat);
+	const uLegL = hips.createChild("LeftUpperLeg");
+	uLegL.transform.setPosition(-.11, 0, 0);
+	addMesh(uLegL, createBoxGeometry(.13, .42, .14, .03, 2), darkMat, [
+		0,
+		-.21,
+		0
+	]);
+	const lLegL = uLegL.createChild("LeftLowerLeg");
+	lLegL.transform.setPosition(0, -.43, 0);
+	addMesh(lLegL, createBoxGeometry(.12, .42, .13, .03, 2), darkMat, [
+		0,
+		-.21,
+		0
+	]);
+	const footL = lLegL.createChild("LeftFoot");
+	footL.transform.setPosition(0, -.43, 0);
+	addMesh(footL, createBoxGeometry(.13, .09, .24, .02, 2), suitMat, [
+		0,
+		-.04,
+		-.05
+	]);
+	const uLegR = hips.createChild("RightUpperLeg");
+	uLegR.transform.setPosition(.11, 0, 0);
+	addMesh(uLegR, createBoxGeometry(.13, .42, .14, .03, 2), darkMat, [
+		0,
+		-.21,
+		0
+	]);
+	const lLegR = uLegR.createChild("RightLowerLeg");
+	lLegR.transform.setPosition(0, -.43, 0);
+	addMesh(lLegR, createBoxGeometry(.12, .42, .13, .03, 2), darkMat, [
+		0,
+		-.21,
+		0
+	]);
+	const footR = lLegR.createChild("RightFoot");
+	footR.transform.setPosition(0, -.43, 0);
+	addMesh(footR, createBoxGeometry(.13, .09, .24, .02, 2), suitMat, [
+		0,
+		-.04,
+		-.05
+	]);
+	return root;
+}
+async function main() {
+	const canvas = document.getElementById("gpu");
+	const ctx2d = canvas.getContext("2d");
+	const engine = await createEngine({
+		width: 1600,
+		height: 900,
+		msaaSamples: 4,
+		format: "rgba8unorm"
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	if (device) device.addEventListener("uncapturederror", (e) => {
+		console.error("UNCAPTURED_WGPU:", e.error && e.error.message || e);
+	});
+	const scene = engine.activeScene;
+	// Rich nighttime coastal indigo atmosphere + Half-Res HDR Bloom + Dual-Cascade CSM shadows!
+	scene.background = 594212;
+	scene.horizonColor = 1978972;
+	scene.fogDensity = .0082;
+	scene.sky = {
+		sunGlow: .45,
+		sunCosineRadius: .9991
+	};
+	scene.floor = { enabled: false };
+	scene.bloom = {
+		enabled: true,
+		threshold: .88,
+		knee: .46,
+		intensity: .54,
+		radius: 1.85
+	};
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		cascadeSplitRatio: 3.8,
+		frustumSize: 22,
+		near: 1,
+		far: 130,
+		bias: .002,
+		darkness: .66,
+		snapToTexels: true,
+		focusTarget: [
+			0,
+			0,
+			-8
+		]
+	};
+	// Cool silver-blue moonlight casting Dual-Cascade (near + far) architectural & vehicle shadows
+	const moonEnt = scene.createRootEntity("CoastalMoon");
+	const moon = moonEnt.addComponent(DirectLight);
+	moon.direction = [
+		-.46,
+		.65,
+		.6
+	];
+	moon.color = 0xb9ccff;
+	moon.intensity = .82;
+	moon.castShadow = true;
+	// 1. Wet Asphalt Coastal Boulevard, Plaza Sidewalk, Seawall Promenade & Seabed
+	const addStaticSlab = (name, size, pos, color, rough = .5, metal = .08) => {
+		const e = scene.createRootEntity(name);
+		e.transform.setPosition(pos[0], pos[1], pos[2]);
+		const mr = e.addComponent(MeshRenderer);
+		mr.geometry = createBoxGeometry(size[0], size[1], size[2]);
+		mr.material = new PhysicalMaterial3D({
+			color,
+			roughness: rough,
+			metalness: metal
+		});
+		return e;
+	};
+	// Medium-dark stone asphalt so cone SpotLight headlight beams paint two crisp pools down the road!
+	addStaticSlab("WetAsphaltAvenue", [
+		12.5,
+		.4,
+		190
+	], [
+		-.8,
+		-.2,
+		-40
+	], 3884892, .52, .08);
+	addStaticSlab("WestPlaza", [
+		46,
+		.65,
+		190
+	], [
+		-30,
+		-.1,
+		-40
+	], 3359061, .58, .06);
+	addStaticSlab("SeawallPromenade", [
+		4.4,
+		.72,
+		190
+	], [
+		7.6,
+		-.06,
+		-40
+	], 4674921, .52, .08);
+	addStaticSlab("MoonlitSeabed", [
+		90,
+		.5,
+		190
+	], [
+		52,
+		-1.55,
+		-40
+	], 1981023, .85, 0);
+	// 2. Moonlit Refractive Gerstner Ocean Bay
+	const oceanEnt = scene.createRootEntity("OceanBay");
+	oceanEnt.transform.setPosition(48, -.46, -40);
+	const oceanMr = oceanEnt.addComponent(MeshRenderer);
+	oceanMr.geometry = updateGerstnerOceanGeometry(4.1, {
+		width: 78,
+		depth: 170,
+		widthSegments: 72,
+		depthSegments: 96
+	});
+	oceanMr.material = createOceanMaterial3D({
+		color: 1920728,
+		attenuationColor: 988970,
+		attenuationDistance: 2.8,
+		roughness: .07,
+		transmission: .86,
+		ior: 1.333
+	});
+	oceanMr.castShadow = false;
+	// 3. PhysicsWorld3D + Velocity-Lookahead ChunkStreamer3D + Live Agent Single-Chunk Hot-Invalidation!
+	const world = new PhysicsWorld3D({
+		substeps: 3,
+		solverIterations: 8
+	});
+	world.addCollider({
+		id: "road",
+		shape: {
+			kind: "box",
+			halfExtents: [
+				65,
+				.5,
+				170
+			]
+		},
+		position: [
+			0,
+			-.5,
+			-40
+		]
+	});
+	const agentAddedPavilionChunks = new Set();
+	let hotRebuildCount = 0;
+	const towerMat = new PhysicalMaterial3D({
+		color: 0xffffff,
+		roughness: .48,
+		metalness: .22
+	});
+	const streamer = new ChunkStreamer3D({
+		scene,
+		engine,
+		physicsWorld: world,
+		chunkSize: 38,
+		activeRadius: 56,
+		hlodRadius: 165,
+		unloadMargin: 12,
+		lookaheadSec: .9,
+		maxLookaheadDistance: 45,
+		loadActiveChunk(coord) {
+			const root = new Entity("ActiveBlock_" + coord.key);
+			// Only populate West skyline chunks (cx <= 0)
+			if (coord.cx <= 0) {
+				const zBase = coord.centerZ;
+				const xBase = -11.5 + coord.cx * 14;
+				const palette = [
+					3359061,
+					3885411,
+					2700616,
+					4674921
+				];
+				for (let k = -1; k <= 1; k++) {
+					const bz = zBase + k * 11.5;
+					const h = 8.5 + Math.abs(coord.cz * 5 + k * 3 + 2) % 8 * 2.1;
+					const b = root.createChild("Building_" + k);
+					b.transform.setPosition(xBase, h * .5, bz);
+					const mr = b.addComponent(MeshRenderer);
+					mr.geometry = createBoxGeometry(6.8, h, 8.2);
+					mr.material = new PhysicalMaterial3D({
+						color: palette[Math.abs(coord.cz + k) % palette.length],
+						roughness: .46,
+						metalness: .2
+					});
+				}
+				// Live Agent-spawned cyan glass spire when hot-added at runtime!
+				if (agentAddedPavilionChunks.has(coord.key)) {
+					hotRebuildCount++;
+					const spire = root.createChild("AgentHotSpire");
+					spire.transform.setPosition(-10.8, 7.2, -16.5);
+					const smr = spire.addComponent(MeshRenderer);
+					smr.geometry = createBoxGeometry(5.2, 14.4, 5.2, .25, 3);
+					smr.material = new PhysicalMaterial3D({
+						color: 3718648,
+						transmission: .84,
+						ior: 1.45,
+						roughness: .06,
+						attenuationColor: 165063,
+						attenuationDistance: 4
+					});
+					const crown = spire.createChild("AgentBeaconCrown");
+					crown.transform.setPosition(0, 7.4, 0);
+					const cmr = crown.addComponent(MeshRenderer);
+					cmr.geometry = createBoxGeometry(5.4, .38, 5.4);
+					cmr.material = new PhysicalMaterial3D({
+						color: 2282478,
+						emissive: 2282478,
+						emissiveIntensity: 3.4,
+						unlit: true
+					});
+				}
+			}
+			return { root };
+		},
+		loadHlodChunk(coord) {
+			const root = new Entity("HlodBlock_" + coord.key);
+			if (coord.cx <= 0) {
+				const items = [];
+				const xBase = -12.5 + coord.cx * 14;
+				for (let k = -1; k <= 1; k++) {
+					const h = 12 + Math.abs(coord.cz * 7 + k * 5) % 9 * 2.6;
+					items.push({
+						geometry: createBoxGeometry(7.6, h, 8.8),
+						position: [
+							xBase,
+							h * .5,
+							coord.centerZ + k * 12
+						],
+						color: 2635082
+					});
+				}
+				const mr = root.addComponent(MeshRenderer);
+				mr.geometry = mergeStaticMeshes3D(items);
+				mr.material = towerMat;
+			}
+			return { root };
+		}
+	});
+	// Stream initial world around boulevard, then hot-inject a live Agent glass spire at (-9.2, -16.5)!
+	streamer.update([
+		0,
+		0,
+		-6
+	], [
+		0,
+		0,
+		-24
+	]);
+	agentAddedPavilionChunks.add("-1:-1");
+	const hotTier = streamer.markPositionDirty(-9.2, -16.5);
+	// 4. Instanced Road Centerlines, Promenade Bollards & Glowing Skyline Window Strips
+	const instEnt = scene.createRootEntity("BoulevardDetails");
+	const inst = instEnt.addComponent(InstancedMeshRenderer);
+	inst.configure(createBoxGeometry(1, 1, 1), new PhysicalMaterial3D({
+		color: 0xffffff,
+		roughness: .4,
+		metalness: .1
+	}), 180, 0);
+	let iIdx = 0;
+	const qId = [
+		0,
+		0,
+		0,
+		1
+	];
+	for (let row = -3; row < 26; row++) {
+		// Road dashed centerline
+		inst.setTRSAt(iIdx, [
+			-.8,
+			.03,
+			12 - row * 4.2
+		], qId, [
+			.18,
+			.03,
+			1.9
+		]);
+		inst.setColorAt(iIdx, 0xfacc15);
+		iIdx++;
+		// Promenade bollards
+		if (row >= -1 && row < 20) {
+			inst.setTRSAt(iIdx, [
+				9.35,
+				.62,
+				10 - row * 4.8
+			], qId, [
+				.24,
+				.75,
+				.24
+			]);
+			inst.setColorAt(iIdx, 6583435);
+			iIdx++;
+		}
+	}
+	inst.count = iIdx;
+	// Glowing Neon Storefront Signs, Overhead Streetlamp Poles + Downward Cone SpotLights!
+	const neonColors = [
+		2282478,
+		0xf43f5e,
+		0xfacc15,
+		0xa855f7,
+		3718648
+	];
+	for (let s = 0; s < 10; s++) {
+		const sz = 6 - s * 9.5;
+		// Promenade overhead streetlamp pole + emissive bulb + downward warm amber SpotLight cone
+		const pole = scene.createRootEntity("LampPole_" + s);
+		pole.transform.setPosition(5.45, 2.35, sz);
+		const pmr = pole.addComponent(MeshRenderer);
+		pmr.geometry = createBoxGeometry(.14, 4.7, .14);
+		pmr.material = new PhysicalMaterial3D({
+			color: 4674921,
+			metalness: .7,
+			roughness: .35
+		});
+		const arm = pole.createChild("Arm");
+		arm.transform.setPosition(-.85, 2.28, 0);
+		const amr = arm.addComponent(MeshRenderer);
+		amr.geometry = createBoxGeometry(1.8, .1, .14);
+		amr.material = pmr.material;
+		const bulb = arm.createChild("Bulb");
+		bulb.transform.setPosition(-.75, -.1, 0);
+		const bmr = bulb.addComponent(MeshRenderer);
+		bmr.geometry = createBoxGeometry(.38, .1, .24);
+		bmr.material = new PhysicalMaterial3D({
+			color: 0xfde68a,
+			emissive: 0xfbbf24,
+			emissiveIntensity: 3.6,
+			unlit: true
+		});
+		const lampSpot = bulb.addComponent(SpotLight);
+		lampSpot.color = 0xffc875;
+		lampSpot.intensity = 15.5;
+		lampSpot.range = 17.5;
+		lampSpot.direction = [
+			-.15,
+			-.98,
+			0
+		];
+		lampSpot.innerConeAngle = .32;
+		lampSpot.outerConeAngle = .88;
+		// West plaza neon storefront strips + PointLights
+		const nCol = neonColors[s % neonColors.length];
+		const sign = scene.createRootEntity("NeonSign_" + s);
+		sign.transform.setPosition(-7.85, 2.6 + s % 2 * 1.1, sz - 2);
+		const smr = sign.addComponent(MeshRenderer);
+		smr.geometry = createBoxGeometry(.16, .42, 3.6);
+		smr.material = new PhysicalMaterial3D({
+			color: nCol,
+			emissive: nCol,
+			emissiveIntensity: 3.4,
+			unlit: true
+		});
+		const nLight = sign.addComponent(PointLight);
+		nLight.color = nCol;
+		nLight.intensity = 7.5;
+		nLight.range = 12;
+	}
+	// 5. Concrete Crash Barrier + Crashed Coupe Demonstrating Live bindImpactDeformation Chassis Denting!
+	world.addCollider({
+		id: "crash_barrier",
+		shape: {
+			kind: "box",
+			halfExtents: [
+				1.85,
+				.65,
+				.55
+			]
+		},
+		position: [
+			-3.6,
+			.55,
+			-8.8
+		]
+	});
+	const barrierEnt = scene.createRootEntity("ConcreteBarrier");
+	barrierEnt.transform.setPosition(-3.6, .52, -8.8);
+	const barMr = barrierEnt.addComponent(MeshRenderer);
+	barMr.geometry = createBoxGeometry(3.6, 1.04, 1, .06, 2);
+	barMr.material = new PhysicalMaterial3D({
+		color: 0xcbd5e1,
+		roughness: .75
+	});
+	const hazardStrip = barrierEnt.createChild("HazardBeacon");
+	hazardStrip.transform.setPosition(1.45, .62, .35);
+	const hmr = hazardStrip.addComponent(MeshRenderer);
+	hmr.geometry = createSphereGeometry(.16, 14, 12);
+	hmr.material = new PhysicalMaterial3D({
+		color: 0xff3b30,
+		emissive: 0xff2a1f,
+		emissiveIntensity: 4.2,
+		unlit: true
+	});
+	const strobeRed = hazardStrip.addComponent(PointLight);
+	strobeRed.color = 0xff2d55;
+	strobeRed.intensity = 12;
+	strobeRed.range = 11;
+	const strobeBlueEnt = barrierEnt.createChild("BlueStrobe");
+	strobeBlueEnt.transform.setPosition(-1.45, .62, .35);
+	const bsmr = strobeBlueEnt.addComponent(MeshRenderer);
+	bsmr.geometry = createSphereGeometry(.16, 14, 12);
+	bsmr.material = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 959977,
+		emissiveIntensity: 4.2,
+		unlit: true
+	});
+	const strobeBlue = strobeBlueEnt.addComponent(PointLight);
+	strobeBlue.color = 959977;
+	strobeBlue.intensity = 12;
+	strobeBlue.range = 11;
+	// Build Crashed Silver-Blue Coupe with subdivided rounded nose so impact denting visibly crumples the hood!
+	const crashRoot = scene.createRootEntity("CrashedCoupe");
+	const crashShell = crashRoot.createChild("DeformableShell");
+	const crashGeom = createSphereGeometry(1, 28, 18);
+	for (let i = 0; i < crashGeom.vertices.length; i += 8) {
+		crashGeom.vertices[i + 0] *= .94;
+		crashGeom.vertices[i + 1] *= .38;
+		crashGeom.vertices[i + 2] *= 2.08;
+	}
+	const crashMr = crashShell.addComponent(MeshRenderer);
+	crashMr.geometry = crashGeom;
+	crashMr.material = new PhysicalMaterial3D({
+		color: 6333946,
+		roughness: .24,
+		metalness: .65
+	});
+	const crashCabin = crashRoot.createChild("CrashCabin");
+	crashCabin.transform.setPosition(0, .38, .15);
+	const ccMr = crashCabin.addComponent(MeshRenderer);
+	ccMr.geometry = createBoxGeometry(1.42, .4, 1.75, .08, 2);
+	ccMr.material = new PhysicalMaterial3D({
+		color: 0xbae6fd,
+		transmission: .85,
+		ior: 1.45,
+		roughness: .06
+	});
+	const crashVeh = new RaycastVehicle3D({
+		world,
+		position: [
+			-3.3,
+			.82,
+			-2.2
+		],
+		chassisHalfExtents: [
+			.94,
+			.36,
+			2.08
+		],
+		chassisEntity: crashRoot,
+		wheels: [
+			{
+				connectionPointLocal: [
+					-.88,
+					-.14,
+					-1.3
+				],
+				radius: .33,
+				restLength: .42,
+				isFrontSteer: true,
+				isDriven: true
+			},
+			{
+				connectionPointLocal: [
+					.88,
+					-.14,
+					-1.3
+				],
+				radius: .33,
+				restLength: .42,
+				isFrontSteer: true,
+				isDriven: true
+			},
+			{
+				connectionPointLocal: [
+					-.88,
+					-.14,
+					1.3
+				],
+				radius: .33,
+				restLength: .42,
+				isFrontSteer: false,
+				isDriven: true
+			},
+			{
+				connectionPointLocal: [
+					.88,
+					-.14,
+					1.3
+				],
+				radius: .33,
+				restLength: .42,
+				isFrontSteer: false,
+				isDriven: true
+			}
+		]
+	});
+	let crashDentMeters = 0;
+	let crashImpacts = 0;
+	let minZBefore = Infinity;
+	for (let i = 0; i < crashGeom.vertices.length; i += 8) minZBefore = Math.min(minZBefore, crashGeom.vertices[i + 2]);
+	crashVeh.bindImpactDeformation(crashRoot, {
+		minImpactSpeed: 2.5,
+		radius: 1.35,
+		depthPerSpeed: .032,
+		maxDisplacement: .42,
+		onDeform() {
+			crashImpacts++;
+		}
+	});
+	// Launch into concrete barrier at an angle so it dents and rebounds slightly sideways!
+	crashVeh.body.velocity = [
+		-.8,
+		0,
+		-18.5
+	];
+	// 6. Articulated 11-Body Humanoid Ragdoll3D mid-tumble beside the crash barrier!
+	const actorsWrap = scene.createRootEntity("BoulevardActors");
+	const stuntActor = buildVisualHumanoid(actorsWrap, "StuntDriver", 0xf97316, 0xfef08a);
+	stuntActor.transform.setPosition(-1.45, .05, -6.2);
+	scene.updateWorldMatrices();
+	const ragdoll = createHumanoidRagdoll3D({
+		world,
+		rootEntity: stuntActor,
+		totalMass: 76
+	});
+	ragdoll.activate({
+		initialVelocity: [
+			.65,
+			2.3,
+			-1.8
+		],
+		hitImpulse: [
+			28,
+			95,
+			-85
+		],
+		hitWorldPoint: [
+			-1.35,
+			.65,
+			-6.2
+		]
+	});
+	// 7. Hero Crimson .dl DataSheet GT Roadster Cruising Past with Twin Cone SpotLight Headlights!
+	const prefabs = new PrefabRegistry3D({
+		scene,
+		physicsWorld: world
+	});
+	const modHost = new ModHost3D({
+		engine,
+		scene,
+		physicsWorld: world,
+		prefabs
+	});
+	const carDl = `
+id: night.gt_roadster
+name: Night GT Roadster
+parts:
+  - name: LowerBody
+    shape: { kind: box, size: [1.94, 0.54, 4.28] }
+    material: { color: 0xe11d48, roughness: 0.18, metalness: 0.62 }
+    position: [0, 0.12, 0]
+  - name: CabinGlass
+    shape: { kind: box, size: [1.56, 0.44, 1.96] }
+    material: { color: 0xe0f2fe, transmission: 0.86, ior: 1.46, roughness: 0.05 }
+    position: [0, 0.58, 0.12]
+  - name: RearSpoiler
+    shape: { kind: box, size: [1.80, 0.08, 0.36] }
+    material: { color: 0x0f172a, roughness: 0.30, metalness: 0.75 }
+    position: [0, 0.52, 1.94]
+  - name: HeadlightLensL
+    shape: { kind: box, size: [0.34, 0.12, 0.09] }
+    material: { color: 0xfffbeb, emissive: 0xfef08a, emissiveIntensity: 4.5, unlit: true }
+    position: [-0.68, 0.19, -2.14]
+  - name: HeadlightLensR
+    shape: { kind: box, size: [0.34, 0.12, 0.09] }
+    material: { color: 0xfffbeb, emissive: 0xfef08a, emissiveIntensity: 4.5, unlit: true }
+    position: [0.68, 0.19, -2.14]
+  - name: TaillightBar
+    shape: { kind: box, size: [1.66, 0.12, 0.09] }
+    material: { color: 0xff2a55, emissive: 0xff1e42, emissiveIntensity: 4.2, unlit: true }
+    position: [0, 0.25, 2.14]
+`;
+	let heroCar = null;
+	modHost.mountMod(defineMod3D({
+		id: "mod.night_gt",
+		setup(mctx) {
+			mctx.registerPrefabsFromDataSheet(carDl);
+			heroCar = mctx.spawnPrefab("night.gt_roadster", { position: [
+				1.85,
+				.86,
+				4.2
+			] });
+		}
+	}));
+	// Attach twin high-intensity xenon SpotLight cones + red Taillight PointLight to the Roadster!
+	const makeHeadlightCone = (name, lx) => {
+		const h = heroCar.root.createChild(name);
+		h.transform.setPosition(lx, .34, -2.22);
+		const sl = h.addComponent(SpotLight);
+		sl.color = 0xfff3b0;
+		sl.intensity = 165;
+		sl.range = 36;
+		sl.direction = [
+			lx * -.02,
+			-.26,
+			-.965
+		];
+		sl.innerConeAngle = .16;
+		sl.outerConeAngle = .44;
+	};
+	makeHeadlightCone("SpotHeadlightL", -.68);
+	makeHeadlightCone("SpotHeadlightR", .68);
+	const tailGlow = heroCar.root.createChild("TailPointLight");
+	tailGlow.transform.setPosition(0, .3, 2.35);
+	const tpl = tailGlow.addComponent(PointLight);
+	tpl.color = 0xff1e42;
+	tpl.intensity = 9.5;
+	tpl.range = 8.5;
+	const wheelMat = new PhysicalMaterial3D({
+		color: 988970,
+		roughness: .5,
+		metalness: .25
+	});
+	const rimMat = new PhysicalMaterial3D({
+		color: 0xe2e8f0,
+		roughness: .22,
+		metalness: .88
+	});
+	const makeWheelEnt = (name) => {
+		const w = heroCar.root.createChild(name);
+		const tire = w.createChild("Tire");
+		const mr = tire.addComponent(MeshRenderer);
+		mr.geometry = createBoxGeometry(.28, .64, .64, .14, 3);
+		mr.material = wheelMat;
+		const rim = w.createChild("Rim");
+		const rmr = rim.addComponent(MeshRenderer);
+		rmr.geometry = createBoxGeometry(.3, .36, .36, .06, 2);
+		rmr.material = rimMat;
+		return w;
+	};
+	const heroVehicle = new RaycastVehicle3D({
+		world,
+		position: [
+			1.85,
+			.88,
+			4.8
+		],
+		chassisEntity: heroCar.root,
+		rollInfluence: .16,
+		handbrakeSlipMultiplier: .22,
+		wheels: [
+			{
+				connectionPointLocal: [
+					-.9,
+					-.14,
+					-1.34
+				],
+				radius: .34,
+				restLength: .44,
+				isFrontSteer: true,
+				isDriven: true,
+				visualEntity: makeWheelEnt("WFL")
+			},
+			{
+				connectionPointLocal: [
+					.9,
+					-.14,
+					-1.34
+				],
+				radius: .34,
+				restLength: .44,
+				isFrontSteer: true,
+				isDriven: true,
+				visualEntity: makeWheelEnt("WFR")
+			},
+			{
+				connectionPointLocal: [
+					-.9,
+					-.14,
+					1.34
+				],
+				radius: .34,
+				restLength: .44,
+				isFrontSteer: false,
+				isDriven: true,
+				hasHandbrake: true,
+				visualEntity: makeWheelEnt("WRL")
+			},
+			{
+				connectionPointLocal: [
+					.9,
+					-.14,
+					1.34
+				],
+				radius: .34,
+				restLength: .44,
+				isFrontSteer: false,
+				isDriven: true,
+				hasHandbrake: true,
+				visualEntity: makeWheelEnt("WRR")
+			}
+		]
+	});
+	// Step physics 48 frames: CrashCoupe slams & dents against barrier, Ragdoll tumbles onto asphalt, Hero Roadster cruises past!
+	heroVehicle.setControls({
+		throttle: .72,
+		steer: -.05
+	});
+	for (let f = 0; f < 48; f++) {
+		heroVehicle.updateSuspensionAndTires(1 / 60);
+		crashVeh.updateSuspensionAndTires(1 / 60);
+		world.step(1 / 60);
+		ragdoll.syncToSkeleton();
+	}
+	let minZAfter = Infinity;
+	for (let i = 0; i < crashGeom.vertices.length; i += 8) minZAfter = Math.min(minZAfter, crashGeom.vertices[i + 2]);
+	crashDentMeters = +(minZAfter - minZBefore).toFixed(3);
+	// Update world-space headlight SpotLight directions to follow heroCar's live heading!
+	const carQ = heroCar.root.transform.getWorldRotationQuaternion();
+	const rotFwd = (lx, ly, lz) => {
+		const [qx, qy, qz, qw] = carQ;
+		const ix = qw * lx + qy * lz - qz * ly;
+		const iy = qw * ly + qz * lx - qx * lz;
+		const iz = qw * lz + qx * ly - qy * lx;
+		const iw = -qx * lx - qy * ly - qz * lz;
+		return [
+			ix * qw + iw * -qx + iy * -qz - iz * -qy,
+			iy * qw + iw * -qy + iz * -qx - ix * -qz,
+			iz * qw + iw * -qz + ix * -qy - iy * -qx
+		];
+	};
+	for (const [n, lx] of [["SpotHeadlightL", -.68], ["SpotHeadlightR", .68]]) {
+		heroCar.root.findByName(n).getComponent(SpotLight).direction = rotFwd(lx * -.02, -.26, -.965);
+	}
+	// 8. Promenade Responder with Animator Crossfade + Masked Upper-Body Layer + Analytical Two-Bone IK!
+	const responder = buildVisualHumanoid(actorsWrap, "PromenadeResponder", 959977, 0xe2e8f0);
+	responder.transform.setPosition(5.6, .3, -4.6);
+	responder.transform.setRotationDegrees(0, 42, 0);
+	const rMap = detectHumanoidBoneMap(responder);
+	const qStride = [
+		0,
+		0,
+		0,
+		1
+	];
+	const qTwist = [
+		0,
+		0,
+		0,
+		1
+	];
+	quatFromEulerXYZ(qStride, -.45, 0, 0);
+	quatFromEulerXYZ(qTwist, 0, .28, 0);
+	const rAnim = responder.addComponent(Animator);
+	rAnim.addClip({
+		name: "idle",
+		duration: 1,
+		channels: [{
+			targetPath: rMap.paths.upper_leg_l,
+			path: "rotation",
+			interpolation: "LINEAR",
+			times: new Float32Array([0, 1]),
+			values: new Float32Array([
+				0,
+				0,
+				0,
+				1,
+				0,
+				0,
+				0,
+				1
+			])
+		}]
+	}).addClip({
+		name: "stride",
+		duration: 1,
+		channels: [{
+			targetPath: rMap.paths.upper_leg_l,
+			path: "rotation",
+			interpolation: "LINEAR",
+			times: new Float32Array([0, 1]),
+			values: new Float32Array([...qStride, ...qStride])
+		}]
+	}).addClip({
+		name: "upperAlert",
+		duration: 1,
+		channels: [{
+			targetPath: rMap.paths.spine,
+			path: "rotation",
+			interpolation: "LINEAR",
+			times: new Float32Array([0, 1]),
+			values: new Float32Array([...qTwist, ...qTwist])
+		}]
+	});
+	rAnim.play("idle");
+	rAnim.crossFadeTo("stride", .4);
+	rAnim.setLayer(1, {
+		clipName: "upperAlert",
+		maskSubtree: rMap.bones.spine,
+		weight: 1
+	});
+	engine.update(.2);
+	// Attach glowing cyan flare baton to hand_r and solve Two-Bone IK pointing directly toward the crash!
+	const flare = new Entity("FlareBaton");
+	const fmr = flare.addComponent(MeshRenderer);
+	fmr.geometry = createBoxGeometry(.08, .32, .08);
+	fmr.material = new PhysicalMaterial3D({
+		color: 2282478,
+		emissive: 2282478,
+		emissiveIntensity: 3.8,
+		unlit: true
+	});
+	attachToHumanoidSocket(responder, "hand_r", flare, { localPosition: [
+		.06,
+		-.06,
+		0
+	] });
+	const shPos = rMap.bones.upper_arm_r.transform.getWorldPosition();
+	const ikRes = solveTwoBoneIk3D(rMap.bones.upper_arm_r, rMap.bones.lower_arm_r, rMap.bones.hand_r, [
+		shPos[0] - .34,
+		shPos[1] + .08,
+		shPos[2] - .22
+	], [
+		shPos[0] + .3,
+		shPos[1] - .25,
+		shPos[2] + .25
+	]);
+	// 9. Collision-Aware SpringArmCamera3D Framing Hero Roadster Headlight Cones, Crashed Coupe, Ragdoll, Agent Spire & Ocean Bay
+	const camEnt = scene.createRootEntity("ChaseCamera");
+	const camComp = camEnt.addComponent(Camera);
+	camComp.fovDeg = 46;
+	const springCam = new SpringArmCamera3D({
+		world,
+		cameraEntity: camEnt,
+		cameraComponent: camComp,
+		target: heroCar.root,
+		yawRad: -.26,
+		pitchRad: .28,
+		targetDistance: 9.4,
+		targetOffset: [
+			-.65,
+			1.45,
+			-2.1
+		],
+		ignoreBody: heroVehicle.body
+	});
+	springCam.step(0);
+	scene.shadows = {
+		...scene.shadows,
+		focusTarget: [
+			heroCar.root.transform.position[0],
+			0,
+			heroCar.root.transform.position[2] - 8
+		]
+	};
+	// Render on real Dawn WebGPU with strict validation scope!
+	if (device) device.pushErrorScope("validation");
+	const rgba = await engine.renderFrameAsync();
+	const gcStats = engine.gc(0);
+	const valErr = device ? await device.popErrorScope() : null;
+	if (valErr) throw new Error("Dawn WebGPU Validation Error: " + valErr.message);
+	const imgData = new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), 1600, 900);
+	ctx2d.putImageData(imgData, 0, 0);
+	const st = engine.lastRenderStats;
+	document.getElementById("hud").innerHTML = "<b>@holtjs/stage v0.32.0</b> · Night Open-World WebGPU Showcase<br/>" + "<span class=\"sub\">" + "Shadows: <span class=\"accent\">" + st.shadowCascades + "-Cascade CSM</span> · " + "Lights: <span class=\"accent\">" + st.activePunctualLights + "/64</span> (SpotLight Cones + HDR Bloom) · " + "Crash Dent: <span class=\"accent\">" + (crashDentMeters * 100).toFixed(1) + " cm</span> · " + "Ragdoll: 11-body/10-joint + 2-Bone IK · Live Hot-Chunk: " + hotTier + "</span>";
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu")
+	});
+	window.__RENDER_DONE__ = {
+		stats: st,
+		gcStats,
+		crashImpacts,
+		crashDentMeters,
+		hotTier,
+		hotRebuildCount,
+		ikReached: ikRes.reached,
+		ragdollPelvis: ragdoll.pelvisBody.position.map((v) => +v.toFixed(2)),
+		heroSpeedKmh: +(heroVehicle.forwardSpeed * 3.6).toFixed(1)
+	};
+}
+main().catch((err) => {
+	console.error(err);
+	document.getElementById("hud").textContent = "ERROR: " + (err && err.message || err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>42 · Zero-GC 3D StructuralSupportGraph3D Collapse, 1-VBO Pagoda Sanctuary Kit &amp; Ukiyo-e Woodblock Print — @holtjs/stage (v0.71.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="42-structural-collapse-pagoda-woodblock" />
+  <meta name="holt-example-version" content="v0.71.0" />
+  <meta name="holt-example-title" content="42 · Zero-GC 3D StructuralSupportGraph3D Collapse, 1-VBO Pagoda Sanctuary Kit &amp; Ukiyo-e Woodblock Print" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #1c2432;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+      cursor: pointer;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 4.5px;
+      padding: 3.5px 8px; border-radius: 99px;
+      background: rgba(18, 16, 22, 0.88);
+      border: 1px solid rgba(251, 243, 219, 0.28);
+      color: #fef9ee; font-size: 6.5px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 5.5px; border-radius: 99px;
+      font-size: 6.1px; font-weight: 700;
+      background: rgba(220, 38, 38, 0.28);
+      border: 1px solid rgba(248, 113, 113, 0.85);
+      color: #fecaca;
+    }
+    .pill-amber {
+      background: rgba(217, 119, 6, 0.28);
+      border-color: rgba(251, 191, 36, 0.85);
+      color: #fde68a;
+    }
+    .pill-indigo {
+      background: rgba(37, 99, 235, 0.28);
+      border-color: rgba(147, 197, 253, 0.85);
+      color: #dbeafe;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 6.5px; border-radius: 99px;
+      background: rgba(18, 16, 22, 0.88);
+      border: 1px solid rgba(251, 243, 219, 0.24);
+      color: #f1f5f9; font-size: 5.8px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.crimson { color: #fca5a5; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.indigo { color: #93c5fd; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.71.0</span>
+      <span class="pill">StructuralSupportGraph3D</span>
+      <span class="pill pill-amber">1-VBO Pagoda Sanctuary Kit</span>
+      <span class="pill pill-indigo">Ukiyo-e Woodblock Print</span>
+    </div>
+    <div class="bar" id="stats">Initializing Edo Pagoda Courtyard &amp; Structural Collapse Graph...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="crimson">Collapse Graph:</b> click piece or auto-strike · span &amp; overload domino waves</div>
+    <div class="tag"><b class="amber">Pagoda Kit:</b> tiered-pagoda · torii-archway · bell-belfry · stone-lantern · koi-bridge</div>
+    <div class="tag"><b class="indigo">Ukiyo-e / Sumi-e:</b> carved mineral plates, bokashi, washi fibers &amp; sumi ink (0 passes)</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralPagodaRenderer3D, ProceduralTreeRenderer3D, StructuralPiece3D, StructuralSupportGraph3D, createBoxGeometry, createCylinderGeometry, createEngine, createSphereGeometry, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+const sumiMode = params.get("sumi") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.timeSec = 1.2;
+		// 1. Hiroshige Edo Sunset-Indigo Sky & Warm Mulberry Courtyard Lighting
+		scene.background = 3101828;
+		scene.horizonColor = 0xeab676;
+		scene.ambientTopColor = 9416920;
+		scene.ambientBottomColor = 4337959;
+		scene.ambientIntensity = .72;
+		scene.exposure = 1.14;
+		scene.sky = {
+			mode: "physical",
+			sunDirection: [
+				-.52,
+				.34,
+				-.78
+			],
+			rayleigh: 1.85,
+			turbidity: 3.6,
+			mieCoefficient: .008,
+			mieDirectionalG: .8,
+			clouds: {
+				enabled: true,
+				coverage: .38,
+				density: .72,
+				altitude: 900,
+				shadowColor: [
+					.34,
+					.42,
+					.6
+				]
+			}
+		};
+		scene.shadows = {
+			enabled: true,
+			cascades: 2,
+			darkness: .72,
+			contactShadows: {
+				enabled: true,
+				intensity: .4,
+				maxDistance: .55
+			}
+		};
+		scene.floor.enabled = false;
+		scene.bloom = {
+			enabled: true,
+			threshold: 1.08,
+			knee: .42,
+			intensity: .24,
+			radius: 1.25
+		};
+		// Zero-Extra-Pass Edo Ukiyo-e Woodblock / Sumi-e Print Stylization + GTAO + Lake-Only SSR!
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				multiBounce: true,
+				intensity: .68,
+				radius: .5
+			},
+			ssr: {
+				enabled: true,
+				intensity: .36,
+				maxDistance: 10,
+				steps: 20,
+				thickness: .26,
+				maxSurfaceY: -.03,
+				roughnessBlur: .05
+			},
+			woodblock: {
+				enabled: true,
+				mode: sumiMode ? "sumi-e" : "ukiyo-e",
+				colorBlocks: 6,
+				inkStrength: .86,
+				bokashi: .3,
+				paperWarmth: .46,
+				paperGrain: .26,
+				blend: .92
+			},
+			vignette: {
+				intensity: .14,
+				smoothness: .72
+			}
+		};
+		// 2. Panoramic Courtyard Camera framing all 5 Pagoda Sanctuary Kits + Destructible Watchtower Scaffold
+		const camEnt = scene.createRootEntity("MainCamera");
+		camEnt.transform.setPosition(.15, 3.35, 9.85);
+		camEnt.transform.lookAt([
+			.05,
+			1.58,
+			-.35
+		]);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .1;
+		cam.far = 120;
+		const sunEnt = scene.createRootEntity("GoldenHourSun");
+		sunEnt.transform.setPosition(-8.5, 9.4, 7.2);
+		sunEnt.transform.lookAt([
+			0,
+			1.4,
+			-.4
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = [
+			1,
+			.88,
+			.7
+		];
+		sun.intensity = 2.45;
+		sun.castShadow = true;
+		// 3. Twin Sanctuary Stone Terrace Islands & Surrounding Hiroshige Prussian-Jade Lake (`water y = -0.06`, `terrace top y = 0.0`)
+		const stoneTerraceMat = createTriplanarMaterial3D({
+			color: [
+				.5,
+				.48,
+				.44
+			],
+			topColor: [
+				.6,
+				.57,
+				.51
+			],
+			roughness: .74,
+			metalness: .04,
+			scale: .85
+		});
+		const leftTerrace = scene.createRootEntity("WestSanctuaryTerrace");
+		leftTerrace.transform.setPosition(-3.35, -.07, -.05);
+		const ltMr = leftTerrace.addComponent(MeshRenderer);
+		ltMr.geometry = createBoxGeometry(5.5, .14, 6.2);
+		ltMr.material = stoneTerraceMat;
+		ltMr.receiveShadow = true;
+		const rightTerrace = scene.createRootEntity("EastSanctuaryTerrace");
+		rightTerrace.transform.setPosition(3.15, -.07, -.05);
+		const rtMr = rightTerrace.addComponent(MeshRenderer);
+		rtMr.geometry = createBoxGeometry(5.1, .14, 6.2);
+		rtMr.material = stoneTerraceMat;
+		rtMr.receiveShadow = true;
+		const rearWalkway = scene.createRootEntity("NorthToriiPromenade");
+		rearWalkway.transform.setPosition(.55, -.07, -1.95);
+		const rwMr = rearWalkway.addComponent(MeshRenderer);
+		rwMr.geometry = createBoxGeometry(3.6, .14, 2.4);
+		rwMr.material = stoneTerraceMat;
+		rwMr.receiveShadow = true;
+		// Wide Serene Prussian-Indigo Hiroshige Sanctuary Lake surrounding the twin islands & Koi Moon Bridge
+		const koiWaterMat = new PhysicalMaterial3D({
+			color: [
+				.11,
+				.28,
+				.44
+			],
+			roughness: .14,
+			metalness: .08,
+			clearcoat: .75,
+			clearcoatRoughness: .1
+		});
+		const pondEnt = scene.createRootEntity("KoiCanalPond");
+		pondEnt.transform.setPosition(0, -.1, -2);
+		const pondMr = pondEnt.addComponent(MeshRenderer);
+		pondMr.geometry = createBoxGeometry(44, .08, 36);
+		pondMr.material = koiWaterMat;
+		pondMr.receiveShadow = true;
+		// 4. Mineral Pigment Materials for the 5 `ProceduralPagodaRenderer3D` Sanctuary Presets
+		const slateTileMat = new PhysicalMaterial3D({
+			color: [
+				.18,
+				.23,
+				.3
+			],
+			roughness: .56,
+			metalness: .14
+		});
+		const vermilionLacquerMat = new PhysicalMaterial3D({
+			color: [
+				.84,
+				.2,
+				.13
+			],
+			roughness: .38,
+			metalness: .12
+		});
+		const charcoalGraniteMat = new PhysicalMaterial3D({
+			color: [
+				.24,
+				.26,
+				.29
+			],
+			roughness: .68,
+			metalness: .1
+		});
+		const darkHinokiTimberMat = new PhysicalMaterial3D({
+			color: [
+				.34,
+				.23,
+				.16
+			],
+			roughness: .62,
+			metalness: .08
+		});
+		const patinaBronzeBellMat = new PhysicalMaterial3D({
+			color: [
+				.26,
+				.54,
+				.44
+			],
+			roughness: .36,
+			metalness: .72
+		});
+		const mossyGraniteMat = new PhysicalMaterial3D({
+			color: [
+				.54,
+				.56,
+				.5
+			],
+			roughness: .74,
+			metalness: .05
+		});
+		const warmShojiGlowMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.84,
+				.48
+			],
+			emissive: [
+				1.55,
+				.96,
+				.32
+			],
+			roughness: .3,
+			metalness: .05
+		});
+		let totalPagodaTris = 0;
+		const spawnPagodaKit = (name, pos, yawDeg, opts) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, yawDeg * Math.PI / 180, 0);
+			const comp = ent.addComponent(ProceduralPagodaRenderer3D).configure({
+				...opts,
+				buildBvh: true
+			});
+			totalPagodaTris += comp.getGeometry().indices.length / 3;
+			return {
+				ent,
+				comp
+			};
+		};
+		// (A) 3-Tier Sanctuary Pagoda (`tiered-pagoda`)
+		const pagoda = spawnPagodaKit("ThreeTierSanctuaryPagoda", [
+			-2.25,
+			0,
+			-1.15
+		], 12, {
+			preset: "tiered-pagoda",
+			radius: 1.5,
+			height: 4.1,
+			primaryMaterial: slateTileMat,
+			accentMaterial: vermilionLacquerMat
+		});
+		// (B) Vermilion Shrine Gate (`torii-archway`) — 100% unoccluded framing the North Promenade!
+		const torii = spawnPagodaKit("VermilionToriiGate", [
+			.72,
+			0,
+			-1.65
+		], -5, {
+			preset: "torii-archway",
+			radius: 1.48,
+			height: 2.92,
+			primaryMaterial: charcoalGraniteMat,
+			accentMaterial: vermilionLacquerMat
+		});
+		// (C) Temple Bell Pavilion (`bell-belfry`) with bronze `Bonsho` bell
+		const belfry = spawnPagodaKit("TempleBellBelfry", [
+			-4.38,
+			0,
+			.55
+		], 20, {
+			preset: "bell-belfry",
+			radius: 1.15,
+			height: 2.58,
+			phaseDeg: 18,
+			primaryMaterial: slateTileMat,
+			accentMaterial: patinaBronzeBellMat
+		});
+		// (D) Arched Courtyard Koi Moon Bridge (`koi-bridge`) spanning the reflective pond
+		const bridge = spawnPagodaKit("TaikoKoiMoonBridge", [
+			-.1,
+			-.02,
+			1.32
+		], 0, {
+			preset: "koi-bridge",
+			radius: 1.72,
+			height: 1.24,
+			primaryMaterial: darkHinokiTimberMat,
+			accentMaterial: vermilionLacquerMat
+		});
+		// (E) Twin Glowing Courtyard Stone Lanterns (`stone-lantern`) flanking the bridge approaches
+		const lanternWest = spawnPagodaKit("WestToroStoneLantern", [
+			-2.28,
+			0,
+			1.78
+		], 15, {
+			preset: "stone-lantern",
+			radius: .62,
+			height: 1.88,
+			primaryMaterial: mossyGraniteMat,
+			accentMaterial: warmShojiGlowMat
+		});
+		const lanternEast = spawnPagodaKit("EastToroStoneLantern", [
+			1.92,
+			0,
+			1.82
+		], -15, {
+			preset: "stone-lantern",
+			radius: .62,
+			height: 1.88,
+			primaryMaterial: mossyGraniteMat,
+			accentMaterial: warmShojiGlowMat
+		});
+		for (const [idx, lnt] of [lanternWest, lanternEast].entries()) {
+			const focal = lnt.comp.getFocalWorldPosition();
+			const plEnt = scene.createRootEntity(`LanternGlow_${idx}`);
+			plEnt.transform.setPosition(focal[0], focal[1], focal[2] + .15);
+			const pl = plEnt.addComponent(PointLight);
+			pl.color = [
+				1,
+				.74,
+				.34
+			];
+			pl.intensity = 3.2;
+			pl.range = 4.2;
+		}
+		// Courtyard Blossoming Sakura Tree (`ProceduralTreeRenderer3D`) nestled behind the West Pagoda & Bell Belfry
+		const sakuraEnt = scene.createRootEntity("CourtyardSakuraTree");
+		sakuraEnt.transform.setPosition(-3.85, 0, -2.15);
+		sakuraEnt.addComponent(ProceduralTreeRenderer3D).configure({
+			preset: "sakura",
+			height: 3.45,
+			radius: 1.45,
+			seed: 42,
+			barkMaterial: darkHinokiTimberMat,
+			canopyMaterial: new PhysicalMaterial3D({
+				color: [
+					.96,
+					.64,
+					.74
+				],
+				roughness: .62,
+				metalness: .02
+			})
+		});
+		// 5. Destructible 10-Piece Watchtower Scaffold (`StructuralSupportGraph3D` + `StructuralPiece3D`) on East Terrace!
+		// Designed so fracturing `LowerPost_L` (wave 0) overloads `LowerPost_R` (`supportedLoad > maxLoadCapacity`, wave 1)
+		// and cascades the upper lintel, cantilevered deck, upper posts & tiled pagoda roof cap (waves 2..4)!
+		const towerBase = [
+			3.55,
+			0,
+			.25
+		];
+		const scaffoldRoot = scene.createRootEntity("DestructibleWatchtowerScaffold");
+		scaffoldRoot.transform.setPosition(towerBase[0], towerBase[1], towerBase[2]);
+		const foundationStoneMat = new PhysicalMaterial3D({
+			color: [
+				.42,
+				.46,
+				.5
+			],
+			roughness: .68,
+			metalness: .08
+		});
+		const scaffoldEntries = [];
+		const graph = scaffoldRoot.addComponent(StructuralSupportGraph3D).configure({
+			autoBuildBoundsLinks: false,
+			waveIntervalSec: .09,
+			floorY: 0,
+			gravity: -10.8,
+			bounceRestitution: .24,
+			toppleSpeed: 2.35
+		});
+		const addScaffoldMember = (name, localPos, boxSize, pieceOpts, isRoof = false) => {
+			const ent = scene.createRootEntity(name);
+			scaffoldRoot.addChild(ent);
+			ent.transform.setPosition(localPos[0], localPos[1], localPos[2]);
+			const mat = new PhysicalMaterial3D({
+				color: pieceOpts.isFoundation ? [
+					.44,
+					.48,
+					.52
+				] : isRoof ? [
+					.2,
+					.26,
+					.34
+				] : [
+					.78,
+					.48,
+					.22
+				],
+				roughness: .52,
+				metalness: .12
+			});
+			const mr = ent.addComponent(MeshRenderer);
+			mr.geometry = isRoof ? createCylinderGeometry(.18, boxSize[0] * .76, boxSize[1], 4) : createBoxGeometry(boxSize[0], boxSize[1], boxSize[2]);
+			if (isRoof) {
+				ent.transform.setRotationEuler(0, Math.PI * .25, 0);
+			}
+			mr.material = pieceOpts.isFoundation ? foundationStoneMat : mat;
+			mr.castShadow = true;
+			mr.receiveShadow = true;
+			const piece = ent.addComponent(StructuralPiece3D).configure({
+				...pieceOpts,
+				halfExtents: [
+					boxSize[0] * .5,
+					boxSize[1] * .5,
+					boxSize[2] * .5
+				]
+			});
+			piece.captureRestPose();
+			graph.registerPiece(piece);
+			scaffoldEntries.push({
+				ent,
+				piece,
+				mat,
+				isRoof
+			});
+			return piece;
+		};
+		// Grounded granite footings (`isFoundation: true`)
+		const footL = addScaffoldMember("Footing_L", [
+			-.62,
+			.18,
+			0
+		], [
+			.46,
+			.36,
+			.56
+		], {
+			isFoundation: true,
+			deadWeight: 2,
+			maxLoadCapacity: 30
+		});
+		const footR = addScaffoldMember("Footing_R", [
+			.62,
+			.18,
+			0
+		], [
+			.46,
+			.36,
+			.56
+		], {
+			isFoundation: true,
+			deadWeight: 2,
+			maxLoadCapacity: 30
+		});
+		// Twin load-bearing lower timber columns (`maxLoadCapacity = 7.2`: intact each carries ~5.3 <= 7.2; losing one dumps ~9.6 > 7.2 -> OVERLOAD!)
+		const post1L = addScaffoldMember("LowerPost_L", [
+			-.62,
+			.88,
+			0
+		], [
+			.22,
+			1.04,
+			.22
+		], {
+			deadWeight: 1,
+			maxLoadCapacity: 7.2,
+			verticalLoss: .08
+		});
+		const post1R = addScaffoldMember("LowerPost_R", [
+			.62,
+			.88,
+			0
+		], [
+			.22,
+			1.04,
+			.22
+		], {
+			deadWeight: 1,
+			maxLoadCapacity: 7.2,
+			verticalLoss: .08
+		});
+		// Mid-tier cross-beam + cantilevered lookout balcony (`horizontal` joint)
+		const midBeam = addScaffoldMember("MidCrossBeam", [
+			0,
+			1.48,
+			0
+		], [
+			1.68,
+			.18,
+			.44
+		], {
+			deadWeight: 1.8,
+			maxLoadCapacity: 18,
+			verticalLoss: .08
+		});
+		const cantileverDeck = addScaffoldMember("CantileverBalcony", [
+			-1.18,
+			1.48,
+			.12
+		], [
+			.72,
+			.14,
+			.56
+		], {
+			deadWeight: 1.1,
+			maxLoadCapacity: 8,
+			horizontalLoss: .24
+		});
+		// Upper belfry columns + heavy watchtower lintel + tiled roof cap (`total upper weight = 5.7`)
+		const post2L = addScaffoldMember("UpperPost_L", [
+			-.52,
+			2.02,
+			0
+		], [
+			.18,
+			.9,
+			.18
+		], {
+			deadWeight: .8,
+			maxLoadCapacity: 12,
+			verticalLoss: .1
+		});
+		const post2R = addScaffoldMember("UpperPost_R", [
+			.52,
+			2.02,
+			0
+		], [
+			.18,
+			.9,
+			.18
+		], {
+			deadWeight: .8,
+			maxLoadCapacity: 12,
+			verticalLoss: .1
+		});
+		const topBeam = addScaffoldMember("TopEaveLintel", [
+			0,
+			2.54,
+			0
+		], [
+			1.46,
+			.16,
+			.46
+		], {
+			deadWeight: 1.5,
+			maxLoadCapacity: 14,
+			verticalLoss: .1
+		});
+		const roofCap = addScaffoldMember("WatchtowerRoofCap", [
+			0,
+			2.94,
+			0
+		], [
+			1.92,
+			.64,
+			1.92
+		], {
+			deadWeight: 2.6,
+			maxLoadCapacity: 14,
+			verticalLoss: .1
+		}, true);
+		// Explicit structural load graph (`unilateral 'a-to-b'` upward support so load routes deterministically down to footings!)
+		graph.addLink(footL, post1L, "vertical", "a-to-b").addLink(footR, post1R, "vertical", "a-to-b").addLink(post1L, midBeam, "vertical", "a-to-b").addLink(post1R, midBeam, "vertical", "a-to-b").addLink(midBeam, cantileverDeck, "horizontal", "a-to-b").addLink(midBeam, post2L, "vertical", "a-to-b").addLink(midBeam, post2R, "vertical", "a-to-b").addLink(post2L, topBeam, "vertical", "a-to-b").addLink(post2R, topBeam, "vertical", "a-to-b").addLink(topBeam, roofCap, "vertical", "a-to-b");
+		graph.evaluateGraph();
+		// Glowing bronze siege shot indicator that strikes `LowerPost_L` during the automated demo cycle
+		const shotEnt = scene.createRootEntity("SiegeImpactOrb");
+		const shotMr = shotEnt.addComponent(MeshRenderer);
+		shotMr.geometry = createSphereGeometry(.15, 14, 12);
+		shotMr.material = new PhysicalMaterial3D({
+			color: [
+				1,
+				.56,
+				.16
+			],
+			emissive: [
+				1.65,
+				.52,
+				.08
+			],
+			roughness: .25,
+			metalness: .45
+		});
+		// Color structural timber pieces by live load-utilization & collapse state!
+		const syncStressColors = () => {
+			for (let i = 0; i < scaffoldEntries.length; i++) {
+				const item = scaffoldEntries[i];
+				const p = item.piece;
+				if (p.isFoundation) continue;
+				if (p.state === "collapsed") {
+					item.mat.color = item.isRoof ? [
+						.22,
+						.27,
+						.35
+					] : [
+						.84,
+						.24,
+						.15
+					];
+					item.mat.emissive = item.isRoof ? [
+						.06,
+						.04,
+						.04
+					] : p.failureReason === "overloaded" ? [
+						.36,
+						.1,
+						.04
+					] : [
+						.16,
+						.03,
+						.02
+					];
+				} else if (p.state === "failing") {
+					item.mat.color = item.isRoof ? [
+						.24,
+						.29,
+						.37
+					] : [
+						.96,
+						.56,
+						.16
+					];
+					item.mat.emissive = item.isRoof ? [
+						.16,
+						.08,
+						.03
+					] : [
+						.45,
+						.18,
+						.04
+					];
+				} else {
+					const util = Math.min(1, p.loadUtilization01);
+					item.mat.color = item.isRoof ? [
+						.18 + util * .18,
+						.23,
+						.3
+					] : [
+						.68 + util * .26,
+						.48 - util * .16,
+						.22
+					];
+					item.mat.emissive = [
+						0,
+						0,
+						0
+					];
+				}
+			}
+		};
+		// Interactive click-to-fracture any structural piece in the browser!
+		canvas.addEventListener("pointerdown", (ev) => {
+			var _hit$entity;
+			const rect = canvas.getBoundingClientRect();
+			const sx = (ev.clientX - rect.left) / Math.max(1, rect.width) * W;
+			const sy = (ev.clientY - rect.top) / Math.max(1, rect.height) * H;
+			const hit = scene.pick3D(sx, sy, {
+				viewportWidth: W,
+				viewportHeight: H
+			});
+			const hitPiece = hit === null || hit === void 0 || (_hit$entity = hit.entity) === null || _hit$entity === void 0 ? void 0 : _hit$entity.getComponent(StructuralPiece3D);
+			if (hitPiece && !hitPiece.isFoundation) {
+				if (hitPiece.state !== "intact") {
+					graph.resetStructure();
+				} else {
+					hitPiece.destroySupport(hit.point);
+				}
+				syncStressColors();
+			} else if (graph.collapsedCount > 0) {
+				graph.resetStructure();
+				syncStressColors();
+			}
+		});
+		let cycleSec = 0;
+		let struckThisCycle = false;
+		const CYCLE_DURATION = 4.6;
+		const STRIKE_TIME = .55;
+		belfry.comp.buildBvh = false;
+		const stepCourtyard = (dt) => {
+			scene.timeSec += dt;
+			cycleSec += dt;
+			if (cycleSec >= CYCLE_DURATION) {
+				cycleSec = 0;
+				struckThisCycle = false;
+				graph.resetStructure();
+			}
+			if (cycleSec < STRIKE_TIME) {
+				const u = cycleSec / STRIKE_TIME;
+				shotEnt.active = true;
+				shotEnt.transform.setPosition(towerBase[0] - 2.35 + u * 1.73, .88 + Math.sin(u * Math.PI) * .36, towerBase[2] + (1 - u) * .55);
+			} else {
+				if (!struckThisCycle) {
+					struckThisCycle = true;
+					post1L.destroySupport([
+						towerBase[0] - .95,
+						.88,
+						towerBase[2] + .18
+					]);
+				}
+				shotEnt.active = cycleSec < STRIKE_TIME + .28;
+				if (shotEnt.active) {
+					const postT = cycleSec - STRIKE_TIME;
+					shotEnt.transform.setPosition(towerBase[0] - .62 - postT * 1.2, Math.max(.15, .88 - 4.5 * postT * postT), towerBase[2] + .25 + postT * .9);
+				}
+			}
+			const nextBellDeg = Math.sin(scene.timeSec * 1.8) * 16;
+			if (Math.abs(nextBellDeg - belfry.comp.phaseDeg) > .6) {
+				belfry.comp.rebuild({ phaseDeg: nextBellDeg });
+			}
+			scene.update(dt);
+			syncStressColors();
+		};
+		// Advance `0.94s` (`56` frames = `0.39s` after `LowerPost_L` strike!) so Frame 1 captures the dramatic mid-air domino cascade!
+		for (let f = 0; f < 56; f++) stepCourtyard(1 / 60);
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			const modeLabel = sumiMode ? "Sumi-e Ink" : "Ukiyo-e 6-Block";
+			statsEl.textContent = `${modeLabel} · 5 Pagoda Kits (${Math.round(totalPagodaTris).toLocaleString()} Tris) · Collapse ${graph.collapsedCount}/${graph.pieces.length} (${graph.lastWaveCount} Waves, Overload Cascade) · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			woodblockActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.woodblockActive)),
+			woodblockMode: sumiMode ? "sumi-e" : "ukiyo-e",
+			softwareFallback: engine.isSoftwareFallback,
+			pagodaPresets: 5,
+			totalPagodaTris,
+			structuralPieces: graph.pieces.length,
+			collapsedPieces: graph.collapsedCount,
+			cascadeWaves: graph.lastWaveCount,
+			overloadedPartnerTriggered: post1R.failureReason === "overloaded"
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onBeforeRender: (dt) => stepCourtyard(Math.min(.05, dt)),
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		statsEl.textContent = "Error: " + (err && err.message ? err.message : String(err));
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

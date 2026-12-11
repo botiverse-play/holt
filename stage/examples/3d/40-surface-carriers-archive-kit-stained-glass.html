@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>40 · Zero-GC 3D SurfaceCarrier3D Conveyors, 1-VBO 3D Clockwork Archive Kit &amp; Zero-Pass Stained-Glass Mosaic — @holtjs/stage (v0.69.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="40-surface-carriers-archive-kit-stained-glass" />
+  <meta name="holt-example-version" content="v0.69.0" />
+  <meta name="holt-example-title" content="40 · Zero-GC 3D SurfaceCarrier3D Conveyors, 1-VBO 3D Clockwork Archive Kit &amp; Zero-Pass Stained-Glass Mosaic" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #120f1d;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 4.5px;
+      padding: 3.5px 8px; border-radius: 99px;
+      background: rgba(14, 12, 24, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 6.5px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 5.5px; border-radius: 99px;
+      font-size: 6.1px; font-weight: 700;
+      background: rgba(14, 165, 233, 0.24);
+      border: 1px solid rgba(56, 189, 248, 0.78);
+      color: #bae6fd;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(251, 191, 36, 0.76);
+      color: #fde68a;
+    }
+    .pill-violet {
+      background: rgba(168, 85, 247, 0.26);
+      border-color: rgba(192, 132, 252, 0.80);
+      color: #e9d5ff;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 6.5px; border-radius: 99px;
+      background: rgba(14, 12, 24, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 5.8px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.cyan { color: #7dd3fc; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.violet { color: #d8b4fe; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.69.0</span>
+      <span class="pill">SurfaceCarrier3D</span>
+      <span class="pill pill-amber">1-VBO Clockwork Archive Kit</span>
+      <span class="pill pill-violet">0-Pass Stained-Glass</span>
+    </div>
+    <div class="bar" id="stats">Initializing Grand Clockwork Scriptorium...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="cyan">SurfaceCarrier3D:</b> inclined escalator · spinning brass turntable · outfeed belt</div>
+    <div class="tag"><b class="amber">Archive Kit:</b> spiral-bookcase · lectern · celestial-globe · press · chandelier</div>
+    <div class="tag"><b class="violet">Stained-Glass:</b> 0-pass Voronoi shards · beveled rims · pewter lead cames</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralArchiveRenderer3D, SurfaceCarrier3D, SurfaceRider3D, createBoxGeometry, createCylinderGeometry, createEngine, createTorusGeometry, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.timeSec = 1.4;
+		scene.ambientTopColor = 9349352;
+		scene.ambientBottomColor = 2956824;
+		scene.ambientIntensity = 1.18;
+		scene.exposure = 1.24;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2,
+			contactShadows: {
+				enabled: true,
+				intensity: .42,
+				maxDistance: .55
+			}
+		};
+		scene.sky = {
+			mode: "physical",
+			sunDirection: [
+				.48,
+				.44,
+				-.76
+			],
+			rayleigh: 1.45,
+			turbidity: 2.8,
+			mieCoefficient: .006,
+			mieDirectionalG: .82,
+			clouds: {
+				enabled: true,
+				coverage: .36,
+				altitude: 950,
+				speed: 8
+			}
+		};
+		scene.studioFloor = {
+			enabled: true,
+			y: -.22,
+			size: 38,
+			baseColor: [
+				.12,
+				.1,
+				.18
+			],
+			gridMajorColor: [
+				.42,
+				.34,
+				.58
+			],
+			gridMinorColor: [
+				.22,
+				.18,
+				.32
+			]
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .88,
+			knee: .45,
+			intensity: .48,
+			radius: 1.4
+		};
+		// Zero-Extra-Pass Cathedral Stained-Glass & Voronoi Mosaic Tesserae Facet Stylization
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				multiBounce: true,
+				intensity: .8,
+				radius: .48
+			},
+			stainedGlass: {
+				enabled: true,
+				cellSizePx: 8,
+				leadWidthPx: 1,
+				jitter: .8,
+				bevelStrength: .52,
+				blend: .44
+			},
+			vignette: {
+				intensity: .16,
+				smoothness: .65
+			}
+		};
+		// 1. Elevated 3/4 Grand Scriptorium Camera (clear view of all 5 Archive presets + 3-stage conveyor sorter)
+		const camEnt = scene.createRootEntity("MainCamera");
+		camEnt.transform.setPosition(.05, 4.95, 10.25);
+		camEnt.transform.lookAt([
+			0,
+			1.58,
+			-.25
+		]);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .1;
+		cam.far = 100;
+		// 2. Warm Cathedral Clerestory Sunbeams + Chandelier Candlelight
+		const sunEnt = scene.createRootEntity("ClerestorySun");
+		sunEnt.transform.setPosition(8.2, 9.8, -7.6);
+		sunEnt.transform.lookAt([
+			0,
+			1.1,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = [
+			1,
+			.92,
+			.78
+		];
+		sun.intensity = 3.45;
+		sun.castShadow = true;
+		// 3. Octagonal Inlaid Cathedral Archive Hall Floor (`top y = 0.0`)
+		const marbleFloorMat = createTriplanarMaterial3D({
+			color: [
+				.64,
+				.58,
+				.52
+			],
+			topColor: [
+				.76,
+				.71,
+				.64
+			],
+			roughness: .68,
+			metalness: .06,
+			scale: .65
+		});
+		const floorEnt = scene.createRootEntity("ArchiveHallPlinth");
+		floorEnt.transform.setPosition(0, -.1, -.15);
+		const floorMr = floorEnt.addComponent(MeshRenderer);
+		floorMr.geometry = createCylinderGeometry(5.65, 5.95, .2, 48);
+		floorMr.material = marbleFloorMat;
+		floorMr.receiveShadow = true;
+		// 4. Jewel-Toned PBR Materials for the 5 Clockwork Archive Presets & Sorting Conveyors
+		const carvedWalnutMat = new PhysicalMaterial3D({
+			color: [
+				.36,
+				.21,
+				.12
+			],
+			roughness: .54,
+			metalness: .1
+		});
+		const wroughtIronMat = new PhysicalMaterial3D({
+			color: [
+				.2,
+				.23,
+				.3
+			],
+			roughness: .46,
+			metalness: .74
+		});
+		const gildedTomeMat = new PhysicalMaterial3D({
+			color: [
+				.92,
+				.32,
+				.24
+			],
+			emissive: [
+				.09,
+				.02,
+				.01
+			],
+			roughness: .38,
+			metalness: .26
+		});
+		const vellumCodexMat = new PhysicalMaterial3D({
+			color: [
+				.97,
+				.9,
+				.72
+			],
+			emissive: [
+				.1,
+				.08,
+				.03
+			],
+			roughness: .46,
+			metalness: .06
+		});
+		const sapphireGlobeMat = new PhysicalMaterial3D({
+			color: [
+				.22,
+				.68,
+				.88
+			],
+			emissive: [
+				.03,
+				.14,
+				.22
+			],
+			roughness: .28,
+			metalness: .52
+		});
+		const burnishedBrassMat = new PhysicalMaterial3D({
+			color: [
+				.95,
+				.76,
+				.28
+			],
+			emissive: [
+				.12,
+				.08,
+				.01
+			],
+			roughness: .25,
+			metalness: .86
+		});
+		const candleFlameMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.84,
+				.38
+			],
+			emissive: [
+				.85,
+				.52,
+				.1
+			],
+			roughness: .22,
+			metalness: .18
+		});
+		let totalArchiveTris = 0;
+		const spawnArchiveProp = (name, pos, yawDeg, opts) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, yawDeg * Math.PI / 180, 0);
+			const comp = ent.addComponent(ProceduralArchiveRenderer3D).configure({
+				...opts,
+				buildBvh: true
+			});
+			totalArchiveTris += comp.getGeometry().indices.length / 3;
+			return {
+				ent,
+				comp
+			};
+		};
+		// (A) Rear-Left: Grand Clockwork Spiral Book Tower (`spiral-bookcase`)
+		spawnArchiveProp("SpiralBookTower", [
+			-3.4,
+			0,
+			-1.55
+		], 18, {
+			preset: "spiral-bookcase",
+			radius: 1.15,
+			height: 2.88,
+			phaseDeg: 20,
+			primaryMaterial: carvedWalnutMat,
+			accentMaterial: gildedTomeMat
+		});
+		// (B) Rear-Right: Gutenberg Screw & Platen Book Printing Press (`printing-press`)
+		spawnArchiveProp("GutenbergPrintingPress", [
+			3.35,
+			0,
+			-1.5
+		], -24, {
+			preset: "printing-press",
+			radius: 1.02,
+			height: 2.08,
+			phaseDeg: 16,
+			primaryMaterial: carvedWalnutMat,
+			accentMaterial: burnishedBrassMat
+		});
+		// (C) Front-Left Scholar Nook: Walnut Reading Lectern & Open Illuminated Codex (`lectern-codex`)
+		spawnArchiveProp("ScholarLecternCodex", [
+			-3.25,
+			0,
+			1.55
+		], 28, {
+			preset: "lectern-codex",
+			radius: .7,
+			height: 1.46,
+			primaryMaterial: carvedWalnutMat,
+			accentMaterial: vellumCodexMat
+		});
+		// (D) Front-Right Cartography Corner: Tilted 23.4° Celestial Globe & Brass Meridian (`celestial-globe`)
+		spawnArchiveProp("CelestialCartographyGlobe", [
+			3.25,
+			0,
+			1.55
+		], -32, {
+			preset: "celestial-globe",
+			radius: .88,
+			height: 1.72,
+			phaseDeg: 34,
+			primaryMaterial: carvedWalnutMat,
+			accentMaterial: sapphireGlobeMat
+		});
+		// (E) Overhead Center Vault: Two-Tier Gothic Wrought-Iron Chandelier (`chandelier-candelabra`)
+		const chandelier = spawnArchiveProp("GrandVaultChandelier", [
+			0,
+			2.55,
+			-.55
+		], 12, {
+			preset: "chandelier-candelabra",
+			radius: .96,
+			height: 1.42,
+			primaryMaterial: wroughtIronMat,
+			accentMaterial: candleFlameMat
+		});
+		const chandGlowEnt = scene.createRootEntity("ChandelierCandleGlow");
+		const chandFocal = chandelier.comp.getFocalWorldPosition();
+		chandGlowEnt.transform.setPosition(chandFocal[0], chandFocal[1], chandFocal[2]);
+		const chandLight = chandGlowEnt.addComponent(PointLight);
+		chandLight.color = [
+			1,
+			.78,
+			.42
+		];
+		chandLight.intensity = 4.6;
+		chandLight.range = 6.8;
+		// 5. Three-Stage Automated Codex Sorting Circuit (`SurfaceCarrier3D` + `SurfaceRider3D`)!
+		const beltRubberMat = new PhysicalMaterial3D({
+			color: [
+				.16,
+				.22,
+				.28
+			],
+			roughness: .62,
+			metalness: .24
+		});
+		// Stage 1: Inclined Infeed Escalator Ramp (`+10°` climb from `x = -2.8` up to central turntable!)
+		const infeedEnt = scene.createRootEntity("InclinedInfeedEscalator");
+		infeedEnt.transform.setPosition(-1.9, .3, .35);
+		infeedEnt.transform.setRotationEuler(0, 0, 10 * Math.PI / 180);
+		const infeedMr = infeedEnt.addComponent(MeshRenderer);
+		infeedMr.geometry = createBoxGeometry(2.1, .18, .82);
+		infeedMr.material = beltRubberMat;
+		infeedMr.castShadow = true;
+		infeedMr.receiveShadow = true;
+		infeedEnt.addComponent(SurfaceCarrier3D).configure({
+			kind: "conveyor",
+			halfExtents: [
+				1.05,
+				.09,
+				.41
+			],
+			beltDirection: [
+				1,
+				0,
+				0
+			],
+			beltSpeed: 1.55,
+			centeringStrength: 3
+		});
+		// Stage 2: Central Rotating Brass Clockwork Sorting Turntable (`radius: 1.15m`, `angularSpeed: -1.35 rad/s`)
+		const turntableBaseEnt = scene.createRootEntity("TurntablePedestal");
+		turntableBaseEnt.transform.setPosition(0, .22, .35);
+		const ttBaseMr = turntableBaseEnt.addComponent(MeshRenderer);
+		ttBaseMr.geometry = createCylinderGeometry(.72, .86, .44, 24);
+		ttBaseMr.material = wroughtIronMat;
+		ttBaseMr.castShadow = true;
+		const turntableEnt = scene.createRootEntity("ClockworkSortingTurntable");
+		turntableEnt.transform.setPosition(0, .5, .35);
+		const ttMr = turntableEnt.addComponent(MeshRenderer);
+		ttMr.geometry = createCylinderGeometry(1.15, 1.15, .14, 32);
+		ttMr.material = burnishedBrassMat;
+		ttMr.castShadow = true;
+		ttMr.receiveShadow = true;
+		const ttRimEnt = turntableEnt.createChild("TurntableBrassRim");
+		ttRimEnt.transform.setPosition(0, .05, 0);
+		const ttRimMr = ttRimEnt.addComponent(MeshRenderer);
+		ttRimMr.geometry = createTorusGeometry(1.12, .04, 10, 32);
+		ttRimMr.material = wroughtIronMat;
+		const ttCarrier = turntableEnt.addComponent(SurfaceCarrier3D).configure({
+			kind: "turntable",
+			radius: 1.15,
+			halfExtents: [
+				1.15,
+				.07,
+				1.15
+			],
+			angularSpeed: -1.35,
+			radialSpeed: .16
+		});
+		// Stage 3: Outfeed Delivery Conveyor toward Printing Press (`x = +1.05 .. +3.05`)
+		const outfeedEnt = scene.createRootEntity("OutfeedDeliveryConveyor");
+		outfeedEnt.transform.setPosition(1.98, .46, .35);
+		const outfeedMr = outfeedEnt.addComponent(MeshRenderer);
+		outfeedMr.geometry = createBoxGeometry(1.96, .18, .82);
+		outfeedMr.material = beltRubberMat;
+		outfeedMr.castShadow = true;
+		outfeedMr.receiveShadow = true;
+		// Support legs under conveyors
+		for (const lx of [
+			-2.55,
+			-1.35,
+			1.35,
+			2.55
+		]) {
+			const leg = scene.createRootEntity(`ConveyorStanchion_${lx}`);
+			const legH = lx < -2 ? .18 : .42;
+			leg.transform.setPosition(lx, legH * .5, .35);
+			const lMr = leg.addComponent(MeshRenderer);
+			lMr.geometry = createBoxGeometry(.12, legH, .72);
+			lMr.material = wroughtIronMat;
+			lMr.castShadow = true;
+		}
+		outfeedEnt.addComponent(SurfaceCarrier3D).configure({
+			kind: "conveyor",
+			halfExtents: [
+				.98,
+				.09,
+				.41
+			],
+			beltDirection: [
+				1,
+				0,
+				0
+			],
+			beltSpeed: 1.45,
+			centeringStrength: 2.8
+		});
+		// Spawn 7 Jewel-Colored Archival Codex & Crate Riders (`SurfaceRider3D`) Riding Across All 3 Carriers!
+		const tomeBoxGeo = createBoxGeometry(.36, .22, .28);
+		const tomeMats = [
+			new PhysicalMaterial3D({
+				color: [
+					.95,
+					.26,
+					.32
+				],
+				emissive: [
+					.16,
+					.02,
+					.04
+				],
+				roughness: .32
+			}),
+			new PhysicalMaterial3D({
+				color: [
+					.2,
+					.82,
+					.56
+				],
+				emissive: [
+					.02,
+					.16,
+					.08
+				],
+				roughness: .32
+			}),
+			new PhysicalMaterial3D({
+				color: [
+					.26,
+					.62,
+					.98
+				],
+				emissive: [
+					.03,
+					.1,
+					.22
+				],
+				roughness: .32
+			}),
+			new PhysicalMaterial3D({
+				color: [
+					.98,
+					.78,
+					.2
+				],
+				emissive: [
+					.18,
+					.12,
+					.02
+				],
+				roughness: .3
+			})
+		];
+		const initialParcelSeeds = [
+			[
+				-2.65,
+				.38,
+				.46,
+				0
+			],
+			[
+				-1.95,
+				.52,
+				.24,
+				1
+			],
+			[
+				-1.25,
+				.64,
+				.38,
+				2
+			],
+			[
+				-.55,
+				.7,
+				.72,
+				3
+			],
+			[
+				.12,
+				.7,
+				.96,
+				0
+			],
+			[
+				.72,
+				.7,
+				.56,
+				1
+			],
+			[
+				1.52,
+				.68,
+				.35,
+				2
+			]
+		];
+		const riders = [];
+		initialParcelSeeds.forEach(([px, py, pz, mIdx], idx) => {
+			const pEnt = scene.createRootEntity(`ArchivalCodexCrate_${idx}`);
+			pEnt.transform.setPosition(px, py, pz);
+			pEnt.transform.setRotationEuler(0, idx * .35, 0);
+			const pMr = pEnt.addComponent(MeshRenderer);
+			pMr.geometry = tomeBoxGeo;
+			pMr.material = tomeMats[mIdx % tomeMats.length];
+			pMr.castShadow = true;
+			const rider = pEnt.addComponent(SurfaceRider3D).configure({
+				rideOffsetY: .11,
+				traction: 18,
+				inheritAngularVelocity: true,
+				floorY: 0,
+				substeps: 2
+			});
+			riders.push({
+				ent: pEnt,
+				rider
+			});
+		});
+		// Step live `Scene.update` (`0.60s` = `15 × 0.04s`) so codices climb the escalator, curve & yaw around the turntable, and ride the outfeed!
+		const stepSortingCircuit = (dt) => {
+			scene.update(dt);
+			turntableEnt.transform.setRotationEuler(0, ttCarrier.turntableAngleRad, 0);
+			for (const r of riders) {
+				if (r.ent.transform.position[0] > 2.85) {
+					r.ent.transform.setPosition(-2.75, .36, .35 + Math.sin(scene.timeSec * 3.1) * .14);
+					r.rider.velocity[0] = .6;
+					r.rider.velocity[1] = 0;
+					r.rider.velocity[2] = 0;
+				}
+			}
+		};
+		for (let step = 0; step < 15; step++) {
+			stepSortingCircuit(.04);
+		}
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			statsEl.textContent = `3 Carriers (7 Riders) · 5 Kits (${Math.round(totalArchiveTris).toLocaleString()} Tris) · Stained-Glass · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			stainedGlassActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.stainedGlassActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			carrierCount: 3,
+			riderCount: riders.length,
+			archivePresets: 5,
+			totalArchiveTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onBeforeRender: (dt) => stepSortingCircuit(Math.min(.05, dt)),
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

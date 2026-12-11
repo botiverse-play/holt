@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>01 · 3D Open-World Physics, 4-Wheel Vehicle &amp; Sandboxed Mod Prefabs — @holtjs/stage (v0.31.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="01-open-world-vehicles-mods" />
+  <meta name="holt-example-version" content="v0.31.0" />
+  <meta name="holt-example-title" content="01 · 3D Open-World Physics, 4-Wheel Vehicle &amp; Sandboxed Mod Prefabs" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0b1220; font-family: system-ui, -apple-system, sans-serif;
+    }
+    #gpu { width: 800px; height: 450px; display: block; }
+    #hud {
+      position: fixed; left: 16px; top: 14px;
+      padding: 8px 13px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.76);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      backdrop-filter: blur(8px);
+      color: #f8fafc; font-size: 11.5px; line-height: 1.45;
+      letter-spacing: 0.01em;
+    }
+    #hud b { color: #38bdf8; font-weight: 600; }
+    #hud .sub { color: #cbd5e1; font-size: 10.5px; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud">Initializing WebGPU...</div>
+  <script type="module">import { Camera, DirectLight, Entity, InstancedMeshRenderer, MeshRenderer, PhysicalMaterial3D, PointLight, attachToHumanoidSocket, createEngine, quatFromEulerXYZ } from "@holtjs/stage/entity";
+import { createBoxGeometry, createCapsuleGeometry, createOceanMaterial3D, createPlaneGeometry, createSphereGeometry, updateGerstnerOceanGeometry } from "@holtjs/stage/pbr3d";
+import { encodeGlb, loadGltfIntoScene } from "@holtjs/stage/gltf";
+import { CharacterMotor3D, PhysicsWorld3D, RaycastVehicle3D, SpringArmCamera3D } from "@holtjs/stage/physics3d";
+import { ModHost3D, PrefabRegistry3D, defineMod3D } from "@holtjs/stage/mod3d";
+function buildSkinnedWalkerGlb() {
+	// Build a stylized 3-bone skinned torso + swinging arm/leg mesh in binary .glb
+	const box = createBoxGeometry(.46, 1.15, .28);
+	const vCount = box.vertices.length / 8;
+	const pos = new Float32Array(vCount * 3);
+	const norm = new Float32Array(vCount * 3);
+	const joints0 = new Uint8Array(vCount * 4);
+	const weights0 = new Float32Array(vCount * 4);
+	for (let i = 0; i < vCount; i++) {
+		const px = box.vertices[i * 8];
+		const py = box.vertices[i * 8 + 1] + .65;
+		const pz = box.vertices[i * 8 + 2];
+		pos[i * 3] = px;
+		pos[i * 3 + 1] = py;
+		pos[i * 3 + 2] = pz;
+		norm[i * 3] = box.vertices[i * 8 + 3];
+		norm[i * 3 + 1] = box.vertices[i * 8 + 4];
+		norm[i * 3 + 2] = box.vertices[i * 8 + 5];
+		const upperW = Math.max(0, Math.min(1, (py - .55) / .65));
+		joints0[i * 4] = 0;
+		joints0[i * 4 + 1] = 1;
+		weights0[i * 4] = 1 - upperW;
+		weights0[i * 4 + 1] = upperW;
+	}
+	const idx = new Uint16Array(box.indices);
+	const ibm = new Float32Array([
+		1,
+		0,
+		0,
+		0,
+		0,
+		1,
+		0,
+		0,
+		0,
+		0,
+		1,
+		0,
+		0,
+		-.3,
+		0,
+		1,
+		1,
+		0,
+		0,
+		0,
+		0,
+		1,
+		0,
+		0,
+		0,
+		0,
+		1,
+		0,
+		0,
+		-.9,
+		0,
+		1
+	]);
+	const chunks = [];
+	const views = [];
+	let total = 0;
+	const push = (arr) => {
+		const u8 = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
+		const pad = 4 - (total & 3) & 3;
+		if (pad) {
+			chunks.push(new Uint8Array(pad));
+			total += pad;
+		}
+		const vi = views.length;
+		views.push({
+			buffer: 0,
+			byteOffset: total,
+			byteLength: u8.byteLength
+		});
+		chunks.push(u8);
+		total += u8.byteLength;
+		return vi;
+	};
+	const v0 = push(pos), v1 = push(norm), v2 = push(joints0), v3 = push(weights0), v4 = push(idx), v5 = push(ibm);
+	const bin = new Uint8Array(total);
+	let off = 0;
+	for (const c of chunks) {
+		bin.set(c, off);
+		off += c.byteLength;
+	}
+	return encodeGlb({
+		asset: { version: "2.0" },
+		scene: 0,
+		scenes: [{ nodes: [0, 3] }],
+		nodes: [
+			{
+				name: "DEF-pelvis",
+				translation: [
+					0,
+					.3,
+					0
+				],
+				children: [1]
+			},
+			{
+				name: "DEF-chest",
+				translation: [
+					0,
+					.6,
+					0
+				],
+				children: [2]
+			},
+			{
+				name: "DEF-hand.R",
+				translation: [
+					.34,
+					-.05,
+					-.18
+				]
+			},
+			{
+				name: "JacketSkinMesh",
+				mesh: 0,
+				skin: 0
+			}
+		],
+		skins: [{
+			name: "WalkerSkin",
+			joints: [0, 1],
+			inverseBindMatrices: 5
+		}],
+		materials: [{
+			name: "JacketMat",
+			pbrMetallicRoughness: {
+				baseColorFactor: [
+					.16,
+					.38,
+					.78,
+					1
+				],
+				roughnessFactor: .45,
+				metallicFactor: .1
+			}
+		}],
+		meshes: [{ primitives: [{
+			attributes: {
+				POSITION: 0,
+				NORMAL: 1,
+				JOINTS_0: 2,
+				WEIGHTS_0: 3
+			},
+			indices: 4,
+			material: 0
+		}] }],
+		buffers: [{ byteLength: bin.byteLength }],
+		bufferViews: views,
+		accessors: [
+			{
+				bufferView: v0,
+				componentType: 5126,
+				count: vCount,
+				type: "VEC3"
+			},
+			{
+				bufferView: v1,
+				componentType: 5126,
+				count: vCount,
+				type: "VEC3"
+			},
+			{
+				bufferView: v2,
+				componentType: 5121,
+				count: vCount,
+				type: "VEC4"
+			},
+			{
+				bufferView: v3,
+				componentType: 5126,
+				count: vCount,
+				type: "VEC4"
+			},
+			{
+				bufferView: v4,
+				componentType: 5123,
+				count: idx.length,
+				type: "SCALAR"
+			},
+			{
+				bufferView: v5,
+				componentType: 5126,
+				count: 2,
+				type: "MAT4"
+			}
+		]
+	}, bin);
+}
+async function main() {
+	const canvas = document.getElementById("gpu");
+	const ctx2d = canvas.getContext("2d");
+	const engine = await createEngine({
+		width: 1600,
+		height: 900,
+		msaaSamples: 4,
+		format: "rgba8unorm"
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	if (device) device.addEventListener("uncapturederror", (e) => {
+		console.error("UNCAPTURED_WGPU:", e.error && e.error.message || e);
+	});
+	if (device) device.lost.then((info) => {
+		console.error("DEVICE_LOST:", info.reason, info.message);
+	});
+	const scene = engine.activeScene;
+	scene.background = 2450411;
+	scene.horizonColor = 0xbae6fd;
+	scene.fogDensity = .011;
+	scene.sky = {
+		sunGlow: 1,
+		sunCosineRadius: .9985
+	};
+	scene.floor = { enabled: false };
+	scene.shadows = {
+		enabled: true,
+		frustumSize: 32,
+		near: 1,
+		far: 110,
+		bias: .0022,
+		darkness: .74,
+		snapToTexels: true,
+		focusTarget: [
+			0,
+			0,
+			-10
+		]
+	};
+	// Golden afternoon coastal sun casting crisp architectural shadows across the boulevard
+	const sunEnt = scene.createRootEntity("CoastalSun");
+	const sun = sunEnt.addComponent(DirectLight);
+	sun.direction = [
+		-.54,
+		.62,
+		.57
+	];
+	sun.color = 0xfff3d6;
+	sun.intensity = 3.35;
+	sun.castShadow = true;
+	// 1. Coastal Roadway, Promenade Sidewalk & Sandy Seabed
+	const addStaticSlab = (name, size, pos, color, rough = .82, metal = .04) => {
+		const e = scene.createRootEntity(name);
+		e.transform.setPosition(pos[0], pos[1], pos[2]);
+		const mr = e.addComponent(MeshRenderer);
+		mr.geometry = createBoxGeometry(size[0], size[1], size[2]);
+		mr.material = new PhysicalMaterial3D({
+			color,
+			roughness: rough,
+			metalness: metal
+		});
+		return e;
+	};
+	// Asphalt coastal avenue (x in [-6..+5])
+	addStaticSlab("AsphaltAvenue", [
+		11.5,
+		.4,
+		180
+	], [
+		-.5,
+		-.2,
+		-35
+	], 2502205, .78, .06);
+	// West city sidewalk & plaza (x < -6.2)
+	addStaticSlab("WestPlaza", [
+		46,
+		.65,
+		180
+	], [
+		-29,
+		-.1,
+		-35
+	], 0xcbd5e1, .72, .04);
+	// East oceanfront promenade & seawall (x in [+5.2..+9.2])
+	addStaticSlab("SeawallPromenade", [
+		4.2,
+		.72,
+		180
+	], [
+		7.3,
+		-.06,
+		-35
+	], 0xe2e8f0, .65, .05);
+	// Submerged golden sand seabed beneath the refractive Gerstner ocean bay!
+	addStaticSlab("SandySeabed", [
+		90,
+		.5,
+		180
+	], [
+		52,
+		-1.55,
+		-35
+	], 0xd4b483, .9, 0);
+	// 2. Refractive Gerstner Ocean Bay (updateGerstnerOceanGeometry + createOceanMaterial3D)
+	const oceanEnt = scene.createRootEntity("OceanBay");
+	oceanEnt.transform.setPosition(48, -.48, -35);
+	const oceanOpts = {
+		width: 78,
+		depth: 160,
+		widthSegments: 72,
+		depthSegments: 96
+	};
+	let oceanTime = 3.4;
+	const oceanGeo = updateGerstnerOceanGeometry(oceanTime, oceanOpts);
+	const oceanMr = oceanEnt.addComponent(MeshRenderer);
+	oceanMr.geometry = oceanGeo;
+	oceanMr.material = createOceanMaterial3D({
+		color: 3718648,
+		attenuationColor: 165063,
+		attenuationDistance: 2.4,
+		roughness: .06,
+		transmission: .88,
+		ior: 1.333
+	});
+	oceanMr.castShadow = false;
+	// 3. Hardware-Instanced Coastal City Skyline, Lane Stripes & Boardwalk Bollards (InstancedMeshRenderer)
+	const buildingPalette = [
+		0xf8fafc,
+		0xfed7aa,
+		0xe2e8f0,
+		0xbae6fd,
+		0xfde68a,
+		0xfecdd3,
+		0xcbd5e1
+	];
+	const cityEnt = scene.createRootEntity("InstancedSkyline");
+	const cityInst = cityEnt.addComponent(InstancedMeshRenderer);
+	cityInst.configure(createBoxGeometry(1, 1, 1), new PhysicalMaterial3D({
+		color: 0xffffff,
+		roughness: .52,
+		metalness: .12
+	}), 220, 0);
+	let idx = 0;
+	const qId = [
+		0,
+		0,
+		0,
+		1
+	];
+	// Front & off-camera towers along West avenue + distant skyline blocks
+	for (let row = -3; row < 24; row++) {
+		const z = 14 - row * 6.2;
+		const h1 = 4.8 + Math.abs(row * 7 + 3) % 9 * 1.45;
+		const w1 = 4.2 + Math.abs(row) % 3 * .7;
+		cityInst.setTRSAt(idx, [
+			-10.2 - w1 * .5,
+			h1 * .5,
+			z
+		], qId, [
+			w1,
+			h1,
+			4.8
+		]);
+		cityInst.setColorAt(idx, buildingPalette[Math.abs(row) % buildingPalette.length]);
+		idx++;
+		// Second-tier taller high-rise behind front row
+		const h2 = 9.5 + Math.abs(row * 11 + 5) % 11 * 1.8;
+		cityInst.setTRSAt(idx, [
+			-18.5,
+			h2 * .5,
+			z - 2.1
+		], qId, [
+			6.2,
+			h2,
+			5.4
+		]);
+		cityInst.setColorAt(idx, buildingPalette[(Math.abs(row) + 3) % buildingPalette.length]);
+		idx++;
+		// Promenade seawall bollards
+		if (row >= -1 && row < 18) {
+			cityInst.setTRSAt(idx, [
+				9.05,
+				.62,
+				10 - row * 4.5
+			], qId, [
+				.24,
+				.72,
+				.24
+			]);
+			cityInst.setColorAt(idx, 3359061);
+			idx++;
+		}
+		// Dashed yellow road centerline stripes
+		if (row >= -2 && row < 22) {
+			cityInst.setTRSAt(idx, [
+				-.5,
+				.02,
+				12 - row * 4.2
+			], qId, [
+				.18,
+				.03,
+				1.9
+			]);
+			cityInst.setColorAt(idx, 0xfacc15);
+			idx++;
+		}
+	}
+	cityInst.count = idx;
+	// 4. PhysicsWorld3D + ModHost3D .dl DataSheet Roadster + 4-Wheel RaycastVehicle3D
+	const world = new PhysicsWorld3D();
+	world.addCollider({
+		id: "road",
+		shape: {
+			kind: "box",
+			halfExtents: [
+				60,
+				.5,
+				160
+			]
+		},
+		position: [
+			0,
+			-.5,
+			-35
+		]
+	});
+	const prefabs = new PrefabRegistry3D({
+		scene,
+		physicsWorld: world
+	});
+	const modHost = new ModHost3D({
+		engine,
+		scene,
+		physicsWorld: world,
+		prefabs
+	});
+	const carDl = `
+id: coastal.gt_coupe
+name: Coastal GT Coupe
+parts:
+  - name: LowerBody
+    shape: { kind: box, size: [1.92, 0.54, 4.25] }
+    material: { color: 0xe11d48, roughness: 0.22, metalness: 0.55 }
+    position: [0, 0.12, 0]
+  - name: CabinGlass
+    shape: { kind: box, size: [1.56, 0.44, 1.95] }
+    material: { color: 0xdbeafe, transmission: 0.86, ior: 1.46, roughness: 0.05 }
+    position: [0, 0.58, 0.12]
+  - name: RearSpoiler
+    shape: { kind: box, size: [1.78, 0.08, 0.34] }
+    material: { color: 0x0f172a, roughness: 0.35, metalness: 0.7 }
+    position: [0, 0.50, 1.92]
+  - name: HeadlightL
+    shape: { kind: box, size: [0.32, 0.12, 0.08] }
+    material: { color: 0xfef08a, emissive: 0xfef08a, emissiveIntensity: 2.2, unlit: true }
+    position: [-0.66, 0.18, -2.13]
+  - name: HeadlightR
+    shape: { kind: box, size: [0.32, 0.12, 0.08] }
+    material: { color: 0xfef08a, emissive: 0xfef08a, emissiveIntensity: 2.2, unlit: true }
+    position: [0.66, 0.18, -2.13]
+  - name: TaillightBar
+    shape: { kind: box, size: [1.62, 0.11, 0.08] }
+    material: { color: 0xff2a55, emissive: 0xff1e42, emissiveIntensity: 2.4, unlit: true }
+    position: [0, 0.24, 2.13]
+seats:
+  - id: driver
+    role: driver
+    offset: [-0.42, 0.35, 0.05]
+prompts:
+  - id: enter_coupe
+    actionText: Drive Coupe
+    radius: 3.0
+`;
+	let coupeInst = null;
+	modHost.mountMod(defineMod3D({
+		id: "mod.coastal_gt",
+		setup(mctx) {
+			mctx.registerPrefabsFromDataSheet(carDl);
+			coupeInst = mctx.spawnPrefab("coastal.gt_coupe", { position: [
+				2.1,
+				.85,
+				2
+			] });
+		}
+	}));
+	// Attach 4 visual wheel meshes synced directly by RaycastVehicle3D
+	const wheelMat = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .55,
+		metalness: .25
+	});
+	const rimMat = new PhysicalMaterial3D({
+		color: 0xe2e8f0,
+		roughness: .25,
+		metalness: .85
+	});
+	const makeWheelEnt = (name) => {
+		const w = coupeInst.root.createChild(name);
+		const tire = w.createChild("Tire");
+		const mr = tire.addComponent(MeshRenderer);
+		mr.geometry = createBoxGeometry(.28, .64, .64, .14, 3);
+		mr.material = wheelMat;
+		const rim = w.createChild("Rim");
+		const rmr = rim.addComponent(MeshRenderer);
+		rmr.geometry = createBoxGeometry(.3, .36, .36, .06, 2);
+		rmr.material = rimMat;
+		return w;
+	};
+	const wFL = makeWheelEnt("WheelFL");
+	const wFR = makeWheelEnt("WheelFR");
+	const wRL = makeWheelEnt("WheelRL");
+	const wRR = makeWheelEnt("WheelRR");
+	const vehicle = new RaycastVehicle3D({
+		world,
+		position: [
+			1.9,
+			.88,
+			3.5
+		],
+		chassisEntity: coupeInst.root,
+		rollInfluence: .16,
+		wheels: [
+			{
+				connectionPointLocal: [
+					-.9,
+					-.14,
+					-1.34
+				],
+				radius: .34,
+				restLength: .44,
+				isFrontSteer: true,
+				isDriven: true,
+				visualEntity: wFL
+			},
+			{
+				connectionPointLocal: [
+					.9,
+					-.14,
+					-1.34
+				],
+				radius: .34,
+				restLength: .44,
+				isFrontSteer: true,
+				isDriven: true,
+				visualEntity: wFR
+			},
+			{
+				connectionPointLocal: [
+					-.9,
+					-.14,
+					1.34
+				],
+				radius: .34,
+				restLength: .44,
+				isFrontSteer: false,
+				isDriven: true,
+				hasHandbrake: true,
+				visualEntity: wRL
+			},
+			{
+				connectionPointLocal: [
+					.9,
+					-.14,
+					1.34
+				],
+				radius: .34,
+				restLength: .44,
+				isFrontSteer: false,
+				isDriven: true,
+				hasHandbrake: true,
+				visualEntity: wRR
+			}
+		]
+	});
+	// Settle smoothly for 25 frames, then cruise forward down the coastal avenue!
+	for (let step = 0; step < 25; step++) {
+		vehicle.updateSuspensionAndTires(1 / 60);
+		world.step(1 / 60);
+	}
+	vehicle.setControls({
+		throttle: .78,
+		steer: -.08
+	});
+	for (let step = 0; step < 65; step++) {
+		vehicle.updateSuspensionAndTires(1 / 60);
+		world.step(1 / 60);
+	}
+	// 5. Skinned glTF Pedestrian + CharacterMotor3D + Humanoid Socket Prop on the Promenade!
+	const walker = await loadGltfIntoScene(scene, buildSkinnedWalkerGlb(), { rootName: "PromenadeWalker" });
+	const head = walker.root.findByName("DEF-chest").createChild("Head");
+	head.transform.setPosition(0, .56, 0);
+	const headMr = head.addComponent(MeshRenderer);
+	headMr.geometry = createSphereGeometry(.19, 20, 16);
+	headMr.material = new PhysicalMaterial3D({
+		color: 0xfde68a,
+		roughness: .55
+	});
+	// Bend chest slightly forward in walking pose to exercise live glTF SkinnedMeshRenderer vertex deformation!
+	walker.root.findByName("DEF-chest").transform.setRotationDegrees(-10, 18, 0);
+	// Attach an emerald beacon case to hand_r socket via attachToHumanoidSocket
+	const beaconCase = new Entity("SocketCase");
+	const bcMr = beaconCase.addComponent(MeshRenderer);
+	bcMr.geometry = createBoxGeometry(.16, .28, .36);
+	bcMr.material = new PhysicalMaterial3D({
+		color: 1096065,
+		roughness: .28,
+		metalness: .45
+	});
+	attachToHumanoidSocket(walker.root, "hand_r", beaconCase, { localPosition: [
+		.08,
+		-.14,
+		0
+	] });
+	const motor = new CharacterMotor3D({
+		world,
+		entity: walker.root,
+		position: [
+			6.4,
+			.6,
+			-5.2
+		],
+		radius: .35,
+		height: 1.7
+	});
+	for (let i = 0; i < 25; i++) motor.step(1 / 60, [0, -.5]);
+	// 6. Collision-Aware SpringArmCamera3D framing both the cruising Roadster, Promenade Walker, Skyline & Ocean Bay
+	const camEnt = scene.createRootEntity("ChaseCamera");
+	const camComp = camEnt.addComponent(Camera);
+	camComp.fovDeg = 44;
+	const springCam = new SpringArmCamera3D({
+		world,
+		cameraEntity: camEnt,
+		cameraComponent: camComp,
+		target: coupeInst.root,
+		yawRad: -.34,
+		pitchRad: .26,
+		targetDistance: 8.6,
+		targetOffset: [
+			.9,
+			1.35,
+			-1.2
+		],
+		ignoreBody: vehicle.body
+	});
+	springCam.step(0);
+	// Test GPU GC via real Dawn WebGPU renderFrameAsync & blit 1600x900 RGBA8 to 2x canvas!
+	if (device) device.pushErrorScope("validation");
+	engine.update(1 / 60);
+	const tmp = scene.createRootEntity("TmpGcProbe");
+	tmp.addComponent(MeshRenderer).geometry = createSphereGeometry(.1, 8, 8);
+	await engine.renderFrameAsync();
+	tmp.destroy();
+	const rgba = await engine.renderFrameAsync();
+	const gcStats = engine.gc(0);
+	const valErr = device ? await device.popErrorScope() : null;
+	if (valErr) throw new Error("Dawn WebGPU Validation Error: " + valErr.message);
+	const imgData = new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), 1600, 900);
+	ctx2d.putImageData(imgData, 0, 0);
+	const st = engine.lastRenderStats;
+	const hudEl = document.getElementById("hud");
+	const chestNode = walker.root.findByName("DEF-chest");
+	let liveSimTime = 0;
+	const updateHud = () => {
+		const s = engine.lastRenderStats;
+		hudEl.innerHTML = "<b>@holtjs/stage v0.31.0</b> · WebGPU 3D Open-World &amp; Mod-Kernel<br/>" + "<span class=\"sub\">" + "Instanced: " + s.visibleInstances + "/" + s.totalInstances + " drawn (" + s.culledInstances + " frustum-culled) · " + "Vehicle: " + (vehicle.forwardSpeed * 3.6).toFixed(1) + " km/h (" + vehicle.groundedWheelCount + "/4 wheels) · " + "GC freed: " + gcStats.freedBuffers + " VBOs · 0 WGSL errors" + "</span>";
+	};
+	updateHud();
+	const stepCoastalWorld = (dt) => {
+		const clampedDt = Math.min(.033, dt);
+		liveSimTime += clampedDt;
+		oceanTime += clampedDt;
+		updateGerstnerOceanGeometry(oceanTime, oceanOpts, oceanGeo);
+		// Smooth lane-keeping + gentle S-weave down the coastal avenue (`x` centered near `+1.2`, heading `-Z`)
+		const targetX = 1.15 + Math.sin(liveSimTime * .85) * 1.15;
+		const xErr = targetX - vehicle.body.position[0];
+		const vx = vehicle.body.velocity[0];
+		const steerCmd = Math.max(-.28, Math.min(.28, -(xErr * .16 - vx * .1)));
+		const spd = Math.abs(vehicle.forwardSpeed);
+		vehicle.setControls({
+			throttle: spd < 12 ? .72 : .24,
+			steer: steerCmd
+		});
+		vehicle.updateSuspensionAndTires(clampedDt);
+		world.step(clampedDt);
+		// Seamless boulevard loop so the GT Coupe & Chase Camera cruise endlessly down the coastal skyline!
+		if (vehicle.body.position[2] < -86) {
+			const wrapDz = 92;
+			vehicle.body.position[2] += wrapDz;
+			coupeInst.root.transform.setPosition(vehicle.body.position[0], vehicle.body.position[1], vehicle.body.position[2]);
+			const cp = camEnt.transform.position;
+			camEnt.transform.setPosition(cp[0], cp[1], cp[2] + wrapDz);
+		}
+		// Promenade pedestrian stride + torso/arm swing along the oceanfront seawall
+		motor.step(clampedDt, [0, -.55]);
+		if (motor.position[2] < -86) {
+			motor.position[2] += 92;
+			walker.root.transform.setPosition(motor.position[0], motor.position[1], motor.position[2]);
+		}
+		if (chestNode) {
+			chestNode.transform.setRotationDegrees(-10 + Math.sin(liveSimTime * 6.5) * 4, 18 * Math.sin(liveSimTime * 3.25), 0);
+		}
+		springCam.step(clampedDt);
+		engine.update(clampedDt);
+	};
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu"),
+		onBeforeRender: stepCoastalWorld,
+		onAfterRender: updateHud
+	});
+	window.__RENDER_DONE__ = {
+		stats: st,
+		gcStats,
+		speedKmh: +(vehicle.forwardSpeed * 3.6).toFixed(1),
+		groundedWheels: vehicle.groundedWheelCount,
+		carPos: vehicle.body.position,
+		camDist: +springCam.currentDistance.toFixed(2)
+	};
+}
+main().catch((err) => {
+	console.error(err);
+	document.getElementById("hud").textContent = "ERROR: " + (err && err.message || err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

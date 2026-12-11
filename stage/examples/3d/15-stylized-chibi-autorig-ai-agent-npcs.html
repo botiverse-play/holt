@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>15 · Cozy-Chibi &amp; Quadruped Auto-Rig Retargeting + Live AI Agent NPCs (@holtjs/stage/agent) — @holtjs/stage (v0.44.1)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="15-stylized-chibi-autorig-ai-agent-npcs" />
+  <meta name="holt-example-version" content="v0.44.1" />
+  <meta name="holt-example-title" content="15 · Cozy-Chibi &amp; Quadruped Auto-Rig Retargeting + Live AI Agent NPCs (@holtjs/stage/agent)" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #87d3f8; font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+      color: #1e293b;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20;
+    }
+    .badge-bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 99px;
+      background: rgba(255, 251, 240, 0.92);
+      border: 1.5px solid rgba(180, 142, 92, 0.42);
+      font-size: 9.6px; font-weight: 700; color: #4a3520;
+    }
+    .pill {
+      padding: 2px 7px; border-radius: 99px;
+      font-size: 8.6px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #047857;
+    }
+    .pill.amber {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(217, 119, 6, 0.42);
+      color: #b45309;
+    }
+    .pill.sky {
+      background: rgba(14, 165, 233, 0.16);
+      border-color: rgba(2, 132, 199, 0.42);
+      color: #0369a1;
+    }
+    /* Reference Photo -> Palette -> Rigged .glb inset card */
+    #ref-card {
+      position: fixed; left: 14px; top: 48px; width: 174px;
+      padding: 8px 9px; border-radius: 14px;
+      background: rgba(255, 250, 238, 0.93);
+      border: 1.5px solid rgba(190, 148, 96, 0.48);
+      z-index: 20;
+    }
+    .ref-hdr {
+      font-size: 8.8px; font-weight: 800; color: #5c4024;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 5px;
+    }
+    .ref-row {
+      display: flex; align-items: center; gap: 8px;
+    }
+    #ref-canvas {
+      width: 58px; height: 58px; border-radius: 10px;
+      border: 1.5px solid rgba(180, 140, 96, 0.55);
+      background: #f4f1ea;
+      image-rendering: pixelated;
+    }
+    .swatch-col {
+      display: flex; flex-direction: column; gap: 4px; flex: 1;
+    }
+    .swatches {
+      display: flex; gap: 3px;
+    }
+    .sw {
+      width: 16px; height: 16px; border-radius: 5px;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+    }
+    .ref-meta {
+      font-size: 8.0px; line-height: 1.35; color: #6b4f32; font-weight: 600;
+    }
+    .ref-meta code {
+      font-family: ui-monospace, monospace; font-size: 7.8px;
+      color: #0f766e; background: rgba(13, 148, 136, 0.10);
+      padding: 0 3px; border-radius: 3px;
+    }
+    /* Live @botiverse/oar Cozy Speech Bubble above center villager */
+    #speech-bubble {
+      position: fixed; left: 50%; top: 54px; transform: translateX(-50%);
+      max-width: 288px; padding: 8px 12px; border-radius: 16px;
+      background: rgba(255, 252, 242, 0.96);
+      border: 2px solid #74c69d;
+      color: #2b3a2e; font-size: 9.6px; line-height: 1.44; font-weight: 600;
+      z-index: 22;
+    }
+    #speech-bubble::after {
+      content: ""; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%);
+      border-width: 9px 8px 0 8px; border-style: solid;
+      border-color: #74c69d transparent transparent transparent;
+    }
+    .speaker-tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 1.5px 8px; border-radius: 99px;
+      background: #40916c; color: #ffffff;
+      font-size: 8.4px; font-weight: 800; margin-bottom: 4px;
+    }
+    .mcp-row {
+      margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px;
+    }
+    .mcp-chip {
+      font-family: ui-monospace, monospace; font-size: 7.6px; font-weight: 700;
+      padding: 1px 5px; border-radius: 5px;
+      background: rgba(14, 165, 233, 0.13); color: #0369a1;
+      border: 1px solid rgba(14, 165, 233, 0.32);
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; bottom: 10px; right: 12px;
+      display: flex; justify-content: space-between; gap: 10px;
+      z-index: 20;
+    }
+    .card {
+      padding: 6px 10px; border-radius: 11px;
+      background: rgba(255, 251, 240, 0.92);
+      border: 1.5px solid rgba(180, 142, 92, 0.44);
+      font-size: 8.8px; line-height: 1.42; color: #43301c;
+    }
+    .card b { color: #0f766e; }
+    .card code {
+      color: #b45309; font-family: ui-monospace, monospace; font-size: 8.3px;
+      background: rgba(245, 158, 11, 0.12); padding: 0 3px; border-radius: 3px;
+    }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+
+  <div id="hud-top">
+    <div class="badge-bar">
+      <span>@holtjs/craft@0.8.1 <code>./ai3d</code> + @holtjs/stage@0.44.1 <code>./agent</code></span>
+      <span class="pill">Cozy-Chibi Auto-Rig .glb</span>
+      <span class="pill amber">Quadruped 16-Bone Rig</span>
+    </div>
+    <div class="badge-bar">
+      <span class="pill sky">@botiverse/oar Session + MCP HostTools</span>
+      <span>Dawn WebGPU 2× · 4× MSAA</span>
+    </div>
+  </div>
+
+  <div id="ref-card">
+    <div class="ref-hdr">
+      <span>1. 参考人像 → 动森风提取</span>
+      <span class="pill" style="font-size:7.6px;padding:1px 5px;">1:1 RGBA</span>
+    </div>
+    <div class="ref-row">
+      <canvas id="ref-canvas" width="64" height="64"></canvas>
+      <div class="swatch-col">
+        <div class="swatches" id="swatches"></div>
+        <div class="ref-meta" id="ref-meta"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="speech-bubble">
+    <div class="speaker-tag">● 芽芽 (Sprout) · @botiverse/oar Session</div>
+    <div id="bubble-text">正在连接 OAR 会话…</div>
+    <div class="mcp-row" id="mcp-chips"></div>
+  </div>
+
+  <div id="hud-bottom">
+    <div class="card" id="card-left"></div>
+    <div class="card" id="card-right"></div>
+  </div>
+
+  <script type="module">import { Animator, Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, createBoxGeometry, createConeGeometry, createCylinderGeometry, createEngine, createProceduralStudioHdr3D, createSphereGeometry, detectHumanoidBoneMap, detectQuadrupedBoneMap, quatFromEulerXYZ } from "@holtjs/stage/entity";
+import { loadGltfIntoScene, normalizeCharacterEntity3D } from "@holtjs/stage/gltf";
+import { AgentNpcScript, createOarBridgeHost, createRemoteOarSession, createScriptedOarSession, createStageWorldMcpTools } from "@holtjs/stage/agent";
+import { buildStylized3DPrompt, createAi3dMcpTools, createCozyChibiVillagerGlb, createStylizedQuadrupedGlb, inspectGlbBytes3D, prepareReferenceImageFor3D } from "@holtjs/craft/ai3d";
+function paintPortraitReferenceRgba(w = 64, h = 64) {
+	const rgba = new Uint8Array(w * h * 4);
+	for (let i = 0; i < rgba.length; i += 4) {
+		rgba[i] = 244;
+		rgba[i + 1] = 241;
+		rgba[i + 2] = 234;
+		rgba[i + 3] = 255;
+	}
+	const paintCircle = (cx, cy, rx, ry, r, g, b) => {
+		for (let y = 0; y < h; y++) {
+			for (let x = 0; x < w; x++) {
+				const dx = (x - cx) / rx, dy = (y - cy) / ry;
+				if (dx * dx + dy * dy <= 1) {
+					const o = (y * w + x) * 4;
+					rgba[o] = r;
+					rgba[o + 1] = g;
+					rgba[o + 2] = b;
+					rgba[o + 3] = 255;
+				}
+			}
+		}
+	};
+	const paintRect = (x0, y0, x1, y1, r, g, b) => {
+		for (let y = Math.max(0, y0); y <= Math.min(h - 1, y1); y++) {
+			for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1); x++) {
+				const o = (y * w + x) * 4;
+				rgba[o] = r;
+				rgba[o + 1] = g;
+				rgba[o + 2] = b;
+				rgba[o + 3] = 255;
+			}
+		}
+	};
+	// Straw hat & chestnut hair
+	paintCircle(32, 16, 19, 6, 238, 196, 98);
+	paintCircle(32, 13, 12, 7, 230, 184, 82);
+	paintRect(21, 15, 43, 17, 226, 98, 78);
+	paintCircle(32, 23, 13, 10, 108, 69, 52);
+	// Warm peach face + eyes + blush
+	paintCircle(32, 26, 11, 10, 250, 212, 184);
+	paintCircle(28, 26, 1.8, 2.3, 32, 38, 48);
+	paintCircle(36, 26, 1.8, 2.3, 32, 38, 48);
+	paintCircle(25, 29, 2.4, 1.4, 252, 146, 158);
+	paintCircle(39, 29, 2.4, 1.4, 252, 146, 158);
+	// Mint gardening tunic + coral scarf + dark navy boots
+	paintCircle(32, 44, 13, 11, 78, 182, 154);
+	paintRect(24, 35, 40, 39, 235, 104, 84);
+	paintRect(25, 53, 30, 60, 58, 74, 104);
+	paintRect(34, 53, 39, 60, 58, 74, 104);
+	return rgba;
+}
+async function boot() {
+	var _sproutBones$bones$he, _snap$messages$, _snap$messages$2;
+	const engine = await createEngine({
+		width: 1600,
+		height: 900,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (ev) => validationErrors.push(String(ev.error && ev.error.message || ev.error)));
+	const scene = engine.activeScene;
+	// Bright sunlit Animal-Crossing morning sky & soft studio IBL
+	scene.environmentMap = createProceduralStudioHdr3D(128, 64);
+	scene.environmentBackground = false;
+	scene.environmentIntensity = .78;
+	scene.background = 8377594;
+	scene.horizonColor = 0xdff5e6;
+	scene.exposure = 1.12;
+	scene.floor.enabled = false;
+	scene.sky = {
+		sunGlow: .85,
+		sunCosineRadius: .999
+	};
+	scene.shadows = {
+		...scene.shadows,
+		enabled: true,
+		cascades: 2,
+		frustumSize: 7.8,
+		cascadeSplitRatio: 3,
+		near: .5,
+		far: 32,
+		darkness: .52,
+		bias: .0025,
+		snapToTexels: true,
+		focusTarget: [
+			0,
+			.6,
+			0
+		],
+		contactShadows: {
+			enabled: true,
+			intensity: .62,
+			maxDistance: .36,
+			thickness: .12,
+			steps: 16
+		}
+	};
+	scene.bloom = {
+		enabled: true,
+		intensity: .16,
+		threshold: 1.05,
+		radius: 1.1
+	};
+	// Camera framing cozy island plaza
+	const camEnt = scene.createRootEntity("PlazaCamera");
+	camEnt.transform.setPosition(0, 1.72, 4.35);
+	const cam = camEnt.addComponent(Camera);
+	cam.near = .15;
+	cam.far = 80;
+	camEnt.transform.lookAt([
+		0,
+		.78,
+		0
+	]);
+	// Warm golden morning sun + soft sky fill
+	const sunEnt = scene.createRootEntity("MorningSun");
+	sunEnt.transform.setPosition(4.8, 7.6, 5.4);
+	sunEnt.transform.lookAt([
+		0,
+		.6,
+		0
+	]);
+	const sun = sunEnt.addComponent(DirectLight);
+	sun.color = [
+		1,
+		.96,
+		.86
+	];
+	sun.intensity = 2.65;
+	const bounceEnt = scene.createRootEntity("MeadowBounce");
+	bounceEnt.transform.setPosition(-3.5, 2.2, 3.8);
+	const bounce = bounceEnt.addComponent(PointLight);
+	bounce.color = [
+		.75,
+		.93,
+		1
+	];
+	bounce.intensity = 3.2;
+	bounce.range = 14;
+	// Cozy Island Meadow + Curved Cobblestone Plaza + Wooden Bridge Borders (createBoxGeometry & createCylinderGeometry!)
+	const addProp = (name, geom, matOpts, pos, scale = [
+		1,
+		1,
+		1
+	], euler = null) => {
+		const e = scene.createRootEntity(name);
+		e.transform.setPosition(pos[0], pos[1], pos[2]);
+		e.transform.setScale(scale[0], scale[1], scale[2]);
+		if (euler) {
+			e.transform.setRotationEuler(euler[0], euler[1], euler[2]);
+		}
+		const mr = e.addComponent(MeshRenderer);
+		mr.geometry = geom;
+		mr.material = new PhysicalMaterial3D(matOpts);
+		return e;
+	};
+	// Lush grassy island terrace & sandy shoreline
+	addProp("SandShore", createCylinderGeometry(11, 11.5, .25, 40), {
+		color: 0xf4dfb6,
+		roughness: .88,
+		metalness: 0
+	}, [
+		0,
+		-.22,
+		-.6
+	]);
+	addProp("MeadowGrass", createCylinderGeometry(9.2, 9.5, .22, 40), {
+		color: 7652986,
+		roughness: .84,
+		metalness: 0,
+		subsurface: .18,
+		subsurfaceColor: 0xa3e635
+	}, [
+		0,
+		-.11,
+		-.5
+	]);
+	// Warm cream cobblestone circular plaza + stepping stones
+	addProp("PlazaDisk", createCylinderGeometry(3.25, 3.32, .05, 36), {
+		color: 0xf3e5cb,
+		roughness: .78,
+		metalness: 0,
+		specularIntensity: .3
+	}, [
+		0,
+		-.015,
+		.15
+	]);
+	const stoneColors = [
+		0xe8d5b5,
+		0xdfc7a2,
+		0xeadbc2,
+		0xd8be98
+	];
+	for (let i = 0; i < 14; i++) {
+		const a = i / 14 * Math.PI * 2;
+		addProp("PlazaTrim_" + i, createBoxGeometry(.46, .06, .3), {
+			color: stoneColors[i % stoneColors.length],
+			roughness: .8,
+			metalness: 0
+		}, [
+			Math.cos(a) * 3.15,
+			-.005,
+			.15 + Math.sin(a) * 3.15
+		], [
+			1,
+			1,
+			1
+		], [
+			0,
+			-a,
+			0
+		]);
+	}
+	// Cozy Animal-Crossing Round Puffy Trees (3-sphere canopy + warm trunk + fruit!)
+	const addCozyTree = (tx, tz, s = 1, fruitColor = 0xfef08a) => {
+		addProp("TreeTrunk", createCylinderGeometry(.16 * s, .23 * s, 1.15 * s, 14), {
+			color: 9263934,
+			roughness: .85,
+			metalness: 0
+		}, [
+			tx,
+			.55 * s,
+			tz
+		]);
+		const leafMat = {
+			color: 5093482,
+			roughness: .72,
+			metalness: 0,
+			subsurface: .48,
+			subsurfaceColor: 8843180,
+			specularIntensity: .28
+		};
+		addProp("CanopyMain", createSphereGeometry(.76 * s, 20, 16), leafMat, [
+			tx,
+			1.55 * s,
+			tz
+		]);
+		addProp("CanopyL", createSphereGeometry(.56 * s, 18, 14), leafMat, [
+			tx - .46 * s,
+			1.32 * s,
+			tz + .14 * s
+		]);
+		addProp("CanopyR", createSphereGeometry(.56 * s, 18, 14), leafMat, [
+			tx + .46 * s,
+			1.32 * s,
+			tz + .14 * s
+		]);
+		// Cute island apples/peaches
+		addProp("Fruit1", createSphereGeometry(.11 * s, 12, 10), {
+			color: fruitColor,
+			roughness: .42,
+			subsurface: .35,
+			subsurfaceColor: fruitColor
+		}, [
+			tx - .28 * s,
+			1.36 * s,
+			tz + .56 * s
+		]);
+		addProp("Fruit2", createSphereGeometry(.11 * s, 12, 10), {
+			color: fruitColor,
+			roughness: .42,
+			subsurface: .35,
+			subsurfaceColor: fruitColor
+		}, [
+			tx + .32 * s,
+			1.44 * s,
+			tz + .52 * s
+		]);
+	};
+	addCozyTree(-3.45, -1.85, 1.12, 0xf87171);
+	addCozyTree(3.55, -1.95, 1.08, 0xfbbf24);
+	addCozyTree(-1.85, -3.35, .92, 0xfb923c);
+	addCozyTree(2.05, -3.45, .95, 0xf87171);
+	// Cozy wooden bench & flowers behind plaza
+	addProp("BenchSeat", createBoxGeometry(1.35, .08, .42), {
+		color: 0xb07d52,
+		roughness: .78
+	}, [
+		0,
+		.36,
+		-1.75
+	]);
+	addProp("BenchBack", createBoxGeometry(1.35, .32, .07), {
+		color: 0xb07d52,
+		roughness: .78
+	}, [
+		0,
+		.58,
+		-1.93
+	]);
+	addProp("BenchLegL", createBoxGeometry(.1, .36, .38), {
+		color: 7096882,
+		roughness: .82
+	}, [
+		-.52,
+		.18,
+		-1.75
+	]);
+	addProp("BenchLegR", createBoxGeometry(.1, .36, .38), {
+		color: 7096882,
+		roughness: .82
+	}, [
+		.52,
+		.18,
+		-1.75
+	]);
+	const flowerPalette = [
+		0xf472b6,
+		0xfacc15,
+		0xfb7185,
+		6333946
+	];
+	for (let i = 0; i < 10; i++) {
+		const fx = -2.8 + i * .62 + i % 2 * .12;
+		const fz = -1.35 - i % 3 * .28;
+		addProp("Flower_" + i, createSphereGeometry(.09, 10, 8), {
+			color: flowerPalette[i % flowerPalette.length],
+			roughness: .55,
+			subsurface: .45
+		}, [
+			fx,
+			.09,
+			fz
+		]);
+	}
+	// ----------------------------------------------------------------------
+	// Step 1: Paint 2D Reference Portrait -> Extract Palette via @holtjs/craft/ai3d
+	// ----------------------------------------------------------------------
+	const portraitRgba = paintPortraitReferenceRgba(64, 64);
+	const refCanvas = document.getElementById("ref-canvas");
+	const ctx2d = refCanvas.getContext("2d");
+	ctx2d.putImageData(new ImageData(new Uint8ClampedArray(portraitRgba.buffer), 64, 64), 0, 0);
+	const prep = prepareReferenceImageFor3D(portraitRgba, 64, 64, {
+		targetSize: 128,
+		marginRatio: .1
+	});
+	const promptSpec = buildStylized3DPrompt("smiling island gardener with straw hat", {
+		preset: "cozy-island-chibi",
+		paletteHint: prep.palette
+	});
+	// Render extracted palette swatches in HUD
+	const swatchEl = document.getElementById("swatches");
+	for (const hex of [
+		prep.palette.skinHex,
+		prep.palette.topHex,
+		prep.palette.midHex,
+		prep.palette.accentHex,
+		prep.palette.lowerHex
+	]) {
+		const d = document.createElement("div");
+		d.className = "sw";
+		d.style.background = hex;
+		swatchEl.appendChild(d);
+	}
+	document.getElementById("ref-meta").innerHTML = "自动抠像 + 提取 5 色板<br/><code>normalizeGlbBytes3D</code> → <b>1.35m</b>";
+	// ----------------------------------------------------------------------
+	// Step 2: Generate 3 Rigged 19-Bone Chibi Villagers + 16-Bone Quadruped Companion!
+	// ----------------------------------------------------------------------
+	// Villager 1 (Left): Generated directly from Reference Portrait Palette (straw-hat)
+	const mapleGlb = createCozyChibiVillagerGlb({
+		name: "MapleGardener",
+		headwear: "straw-hat",
+		palette: prep.palette,
+		targetHeightMeters: 1.35
+	});
+	const mapleInspect = inspectGlbBytes3D(mapleGlb);
+	const mapleLoaded = await loadGltfIntoScene(scene, mapleGlb, { name: "MapleVillager" });
+	mapleLoaded.root.transform.setPosition(-1.38, 0, .25);
+	mapleLoaded.root.transform.setRotationEuler(0, .28, 0);
+	normalizeCharacterEntity3D(mapleLoaded.root, {
+		targetHeight: 1.35,
+		centerXZ: false,
+		stylizedPreset: "cozy-chibi"
+	});
+	if (mapleLoaded.animator) {
+		mapleLoaded.animator.play("walk", true);
+		mapleLoaded.animator.onUpdate(.2);
+	}
+	// Villager 2 (Center): Bound live to @botiverse/oar Session + @holtjs/stage/agent!
+	const sproutGlb = createCozyChibiVillagerGlb({
+		name: "SproutGuide",
+		headwear: "leaf-sprout",
+		skinHex: "#fcd8be",
+		hairHex: "#5c3d2e",
+		outfitHex: "#52b788",
+		accentHex: "#ffd166",
+		shoeHex: "#3d5a80",
+		targetHeightMeters: 1.34
+	});
+	const sproutLoaded = await loadGltfIntoScene(scene, sproutGlb, { name: "SproutAgentNpc" });
+	sproutLoaded.root.transform.setPosition(-.08, 0, .42);
+	normalizeCharacterEntity3D(sproutLoaded.root, {
+		targetHeight: 1.34,
+		centerXZ: false,
+		stylizedPreset: "cozy-chibi"
+	});
+	const sproutBones = detectHumanoidBoneMap(sproutLoaded.root);
+	// Villager 3 (Right): Artist with Coral Beret waving!
+	const beretGlb = createCozyChibiVillagerGlb({
+		name: "BeretArtist",
+		headwear: "beret",
+		skinHex: "#fbe0c8",
+		hairHex: "#4a3228",
+		outfitHex: "#f28482",
+		accentHex: "#fff3b0",
+		shoeHex: "#4a4e69",
+		targetHeightMeters: 1.32
+	});
+	const beretLoaded = await loadGltfIntoScene(scene, beretGlb, { name: "BeretVillager" });
+	beretLoaded.root.transform.setPosition(1.18, 0, .18);
+	beretLoaded.root.transform.setRotationEuler(0, -.32, 0);
+	normalizeCharacterEntity3D(beretLoaded.root, {
+		targetHeight: 1.32,
+		centerXZ: false,
+		stylizedPreset: "cozy-chibi"
+	});
+	if (beretLoaded.animator) {
+		beretLoaded.animator.play("wave", true);
+		beretLoaded.animator.onUpdate(.45);
+	}
+	// Companion 4 (Far Right): 16-Bone Stylized Quadruped Pup/Wolf Companion
+	const wolfGlb = createStylizedQuadrupedGlb({
+		name: "IslandWolfPup",
+		coatHex: "#8d99ae",
+		bellyHex: "#edf2f4",
+		accentHex: "#ef476f",
+		targetHeightMeters: .74
+	});
+	const wolfInspect = inspectGlbBytes3D(wolfGlb);
+	const wolfLoaded = await loadGltfIntoScene(scene, wolfGlb, { name: "WolfCompanion" });
+	wolfLoaded.root.transform.setPosition(1.92, 0, .62);
+	wolfLoaded.root.transform.setRotationEuler(0, -.45, 0);
+	normalizeCharacterEntity3D(wolfLoaded.root, {
+		targetHeight: .74,
+		centerXZ: false,
+		stylizedPreset: "cozy-chibi"
+	});
+	const wolfBones = detectQuadrupedBoneMap(wolfLoaded.root);
+	if (wolfLoaded.animator) {
+		wolfLoaded.animator.play("walk", true);
+		wolfLoaded.animator.onUpdate(.18);
+	}
+	// ----------------------------------------------------------------------
+	// Step 3: Live @botiverse/oar Session + MCP HostTools Conversation Turn!
+	// ----------------------------------------------------------------------
+	const npcScript = sproutLoaded.root.addComponent(AgentNpcScript);
+	let liveCtrlRef = null;
+	const ai3dTools = createAi3dMcpTools();
+	const oarHostSession = createScriptedOarSession({
+		tools: () => [...createStageWorldMcpTools({
+			scene,
+			controller: liveCtrlRef
+		}), ...ai3dTools],
+		async onTurn(ctx) {
+			ctx.emitReasoning("Scanning nearby island villagers & reference portrait...");
+			const nearbyRaw = await ctx.callTool("inspect_nearby_entities", { radius: 6 });
+			const nearby = JSON.parse(String(nearbyRaw));
+			await ctx.callTool("perform_emote", { emote: "wave" });
+			ctx.emitText("欢迎登岛！刚用 @botiverse/oar 读取了你的参考照配色，");
+			ctx.emitText("生成好 19 骨动森风角色，正在和旁边 " + nearby.entities.length + " 位伙伴打招呼～");
+			return { nearbyCount: nearby.entities.length };
+		}
+	});
+	let remoteClient;
+	const bridgeHost = createOarBridgeHost(oarHostSession, (frame) => remoteClient.receiveServerFrame(frame));
+	remoteClient = createRemoteOarSession((frame) => {
+		void bridgeHost.handleClientFrame(frame);
+	});
+	const liveCtrl = npcScript.bindSession(remoteClient.session, {
+		displayName: "芽芽 (Sprout)",
+		talkBone: (_sproutBones$bones$he = sproutBones.bones.head) !== null && _sproutBones$bones$he !== void 0 ? _sproutBones$bones$he : undefined
+	});
+	liveCtrlRef = liveCtrl;
+	await liveCtrl.say("根据这张照片帮我捏一个动森风格的岛民并打个招呼！", { images: [{
+		path: "portrait-reference.png",
+		mediaType: "image/png"
+	}] });
+	for (let i = 0; i < 8; i++) {
+		liveCtrl.update(1 / 30);
+		await new Promise((r) => setTimeout(r, 2));
+	}
+	if (sproutLoaded.animator) {
+		sproutLoaded.animator.play("wave", true);
+		sproutLoaded.animator.onUpdate(.32);
+	}
+	const snap = liveCtrl.getSnapshot();
+	document.getElementById("bubble-text").textContent = snap.activeBubbleText || ((_snap$messages$ = snap.messages[1]) === null || _snap$messages$ === void 0 ? void 0 : _snap$messages$.text) || "";
+	const chipsEl = document.getElementById("mcp-chips");
+	for (const toolName of [
+		"inspect_nearby_entities ✓",
+		"perform_emote(wave) ✓",
+		"generate_stylized_character_glb"
+	]) {
+		const c = document.createElement("span");
+		c.className = "mcp-chip";
+		c.textContent = toolName;
+		chipsEl.appendChild(c);
+	}
+	// Render Dawn WebGPU 4x MSAA frame & blit to 1600x900 canvas!
+	scene.update(1 / 60);
+	const rgba = await engine.renderFrameAsync();
+	const canvas = document.getElementById("gpu");
+	canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), 1600, 900), 0, 0);
+	document.getElementById("card-left").innerHTML = "<b>图片/描述 → 动森风 3D 角色管线</b> (<code>@holtjs/craft/ai3d</code>): 自动人像抠像配色 + Tripo v3 Auto-Rig + " + "<b>" + mapleInspect.jointNames.length + " 骨人形</b> / <b>" + wolfInspect.jointNames.length + " 骨四足</b> <code>.glb</code> 身高接地归一化与短腿步幅重定向。";
+	document.getElementById("card-right").innerHTML = "<b>AI 实时对话与世界工具</b> (<code>@holtjs/stage/agent</code> × <code>@botiverse/oar</code>): 1:1 对接 OAR <code>Session</code> 流式 <code>text_delta</code> 气泡字幕、口型权重与 <code>serveMcpTools</code> 场景动作控制。";
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu")
+	});
+	window.__RENDER_DONE__ = {
+		validationErrors,
+		palette: prep.palette,
+		promptLength: promptSpec.prompt.length,
+		mapleJoints: mapleInspect.jointNames.length,
+		mapleTris: mapleInspect.triangleCount,
+		wolfJoints: wolfInspect.jointNames.length,
+		wolfQuadrupedDetected: Boolean(wolfBones.bones.jaw && wolfBones.bones.tail_1),
+		oarMessages: snap.messages.length,
+		oarReply: (_snap$messages$2 = snap.messages[1]) === null || _snap$messages$2 === void 0 ? void 0 : _snap$messages$2.text,
+		subtitlesCount: snap.subtitles.length
+	};
+}
+boot().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

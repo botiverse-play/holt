@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>33 · Zero-Drift 3D ProceduralVitality3D, 1-VBO 3D Steampunk Foundry Kit &amp; Zero-Pass Duotone / Bleach-Bypass — @holtjs/stage (v0.62.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="33-procedural-vitality-forge-kit-duotone" />
+  <meta name="holt-example-version" content="v0.62.0" />
+  <meta name="holt-example-title" content="33 · Zero-Drift 3D ProceduralVitality3D, 1-VBO 3D Steampunk Foundry Kit &amp; Zero-Pass Duotone / Bleach-Bypass" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0a0b12;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(12, 14, 22, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.2px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.6px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.74);
+      color: #a7f3d0;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(251, 191, 36, 0.76);
+      color: #fde68a;
+    }
+    .pill-cyan {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.74);
+      color: #bae6fd;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(12, 14, 22, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.3px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.cyan { color: #7dd3fc; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.62.0</span>
+      <span class="pill">ProceduralVitality3D</span>
+      <span class="pill pill-amber">1-VBO Steampunk Foundry</span>
+      <span class="pill pill-cyan">0-Pass Bleach-Bypass</span>
+    </div>
+    <div class="bar" id="stats">Initializing Steampunk Foundry...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="emerald">Vitality:</b> 0-drift chest breath · dihedral wingbeat · tail wave</div>
+    <div class="tag"><b class="amber">Foundry:</b> furnace · waterwheel · crucible · bellows · anvil</div>
+    <div class="tag"><b class="cyan">Duotone:</b> 0-pass ENR bleach-bypass film print grading</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralForgeRenderer3D, ProceduralVitality3D, Script, createBoxGeometry, createCapsuleGeometry, createConeGeometry, createCylinderGeometry, createEngine, createIcosphereGeometry, createRingGeometry, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const _defineProperty = (obj, key, value) => (key in obj ? Object.defineProperty(obj, key, {
+	value,
+	enumerable: true,
+	configurable: true,
+	writable: true
+}) : obj[key] = value, obj);
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta, _engine$lastRenderSta2;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.ambientTopColor = 4546698;
+		scene.ambientBottomColor = 1709340;
+		scene.ambientIntensity = .96;
+		scene.exposure = 1.16;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2
+		};
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.48,
+				.28,
+				-.83
+			],
+			turbidity: 2.8,
+			rayleigh: 1.55,
+			clouds: {
+				enabled: true,
+				coverage: .3,
+				density: .72,
+				altitude: 170
+			}
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: 1.05,
+			intensity: .36,
+			anamorphic: .28,
+			tint: 0xffd28f
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				radius: .6,
+				intensity: .65,
+				multiBounce: true
+			},
+			colorGrading: {
+				toneMapping: "agx",
+				contrast: 1.04,
+				saturation: 1.12
+			},
+			duotone: {
+				enabled: true,
+				mode: "bleach-bypass",
+				intensity: .54,
+				silverRetention: .44
+			},
+			sharpen: {
+				enabled: true,
+				intensity: .5,
+				clampLimit: .14
+			},
+			vignette: {
+				intensity: .22,
+				smoothness: .5
+			}
+		};
+		// Foundry Overlook Camera framing all 5 1-VBO Foundry stations & the soaring Clockwork Phoenix Rig
+		const camEnt = scene.createRootEntity("FoundryCamera");
+		camEnt.transform.setPosition(0, 3.68, 8.25);
+		camEnt.transform.lookAt([
+			0,
+			1.48,
+			-.35
+		]);
+		const cam = camEnt.addComponent(Camera);
+		// Warm forge skylight + cool industrial rim light
+		const sunEnt = scene.createRootEntity("SunKey");
+		sunEnt.transform.setPosition(6.8, 8.4, 5.4);
+		sunEnt.transform.lookAt([
+			0,
+			1.2,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = 0xffe2b4;
+		sun.intensity = 3;
+		sun.castShadow = true;
+		const fillEnt = scene.createRootEntity("FoundryRimFill");
+		fillEnt.transform.setPosition(-6.2, 5.2, 4.8);
+		fillEnt.transform.lookAt([
+			0,
+			1.2,
+			0
+		]);
+		const fill = fillEnt.addComponent(DirectLight);
+		fill.color = 8173823;
+		fill.intensity = 1.12;
+		fill.castShadow = false;
+		// Shared Foundry PBR Materials
+		const foundryFloorMat = createTriplanarMaterial3D({
+			color: 3883602,
+			topColor: 4936550,
+			roughness: .82,
+			metalness: .1,
+			scale: .52
+		});
+		const darkMasonryMat = new PhysicalMaterial3D({
+			color: [
+				.24,
+				.25,
+				.3
+			],
+			roughness: .72,
+			metalness: .18
+		});
+		const castIronMat = new PhysicalMaterial3D({
+			color: [
+				.2,
+				.22,
+				.27
+			],
+			roughness: .44,
+			metalness: .76
+		});
+		const charredOakMat = new PhysicalMaterial3D({
+			color: [
+				.36,
+				.23,
+				.15
+			],
+			roughness: .64,
+			metalness: .08
+		});
+		const forgedSteelMat = new PhysicalMaterial3D({
+			color: [
+				.76,
+				.8,
+				.88
+			],
+			roughness: .24,
+			metalness: .92
+		});
+		const burnishedCopperMat = new PhysicalMaterial3D({
+			color: [
+				.94,
+				.64,
+				.32
+			],
+			roughness: .26,
+			metalness: .86,
+			emissive: [
+				.22,
+				.1,
+				.03
+			],
+			emissiveIntensity: .28
+		});
+		const moltenSlagMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.68,
+				.22
+			],
+			roughness: .22,
+			metalness: .42,
+			emissive: [
+				1,
+				.46,
+				.08
+			],
+			emissiveIntensity: 1.35
+		});
+		const phoenixGoldMat = new PhysicalMaterial3D({
+			color: [
+				.98,
+				.78,
+				.34
+			],
+			roughness: .22,
+			metalness: .88,
+			emissive: [
+				.42,
+				.24,
+				.06
+			],
+			emissiveIntensity: .38
+		});
+		const phoenixCoreGlowMat = new PhysicalMaterial3D({
+			color: [
+				.48,
+				.92,
+				1
+			],
+			roughness: .18,
+			metalness: .55,
+			emissive: [
+				.22,
+				.82,
+				1
+			],
+			emissiveIntensity: 1.15
+		});
+		// Circular Steampunk Foundry Platform + Slag Channel Ring Inlay
+		const floorEnt = scene.createRootEntity("FoundryPlatform");
+		floorEnt.transform.setPosition(0, -.18, -.35);
+		const floorMr = floorEnt.addComponent(MeshRenderer);
+		floorMr.geometry = createCylinderGeometry(5.6, 5.95, .36, 36);
+		floorMr.material = foundryFloorMat;
+		const channelEnt = scene.createRootEntity("MoltenChannelRing");
+		channelEnt.transform.setPosition(0, .008, -.35);
+		channelEnt.transform.setRotationEuler(-Math.PI * .5, 0, 0);
+		const channelMr = channelEnt.addComponent(MeshRenderer);
+		channelMr.geometry = createRingGeometry(2.05, 2.22, 48);
+		channelMr.material = burnishedCopperMat;
+		channelMr.castShadow = false;
+		let totalForgeTris = 0;
+		const spawnForge = (name, pos, yaw, opts) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			if (yaw) ent.transform.setRotationEuler(0, yaw, 0);
+			const comp = ent.addComponent(ProceduralForgeRenderer3D).configure({
+				...opts,
+				buildBvh: true
+			});
+			totalForgeTris += comp.getGeometry().indices.length / 3 | 0;
+			return {
+				ent,
+				comp
+			};
+		};
+		// 1. Center-Rear: Domed Masonry Smelting Blast Furnace (`[0.0, 0.0, -1.68]`)
+		const blastFurnace = spawnForge("BlastFurnace", [
+			0,
+			0,
+			-1.68
+		], 0, {
+			preset: "blast-furnace",
+			radius: 1.02,
+			height: 2.92,
+			primaryMaterial: darkMasonryMat,
+			accentMaterial: moltenSlagMat
+		});
+		const hearthWorld = blastFurnace.comp.getHearthWorldPosition();
+		const hearthLightEnt = scene.createRootEntity("FurnaceHearthLight");
+		hearthLightEnt.transform.setPosition(hearthWorld[0], hearthWorld[1] + .15, hearthWorld[2] + .25);
+		const hearthLight = hearthLightEnt.addComponent(PointLight);
+		hearthLight.color = 0xff8a2b;
+		hearthLight.intensity = 4.2;
+		hearthLight.range = 6.8;
+		// 2. Left-Midground: Foundry Overshot Waterwheel Mill (`[-3.42, 0.0, -0.62]`)
+		const waterwheel = spawnForge("WaterwheelMill", [
+			-3.42,
+			0,
+			-.62
+		], .36, {
+			preset: "waterwheel-mill",
+			radius: 1.06,
+			height: 2.34,
+			bladeCount: 10,
+			phaseDeg: 18,
+			primaryMaterial: darkMasonryMat,
+			accentMaterial: burnishedCopperMat
+		});
+		// 3. Right-Midground: Suspended Trunnion Crucible Cauldron (`[3.28, 0.0, -0.62]`)
+		const crucible = spawnForge("CrucibleCauldron", [
+			3.28,
+			0,
+			-.62
+		], -.4, {
+			preset: "crucible-cauldron",
+			radius: .84,
+			height: 1.92,
+			tiltDeg: 22,
+			primaryMaterial: castIronMat,
+			accentMaterial: moltenSlagMat
+		});
+		const crucWorld = crucible.comp.getHearthWorldPosition();
+		const crucLightEnt = scene.createRootEntity("CrucibleGlowLight");
+		crucLightEnt.transform.setPosition(crucWorld[0], crucWorld[1] + .18, crucWorld[2]);
+		const crucLight = crucLightEnt.addComponent(PointLight);
+		crucLight.color = 0xffa43b;
+		crucLight.intensity = 2.8;
+		crucLight.range = 5;
+		// 4. Left-Foreground: Concertina Blacksmith Bellows Station (`[-1.78, 0.0, 1.48]`)
+		const bellows = spawnForge("BellowsStation", [
+			-1.78,
+			0,
+			1.48
+		], .82, {
+			preset: "bellows-station",
+			radius: .82,
+			height: 1.42,
+			tiltDeg: 28,
+			phaseDeg: 24,
+			primaryMaterial: charredOakMat,
+			accentMaterial: burnishedCopperMat
+		});
+		// 5. Right-Foreground: Horned Steel Blacksmith Anvil (`[1.76, 0.0, 1.48]`)
+		const anvil = spawnForge("AnvilBlock", [
+			1.76,
+			0,
+			1.48
+		], -.42, {
+			preset: "anvil-block",
+			radius: .74,
+			height: 1.26,
+			primaryMaterial: charredOakMat,
+			accentMaterial: forgedSteelMat
+		});
+		// 6. Articulated Multi-Joint Clockwork Phoenix Automaton driven by Zero-Drift `ProceduralVitality3D`!
+		const buildClockworkPhoenix = (name, pos, scale, phaseOffsetCycles) => {
+			const root = scene.createRootEntity(name);
+			root.transform.setPosition(pos[0], pos[1], pos[2]);
+			root.transform.setScale(scale, scale, scale);
+			// Chest / Thorax Core (`chest_thorax` — breathes & inflates!)
+			const chest = scene.createRootEntity(`${name}_chest_thorax`);
+			chest.parent = root;
+			const torsoMesh = scene.createRootEntity(`${name}_torso_mesh`);
+			torsoMesh.parent = chest;
+			torsoMesh.transform.setRotationEuler(Math.PI * .5, 0, 0);
+			const torsoMr = torsoMesh.addComponent(MeshRenderer);
+			torsoMr.geometry = createCapsuleGeometry(.24, .44, 10, 14);
+			torsoMr.material = castIronMat;
+			const heartEnt = scene.createRootEntity(`${name}_aether_heart`);
+			heartEnt.parent = chest;
+			heartEnt.transform.setPosition(0, .02, .12);
+			const heartMr = heartEnt.addComponent(MeshRenderer);
+			heartMr.geometry = createIcosphereGeometry(.18, 1);
+			heartMr.material = phoenixCoreGlowMat;
+			// Sculpted Head & Beak projecting forward (`+Z`)
+			const headEnt = scene.createRootEntity(`${name}_head`);
+			headEnt.parent = chest;
+			headEnt.transform.setPosition(0, .16, .44);
+			const headMr = headEnt.addComponent(MeshRenderer);
+			headMr.geometry = createIcosphereGeometry(.15, 1);
+			headMr.material = phoenixGoldMat;
+			const beakEnt = scene.createRootEntity(`${name}_beak`);
+			beakEnt.parent = headEnt;
+			beakEnt.transform.setPosition(0, -.02, .2);
+			beakEnt.transform.setRotationEuler(Math.PI * .5, 0, 0);
+			const beakMr = beakEnt.addComponent(MeshRenderer);
+			beakMr.geometry = createConeGeometry(.08, .28, 8);
+			beakMr.material = forgedSteelMat;
+			// Paired 3-Segment Articulated Copper-Gold Pinion Wings (`leftWingBones` & `rightWingBones`)
+			const segLengths = [
+				.64,
+				.58,
+				.52
+			];
+			const segChords = [
+				.36,
+				.3,
+				.22
+			];
+			const leftWingBones = [];
+			const rightWingBones = [];
+			for (const side of [-1, 1]) {
+				const chain = side < 0 ? leftWingBones : rightWingBones;
+				const tag = side < 0 ? "l" : "r";
+				let parentBone = chest;
+				for (let s = 0; s < 3; s++) {
+					const bone = scene.createRootEntity(`${name}_wing_${tag}_${s}`);
+					bone.parent = parentBone;
+					if (s === 0) {
+						bone.transform.setPosition(side * .22, .08, .06);
+					} else {
+						bone.transform.setPosition(side * segLengths[s - 1], 0, 0);
+					}
+					const len = segLengths[s];
+					const chord = segChords[s];
+					// Leading-edge brass spar + primary feather blade
+					const blade = scene.createRootEntity(`${name}_wing_${tag}_blade_${s}`);
+					blade.parent = bone;
+					blade.transform.setPosition(side * len * .5, 0, -.04);
+					const bladeMr = blade.addComponent(MeshRenderer);
+					bladeMr.geometry = createBoxGeometry(len * .96, .045, chord);
+					bladeMr.material = s === 2 ? moltenSlagMat : phoenixGoldMat;
+					const featherTip = scene.createRootEntity(`${name}_wing_${tag}_plume_${s}`);
+					featherTip.parent = bone;
+					featherTip.transform.setPosition(side * len * .55, -.01, -chord * .62);
+					const ftMr = featherTip.addComponent(MeshRenderer);
+					ftMr.geometry = createBoxGeometry(len * .72, .028, chord * .52);
+					ftMr.material = burnishedCopperMat;
+					chain.push(bone);
+					parentBone = bone;
+				}
+			}
+			// 4-Segment Traveling-Wave Articulated Streamer Tail (`tailBones` along `-Z`)
+			const tailBones = [];
+			let tailParent = chest;
+			for (let t = 0; t < 4; t++) {
+				const tb = scene.createRootEntity(`${name}_tail_${t}`);
+				tb.parent = tailParent;
+				tb.transform.setPosition(0, t === 0 ? -.02 : 0, t === 0 ? -.34 : -.34);
+				const seg = scene.createRootEntity(`${name}_tail_seg_${t}`);
+				seg.parent = tb;
+				seg.transform.setPosition(0, 0, -.17);
+				const segMr = seg.addComponent(MeshRenderer);
+				segMr.geometry = createBoxGeometry(.16 + t * .04, .045, .32);
+				segMr.material = t === 3 ? phoenixCoreGlowMat : phoenixGoldMat;
+				tailBones.push(tb);
+				tailParent = tb;
+			}
+			const vitality = root.addComponent(ProceduralVitality3D).configure({
+				chestBones: [chest],
+				leftWingBones,
+				rightWingBones,
+				tailBones,
+				breathRateHz: .42,
+				breathScaleAmplitude: .065,
+				breathPitchRad: .055,
+				exertion: .35,
+				wingFlapRateHz: 1.65,
+				wingFlapAngleRad: .48,
+				wingFeatherPitchRad: .22,
+				wingPhaseLagCycles: .22,
+				tailRateHz: 1.25,
+				tailAngleRad: .28,
+				tailPhaseLagCycles: .42,
+				tailAxis: [
+					0,
+					1,
+					0
+				],
+				phaseOffsetCycles
+			});
+			return {
+				root,
+				vitality,
+				heartLightPos: pos
+			};
+		};
+		// Hero Foundry Phoenix soaring in 3/4 oblique flight above the forge so chest, dihedral pinions & undulating tail all read cleanly!
+		const heroPhoenix = buildClockworkPhoenix("FoundryPhoenix", [
+			.18,
+			2.48,
+			.92
+		], 1.05, 0);
+		heroPhoenix.root.transform.setRotationEuler(-.22, .74, -.1);
+		const phoenixLightEnt = scene.createRootEntity("PhoenixAetherLight");
+		phoenixLightEnt.transform.setPosition(.32, 2.45, 1.15);
+		const phoenixLight = phoenixLightEnt.addComponent(PointLight);
+		phoenixLight.color = 6087167;
+		phoenixLight.intensity = 2.6;
+		phoenixLight.range = 5.2;
+		// Advance deterministic vitality cycles to a sweeping upward-dihedral wing crest with S-curved streamer tail!
+		for (let step = 0; step < 26; step++) {
+			heroPhoenix.vitality.stepVitality(1 / 60);
+		}
+		// Live animation driver spinning the overshot waterwheel & pulsing forge firelight
+		class FoundryClockworkDriver extends Script {
+			constructor(..._args) {
+				super(..._args);
+				_defineProperty(this, "elapsed", 0);
+			}
+			onUpdate(dt) {
+				this.elapsed += dt;
+				hearthLight.intensity = 3.9 + Math.sin(this.elapsed * 5.2) * .45;
+				phoenixLight.intensity = 2.1 + heroPhoenix.vitality.currentBreath01 * .9;
+			}
+		}
+		blastFurnace.ent.addComponent(FoundryClockworkDriver);
+		void waterwheel;
+		void bellows;
+		void anvil;
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			const breathPct = Math.round(heroPhoenix.vitality.currentBreath01 * 100);
+			statsEl.textContent = `11 Vitality Bones (Breath ${breathPct}%) · ${totalForgeTris.toLocaleString()} Forge-Tris · Bleach-Bypass · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			duotoneActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.duotoneActive)),
+			sharpenActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta2 = engine.lastRenderStats) === null || _engine$lastRenderSta2 === void 0 ? void 0 : _engine$lastRenderSta2.sharpenActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			vitalityBones: heroPhoenix.vitality.boneSlots.length,
+			breath01: Number(heroPhoenix.vitality.currentBreath01.toFixed(4)),
+			flapValue: Number(heroPhoenix.vitality.currentFlapValue.toFixed(4)),
+			totalForgeTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

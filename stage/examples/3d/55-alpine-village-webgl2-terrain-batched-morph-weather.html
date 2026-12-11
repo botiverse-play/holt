@@ -1,0 +1,1662 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="holt-example-slug" content="55-alpine-village-webgl2-terrain-batched-morph-weather" />
+    <meta name="holt-example-version" content="v0.85.0" />
+    <meta
+      name="holt-example-title"
+      content="55 · Alpine Lakeside Village: Hardware WebGL2 GPU BatchedMesh3D, 16-Target GPU BlendShapes, 4-Biome Terrain, Wind/Trampled Foliage &amp; 3D Snow/Rain Weather"
+    />
+    <title>55 · Alpine Lakeside Village (WebGL2 GPU BatchedMesh, MorphTargets, Terrain, Foliage &amp; Weather) — @holtjs/stage (v0.85.0)</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+          "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+          "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js"
+        }
+      }
+    </script>
+    <script type="module" src="./example-shell.js?v=0.89.32"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 800px;
+        height: 450px;
+        overflow: hidden;
+        background: #1e3a5f;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      #gpu {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 800px;
+        height: 450px;
+        display: block;
+      }
+      #hud-controls {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        z-index: 20;
+      }
+      .ctrl-btn {
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 7px;
+        border: 1px solid rgba(248, 250, 252, 0.25);
+        background: rgba(15, 23, 42, 0.88);
+        color: #f8fafc;
+        font: 600 11px/1 system-ui, -apple-system, sans-serif;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .ctrl-btn:hover {
+        border-color: rgba(251, 191, 36, 0.75);
+      }
+    </style>
+    <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+  <body>
+    <canvas id="gpu" width="800" height="450"></canvas>
+
+    <div id="hud-controls">
+      <button type="button" class="ctrl-btn" id="btn-weather">❄ Weather: Alpine Snow</button>
+      <button type="button" class="ctrl-btn" id="btn-props">🪵 Batched Props (44): ALL</button>
+      <button type="button" class="ctrl-btn" id="btn-morph">🎭 GPU BlendShapes: Animated</button>
+    </div>
+
+    <script type="module">import { BatchedMeshRenderer3D, Camera, DirectLight, FacialDecalComposer3D, FoliageRenderer3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralCampRenderer3D, ProceduralHarborRenderer3D, ProceduralTreeRenderer3D, RectAreaLight, SkinnedMeshRenderer, TerrainRenderer3D, WeatherRenderer3D, createBoxGeometry, createCapsuleGeometry, createConeGeometry, createCylinderGeometry, createEngine, createPlaneGeometry, createProceduralStudioHdr3D, createProceduralToonRampTexture3D, createSphereGeometry, createTorusGeometry, projectHdrToSh3D } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const btnWeather = document.getElementById("btn-weather");
+const btnProps = document.getElementById("btn-props");
+const btnMorph = document.getElementById("btn-morph");
+function invTransMat4(x, y, z) {
+	return [
+		1,
+		0,
+		0,
+		0,
+		0,
+		1,
+		0,
+		0,
+		0,
+		0,
+		1,
+		0,
+		-x,
+		-y,
+		-z,
+		1
+	];
+}
+// Concatenate sub-geometries into a single Geometry3D (applying local offset & scale)
+function concatGeometries(parts) {
+	let totalV = 0;
+	let totalI = 0;
+	for (let i = 0; i < parts.length; i++) {
+		totalV += parts[i].geom.vertices.length / 8 | 0;
+		totalI += parts[i].geom.indices.length;
+	}
+	const vertices = new Float32Array(totalV * 8);
+	const indices = new Uint32Array(totalI);
+	let vCur = 0;
+	let iCur = 0;
+	for (let pIdx = 0; pIdx < parts.length; pIdx++) {
+		const p = parts[pIdx];
+		const sx = p.sx !== undefined ? p.sx : 1;
+		const sy = p.sy !== undefined ? p.sy : 1;
+		const sz = p.sz !== undefined ? p.sz : 1;
+		const ox = p.ox !== undefined ? p.ox : 0;
+		const oy = p.oy !== undefined ? p.oy : 0;
+		const oz = p.oz !== undefined ? p.oz : 0;
+		const uFix = p.u !== undefined ? p.u : -1;
+		const vFix = p.v !== undefined ? p.v : -1;
+		const vc = p.geom.vertices.length / 8 | 0;
+		for (let v = 0; v < vc; v++) {
+			const s = v * 8;
+			const d = (vCur + v) * 8;
+			vertices[d + 0] = p.geom.vertices[s + 0] * sx + ox;
+			vertices[d + 1] = p.geom.vertices[s + 1] * sy + oy;
+			vertices[d + 2] = p.geom.vertices[s + 2] * sz + oz;
+			const nx = p.geom.vertices[s + 3] / sx;
+			const ny = p.geom.vertices[s + 4] / sy;
+			const nz = p.geom.vertices[s + 5] / sz;
+			const nLen = Math.hypot(nx, ny, nz) || 1;
+			vertices[d + 3] = nx / nLen;
+			vertices[d + 4] = ny / nLen;
+			vertices[d + 5] = nz / nLen;
+			vertices[d + 6] = uFix >= 0 ? uFix : p.geom.vertices[s + 6];
+			vertices[d + 7] = vFix >= 0 ? vFix : p.geom.vertices[s + 7];
+		}
+		for (let k = 0; k < p.geom.indices.length; k++) {
+			indices[iCur + k] = p.geom.indices[k] + vCur;
+		}
+		vCur += vc;
+		iCur += p.geom.indices.length;
+	}
+	return {
+		vertices,
+		indices,
+		version: 1
+	};
+}
+// Build a 5-joint GPU-skinned chibi winter parka + 3 glTF MorphTarget3D BlendShapes
+// ('parkaBreath', 'hemBillow', 'shoulderCheer') evaluated 100% on GPU before linear-blend skinning!
+function buildSkinnedAlpineParkaWithMorphs() {
+	const parts = [
+		{
+			geom: createCapsuleGeometry(.23, .36, 10, 18),
+			off: [
+				0,
+				.72,
+				0
+			],
+			joint: 0
+		},
+		{
+			geom: createConeGeometry(.31, .34, 18),
+			off: [
+				0,
+				.56,
+				0
+			],
+			joint: 0
+		},
+		{
+			geom: createCapsuleGeometry(.08, .25, 8, 14),
+			off: [
+				-.29,
+				.8,
+				0
+			],
+			joint: 1
+		},
+		{
+			geom: createCapsuleGeometry(.08, .25, 8, 14),
+			off: [
+				.29,
+				.8,
+				0
+			],
+			joint: 2
+		},
+		{
+			geom: createCapsuleGeometry(.09, .24, 8, 14),
+			off: [
+				-.11,
+				.24,
+				0
+			],
+			joint: 3
+		},
+		{
+			geom: createCapsuleGeometry(.09, .24, 8, 14),
+			off: [
+				.11,
+				.24,
+				0
+			],
+			joint: 4
+		}
+	];
+	let totalV = 0;
+	let totalI = 0;
+	for (let i = 0; i < parts.length; i++) {
+		totalV += parts[i].geom.vertices.length / 8 | 0;
+		totalI += parts[i].geom.indices.length;
+	}
+	const vertices = new Float32Array(totalV * 8);
+	const indices = new Uint32Array(totalI);
+	const jointIndices = new Uint16Array(totalV * 4);
+	const jointWeights = new Float32Array(totalV * 4);
+	let vCur = 0;
+	let iCur = 0;
+	for (let pIdx = 0; pIdx < parts.length; pIdx++) {
+		const p = parts[pIdx];
+		const vc = p.geom.vertices.length / 8 | 0;
+		for (let v = 0; v < vc; v++) {
+			const s = v * 8;
+			const d = (vCur + v) * 8;
+			vertices[d + 0] = p.geom.vertices[s + 0] + p.off[0];
+			vertices[d + 1] = p.geom.vertices[s + 1] + p.off[1];
+			vertices[d + 2] = p.geom.vertices[s + 2] + p.off[2];
+			vertices[d + 3] = p.geom.vertices[s + 3];
+			vertices[d + 4] = p.geom.vertices[s + 4];
+			vertices[d + 5] = p.geom.vertices[s + 5];
+			vertices[d + 6] = p.geom.vertices[s + 6];
+			vertices[d + 7] = p.geom.vertices[s + 7];
+			const j4 = (vCur + v) * 4;
+			jointIndices[j4 + 0] = p.joint;
+			jointWeights[j4 + 0] = 1;
+		}
+		for (let k = 0; k < p.geom.indices.length; k++) {
+			indices[iCur + k] = p.geom.indices[k] + vCur;
+		}
+		vCur += vc;
+		iCur += p.geom.indices.length;
+	}
+	// Synthesize 3 smooth BlendShape morph targets on bindGeometry:
+	// 0: 'parkaBreath' (warm chest expansion)
+	// 1: 'hemBillow'   (mountain breeze flaring coat skirt hem)
+	// 2: 'shoulderCheer' (bouncy shoulder/sleeve puff)
+	const dBreath = new Float32Array(totalV * 3);
+	const dBillow = new Float32Array(totalV * 3);
+	const dCheer = new Float32Array(totalV * 3);
+	for (let vi = 0; vi < totalV; vi++) {
+		const vx = vertices[vi * 8 + 0];
+		const vy = vertices[vi * 8 + 1];
+		const vz = vertices[vi * 8 + 2];
+		const nx = vertices[vi * 8 + 3];
+		const nz = vertices[vi * 8 + 5];
+		// Breath swells upper torso gently outward
+		const chestW = Math.max(0, 1 - Math.abs(vy - .78) / .24);
+		dBreath[vi * 3 + 0] = nx * .032 * chestW;
+		dBreath[vi * 3 + 1] = .014 * chestW;
+		dBreath[vi * 3 + 2] = nz * .038 * chestW;
+		// Breeze billows lower parka skirt outward & slightly windward (+X/-Z)
+		const hemW = vy > .34 && vy < .68 ? Math.max(0, (.68 - vy) / .34) : 0;
+		const rHoriz = Math.hypot(vx, vz) || 1;
+		dBillow[vi * 3 + 0] = vx / rHoriz * .055 * hemW + .025 * hemW;
+		dBillow[vi * 3 + 1] = .012 * hemW;
+		dBillow[vi * 3 + 2] = vz / rHoriz * .055 * hemW - .018 * hemW;
+		// Cheer lifts shoulders & cuffs slightly
+		const shW = Math.max(0, (vy - .62) / .35);
+		dCheer[vi * 3 + 0] = nx * .018 * shW;
+		dCheer[vi * 3 + 1] = .032 * shW;
+		dCheer[vi * 3 + 2] = nz * .018 * shW;
+	}
+	const bindGeometry = {
+		vertices,
+		indices,
+		version: 1,
+		morphTargetNames: [
+			"parkaBreath",
+			"hemBillow",
+			"shoulderCheer"
+		],
+		morphTargets: [
+			{
+				name: "parkaBreath",
+				positionDeltas: dBreath
+			},
+			{
+				name: "hemBillow",
+				positionDeltas: dBillow
+			},
+			{
+				name: "shoulderCheer",
+				positionDeltas: dCheer
+			}
+		]
+	};
+	return {
+		bindGeometry,
+		jointIndices,
+		jointWeights
+	};
+}
+// Build a cute GPU-morphed static MeshRenderer Alpine Snow-Bunny Spirit with 3 BlendShapes!
+function buildSnowSpiritMorphGeometry() {
+	const base = concatGeometries([
+		{
+			geom: createSphereGeometry(.2, 20, 16),
+			ox: 0,
+			oy: .19,
+			oz: 0,
+			sx: 1.08,
+			sy: .94,
+			sz: 1.04
+		},
+		{
+			geom: createCapsuleGeometry(.045, .16, 8, 12),
+			ox: -.075,
+			oy: .4,
+			oz: -.02
+		},
+		{
+			geom: createCapsuleGeometry(.045, .16, 8, 12),
+			ox: .075,
+			oy: .4,
+			oz: -.02
+		},
+		{
+			geom: createSphereGeometry(.055, 10, 8),
+			ox: 0,
+			oy: .14,
+			oz: -.19
+		}
+	]);
+	const vCount = base.vertices.length / 8 | 0;
+	const dSquish = new Float32Array(vCount * 3);
+	const dEarWave = new Float32Array(vCount * 3);
+	const dCheekPuff = new Float32Array(vCount * 3);
+	for (let vi = 0; vi < vCount; vi++) {
+		const vx = base.vertices[vi * 8 + 0];
+		const vy = base.vertices[vi * 8 + 1];
+		const vz = base.vertices[vi * 8 + 2];
+		// 0: squishBounce (squash vertically, widen horizontally preserving volume!)
+		dSquish[vi * 3 + 0] = vx * .18;
+		dSquish[vi * 3 + 1] = -vy * .2;
+		dSquish[vi * 3 + 2] = vz * .18;
+		// 1: earPerk (ears tilt joyfully outward & forward)
+		const earW = Math.max(0, (vy - .3) / .24);
+		dEarWave[vi * 3 + 0] = (vx < 0 ? -1 : 1) * .055 * earW;
+		dEarWave[vi * 3 + 1] = .025 * earW;
+		dEarWave[vi * 3 + 2] = .045 * earW;
+		// 2: cheekPuff
+		const cheekW = Math.max(0, 1 - Math.abs(vy - .17) / .12) * (vz > 0 ? 1 : .2);
+		dCheekPuff[vi * 3 + 0] = vx * .22 * cheekW;
+		dCheekPuff[vi * 3 + 1] = .01 * cheekW;
+		dCheekPuff[vi * 3 + 2] = .035 * cheekW;
+	}
+	base.morphTargetNames = [
+		"squishBounce",
+		"earPerk",
+		"cheekPuff"
+	];
+	base.morphTargets = [
+		{
+			name: "squishBounce",
+			positionDeltas: dSquish
+		},
+		{
+			name: "earPerk",
+			positionDeltas: dEarWave
+		},
+		{
+			name: "cheekPuff",
+			positionDeltas: dCheekPuff
+		}
+	];
+	return base;
+}
+// 4x1 procedural RGBA palette texture so BatchedMeshRenderer3D can combine UV surface variation
+// with per-instance setColorAt(...) tints across stone cairns, wood barrels, lanterns & flowers!
+function createBatchedPropSurfaceTexture() {
+	const w = 32;
+	const h = 32;
+	const data = new Uint8Array(w * h * 4);
+	for (let y = 0; y < h; y++) {
+		for (let x = 0; x < w; x++) {
+			const o = (y * w + x) * 4;
+			const grain = Math.sin(x * .55 + y * .22) * 10 + ((x ^ y) & 3) * 3;
+			const band = y % 8 === 0 ? -18 : 0;
+			const v = Math.max(195, Math.min(255, Math.round(238 + grain + band)));
+			data[o + 0] = v;
+			data[o + 1] = Math.max(190, Math.min(255, v - 3));
+			data[o + 2] = Math.max(185, Math.min(255, v - 7));
+			data[o + 3] = 255;
+		}
+	}
+	return {
+		width: w,
+		height: h,
+		data,
+		version: 1
+	};
+}
+// Sculpt a dramatic 4-biome Alpine Lakeside Valley:
+// Foreground turquoise lake cove (y < 0) & wet-sand shoreline -> emerald village meadow terrace ->
+// steep granite cliff ridge & snow-capped alpine summit in the background!
+function buildAlpineValleyHeights(rows, cols, cellSize) {
+	const heights = new Float32Array(rows * cols);
+	const halfW = (cols - 1) * cellSize * .5;
+	const halfD = (rows - 1) * cellSize * .5;
+	for (let r = 0; r < rows; r++) {
+		const wz = -halfD + r * cellSize;
+		for (let c = 0; c < cols; c++) {
+			const wx = -halfW + c * cellSize;
+			// Gentle meadow terrace rising from foreground shore (+Z) toward background alpine peaks (-Z)
+			let h = .86 + Math.max(0, (1.6 - wz) * .14);
+			// Foreground turquoise alpine lake cove on the south-west / front-left (wx in [-9..+3.2], wz in [+1.9..+12])
+			const lakeDx = (wx + 2.3) / 6.2;
+			const lakeDz = (wz - 5.1) / 3.5;
+			const lakeR2 = lakeDx * lakeDx + lakeDz * lakeDz;
+			if (lakeR2 < 1.35) {
+				const bowl = Math.pow(Math.max(0, 1 - lakeR2 / 1.35), 1.45);
+				h -= bowl * 2.35;
+			}
+			// Flat village hearth & chalet plateau around [0.4, -0.3]
+			const flatR = Math.hypot((wx - .55) / 4.6, (wz + .25) / 2.6);
+			if (flatR < 1) {
+				const wFlat = Math.pow(1 - flatR, 1.6);
+				h = h * (1 - wFlat * .72) + .88 * (wFlat * .72);
+			}
+			// Majestic snow-capped Matterhorn-like alpine summit ridge behind the village (wz < -2.6)
+			if (wz < -2.2) {
+				const backT = Math.min(1, (-2.2 - wz) / 8.8);
+				const mainPeak = Math.exp(-((wx + .6) * (wx + .6)) / 18) * 7.85;
+				const eastPeak = Math.exp(-((wx - 5.8) * (wx - 5.8)) / 16) * 6.35;
+				const westShoulder = Math.exp(-((wx + 6.8) * (wx + 6.8)) / 15) * 5.65;
+				const cragNoise = Math.sin(wx * .95 + wz * .82) * .42 + Math.cos(wx * 1.85 - wz * 1.55) * .22;
+				h += Math.pow(backT, 1.32) * (mainPeak + eastPeak * .82 + westShoulder * .76 + cragNoise);
+			}
+			// Gentle east meadow knoll for the timber windmill
+			const knollD2 = (wx - 4.8) * (wx - 4.8) / 9.5 + (wz + 2.4) * (wz + 2.4) / 7.5;
+			if (knollD2 < 1.2) {
+				h += Math.pow(Math.max(0, 1 - knollD2 / 1.2), 1.5) * 1.15;
+			}
+			heights[r * cols + c] = h;
+		}
+	}
+	return heights;
+}
+// Build a cozy Alpine Timber Chalet Cottage overlooking the meadow & lake cove
+function spawnAlpineChalet(scene, x, y, z, rampTex) {
+	const chalet = scene.createRootEntity("AlpineTimberChalet");
+	chalet.transform.setPosition(x, y, z);
+	chalet.transform.setRotationEuler(0, -.36, 0);
+	const stoneBaseMat = new PhysicalMaterial3D({
+		color: 6583435,
+		roughness: .86,
+		metalness: .04
+	});
+	const cedarLogMat = new PhysicalMaterial3D({
+		color: 0x9a5b32,
+		toon: true,
+		toonGradientMap: rampTex,
+		toonShadowColor: 4859153,
+		toonRimColor: 0xfde68a,
+		toonRimIntensity: .25,
+		outlineWidth: .018,
+		outlineColor: 2364425
+	});
+	const plasterUpperMat = new PhysicalMaterial3D({
+		color: 0xfef3c7,
+		toon: true,
+		toonGradientMap: rampTex,
+		toonShadowColor: 0xb4976c,
+		outlineWidth: .016,
+		outlineColor: 2694418
+	});
+	const roofSlateMat = new PhysicalMaterial3D({
+		color: 3359061,
+		roughness: .65,
+		outlineWidth: .018,
+		outlineColor: 988970
+	});
+	const snowCapMat = new PhysicalMaterial3D({
+		color: 0xf8fafc,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: 9684477,
+		toonRimColor: 0xffffff,
+		toonRimIntensity: .42,
+		outlineWidth: .016,
+		outlineColor: 3359061
+	});
+	const warmWindowMat = new PhysicalMaterial3D({
+		color: 0xfef08a,
+		emissive: 0xf59e0b,
+		emissiveIntensity: 2.35,
+		roughness: .2
+	});
+	const found = chalet.createChild("StoneFoundation");
+	found.transform.setPosition(0, .22, 0);
+	const foundMr = found.addComponent(MeshRenderer);
+	foundMr.geometry = createBoxGeometry(2.75, .48, 2.25);
+	foundMr.material = stoneBaseMat;
+	const cabin = chalet.createChild("CedarCabinWalls");
+	cabin.transform.setPosition(0, .98, 0);
+	const cabinMr = cabin.addComponent(MeshRenderer);
+	cabinMr.geometry = createBoxGeometry(2.48, 1.12, 1.96);
+	cabinMr.material = cedarLogMat;
+	const attic = chalet.createChild("GablePlasterLoft");
+	attic.transform.setPosition(0, 1.72, 0);
+	const atticMr = attic.addComponent(MeshRenderer);
+	atticMr.geometry = createBoxGeometry(2.12, .56, 1.82);
+	atticMr.material = plasterUpperMat;
+	// Steep A-frame chalet roof slopes + snow-blanketed eaves
+	const roofL = chalet.createChild("RoofSlopeLeft");
+	roofL.transform.setPosition(-.76, 2.02, 0);
+	roofL.transform.setRotationEuler(0, 0, .66);
+	const roofLMr = roofL.addComponent(MeshRenderer);
+	roofLMr.geometry = createBoxGeometry(1.88, .13, 2.42);
+	roofLMr.material = roofSlateMat;
+	const snowL = chalet.createChild("RoofSnowLeft");
+	snowL.transform.setPosition(-.73, 2.11, 0);
+	snowL.transform.setRotationEuler(0, 0, .66);
+	const snowLMr = snowL.addComponent(MeshRenderer);
+	snowLMr.geometry = createBoxGeometry(1.82, .09, 2.36);
+	snowLMr.material = snowCapMat;
+	const roofR = chalet.createChild("RoofSlopeRight");
+	roofR.transform.setPosition(.76, 2.02, 0);
+	roofR.transform.setRotationEuler(0, 0, -.66);
+	const roofRMr = roofR.addComponent(MeshRenderer);
+	roofRMr.geometry = createBoxGeometry(1.88, .13, 2.42);
+	roofRMr.material = roofSlateMat;
+	const snowR = chalet.createChild("RoofSnowRight");
+	snowR.transform.setPosition(.73, 2.11, 0);
+	snowR.transform.setRotationEuler(0, 0, -.66);
+	const snowRMr = snowR.addComponent(MeshRenderer);
+	snowRMr.geometry = createBoxGeometry(1.82, .09, 2.36);
+	snowRMr.material = snowCapMat;
+	// Stone chimney on the right slope
+	const chimney = chalet.createChild("StoneChimney");
+	chimney.transform.setPosition(.82, 2.42, -.38);
+	const chimMr = chimney.addComponent(MeshRenderer);
+	chimMr.geometry = createBoxGeometry(.38, .92, .38);
+	chimMr.material = stoneBaseMat;
+	// Timber front door + glowing mullioned chalet windows + warm RectAreaLight
+	const door = chalet.createChild("FrontOakDoor");
+	door.transform.setPosition(0, .88, .99);
+	const doorMr = door.addComponent(MeshRenderer);
+	doorMr.geometry = createBoxGeometry(.52, .88, .06);
+	doorMr.material = new PhysicalMaterial3D({
+		color: 6040854,
+		roughness: .72
+	});
+	const winOffsets = [
+		[
+			-.74,
+			1.02,
+			.99
+		],
+		[
+			.74,
+			1.02,
+			.99
+		],
+		[
+			0,
+			1.72,
+			.93
+		],
+		[
+			-1.25,
+			1.02,
+			0
+		]
+	];
+	for (let i = 0; i < winOffsets.length; i++) {
+		const wo = winOffsets[i];
+		const wEnt = chalet.createChild("WarmWindow_" + i);
+		wEnt.transform.setPosition(wo[0], wo[1], wo[2]);
+		if (i === 3) wEnt.transform.setRotationEuler(0, Math.PI * .5, 0);
+		const wMr = wEnt.addComponent(MeshRenderer);
+		wMr.geometry = createBoxGeometry(.46, .44, .05);
+		wMr.material = warmWindowMat;
+	}
+	const winLightEnt = chalet.createChild("ChaletWindowAreaLight");
+	winLightEnt.transform.setPosition(0, 1.15, 1.18);
+	const winArea = winLightEnt.addComponent(RectAreaLight);
+	winArea.color = 0xfbbf24;
+	winArea.intensity = 3.6;
+	winArea.width = 1.9;
+	winArea.height = .75;
+	winArea.range = 6.8;
+	return chalet;
+}
+// Spawn a GPU-skinned + GPU-BlendShape-morphed Chibi Alpine Character with FacialDecalComposer3D!
+function spawnAlpineChibiCharacter(scene, opts) {
+	const root = scene.createRootEntity(opts.name);
+	root.transform.setPosition(opts.x, opts.y, opts.z);
+	root.transform.setRotationEuler(0, opts.yaw, 0);
+	const bTorso = root.createChild("Torso");
+	bTorso.transform.setPosition(0, .72, 0);
+	const bLArm = bTorso.createChild("LArm");
+	bLArm.transform.setPosition(-.29, .16, 0);
+	const bRArm = bTorso.createChild("RArm");
+	bRArm.transform.setPosition(.29, .16, 0);
+	const bLLeg = bTorso.createChild("LLeg");
+	bLLeg.transform.setPosition(-.11, -.34, 0);
+	const bRLeg = bTorso.createChild("RLeg");
+	bRLeg.transform.setPosition(.11, -.34, 0);
+	const rig = buildSkinnedAlpineParkaWithMorphs();
+	const ibm = new Float32Array(5 * 16);
+	ibm.set(invTransMat4(0, .72, 0), 0);
+	ibm.set(invTransMat4(-.29, .88, 0), 16);
+	ibm.set(invTransMat4(.29, .88, 0), 32);
+	ibm.set(invTransMat4(-.11, .38, 0), 48);
+	ibm.set(invTransMat4(.11, .38, 0), 64);
+	const parkaMat = new PhysicalMaterial3D({
+		color: opts.parkaColor,
+		toon: true,
+		toonGradientMap: opts.rampTex,
+		toonSteps: 3,
+		toonShadowColor: opts.shadowColor,
+		toonRimColor: 0xfef3c7,
+		toonRimIntensity: .45,
+		outlineWidth: .024,
+		outlineColor: 1708069
+	});
+	const skinEnt = root.createChild("ParkaSkinnedMesh");
+	const smr = skinEnt.addComponent(SkinnedMeshRenderer);
+	smr.bindGeometry = rig.bindGeometry;
+	smr.jointIndices = rig.jointIndices;
+	smr.jointWeights = rig.jointWeights;
+	smr.skin = {
+		name: opts.name + "_Skin5",
+		joints: [
+			bTorso,
+			bLArm,
+			bRArm,
+			bLLeg,
+			bRLeg
+		],
+		inverseBindMatrices: ibm
+	};
+	smr.material = parkaMat;
+	smr.gpuSkinning = true;
+	smr.morphTargetNames = [
+		"parkaBreath",
+		"hemBillow",
+		"shoulderCheer"
+	];
+	smr.morphWeights = [
+		.65,
+		.45,
+		.25
+	];
+	// Expressive Chibi Head + FacialDecalComposer3D anime face
+	const headEnt = bTorso.createChild("Head");
+	headEnt.transform.setPosition(0, .5, 0);
+	const faceMat = new PhysicalMaterial3D({
+		color: 0xffffff,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: 0xc08497,
+		toonRimColor: 0xfff1f2,
+		toonRimIntensity: .32,
+		outlineWidth: .022,
+		outlineColor: 1839654
+	});
+	const headMr = headEnt.addComponent(MeshRenderer);
+	headMr.geometry = createSphereGeometry(.255, 24, 18);
+	headMr.material = faceMat;
+	const faceDecal = headEnt.addComponent(FacialDecalComposer3D);
+	faceDecal.configure({
+		eyes: opts.eyes,
+		brows: "relaxed",
+		mouth: opts.mouth,
+		targetMaterial: faceMat
+	});
+	// Warm anime hair cap + side ear-muff locks framing the face under the winter beanie
+	const hairMat = new PhysicalMaterial3D({
+		color: opts.hairColor,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: 1973067,
+		outlineWidth: .018,
+		outlineColor: 988970
+	});
+	const hairCap = headEnt.createChild("HairCap");
+	hairCap.transform.setPosition(0, .05, -.035);
+	hairCap.transform.setScale(1.06, .96, 1.05);
+	const hcMr = hairCap.addComponent(MeshRenderer);
+	hcMr.geometry = createSphereGeometry(.255, 16, 12);
+	hcMr.material = hairMat;
+	const sideLockL = headEnt.createChild("SideLockL");
+	sideLockL.transform.setPosition(-.22, -.04, .05);
+	const sllMr = sideLockL.addComponent(MeshRenderer);
+	sllMr.geometry = createCapsuleGeometry(.048, .12, 6, 10);
+	sllMr.material = hairMat;
+	const sideLockR = headEnt.createChild("SideLockR");
+	sideLockR.transform.setPosition(.22, -.04, .05);
+	const slrMr = sideLockR.addComponent(MeshRenderer);
+	slrMr.geometry = createCapsuleGeometry(.048, .12, 6, 10);
+	slrMr.material = hairMat;
+	// Cozy knitted wool scarf + ribbed beanie brim + winter beanie with fluffy snow-white pom-pom!
+	// Note: createTorusGeometry lies flat in the XZ plane by default!
+	const scarfEnt = bTorso.createChild("WoolScarf");
+	scarfEnt.transform.setPosition(0, .27, 0);
+	const scarfMr = scarfEnt.addComponent(MeshRenderer);
+	scarfMr.geometry = createTorusGeometry(.175, .052, 10, 22);
+	scarfMr.material = new PhysicalMaterial3D({
+		color: opts.scarfColor,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: 9584654,
+		outlineWidth: .018,
+		outlineColor: 1839654
+	});
+	const brimEnt = headEnt.createChild("BeanieRibbedBrim");
+	brimEnt.transform.setPosition(0, .15, -.015);
+	brimEnt.transform.setRotationEuler(-.18, 0, 0);
+	const brimMr = brimEnt.addComponent(MeshRenderer);
+	brimMr.geometry = createTorusGeometry(.225, .044, 10, 22);
+	brimMr.material = new PhysicalMaterial3D({
+		color: 0xfffbeb,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: 0xcbd5e1,
+		outlineWidth: .016,
+		outlineColor: 1839654
+	});
+	const hatEnt = headEnt.createChild("WinterBeanie");
+	hatEnt.transform.setPosition(0, .28, -.04);
+	hatEnt.transform.setRotationEuler(-.18, 0, 0);
+	const hatMr = hatEnt.addComponent(MeshRenderer);
+	hatMr.geometry = createConeGeometry(.24, .28, 18);
+	hatMr.material = new PhysicalMaterial3D({
+		color: opts.hatColor,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: opts.shadowColor,
+		outlineWidth: .02,
+		outlineColor: 1839654
+	});
+	const pomEnt = hatEnt.createChild("BeaniePomPom");
+	pomEnt.transform.setPosition(0, .16, 0);
+	const pomMr = pomEnt.addComponent(MeshRenderer);
+	pomMr.geometry = createSphereGeometry(.072, 12, 10);
+	pomMr.material = new PhysicalMaterial3D({
+		color: 0xfffbeb,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: 0xcbd5e1,
+		outlineWidth: .016,
+		outlineColor: 1839654
+	});
+	if (opts.hasLantern) {
+		const lanternEnt = bRArm.createChild("ExplorerHandLantern");
+		lanternEnt.transform.setPosition(.04, -.22, .14);
+		const lanternMr = lanternEnt.addComponent(MeshRenderer);
+		lanternMr.geometry = createCapsuleGeometry(.062, .085, 8, 12);
+		lanternMr.material = new PhysicalMaterial3D({
+			color: 0xfef08a,
+			emissive: 0xf59e0b,
+			emissiveIntensity: 2.4,
+			roughness: .25
+		});
+	}
+	return {
+		root,
+		smr,
+		bTorso,
+		bLArm,
+		bRArm,
+		bLLeg,
+		bRLeg,
+		headEnt
+	};
+}
+(async function() {
+	try {
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4
+		});
+		const scene = engine.activeScene;
+		const studioHdr = createProceduralStudioHdr3D(128, 64, "sunset");
+		scene.environmentMap = studioHdr;
+		scene.environmentIntensity = .85;
+		scene.ambientSh = projectHdrToSh3D(studioHdr);
+		scene.ambientShIntensity = .62;
+		scene.background = 3104150;
+		scene.horizonColor = 0xf4c794;
+		scene.exposure = 1.06;
+		scene.floor = { enabled: false };
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.52,
+				.46,
+				.72
+			],
+			turbidity: 2.5,
+			rayleigh: 1.65,
+			clouds: {
+				enabled: true,
+				coverage: .36,
+				density: .56,
+				speed: .014
+			}
+		};
+		scene.shadows = {
+			enabled: true,
+			frustumSize: 13.5,
+			near: .5,
+			far: 38,
+			bias: .0028,
+			darkness: .64,
+			snapToTexels: true,
+			focusTarget: [
+				.1,
+				.9,
+				.1
+			],
+			cascades: 1,
+			cascadeSplitRatio: 3.5
+		};
+		scene.fog = {
+			enabled: true,
+			mode: "linear",
+			color: 0xdbeafe,
+			near: 15,
+			far: 42
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .86,
+			intensity: .44,
+			radius: 1.25,
+			anamorphic: 1.5,
+			tint: 0xffe8b8
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			vignette: {
+				intensity: .11,
+				smoothness: .62
+			}
+		};
+		const camEnt = scene.createRootEntity("AlpineOverlookCamera");
+		camEnt.transform.setPosition(-.48, 3.18, 8.05);
+		const cam = camEnt.addComponent(Camera);
+		cam.fovDeg = 44;
+		cam.lookAtTarget = [
+			.16,
+			1.62,
+			-1.15
+		];
+		const sunEnt = scene.createRootEntity("AlpineGoldenSun");
+		sunEnt.transform.setPosition(6.2, 5.8, 7.6).lookAt([
+			0,
+			.8,
+			-.4
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = 0xfff2d6;
+		sun.intensity = 2.15;
+		sun.castShadow = true;
+		const skyBounceEnt = scene.createRootEntity("GlacierSkyFill");
+		skyBounceEnt.transform.setPosition(-6, 4.4, -4.5).lookAt([
+			0,
+			1,
+			0
+		]);
+		const skyBounce = skyBounceEnt.addComponent(DirectLight);
+		skyBounce.color = 9684477;
+		skyBounce.intensity = .82;
+		const warmRamp = createProceduralToonRampTexture3D("anime-skin-warm", 64);
+		// 1. 4-Biome Splat-Blended Alpine Valley Terrain (`TerrainRenderer3D`)
+		const ROWS = 65;
+		const COLS = 65;
+		const CELL = .42;
+		const terrainEnt = scene.createRootEntity("AlpineValleyTerrain");
+		const terrain = terrainEnt.addComponent(TerrainRenderer3D);
+		terrain.configure({
+			rows: ROWS,
+			cols: COLS,
+			cellSize: CELL,
+			heights: buildAlpineValleyHeights(ROWS, COLS, CELL),
+			minHeight: -.68,
+			maxHeight: 5.05,
+			cliffSlopeThreshold: .32,
+			skirtDepth: 1.5
+		});
+		// Paint a warm sandy cobblestone trail winding from the wooden pier up to the chalet porch & campfire!
+		const trailPts = [
+			[-1.18, 2.08],
+			[-.9, 1.62],
+			[-.5, 1.16],
+			[.08, .66],
+			[.74, .18],
+			[1.38, -.28]
+		];
+		for (let i = 0; i < trailPts.length; i++) {
+			terrain.paintSplatCircle(trailPts[i][0], trailPts[i][1], .56, 0, .92, 128);
+		}
+		// 2. Two-Pass Refractive Turquoise Alpine Lake Cove (`transmission: 0.74, ior: 1.333`, laid flat on XZ!)
+		const lakeEnt = scene.createRootEntity("AlpineGlacierLake");
+		lakeEnt.transform.setPosition(-2.35, .08, 4.45);
+		lakeEnt.transform.setRotationEuler(-Math.PI * .5, 0, 0);
+		const lakeMr = lakeEnt.addComponent(MeshRenderer);
+		lakeMr.geometry = createPlaneGeometry(13.5, 7.2, 20, 14);
+		lakeMr.castShadow = false;
+		lakeMr.material = new PhysicalMaterial3D({
+			color: 3718648,
+			roughness: .06,
+			metalness: .02,
+			transmission: .74,
+			ior: 1.333,
+			thickness: .85,
+			attenuationColor: 165063,
+			attenuationDistance: 2.2
+		});
+		// Wooden lakeside pier + moored sailboat in the cove
+		const pierEnt = scene.createRootEntity("LakesideWoodenPier");
+		pierEnt.transform.setPosition(-1.35, .1, 2.75);
+		pierEnt.transform.setRotationEuler(0, .18, 0);
+		const pier = pierEnt.addComponent(ProceduralHarborRenderer3D);
+		pier.configure({
+			preset: "wooden-pier",
+			width: 1.15,
+			length: 2.25,
+			height: .48
+		});
+		const boatEnt = scene.createRootEntity("MooredAlpineSailboat");
+		boatEnt.transform.setPosition(-3.05, .12, 3.25);
+		boatEnt.transform.setRotationEuler(0, .62, 0);
+		const boat = boatEnt.addComponent(ProceduralHarborRenderer3D);
+		boat.configure({
+			preset: "sailboat-hull",
+			width: .72,
+			length: 1.68,
+			height: 1.48
+		});
+		// 3. Cozy Alpine Timber Chalet Cottage, Campfire Hearth, Stone Well & Knoll Windmill
+		const chaletX = 2.15;
+		const chaletZ = -1.05;
+		spawnAlpineChalet(scene, chaletX, terrain.sampleHeight(chaletX, chaletZ) - .05, chaletZ, warmRamp);
+		const fireX = -.22;
+		const fireZ = .72;
+		const fireY = terrain.sampleHeight(fireX, fireZ);
+		const fireEnt = scene.createRootEntity("VillageCampfireTripod");
+		fireEnt.transform.setPosition(fireX, fireY, fireZ);
+		const fireCamp = fireEnt.addComponent(ProceduralCampRenderer3D);
+		fireCamp.preset = "campfire-tripod";
+		fireCamp.radius = .52;
+		fireCamp.height = .88;
+		const flameOrbEnt = scene.createRootEntity("CampfireEmberCore");
+		flameOrbEnt.transform.setPosition(fireX, fireY + .18, fireZ);
+		const flameOrbMr = flameOrbEnt.addComponent(MeshRenderer);
+		flameOrbMr.geometry = createConeGeometry(.17, .34, 10);
+		flameOrbMr.castShadow = false;
+		flameOrbMr.material = new PhysicalMaterial3D({
+			color: 0xfef08a,
+			emissive: 0xf97316,
+			emissiveIntensity: 3.1,
+			roughness: .2
+		});
+		const firePtEnt = scene.createRootEntity("CampfireWarmLight");
+		firePtEnt.transform.setPosition(fireX, fireY + .75, fireZ);
+		const firePt = firePtEnt.addComponent(PointLight);
+		firePt.color = 0xfb923c;
+		firePt.intensity = 2.35;
+		firePt.range = 6.5;
+		const wellX = -2.45;
+		const wellZ = -.35;
+		const wellEnt = scene.createRootEntity("VillageStoneWell");
+		wellEnt.transform.setPosition(wellX, terrain.sampleHeight(wellX, wellZ) - .03, wellZ);
+		const well = wellEnt.addComponent(ProceduralCampRenderer3D);
+		well.preset = "stone-well";
+		well.radius = .52;
+		well.height = 1.28;
+		const millX = 4.65;
+		const millZ = -2.55;
+		const millEnt = scene.createRootEntity("KnollTimberWindmill");
+		millEnt.transform.setPosition(millX, terrain.sampleHeight(millX, millZ) - .06, millZ);
+		millEnt.transform.setRotationEuler(0, -.45, 0);
+		const mill = millEnt.addComponent(ProceduralCampRenderer3D);
+		mill.preset = "windmill-tower";
+		mill.radius = .92;
+		mill.height = 2.85;
+		// Snow-dusted alpine pines & golden birches framing the left & right valley flanks (leaving center Matterhorn peak unobstructed!)
+		const treeSpecs = [
+			{
+				x: -4.65,
+				z: -2.15,
+				preset: "pine",
+				h: 2.75,
+				r: .78,
+				leaf: 1988145,
+				seed: 101
+			},
+			{
+				x: -3.45,
+				z: -3.15,
+				preset: "pine",
+				h: 3.05,
+				r: .85,
+				leaf: 2382904,
+				seed: 102
+			},
+			{
+				x: -2.65,
+				z: -2.25,
+				preset: "birch",
+				h: 2.35,
+				r: .72,
+				leaf: 0xd97706,
+				seed: 103
+			},
+			{
+				x: 4.05,
+				z: -1.35,
+				preset: "birch",
+				h: 2.45,
+				r: .74,
+				leaf: 0xeab308,
+				seed: 105
+			},
+			{
+				x: 3.65,
+				z: -3.25,
+				preset: "pine",
+				h: 2.95,
+				r: .82,
+				leaf: 1789230,
+				seed: 104
+			},
+			{
+				x: -4.85,
+				z: -.65,
+				preset: "pine",
+				h: 2.45,
+				r: .74,
+				leaf: 2249789,
+				seed: 106
+			}
+		];
+		for (let i = 0; i < treeSpecs.length; i++) {
+			const ts = treeSpecs[i];
+			const tEnt = scene.createRootEntity("AlpineTree_" + i);
+			tEnt.transform.setPosition(ts.x, terrain.sampleHeight(ts.x, ts.z) - .05, ts.z);
+			const tree = tEnt.addComponent(ProceduralTreeRenderer3D);
+			tree.configure({
+				preset: ts.preset,
+				seed: ts.seed,
+				height: ts.h,
+				foliageRadius: ts.r,
+				canopyMaterial: new PhysicalMaterial3D({
+					color: ts.leaf,
+					toon: true,
+					toonSteps: 3,
+					toonShadowColor: 993566,
+					toonRimColor: 0xe2e8f0,
+					toonRimIntensity: .32,
+					outlineWidth: .016,
+					outlineColor: 988970
+				})
+			});
+		}
+		// 4. Two Expressive GPU-Skinned + GPU-Morphed Chibi Characters + Static GPU-Morphed Snow-Spirit Mascot
+		const expBaseX = -1.08;
+		const expBaseZ = 1.28;
+		const explorer = spawnAlpineChibiCharacter(scene, {
+			name: "ChibiAlpineExplorer",
+			x: expBaseX,
+			y: terrain.sampleHeight(expBaseX, expBaseZ),
+			z: expBaseZ,
+			yaw: .34,
+			parkaColor: 0xe11d48,
+			shadowColor: 8330525,
+			scarfColor: 0xfbbf24,
+			hatColor: 0xbe123c,
+			hairColor: 3875604,
+			eyes: "starry-eyed",
+			mouth: "cat-omega",
+			eyeRgb: [
+				37,
+				99,
+				235
+			],
+			rampTex: warmRamp,
+			hasLantern: true
+		});
+		const shepX = .76;
+		const shepZ = .72;
+		const shepherd = spawnAlpineChibiCharacter(scene, {
+			name: "ChibiAlpineShepherd",
+			x: shepX,
+			y: terrain.sampleHeight(shepX, shepZ),
+			z: shepZ,
+			yaw: -.42,
+			parkaColor: 889992,
+			shadowColor: 1265226,
+			scarfColor: 0xfde047,
+			hatColor: 0xf766e,
+			hairColor: 1976635,
+			eyes: "happy-arc",
+			mouth: "happy-smile",
+			eyeRgb: [
+				16,
+				185,
+				129
+			],
+			rampTex: warmRamp,
+			hasLantern: false
+		});
+		// Static GPU-Morphed Snow-Bunny Spirit perched beside the campfire (`MeshRenderer.hasCpuMorphedCache === false` on WebGL2!)
+		const mascotX = .24;
+		const mascotZ = 1.38;
+		const mascotY = terrain.sampleHeight(mascotX, mascotZ);
+		const mascotPedEnt = scene.createRootEntity("SnowSpiritStoneSeat");
+		mascotPedEnt.transform.setPosition(mascotX, mascotY + .07, mascotZ);
+		const mascotPedMr = mascotPedEnt.addComponent(MeshRenderer);
+		mascotPedMr.geometry = createCylinderGeometry(.22, .26, .16, 14);
+		mascotPedMr.material = new PhysicalMaterial3D({
+			color: 6583435,
+			roughness: .82
+		});
+		const snowSpiritEnt = scene.createRootEntity("GpuMorphedSnowSpirit");
+		snowSpiritEnt.transform.setPosition(mascotX, mascotY + .15, mascotZ);
+		snowSpiritEnt.transform.setRotationEuler(0, -.22, 0);
+		const snowSpiritMr = snowSpiritEnt.addComponent(MeshRenderer);
+		snowSpiritMr.geometry = buildSnowSpiritMorphGeometry();
+		snowSpiritMr.morphTargetNames = [
+			"squishBounce",
+			"earPerk",
+			"cheekPuff"
+		];
+		snowSpiritMr.morphWeights = [
+			.42,
+			.75,
+			.55
+		];
+		snowSpiritMr.material = new PhysicalMaterial3D({
+			color: 0xf8fafc,
+			toon: true,
+			toonSteps: 3,
+			toonShadowColor: 9684477,
+			toonRimColor: 0xffffff,
+			toonRimIntensity: .5,
+			outlineWidth: .02,
+			outlineColor: 1976635
+		});
+		// 5. Biome-Scattered GPU Wind & Interactive Trampled Meadow Foliage (`FoliageRenderer3D`)
+		const foliageEnt = scene.createRootEntity("AlpineMeadowFoliage");
+		const foliage = foliageEnt.addComponent(FoliageRenderer3D);
+		foliage.configure({
+			blade: {
+				height: .42,
+				width: .095,
+				segments: 4,
+				curve: .26,
+				tuftCross: true
+			},
+			rootColor: 1332013,
+			tipColor: 8702998,
+			windDirection: [.86, .51],
+			windStrength: .16,
+			windSpeed: 2.25,
+			trampleTarget: explorer.root,
+			trampleRadius: 1.25,
+			trampleStrength: .85
+		});
+		foliage.scatterOnTerrain(terrain, {
+			count: 720,
+			seed: 8505,
+			minBiomeGrass: .34,
+			minScale: .74,
+			maxScale: 1.28,
+			colorJitter: .18
+		});
+		// 6. Zero-CPU Single-Draw GPU Vertex-Pulling Village Props (`BatchedMeshRenderer3D` -> `u_isSkinned == 3`)
+		// 5 distinct multi-part geometries packed into 1 RGBA32F vertex pool & drawn in 1 gl.drawArrays call!
+		const gStoneCairn = concatGeometries([
+			{
+				geom: createSphereGeometry(.18, 10, 8),
+				oy: .11,
+				sx: 1.15,
+				sy: .65,
+				sz: 1.05
+			},
+			{
+				geom: createSphereGeometry(.13, 10, 8),
+				oy: .25,
+				sx: 1.05,
+				sy: .65,
+				sz: .95
+			},
+			{
+				geom: createSphereGeometry(.085, 8, 7),
+				oy: .37,
+				sx: .95,
+				sy: .72,
+				sz: .95
+			}
+		]);
+		const gTimberLanternPost = concatGeometries([
+			{
+				geom: createCylinderGeometry(.045, .055, .72, 8),
+				oy: .36
+			},
+			{
+				geom: createBoxGeometry(.19, .22, .19),
+				oy: .78
+			},
+			{
+				geom: createConeGeometry(.17, .13, 8),
+				oy: .95
+			}
+		]);
+		const gSupplyBarrel = concatGeometries([
+			{
+				geom: createCylinderGeometry(.15, .135, .38, 12),
+				oy: .19
+			},
+			{
+				geom: createTorusGeometry(.148, .018, 6, 14),
+				oy: .12
+			},
+			{
+				geom: createTorusGeometry(.148, .018, 6, 14),
+				oy: .27
+			}
+		]);
+		const gAlpineCrate = concatGeometries([{
+			geom: createBoxGeometry(.3, .28, .3),
+			oy: .14
+		}, {
+			geom: createBoxGeometry(.33, .05, .33),
+			oy: .29
+		}]);
+		const gFlowerPlanter = concatGeometries([
+			{
+				geom: createBoxGeometry(.38, .18, .24),
+				oy: .09
+			},
+			{
+				geom: createSphereGeometry(.1, 8, 7),
+				ox: -.1,
+				oy: .23,
+				oz: 0
+			},
+			{
+				geom: createSphereGeometry(.11, 8, 7),
+				ox: .01,
+				oy: .25,
+				oz: .02
+			},
+			{
+				geom: createSphereGeometry(.1, 8, 7),
+				ox: .11,
+				oy: .23,
+				oz: -.01
+			}
+		]);
+		const batchEnt = scene.createRootEntity("BatchedVillageProps");
+		const propBatch = batchEnt.addComponent(BatchedMeshRenderer3D);
+		propBatch.configure({
+			initialVertexCapacity: 4096,
+			initialIndexCapacity: 16384,
+			initialInstanceCapacity: 64,
+			material: new PhysicalMaterial3D({
+				color: 0xffffff,
+				map: createBatchedPropSurfaceTexture(),
+				toon: true,
+				toonSteps: 3,
+				toonShadowColor: 4674921,
+				toonRimColor: 0xfef3c7,
+				toonRimIntensity: .28,
+				outlineWidth: .014,
+				outlineColor: 1976635
+			})
+		});
+		const idCairn = propBatch.addGeometry(gStoneCairn);
+		const idPost = propBatch.addGeometry(gTimberLanternPost);
+		const idBarrel = propBatch.addGeometry(gSupplyBarrel);
+		const idCrate = propBatch.addGeometry(gAlpineCrate);
+		const idPlanter = propBatch.addGeometry(gFlowerPlanter);
+		const propIds = [];
+		function placeProp(gId, px, pz, yaw, scale, colorHex, yLift) {
+			const py = terrain.sampleHeight(px, pz) + (yLift !== undefined ? yLift : 0);
+			const instId = propBatch.addInstance(gId, {
+				position: [
+					px,
+					py,
+					pz
+				],
+				rotationEuler: [
+					0,
+					yaw,
+					0
+				],
+				scale: [
+					scale,
+					scale,
+					scale
+				],
+				color: colorHex
+			});
+			propIds.push(instId);
+			return instId;
+		}
+		// Trail stone cairns & warm lantern posts guiding from pier to chalet
+		const postCoords = [
+			[-.58, 1.98],
+			[-2.08, 1.88],
+			[.95, 1.42],
+			[1.35, .28],
+			[-1.65, .35],
+			[.35, -.75]
+		];
+		for (let i = 0; i < postCoords.length; i++) {
+			placeProp(idPost, postCoords[i][0], postCoords[i][1], i * .7, .95, 0xfbbf24, -.02);
+		}
+		const cairnCoords = [
+			[-1.78, 1.55],
+			[-1.32, .85],
+			[-.68, .05],
+			[.12, -1.18],
+			[1.08, -1.55],
+			[-2.15, .72],
+			[2.65, .55],
+			[3.25, -.15],
+			[-2.95, -1.15],
+			[1.65, 1.72]
+		];
+		for (let i = 0; i < cairnCoords.length; i++) {
+			placeProp(idCairn, cairnCoords[i][0], cairnCoords[i][1], i * 1.1, .88 + i % 3 * .12, 9741240, -.02);
+		}
+		// Chalet supply barrels, wooden crates & colorful alpine flower planters
+		const supplySpecs = [
+			[
+				idBarrel,
+				1.18,
+				-.45,
+				.2,
+				.95,
+				0xb45309
+			],
+			[
+				idBarrel,
+				1.42,
+				-.22,
+				.9,
+				.88,
+				9584654
+			],
+			[
+				idCrate,
+				.95,
+				-.22,
+				.4,
+				.92,
+				0xd97706
+			],
+			[
+				idCrate,
+				2.95,
+				-.48,
+				-.3,
+				.96,
+				0xb45309
+			],
+			[
+				idBarrel,
+				-1.95,
+				-.18,
+				.5,
+				.92,
+				0x9a3412
+			],
+			[
+				idCrate,
+				-2.18,
+				.12,
+				1.1,
+				.86,
+				0xc2410c
+			],
+			[
+				idPlanter,
+				1.72,
+				.18,
+				-.36,
+				1,
+				0xf43f5e
+			],
+			[
+				idPlanter,
+				2.52,
+				-.18,
+				-.36,
+				1,
+				0xa855f7
+			],
+			[
+				idPlanter,
+				1.98,
+				.48,
+				.22,
+				.95,
+				0xfbbf24
+			],
+			[
+				idPlanter,
+				-.78,
+				.52,
+				.45,
+				.92,
+				0xec4899
+			],
+			[
+				idPlanter,
+				.48,
+				1.52,
+				-.25,
+				.95,
+				3718648
+			],
+			[
+				idBarrel,
+				3.85,
+				-2.05,
+				.3,
+				.96,
+				9584654
+			],
+			[
+				idCrate,
+				4.12,
+				-1.85,
+				-.5,
+				.9,
+				0xd97706
+			],
+			[
+				idBarrel,
+				-.55,
+				2.15,
+				.2,
+				.88,
+				0xb45309
+			]
+		];
+		for (let i = 0; i < supplySpecs.length; i++) {
+			const sp = supplySpecs[i];
+			placeProp(sp[0], sp[1], sp[2], sp[3], sp[4], sp[5], -.01);
+		}
+		// Scatter alpine meadow wildflower clusters & boundary markers around the terrace (total = 44 props in 1 draw call!)
+		const ringColors = [
+			0xf472b6,
+			0xfacc15,
+			6333946,
+			3462041,
+			0xfb7185,
+			0xc084fc,
+			0xfbbf24
+		];
+		for (let i = 0; i < 14; i++) {
+			const ang = i / 14 * Math.PI * 1.55 - .55;
+			const rad = 2.95 + i % 3 * .48;
+			const rx = Math.sin(ang) * rad + .25;
+			const rz = Math.cos(ang) * rad * .62 + .15;
+			if (terrain.sampleHeight(rx, rz) > .26) {
+				placeProp(i % 2 === 0 ? idPlanter : idCairn, rx, rz, ang, .82, ringColors[i % ringColors.length], -.02);
+			} else {
+				placeProp(idBarrel, -.75 - i % 3 * .28, 2.25, ang, .8, 0xb45309, .04);
+			}
+		}
+		// 7. Zero-CPU Camera-Wrapped 3D Alpine Snowfall / Spring Rain (`WeatherRenderer3D`)
+		const weatherEnt = scene.createRootEntity("AlpinePrecipitation");
+		const weather = weatherEnt.addComponent(WeatherRenderer3D);
+		weather.configure({
+			mode: "snow",
+			count: 1500,
+			splashCount: 220,
+			seed: 8555,
+			boxSize: [
+				20,
+				12,
+				20
+			],
+			fallSpeed: 1.35,
+			wind: [.42, .16],
+			particleSize: .036,
+			turbulence: .55,
+			groundY: .12,
+			splashes: true,
+			splashRadius: .24,
+			color: 0xf8fafc,
+			opacity: .78,
+			emissiveIntensity: 1.15,
+			blendMode: "alpha"
+		});
+		let weatherState = 0;
+		let halfPropsHidden = false;
+		let morphAnimated = true;
+		btnWeather.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			weatherState = (weatherState + 1) % 3;
+			if (weatherState === 0) {
+				weather.enabled = true;
+				weather.configure({
+					mode: "snow",
+					fallSpeed: 1.35,
+					particleSize: .052,
+					color: 0xf8fafc,
+					opacity: .82,
+					blendMode: "alpha"
+				});
+				btnWeather.textContent = "❄ Weather: Alpine Snow";
+			} else if (weatherState === 1) {
+				weather.enabled = true;
+				weather.configure({
+					mode: "rain",
+					fallSpeed: 11.5,
+					particleSize: .022,
+					streakLength: .85,
+					color: 0xbae6fd,
+					opacity: .62,
+					groundY: .1,
+					splashes: true,
+					blendMode: "additive"
+				});
+				btnWeather.textContent = "🌧 Weather: Spring Rain + Splashes";
+			} else {
+				weather.enabled = false;
+				btnWeather.textContent = "☀ Weather: Clear Alpine Sun";
+			}
+		});
+		btnProps.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			halfPropsHidden = !halfPropsHidden;
+			for (let i = 0; i < propIds.length; i++) {
+				propBatch.setVisibleAt(propIds[i], halfPropsHidden ? i % 2 === 0 : true);
+			}
+			btnProps.textContent = halfPropsHidden ? "🪵 Batched Props (22/44): Culled 50%" : "🪵 Batched Props (44): ALL";
+		});
+		btnMorph.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			morphAnimated = !morphAnimated;
+			btnMorph.textContent = morphAnimated ? "🎭 GPU BlendShapes: Animated" : "🎭 GPU BlendShapes: Full Smile/Billow";
+		});
+		let elapsed = 1.32;
+		const stepAlpineVillage = function(dt) {
+			elapsed += dt;
+			// Stroll Chibi Explorer in a gentle figure-arc along the meadow trail so FoliageRenderer3D parts live grass around her!
+			const strollPhase = elapsed * .75;
+			const exX = expBaseX + Math.sin(strollPhase) * .46;
+			const exZ = expBaseZ + Math.cos(strollPhase * .8) * .26;
+			const exY = terrain.sampleHeight(exX, exZ);
+			explorer.root.transform.setPosition(exX, exY, exZ);
+			explorer.root.transform.setRotationEuler(0, .42 + Math.cos(strollPhase) * .22, 0);
+			const walkSw = Math.sin(elapsed * 3.4);
+			explorer.bLLeg.transform.setRotationEuler(walkSw * .36, 0, 0);
+			explorer.bRLeg.transform.setRotationEuler(-walkSw * .36, 0, 0);
+			explorer.bLArm.transform.setRotationEuler(-walkSw * .28, 0, .14);
+			explorer.bRArm.transform.setRotationEuler(-.48 + Math.cos(elapsed * 2.4) * .12, 0, -.18);
+			explorer.headEnt.transform.setRotationEuler(Math.sin(elapsed * 1.7) * .05, Math.sin(elapsed * 1.1) * .12, 0);
+			// Shepherd waves warmly beside the campfire
+			shepherd.bRArm.transform.setRotationEuler(-.55, 0, -2.15 + Math.sin(elapsed * 3.8) * .28);
+			shepherd.bLArm.transform.setRotationEuler(.12, 0, .18);
+			shepherd.headEnt.transform.setRotationEuler(Math.cos(elapsed * 1.6) * .05, -.1 + Math.sin(elapsed * 1.3) * .1, 0);
+			// Animate 16-target GPU BlendShape weights on both SkinnedMeshRenderer characters & static Snow-Spirit MeshRenderer!
+			if (morphAnimated) {
+				const wBreath = .5 + .45 * Math.sin(elapsed * 2.6);
+				const wBillow = .48 + .42 * Math.sin(elapsed * 1.9 + .7);
+				const wCheer = .35 + .35 * Math.max(0, Math.sin(elapsed * 3.1));
+				explorer.smr.setMorphWeight(0, wBreath);
+				explorer.smr.setMorphWeight(1, wBillow);
+				explorer.smr.setMorphWeight(2, wCheer);
+				shepherd.smr.setMorphWeight(0, .5 + .42 * Math.cos(elapsed * 2.4));
+				shepherd.smr.setMorphWeight(1, .42 + .38 * Math.cos(elapsed * 1.7));
+				shepherd.smr.setMorphWeight(2, .5 + .4 * Math.sin(elapsed * 3.8));
+				snowSpiritMr.setMorphWeight(0, .35 + .35 * Math.sin(elapsed * 3.6));
+				snowSpiritMr.setMorphWeight(1, .55 + .4 * Math.cos(elapsed * 2.8));
+				snowSpiritMr.setMorphWeight(2, .45 + .35 * Math.sin(elapsed * 2.2 + 1.1));
+			} else {
+				explorer.smr.setMorphWeight(0, .85);
+				explorer.smr.setMorphWeight(1, .92);
+				explorer.smr.setMorphWeight(2, .65);
+				shepherd.smr.setMorphWeight(0, .85);
+				shepherd.smr.setMorphWeight(1, .88);
+				shepherd.smr.setMorphWeight(2, .72);
+				snowSpiritMr.setMorphWeight(0, .55);
+				snowSpiritMr.setMorphWeight(1, .95);
+				snowSpiritMr.setMorphWeight(2, .8);
+			}
+			// Gentle sailboat bob & campfire flicker
+			boatEnt.transform.setPosition(-3.05, .12 + Math.sin(elapsed * 1.8) * .022, 3.25);
+			boatEnt.transform.setRotationEuler(Math.sin(elapsed * 1.5) * .03, .62, Math.cos(elapsed * 1.3) * .035);
+			firePt.intensity = 2.25 + Math.sin(elapsed * 7.3) * .22;
+			scene.update(dt);
+		};
+		stepAlpineVillage(1 / 60);
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const syncStats = function() {
+			const st = engine.lastRenderStats || {};
+			window.__STAGE_EXAMPLE_STATS__ = {
+				backend: engine.backend,
+				webGl2: engine.isWebGl2,
+				softwareFallback: engine.isSoftwareFallback,
+				fallbackReason: engine.fallbackReason || null,
+				batchedPropCount: propBatch.instanceCount,
+				batchedGeometryCount: propBatch.geometryCount,
+				batchedMeshBatches: st.batchedMeshBatches !== undefined ? st.batchedMeshBatches : 0,
+				gpuSkinnedMeshes: st.gpuSkinnedMeshes !== undefined ? st.gpuSkinnedMeshes : 0,
+				gpuMorphedMeshes: st.gpuMorphedMeshes !== undefined ? st.gpuMorphedMeshes : 0,
+				explorerHasCpuDeformedCache: explorer.smr.hasCpuDeformedCache,
+				snowSpiritHasCpuMorphedCache: snowSpiritMr.hasCpuMorphedCache,
+				foliageCount: foliage.instanceCount,
+				customShaderDraws: st.customShaderDraws !== undefined ? st.customShaderDraws : 0,
+				transmissiveDraws: st.transmissiveDraws !== undefined ? st.transmissiveDraws : 0,
+				outlineDraws: st.outlineDraws !== undefined ? st.outlineDraws : 0,
+				shadowDraws: st.shadowDraws !== undefined ? st.shadowDraws : 0
+			};
+		};
+		syncStats();
+		if (window.__HOLT_MOUNT_INTERACTIVE__) {
+			window.__HOLT_MOUNT_INTERACTIVE__({
+				engine,
+				canvas,
+				onBeforeRender: function(dt) {
+					stepAlpineVillage(Math.min(.05, dt));
+				},
+				onAfterRender: syncStats
+			});
+		}
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack || err);
+	}
+})();
+</script>
+  </body>
+</html>

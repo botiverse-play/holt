@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>45 · Zero-GC 6-DOF 3D HelicopterFlight3D (IGE Auto-Land), 1-VBO Aviation/Emergency Fleet Kit &amp; Radial Speed-Lines — @holtjs/stage (v0.74.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="45-helicopter-flight-service-craft-speed-lines" />
+  <meta name="holt-example-version" content="v0.74.0" />
+  <meta name="holt-example-title" content="45 · Zero-GC 6-DOF 3D HelicopterFlight3D (IGE Auto-Land), 1-VBO Aviation/Emergency Fleet Kit &amp; Radial Speed-Lines" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #09111d;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+      cursor: pointer;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 4.5px;
+      padding: 3.5px 8px; border-radius: 99px;
+      background: rgba(10, 18, 28, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      color: #f0f9ff; font-size: 6.3px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 5.5px; border-radius: 99px;
+      font-size: 6.0px; font-weight: 700;
+      background: rgba(6, 182, 212, 0.26);
+      border: 1px solid rgba(34, 211, 238, 0.88);
+      color: #cffafe;
+    }
+    .pill-emerald {
+      background: rgba(16, 185, 129, 0.26);
+      border-color: rgba(52, 211, 153, 0.88);
+      color: #d1fae5;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.26);
+      border-color: rgba(251, 191, 36, 0.88);
+      color: #fef3c7;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 6px; border-radius: 99px;
+      background: rgba(10, 18, 28, 0.90);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #e2e8f0; font-size: 5.3px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.cyan { color: #67e8f9; }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+
+  <div id="hud-top">
+    <div class="bar">
+      <span class="pill">v0.74.0 · Wave 41</span>
+      <span>Zero-GC 6-DOF HelicopterFlight3D (IGE Auto-Land) · 1-VBO Aviation &amp; Fleet Kit · Radial Speed-Lines</span>
+    </div>
+    <div class="bar">
+      <span id="flight-pill" class="pill pill-emerald">IGE 1.24× · H-PAD FLARE</span>
+      <span id="stats" class="pill pill-amber">Booting WebGPU…</span>
+    </div>
+  </div>
+
+  <div id="hud-bottom">
+    <div class="tag"><b class="cyan">HelicopterFlight3D:</b> 6-DOF Cyclic Tilt · Cheeseman-Bennett Ground Effect &amp; H-Pad Auto-Land</div>
+    <div class="tag"><b class="emerald">1-VBO Fleet Kit:</b> Rescue Chopper · Patrol Cruiser · Ambulance · Delivery Scooter · Broadcast Van</div>
+    <div class="tag"><b class="amber">Click Post-FX:</b> Nitro-Cyan Speed-Lines / Afterburner-Amber / Manga Sumi Ink / Clean AgX</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, HelicopterFlight3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralCivicKitRenderer3D, ProceduralServiceCraftRenderer3D, TrafficAgent3D, TrafficNetwork3D, VolumetricSpotCone3D, createBoxGeometry, createEngine } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const flightPillEl = document.getElementById("flight-pill");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+const FX_MODES = [
+	"nitro-cyan",
+	"afterburner-amber",
+	"ink-manga",
+	"clean-pbr"
+];
+const queryMode = params.get("mode");
+let fxIdx = queryMode === "amber" || queryMode === "afterburner-amber" ? 1 : queryMode === "manga" || queryMode === "ink-manga" ? 2 : queryMode === "clean" || queryMode === "pbr" ? 3 : 0;
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.floor.enabled = false;
+		scene.background = 726568;
+		scene.horizonColor = 1782612;
+		scene.ambientTopColor = 6719668;
+		scene.ambientBottomColor = 1318444;
+		scene.ambientIntensity = .66;
+		scene.exposure = 1.18;
+		scene.fog = {
+			enabled: true,
+			color: [
+				.08,
+				.14,
+				.24
+			],
+			density: .0042,
+			heightFalloff: .08
+		};
+		scene.shadows = {
+			enabled: true,
+			cascades: 2,
+			contactShadows: {
+				enabled: true,
+				intensity: .55,
+				steps: 16
+			}
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .74,
+			intensity: .45,
+			radius: 1.2
+		};
+		const applySpeedPostFx = () => {
+			const m = FX_MODES[fxIdx];
+			if (m === "clean-pbr") {
+				scene.postProcessing = {
+					toneMapping: "agx",
+					vignette: {
+						intensity: .18,
+						smoothness: .5
+					}
+				};
+			} else if (m === "ink-manga") {
+				scene.postProcessing = {
+					toneMapping: "agx",
+					speedLines: {
+						enabled: true,
+						mode: "ink-manga",
+						intensity: 1.35,
+						centerSafeRadius: .48,
+						spokeCount: 128,
+						speed: 1.4,
+						blend: 1
+					}
+				};
+			} else {
+				scene.postProcessing = {
+					toneMapping: "agx",
+					speedLines: {
+						enabled: true,
+						mode: "light-streaks",
+						tintPreset: m === "afterburner-amber" ? "afterburner-amber" : "nitro-cyan",
+						intensity: 1.15,
+						centerSafeRadius: .5,
+						spokeCount: 128,
+						speed: 1.4,
+						blend: .92
+					},
+					vignette: {
+						intensity: .16,
+						smoothness: .52
+					}
+				};
+			}
+		};
+		applySpeedPostFx();
+		canvas.addEventListener("click", () => {
+			fxIdx = (fxIdx + 1) % FX_MODES.length;
+			applySpeedPostFx();
+		});
+		// Elevated aerial action camera framing both helicopters, rooftop helipad & 4 emergency street vehicles
+		const camEnt = scene.createRootEntity("ActionCamera");
+		camEnt.transform.setPosition(11.6, 8.2, 13);
+		camEnt.transform.lookAt([
+			.2,
+			1.85,
+			-.8
+		]);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .25;
+		cam.far = 120;
+		// Golden-blue twilight directional key + rooftop & emergency avenue lights
+		const keyEnt = scene.createRootEntity("TwilightKey");
+		keyEnt.transform.setPosition(13, 18, 10);
+		keyEnt.transform.lookAt([
+			0,
+			1,
+			0
+		]);
+		const keyLight = keyEnt.addComponent(DirectLight);
+		keyLight.color = [
+			.86,
+			.92,
+			1
+		];
+		keyLight.intensity = 2.05;
+		const addGlow = (name, pos, color, intensity, range) => {
+			const e = scene.createRootEntity(name);
+			e.transform.setPosition(pos[0], pos[1], pos[2]);
+			const pl = e.addComponent(PointLight);
+			pl.color = color;
+			pl.intensity = intensity;
+			pl.range = range;
+			return pl;
+		};
+		addGlow("HelipadDeckGlow", [
+			5.2,
+			4.3,
+			-4.6
+		], [
+			.24,
+			1,
+			.64
+		], 8.8, 14);
+		const policeGlow = addGlow("CruiserStrobeGlow", [
+			-.8,
+			2,
+			2.5
+		], [
+			.25,
+			.62,
+			1
+		], 6.4, 12);
+		addGlow("BroadcastPlazaGlow", [
+			-5.4,
+			2.6,
+			4.4
+		], [
+			1,
+			.72,
+			.3
+		], 6.6, 11);
+		addGlow("AmbulanceBayGlow", [
+			-4.6,
+			2.6,
+			-4.2
+		], [
+			1,
+			.36,
+			.34
+		], 6.2, 11);
+		// =====================================================================
+		// 1. Downtown Emergency Response Avenue, Plaza & NE Command Building Helipad
+		// =====================================================================
+		const asphaltMat = new PhysicalMaterial3D({
+			color: [
+				.08,
+				.1,
+				.14
+			],
+			roughness: .38,
+			metalness: .1
+		});
+		const plazaStoneMat = new PhysicalMaterial3D({
+			color: [
+				.19,
+				.23,
+				.29
+			],
+			roughness: .56,
+			metalness: .08
+		});
+		const trimConcreteMat = new PhysicalMaterial3D({
+			color: [
+				.34,
+				.39,
+				.46
+			],
+			roughness: .48,
+			metalness: .12
+		});
+		const laneWhiteMat = new PhysicalMaterial3D({
+			color: [
+				.9,
+				.94,
+				.98
+			],
+			emissive: [
+				.1,
+				.12,
+				.15
+			],
+			roughness: .4
+		});
+		const laneAmberMat = new PhysicalMaterial3D({
+			color: [
+				.96,
+				.76,
+				.18
+			],
+			emissive: [
+				.22,
+				.15,
+				.03
+			],
+			roughness: .38
+		});
+		const towerBodyMat = new PhysicalMaterial3D({
+			color: [
+				.16,
+				.21,
+				.28
+			],
+			roughness: .44,
+			metalness: .38
+		});
+		const towerGlassMat = new PhysicalMaterial3D({
+			color: [
+				.3,
+				.74,
+				.98
+			],
+			emissive: [
+				.18,
+				.48,
+				.72
+			],
+			roughness: .2,
+			metalness: .18
+		});
+		const addBox = (name, size, pos, mat) => {
+			const e = scene.createRootEntity(name);
+			e.transform.setPosition(pos[0], pos[1], pos[2]);
+			const mr = e.addComponent(MeshRenderer);
+			mr.geometry = createBoxGeometry(size[0], size[1], size[2]);
+			mr.material = mat;
+			mr.castShadow = size[1] > .25;
+			mr.receiveShadow = true;
+			return e;
+		};
+		addBox("AvenueAsphalt", [
+			38,
+			.1,
+			38
+		], [
+			0,
+			-.05,
+			0
+		], asphaltMat);
+		// West & East Sidewalk Plazas flanking the 4-lane central avenue (`x in [-3.4..+3.4]`)
+		addBox("WestPlaza", [
+			12,
+			.16,
+			34
+		], [
+			-9.4,
+			.08,
+			0
+		], plazaStoneMat);
+		addBox("EastPlaza", [
+			12,
+			.16,
+			34
+		], [
+			9.4,
+			.08,
+			0
+		], plazaStoneMat);
+		addBox("WestCurb", [
+			.22,
+			.18,
+			34
+		], [
+			-3.4,
+			.09,
+			0
+		], trimConcreteMat);
+		addBox("EastCurb", [
+			.22,
+			.18,
+			34
+		], [
+			3.4,
+			.09,
+			0
+		], trimConcreteMat);
+		addBox("CenterDoubleAmber", [
+			.14,
+			.024,
+			32
+		], [
+			0,
+			.012,
+			0
+		], laneAmberMat);
+		for (let k = -6; k <= 6; k++) {
+			addBox(`DashW_${k}`, [
+				.1,
+				.022,
+				1
+			], [
+				-1.7,
+				.011,
+				k * 2.4
+			], laneWhiteMat);
+			addBox(`DashE_${k}`, [
+				.1,
+				.022,
+				1
+			], [
+				1.7,
+				.011,
+				k * 2.4
+			], laneWhiteMat);
+		}
+		// Elevated NE Command Building (`[5.4, 0..2.15, -4.6]`) topped by the 1-VBO Rooftop Helipad (`ProceduralCivicKitRenderer3D`)!
+		addBox("HeliTowerCore", [
+			5.2,
+			2.06,
+			5.2
+		], [
+			5.4,
+			1.11,
+			-4.6
+		], towerBodyMat);
+		addBox("HeliTowerParapet", [
+			5.5,
+			.16,
+			5.5
+		], [
+			5.4,
+			2.16,
+			-4.6
+		], trimConcreteMat);
+		addBox("HeliTowerGlassS", [
+			4.4,
+			.48,
+			.1
+		], [
+			5.4,
+			1.38,
+			-1.98
+		], towerGlassMat);
+		addBox("HeliTowerGlassW", [
+			.1,
+			.48,
+			4.4
+		], [
+			2.78,
+			1.38,
+			-4.6
+		], towerGlassMat);
+		const helipadEnt = scene.createRootEntity("CommandRooftopHelipad");
+		helipadEnt.transform.setPosition(5.4, 2.24, -4.6);
+		helipadEnt.transform.setRotationEuler(0, 16 * Math.PI / 180, 0);
+		const helipadComp = helipadEnt.addComponent(ProceduralCivicKitRenderer3D).configure({
+			preset: "rooftop-helipad-beacon",
+			radius: 2.15,
+			height: .96,
+			phaseDeg: 28,
+			primaryMaterial: new PhysicalMaterial3D({
+				color: [
+					.22,
+					.26,
+					.32
+				],
+				roughness: .44,
+				metalness: .42
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: [
+					.22,
+					.98,
+					.62
+				],
+				emissive: [
+					.2,
+					.88,
+					.48
+				],
+				roughness: .28
+			}),
+			buildBvh: true
+		});
+		const padTouchdownWorld = helipadComp.getFocalWorldPosition();
+		// =====================================================================
+		// 2. All 5 Parameterized 1-VBO 2-Material `ProceduralServiceCraftRenderer3D` Fleet Units
+		// =====================================================================
+		let totalFleetTris = 0;
+		const registerTris = (comp) => {
+			totalFleetTris += comp.getGeometry().indices.length / 3;
+		};
+		// --- (A1) Chopper Bravo: Rooftop Helipad Cheeseman-Bennett Ground-Effect Auto-Land Unit (`'rescue-helicopter'`) ---
+		const heliBravoEnt = scene.createRootEntity("RescueChopper_Bravo_AutoLand");
+		heliBravoEnt.transform.setPosition(5.3, 4.45, -6.1);
+		const heliBravoCraft = heliBravoEnt.addComponent(ProceduralServiceCraftRenderer3D).configure({
+			preset: "rescue-helicopter",
+			radius: 1.75,
+			height: 1.44,
+			phaseDeg: 18,
+			primaryMaterial: new PhysicalMaterial3D({
+				color: [
+					.92,
+					.36,
+					.14
+				],
+				roughness: .32,
+				metalness: .38
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: [
+					.72,
+					.94,
+					1
+				],
+				emissive: [
+					.22,
+					.56,
+					.76
+				],
+				roughness: .22,
+				metalness: .25
+			}),
+			buildBvh: true
+		});
+		registerTris(heliBravoCraft);
+		const heliBravoFlight = heliBravoEnt.addComponent(HelicopterFlight3D).configure({
+			rotorRadius: 1.75,
+			cruiseSpeed: 4.8,
+			approachClearanceMeters: 1.8,
+			maxLandingSinkRate: .95,
+			padCaptureRadius: 1.1
+		});
+		heliBravoFlight.landOnHelipad(padTouchdownWorld, .35);
+		// --- (A2) Chopper Alpha: Banking Aerial Pursuit Patrol Unit with Volumetric Searchlight (`'rescue-helicopter'`) ---
+		const heliAlphaEnt = scene.createRootEntity("RescueChopper_Alpha_Pursuit");
+		heliAlphaEnt.transform.setPosition(-2.2, 4.9, -4.4);
+		const heliAlphaCraft = heliAlphaEnt.addComponent(ProceduralServiceCraftRenderer3D).configure({
+			preset: "rescue-helicopter",
+			radius: 1.85,
+			height: 1.5,
+			phaseDeg: 55,
+			primaryMaterial: new PhysicalMaterial3D({
+				color: [
+					.16,
+					.26,
+					.42
+				],
+				roughness: .3,
+				metalness: .52
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: [
+					.34,
+					.92,
+					1
+				],
+				emissive: [
+					.26,
+					.72,
+					.95
+				],
+				roughness: .2,
+				metalness: .24
+			}),
+			buildBvh: true
+		});
+		registerTris(heliAlphaCraft);
+		// Attach a soft volumetric searchlight cone under Chopper Alpha's nose!
+		const beamEnt = scene.createRootEntity("ChopperSearchlightCone");
+		heliAlphaEnt.addChild(beamEnt);
+		beamEnt.transform.setPosition(0, .12, .85);
+		beamEnt.transform.setRotationEuler(.62, 0, 0);
+		beamEnt.addComponent(VolumetricSpotCone3D).configure({
+			length: 4.6,
+			angleRad: .28,
+			color: [
+				.56,
+				.92,
+				1
+			],
+			intensity: .55,
+			fresnelPower: 1.8
+		});
+		const heliAlphaFlight = heliAlphaEnt.addComponent(HelicopterFlight3D).configure({
+			mode: "patrol",
+			rotorRadius: 1.85,
+			cruiseSpeed: 6.4,
+			maxTiltRad: .36,
+			waypointTolerance: 1.35,
+			waypoints: [
+				[
+					-.8,
+					4.5,
+					2.2
+				],
+				[
+					-3.8,
+					4.8,
+					4.6
+				],
+				[
+					-4.4,
+					5.1,
+					-2.6
+				],
+				[
+					-.4,
+					4.7,
+					-3.4
+				]
+			]
+		});
+		// --- Ground Avenue `TrafficNetwork3D` driving Patrol Cruiser, Trauma Ambulance & Courier Delivery Scooter! ---
+		const trafficEnt = scene.createRootEntity("AvenueFleetNetwork");
+		const fleetTraffic = trafficEnt.addComponent(TrafficNetwork3D).configure({ lanes: [
+			{
+				id: "avenue_south",
+				points: [[
+					-1.65,
+					.01,
+					-15
+				], [
+					-1.65,
+					.01,
+					15
+				]],
+				speedLimit: 8.6,
+				loop: true
+			},
+			{
+				id: "avenue_north",
+				points: [[
+					1.65,
+					.01,
+					15
+				], [
+					1.65,
+					.01,
+					-15
+				]],
+				speedLimit: 7.8,
+				loop: true
+			},
+			{
+				id: "curb_scooter_lane",
+				points: [[
+					2.95,
+					.01,
+					14
+				], [
+					2.95,
+					.01,
+					-14
+				]],
+				speedLimit: 6.2,
+				loop: true
+			}
+		] });
+		// --- (B) Police Interceptor Patrol Cruiser (`'patrol-cruiser'`) ---
+		const cruiserEnt = scene.createRootEntity("PolicePatrolCruiser");
+		trafficEnt.addChild(cruiserEnt);
+		const cruiserStrobeMat = new PhysicalMaterial3D({
+			color: [
+				.26,
+				.72,
+				1
+			],
+			emissive: [
+				.24,
+				.68,
+				1.35
+			],
+			roughness: .24
+		});
+		const cruiserComp = cruiserEnt.addComponent(ProceduralServiceCraftRenderer3D).configure({
+			preset: "patrol-cruiser",
+			primaryMaterial: new PhysicalMaterial3D({
+				color: [
+					.13,
+					.17,
+					.26
+				],
+				roughness: .28,
+				metalness: .56
+			}),
+			accentMaterial: cruiserStrobeMat,
+			buildBvh: true
+		});
+		registerTris(cruiserComp);
+		cruiserEnt.addComponent(TrafficAgent3D).configure({
+			laneId: "avenue_south",
+			distanceOnLane: 4.2,
+			speed: 7.4,
+			desiredSpeed: 8.4,
+			halfLength: 1.45,
+			forwardAxis: "+z"
+		});
+		// --- (C) Emergency Medical Trauma Ambulance (`'ambulance-van'`) ---
+		const ambEnt = scene.createRootEntity("EmergencyAmbulanceVan");
+		trafficEnt.addChild(ambEnt);
+		const ambComp = ambEnt.addComponent(ProceduralServiceCraftRenderer3D).configure({
+			preset: "ambulance-van",
+			primaryMaterial: new PhysicalMaterial3D({
+				color: [
+					.9,
+					.93,
+					.97
+				],
+				roughness: .34,
+				metalness: .22
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: [
+					.98,
+					.22,
+					.2
+				],
+				emissive: [
+					.85,
+					.14,
+					.12
+				],
+				roughness: .28
+			}),
+			buildBvh: true
+		});
+		registerTris(ambComp);
+		ambEnt.addComponent(TrafficAgent3D).configure({
+			laneId: "avenue_north",
+			distanceOnLane: 1.2,
+			speed: 6.8,
+			desiredSpeed: 7.6,
+			halfLength: 1.65,
+			forwardAxis: "+z"
+		});
+		// --- (D) Urban Express Courier Electric Scooter (`'delivery-scooter'`) ---
+		const scooterEnt = scene.createRootEntity("CourierDeliveryScooter");
+		trafficEnt.addChild(scooterEnt);
+		const scooterComp = scooterEnt.addComponent(ProceduralServiceCraftRenderer3D).configure({
+			preset: "delivery-scooter",
+			primaryMaterial: new PhysicalMaterial3D({
+				color: [
+					.18,
+					.22,
+					.28
+				],
+				roughness: .4,
+				metalness: .48
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: [
+					1,
+					.72,
+					.14
+				],
+				emissive: [
+					.68,
+					.42,
+					.05
+				],
+				roughness: .3
+			}),
+			buildBvh: true
+		});
+		registerTris(scooterComp);
+		scooterEnt.addComponent(TrafficAgent3D).configure({
+			laneId: "curb_scooter_lane",
+			distanceOnLane: .4,
+			speed: 5.4,
+			desiredSpeed: 6,
+			halfLength: .85,
+			forwardAxis: "+z"
+		});
+		// --- (E) Mobile Live News Broadcast Command Van on SW Plaza (`'broadcast-van'`, satellite dish tracking Chopper Alpha!) ---
+		const vanEnt = scene.createRootEntity("LiveNewsBroadcastVan");
+		vanEnt.transform.setPosition(-5.2, .16, 4.4);
+		vanEnt.transform.setRotationEuler(0, 32 * Math.PI / 180, 0);
+		const vanComp = vanEnt.addComponent(ProceduralServiceCraftRenderer3D).configure({
+			preset: "broadcast-van",
+			phaseDeg: 24,
+			primaryMaterial: new PhysicalMaterial3D({
+				color: [
+					.22,
+					.27,
+					.35
+				],
+				roughness: .36,
+				metalness: .46
+			}),
+			accentMaterial: new PhysicalMaterial3D({
+				color: [
+					.98,
+					.64,
+					.16
+				],
+				emissive: [
+					.72,
+					.4,
+					.08
+				],
+				roughness: .26
+			}),
+			buildBvh: true
+		});
+		registerTris(vanComp);
+		heliAlphaCraft.buildBvh = false;
+		heliBravoCraft.buildBvh = false;
+		vanComp.buildBvh = false;
+		let bravoLandHoldSec = 0;
+		let bravoTourLeg = 0;
+		const stepActionPlaza = (dt) => {
+			scene.update(dt);
+			// Spin 1-VBO 4-blade main rotors continuously from `HelicopterFlight3D.state.mainRotorAngleRad`
+			const alphaDeg = heliAlphaFlight.state.mainRotorAngleRad * 180 / Math.PI % 360;
+			if (Math.abs(alphaDeg - heliAlphaCraft.phaseDeg) > 4) {
+				heliAlphaCraft.rebuild({ phaseDeg: alphaDeg });
+			}
+			const bravoDeg = heliBravoFlight.state.mainRotorAngleRad * 180 / Math.PI % 360;
+			if (Math.abs(bravoDeg - heliBravoCraft.phaseDeg) > 4) {
+				heliBravoCraft.rebuild({ phaseDeg: bravoDeg });
+			}
+			// Cycle Chopper Bravo: Auto-Land onto Rooftop `'H'` -> brief deck pause -> climb out -> re-land!
+			if (heliBravoFlight.mode === "auto-land" && heliBravoFlight.isLanded) {
+				bravoLandHoldSec += dt;
+				if (bravoLandHoldSec > 2.2) {
+					bravoLandHoldSec = 0;
+					bravoTourLeg = 1;
+					heliBravoFlight.hoverAt([
+						4.6,
+						6.2,
+						-8.2
+					], .15);
+				}
+			} else if (bravoTourLeg === 1) {
+				const p = heliBravoEnt.transform.position;
+				if (Math.hypot(p[0] - 4.6, p[1] - 6.2, p[2] - -8.2) < 1.1) {
+					bravoTourLeg = 0;
+					heliBravoFlight.landOnHelipad(padTouchdownWorld, .35);
+				}
+			}
+			// Steer Broadcast Van's rooftop satellite dish toward airborne Chopper Alpha!
+			const ap = heliAlphaEnt.transform.position;
+			const dishWorldYaw = Math.atan2(ap[0] - -5.2, ap[2] - 4.4) * 180 / Math.PI - 32;
+			if (Math.abs(dishWorldYaw - vanComp.phaseDeg) > 3.5) {
+				vanComp.rebuild({ phaseDeg: dishWorldYaw });
+			}
+			// Alternate police cruiser red/blue pursuit strobe
+			const blueBeat = Math.sin(scene.timeSec * 13) > 0;
+			cruiserStrobeMat.color = blueBeat ? [
+				.24,
+				.68,
+				1
+			] : [
+				1,
+				.2,
+				.28
+			];
+			cruiserStrobeMat.emissive = blueBeat ? [
+				.2,
+				.65,
+				1.45
+			] : [
+				1.45,
+				.12,
+				.18
+			];
+			policeGlow.color = blueBeat ? [
+				.24,
+				.62,
+				1
+			] : [
+				1,
+				.2,
+				.28
+			];
+			const cp = cruiserEnt.transform.position;
+			policeGlow.entity.transform.setPosition(cp[0], 2, cp[2]);
+		};
+		// Pre-warm `2.25s` (`135` frames @ 60Hz):
+		// - Chopper Alpha banks nose-down across the central avenue with volumetric searchlight beam!
+		// - Chopper Bravo descends into the near-deck Cheeseman-Bennett ground-effect cushion (`IGE ≈ 1.20×..1.32×`) right above the NE rooftop `'H'` helipad!
+		for (let f = 0; f < 135; f++) {
+			stepActionPlaza(1 / 60);
+		}
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			const ige = heliBravoFlight.state.groundEffectGain.toFixed(2);
+			const bravoStatus = heliBravoFlight.isLanded ? "H-PAD LANDED" : heliBravoFlight.mode === "auto-land" ? "H-PAD FLARE" : "CLIMB-OUT";
+			flightPillEl.textContent = `IGE ${ige}× · ${bravoStatus}`;
+			const fxLabel = FX_MODES[fxIdx] === "nitro-cyan" ? "Nitro Speed-Lines" : FX_MODES[fxIdx] === "afterburner-amber" ? "Amber Speed-Lines" : FX_MODES[fxIdx] === "ink-manga" ? "Manga Sumi Lines" : "Clean AgX PBR";
+			statsEl.textContent = `${fxLabel} · 2 6-DOF Choppers + 4 Fleet Units (${Math.round(totalFleetTris).toLocaleString()} Tris) · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			speedLinesActive: Boolean(FX_MODES[fxIdx] !== "clean-pbr" && (engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.speedLinesActive))),
+			fxMode: FX_MODES[fxIdx],
+			softwareFallback: engine.isSoftwareFallback,
+			serviceCraftPresets: 5,
+			totalFleetTris,
+			bravoGroundEffectGain: heliBravoFlight.state.groundEffectGain,
+			alphaTiltDeg: heliAlphaFlight.state.forwardTiltRad * 180 / Math.PI
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onBeforeRender: (dt) => stepActionPlaza(Math.min(.05, dt)),
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		statsEl.textContent = "Error: " + (err && err.message ? err.message : String(err));
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

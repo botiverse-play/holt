@@ -1,0 +1,1125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="holt-example-slug" content="56-coastal-harbor-webgl2-gerstner-water-gtao-ssr-godrays" />
+    <meta name="holt-example-version" content="v0.86.0" />
+    <meta
+      name="holt-example-title"
+      content="56 · Cliffside Lighthouse Harbor Cove: Hardware WebGL2 4-Wave Gerstner Water, Shoreline Surf Foam, Zero-MRT GTAO, ContactShadows, Volumetric God-Rays, SSR &amp; Bokeh DoF"
+    />
+    <title>56 · Cliffside Lighthouse Harbor Cove (WebGL2 Gerstner Water, GTAO, ContactShadows, God-Rays, SSR &amp; DoF) — @holtjs/stage (v0.86.0)</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+          "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+          "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js"
+        }
+      }
+    </script>
+    <script type="module" src="./example-shell.js?v=0.89.32"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 800px;
+        height: 450px;
+        overflow: hidden;
+        background: #17304f;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      #gpu {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 800px;
+        height: 450px;
+        display: block;
+      }
+      #hud-controls {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        z-index: 20;
+      }
+      .ctrl-btn {
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 7px;
+        border: 1px solid rgba(248, 250, 252, 0.25);
+        background: rgba(15, 23, 42, 0.88);
+        color: #f8fafc;
+        font: 600 11px/1 system-ui, -apple-system, sans-serif;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .ctrl-btn:hover {
+        border-color: rgba(251, 191, 36, 0.75);
+      }
+    </style>
+    <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+  <body>
+    <canvas id="gpu" width="800" height="450"></canvas>
+
+    <div id="hud-controls">
+      <button type="button" class="ctrl-btn" id="btn-sea">🌊 Sea: Harbor Swell</button>
+      <button type="button" class="ctrl-btn" id="btn-rays">☀ GTAO &amp; God-Rays: ON</button>
+      <button type="button" class="ctrl-btn" id="btn-ssr">🪞 Quay &amp; Sea SSR: ON</button>
+      <button type="button" class="ctrl-btn" id="btn-dof">📷 Bokeh DoF: Subtle</button>
+    </div>
+
+    <script type="module">import { BuoyancyRig3D, Camera, DirectLight, FacialDecalComposer3D, FoliageRenderer3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralHarborRenderer3D, ProceduralTreeRenderer3D, RectAreaLight, TerrainRenderer3D, WaterRenderer3D, createBoxGeometry, createCapsuleGeometry, createConeGeometry, createCylinderGeometry, createEngine, createProceduralStudioHdr3D, createProceduralToonRampTexture3D, createSphereGeometry, createTorusGeometry, createTriplanarMaterial3D, projectHdrToSh3D } from "@holtjs/stage/entity";
+var W = 800;
+var H = 450;
+var canvas = document.getElementById("gpu");
+var btnSea = document.getElementById("btn-sea");
+var btnRays = document.getElementById("btn-rays");
+var btnSsr = document.getElementById("btn-ssr");
+var btnDof = document.getElementById("btn-dof");
+function addMesh(parent, name, geom, mat, px, py, pz, rx, ry, rz) {
+	var ent = parent.createChild ? parent.createChild(name) : parent.createRootEntity(name);
+	if (px !== undefined) ent.transform.setPosition(px, py, pz);
+	if (rx !== undefined) ent.transform.setRotationEuler(rx, ry, rz);
+	var mr = ent.addComponent(MeshRenderer);
+	mr.geometry = geom;
+	mr.material = mat;
+	return {
+		ent,
+		mr
+	};
+}
+function makeCobbleTexture(size) {
+	var data = new Uint8Array(size * size * 4);
+	var normal = new Uint8Array(size * size * 4);
+	var heights = new Float32Array(size * size);
+	var x;
+	var y;
+	for (y = 0; y < size; y++) {
+		for (x = 0; x < size; x++) {
+			var u = x / size * 7;
+			var v = y / size * 7;
+			var row = Math.floor(v);
+			var uShift = u + (row % 2 === 1 ? .5 : 0);
+			var col = Math.floor(uShift);
+			var fu = uShift - col - .5;
+			var fv = v - row - .5;
+			var edge = Math.max(Math.abs(fu) * 1.04, Math.abs(fv) * 1.12);
+			var stone = Math.max(0, Math.min(1, (.47 - edge) * 9.5));
+			var hash = Math.sin(col * 127.1 + row * 311.7) * 43758.5453;
+			var cellRnd = hash - Math.floor(hash);
+			var micro = Math.sin(x * .42 + y * .31) * .04;
+			heights[y * size + x] = stone * (.78 + cellRnd * .22) + micro;
+			var baseTone = stone > .15 ? 82 + Math.floor(cellRnd * 34) : 38;
+			var o = (y * size + x) * 4;
+			data[o] = Math.min(255, baseTone + 6);
+			data[o + 1] = Math.min(255, baseTone + 9);
+			data[o + 2] = Math.min(255, baseTone + 16);
+			data[o + 3] = 255;
+		}
+	}
+	for (y = 0; y < size; y++) {
+		for (x = 0; x < size; x++) {
+			var xm = (x - 1 + size) % size;
+			var xp = (x + 1) % size;
+			var ym = (y - 1 + size) % size;
+			var yp = (y + 1) % size;
+			var dx = (heights[y * size + xp] - heights[y * size + xm]) * 2.2;
+			var dy = (heights[yp * size + x] - heights[ym * size + x]) * 2.2;
+			var nl = Math.hypot(dx, dy, 1) || 1;
+			var no = (y * size + x) * 4;
+			normal[no] = Math.max(0, Math.min(255, Math.round((-dx / nl * .5 + .5) * 255)));
+			normal[no + 1] = Math.max(0, Math.min(255, Math.round((-dy / nl * .5 + .5) * 255)));
+			normal[no + 2] = Math.max(0, Math.min(255, Math.round((1 / nl * .5 + .5) * 255)));
+			normal[no + 3] = 255;
+		}
+	}
+	return {
+		albedo: {
+			width: size,
+			height: size,
+			data,
+			version: 1
+		},
+		normal: {
+			width: size,
+			height: size,
+			data: normal,
+			version: 1
+		}
+	};
+}
+function makeStripeLighthouseTex() {
+	var w = 32;
+	var h = 128;
+	var data = new Uint8Array(w * h * 4);
+	for (var y = 0; y < h; y++) {
+		var band = Math.floor(y / h * 6) % 2;
+		var isRed = band === 0;
+		for (var x = 0; x < w; x++) {
+			var o = (y * w + x) * 4;
+			data[o] = isRed ? 216 : 248;
+			data[o + 1] = isRed ? 56 : 244;
+			data[o + 2] = isRed ? 48 : 236;
+			data[o + 3] = 255;
+		}
+	}
+	return {
+		width: w,
+		height: h,
+		data,
+		version: 1
+	};
+}
+function evalCoastalHeight(wx, wz) {
+	// 1) Left-rear headland cliff supporting the red-and-white lighthouse at (-4.8, -7.8)
+	var dxHead = (wx + 5.2) / 5.8;
+	var dzHead = (wz + 8) / 5.2;
+	var rHead2 = dxHead * dxHead + dzHead * dzHead;
+	var headland = 3.1 * Math.exp(-rHead2 * 1.08);
+	// Flat crown plateau for lighthouse foundation around (-4.8, -7.8)
+	var dxCrown = (wx + 4.8) / 2.1;
+	var dzCrown = (wz + 7.8) / 2.1;
+	var crownMask = Math.exp(-(dxCrown * dxCrown + dzCrown * dzCrown) * 1.35);
+	headland = headland * (1 - crownMask) + 2.75 * crownMask;
+	// 2) Far-right coastal bluff framing the harbor horizon
+	var dxEast = (wx - 10.8) / 8.2;
+	var dzEast = (wz + 10.2) / 6.8;
+	var eastBluff = 3.45 * Math.exp(-(dxEast * dxEast + dzEast * dzEast) * .92);
+	// 3) Right-side sandy cove curving into the stone harbor quay (x > 2.0, z > 0.2)
+	var quayRamp = Math.max(0, Math.min(1, (wx - 1.5) / 3)) * Math.max(0, Math.min(1, (wz + 1.2) / 4));
+	var beachCurve = .68 * quayRamp;
+	// 4) Shallow turquoise sandbar shelf & rocky reef islet at (-5.4, 1.5)
+	var dxReef = (wx + 5.4) / 1.75;
+	var dzReef = (wz - 1.5) / 1.55;
+	var reefIslet = 1.38 * Math.exp(-(dxReef * dxReef + dzReef * dzReef) * 1.45);
+	// 5) Deep harbor basin (-1.85 m) with natural seabed ripples for Beer-Lambert turquoise-to-sapphire gradient
+	var basinDepth = -1.85 + .2 * Math.sin(wx * .36) * Math.cos(wz * .33);
+	var land = Math.max(headland, Math.max(eastBluff, Math.max(beachCurve, reefIslet)));
+	var blend = Math.min(1, Math.max(0, (land + .35) / 1.5));
+	var rawH = basinDepth + (land - basinDepth) * blend;
+	if (land > .25) {
+		rawH = Math.max(rawH, land - .14);
+	}
+	return rawH;
+}
+(async function() {
+	try {
+		var engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4
+		});
+		var scene = engine.activeScene;
+		// Golden late-afternoon coastal sun positioned right beside the headland lighthouse for Crepuscular God-Rays!
+		var sunDir = [
+			-.28,
+			.24,
+			-.929
+		];
+		var studioHdr = createProceduralStudioHdr3D(128, 64, "sunset");
+		scene.environmentMap = studioHdr;
+		scene.environmentIntensity = .78;
+		scene.ambientSh = projectHdrToSh3D(studioHdr);
+		scene.ambientShIntensity = .64;
+		scene.background = 1985918;
+		scene.horizonColor = 0xf6c38d;
+		scene.exposure = 1.08;
+		scene.floor = { enabled: false };
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: sunDir,
+			turbidity: 2.8,
+			rayleigh: 1.42,
+			mieCoefficient: .014,
+			mieDirectionalG: .84,
+			sunGlow: 1.15,
+			clouds: {
+				enabled: true,
+				coverage: .36,
+				density: .68,
+				speed: .016,
+				color: 0xfff7ed,
+				shadowColor: 6583435
+			}
+		};
+		scene.fog = {
+			enabled: true,
+			mode: "height-exp",
+			color: 0xf1d2b0,
+			density: .0042,
+			baseHeight: 0,
+			heightFalloff: .18,
+			maxOpacity: .26
+		};
+		scene.shadows = {
+			enabled: true,
+			frustumSize: 16,
+			near: .5,
+			far: 48,
+			bias: .0025,
+			darkness: .66,
+			snapToTexels: true,
+			focusTarget: [
+				.3,
+				.8,
+				1.2
+			],
+			contactShadows: {
+				enabled: true,
+				intensity: .68,
+				maxDistance: .48,
+				thickness: .14,
+				steps: 16
+			}
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: 1.05,
+			knee: .48,
+			intensity: .34,
+			radius: 1.65,
+			anamorphic: .45,
+			tint: 0xffe8c2
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				intensity: .82,
+				radius: .55,
+				bias: .024,
+				multiBounce: true
+			},
+			godRays: {
+				enabled: true,
+				intensity: .52,
+				decay: .952,
+				steps: 28,
+				skyThreshold: 50,
+				color: 0xffd89c,
+				sunDirection: sunDir
+			},
+			ssr: {
+				enabled: true,
+				intensity: .62,
+				maxDistance: 16,
+				thickness: .55,
+				steps: 26,
+				fresnelExponent: 2.1,
+				roughnessBlur: .18,
+				maxSurfaceY: .82
+			},
+			dof: {
+				enabled: true,
+				focusDistance: 10.5,
+				focusRange: 13.5,
+				inFocusDeadband: 5.8,
+				maxBlur: 3.2,
+				highlightGain: 1.35
+			},
+			vignette: {
+				intensity: .14,
+				smoothness: .58
+			},
+			colorGrading: {
+				contrast: 1.04,
+				saturation: 1.07,
+				temperature: .05,
+				tint: 0,
+				gamma: 1
+			}
+		};
+		// Camera overlooking the wet cobblestone quay, wooden pier, bobbing sailboats & cliffside lighthouse
+		var camEnt = scene.createRootEntity("HarborOverlookCamera");
+		camEnt.transform.setPosition(1.35, 3.28, 11.2);
+		var cam = camEnt.addComponent(Camera);
+		cam.fovDeg = 40;
+		cam.near = .25;
+		cam.far = 140;
+		cam.lookAtTarget = [
+			-.75,
+			1.32,
+			-2.2
+		];
+		// Primary golden-hour directional sun + cool sea-sky fill
+		var sunEnt = scene.createRootEntity("GoldenCoastalSun");
+		sunEnt.transform.setPosition(-8.4, 7.2, -27.87).lookAt([
+			0,
+			0,
+			0
+		]);
+		var sunLight = sunEnt.addComponent(DirectLight);
+		sunLight.color = 0xffe4b5;
+		sunLight.intensity = 2.45;
+		sunLight.castShadow = true;
+		var skyFillEnt = scene.createRootEntity("OceanSkyFill");
+		skyFillEnt.transform.setPosition(9.5, 9, 11).lookAt([
+			0,
+			.8,
+			0
+		]);
+		var skyFill = skyFillEnt.addComponent(DirectLight);
+		skyFill.color = 9684477;
+		skyFill.intensity = .72;
+		// 1. 4-Biome Coastal Cove & Cliff Headland Terrain (`TerrainRenderer3D`)
+		var rows = 75;
+		var cols = 75;
+		var cellSize = .58;
+		var halfSpan = (cols - 1) * cellSize * .5;
+		var heights = new Float32Array(rows * cols);
+		for (var r = 0; r < rows; r++) {
+			var wz = -halfSpan + r * cellSize;
+			for (var c = 0; c < cols; c++) {
+				var wx = -halfSpan + c * cellSize;
+				heights[r * cols + c] = evalCoastalHeight(wx, wz);
+			}
+		}
+		var terrainEnt = scene.createRootEntity("CoastalCoveTerrain");
+		var terrain = terrainEnt.addComponent(TerrainRenderer3D);
+		terrain.configure({
+			rows,
+			cols,
+			cellSize,
+			heights,
+			minHeight: -.45,
+			maxHeight: 5.4,
+			cliffSlopeThreshold: .34,
+			skirtDepth: 1.5
+		});
+		// Paint rocky granite crown under the lighthouse & sandy cove beach
+		terrain.paintSplatCircle(-4.8, -7.8, 2.4, 2, .88, 128);
+		terrain.paintSplatCircle(3.8, 3.6, 3.6, 0, .85, 128);
+		// 2. Hardware WebGL2 4-Wave Trochoidal Gerstner Ocean & Shoreline Surf Foam (`WaterRenderer3D`)
+		var waterEnt = scene.createRootEntity("HarborOceanWater");
+		waterEnt.transform.setPosition(0, 0, 0);
+		var oceanWater = waterEnt.addComponent(WaterRenderer3D).configure({
+			width: 54,
+			depth: 54,
+			segmentsX: 96,
+			segmentsZ: 96,
+			shallowColor: 3599320,
+			deepColor: 473710,
+			foamColor: 0xf8fcff,
+			subsurfaceColor: 2282478,
+			opacity: .93,
+			absorptionScale: .48,
+			foamWidth: 1.38,
+			foamIntensity: 1.05,
+			foamSpeed: 1.55,
+			waveAmplitude: .115,
+			waveFrequency: .58,
+			waveSpeed: 1.22,
+			waveSteepness: .55,
+			windDirection: [.78, .62],
+			refractionStrength: .032,
+			fresnelPower: 4.4,
+			sunGlitterIntensity: 1.72,
+			roughness: .052,
+			crestFoamThreshold: .68,
+			crestFoamIntensity: .42,
+			subsurfaceIntensity: .68,
+			rippleScale: 2.35
+		});
+		// 3. Rain-Slicked Wet-Cobblestone Harbor Quay & Triplanar Dressed-Granite Seawall (SSR Showcase!)
+		var cobbleTex = makeCobbleTexture(128);
+		var wetCobbleMat = new PhysicalMaterial3D({
+			color: 9741240,
+			map: cobbleTex.albedo,
+			normalMap: cobbleTex.normal,
+			normalScale: .85,
+			uvScale: [4.2, 4.2],
+			roughness: .14,
+			metalness: .06,
+			clearcoat: .82,
+			clearcoatRoughness: .09
+		});
+		var graniteWallMat = createTriplanarMaterial3D({
+			color: 8094866,
+			map: cobbleTex.albedo,
+			normalMap: cobbleTex.normal,
+			scale: .55,
+			sharpness: 4.5,
+			roughness: .68,
+			metalness: .05,
+			topColor: 5078082,
+			topBlend: .42,
+			topThreshold: .58
+		});
+		var trimStoneMat = new PhysicalMaterial3D({
+			color: 0xd6dee8,
+			roughness: .46,
+			metalness: .08
+		});
+		addMesh(scene, "HarborSeawall", createBoxGeometry(6.8, 2.1, 7.6), graniteWallMat, 5.55, -.35, 5.4);
+		addMesh(scene, "WetCobbleQuayDeck", createBoxGeometry(6.88, .08, 7.68), wetCobbleMat, 5.55, .72, 5.4);
+		for (var ci = 0; ci < 6; ci++) {
+			addMesh(scene, "QuayCurb_" + ci, createBoxGeometry(.32, .12, 1.1), trimStoneMat, 2.28, .8, 2.15 + ci * 1.22);
+		}
+		// Mooring bollards & iron anchor along the wet quay edge (grounded by GTAO & ContactShadows!)
+		var castIronMat = new PhysicalMaterial3D({
+			color: 2699841,
+			roughness: .38,
+			metalness: .82
+		});
+		var brassCapMat = new PhysicalMaterial3D({
+			color: 0xeab308,
+			roughness: .24,
+			metalness: .88
+		});
+		var bollardZs = [
+			2.35,
+			4.75,
+			7.15
+		];
+		for (var bi = 0; bi < bollardZs.length; bi++) {
+			var bolEnt = scene.createRootEntity("QuayBollard_" + bi);
+			bolEnt.transform.setPosition(2.45, .76, bollardZs[bi]);
+			bolEnt.addComponent(ProceduralHarborRenderer3D).configure({
+				preset: "mooring-bollard",
+				height: .4,
+				radius: .13,
+				primaryMaterial: castIronMat,
+				accentMaterial: brassCapMat
+			});
+		}
+		var anchorEnt = scene.createRootEntity("HarborAnchorProp");
+		anchorEnt.transform.setPosition(4.35, .86, 2.85);
+		anchorEnt.transform.setRotationEuler(-.42, .58, .18);
+		anchorEnt.addComponent(ProceduralHarborRenderer3D).configure({
+			preset: "iron-anchor",
+			height: .92,
+			width: .65,
+			primaryMaterial: castIronMat,
+			accentMaterial: brassCapMat
+		});
+		// 4. Timber Pier Extending into the Turquoise Cove (Pilings create live depth-intersection surf foam!)
+		var weatheredTimberMat = new PhysicalMaterial3D({
+			color: 8147763,
+			roughness: .76,
+			metalness: .04
+		});
+		var ropeBrassMat = new PhysicalMaterial3D({
+			color: 0xd6a85a,
+			roughness: .52,
+			metalness: .35
+		});
+		var pierEnt = scene.createRootEntity("HarborWoodenPier");
+		pierEnt.transform.setPosition(-.2, -1.14, 3.35);
+		pierEnt.transform.setRotationEuler(0, Math.PI * .5, 0);
+		pierEnt.addComponent(ProceduralHarborRenderer3D).configure({
+			preset: "wooden-pier",
+			width: 1.95,
+			length: 4.8,
+			height: 1.9,
+			radius: .085,
+			plankCount: 16,
+			primaryMaterial: weatheredTimberMat,
+			accentMaterial: ropeBrassMat
+		});
+		// Warm harbor lamp posts along the quay & pier (casting warm reflections onto wet cobblestone SSR & waves!)
+		var lampGlassMat = new PhysicalMaterial3D({
+			color: 0xfff3c4,
+			emissive: 0xffae38,
+			emissiveIntensity: 3.4,
+			roughness: .15,
+			metalness: 0,
+			unlit: true
+		});
+		function spawnHarborLanternPost(name, px, py, pz, postH, lightRange) {
+			var root = scene.createRootEntity(name);
+			root.transform.setPosition(px, py, pz);
+			addMesh(root, "Pole", createCylinderGeometry(.052, .072, postH, 12), castIronMat, 0, postH * .5, 0);
+			addMesh(root, "Bracket", createBoxGeometry(.4, .052, .052), castIronMat, -.17, postH - .06, 0);
+			addMesh(root, "LanternGlow", createCylinderGeometry(.105, .082, .25, 8), lampGlassMat, -.32, postH - .21, 0);
+			addMesh(root, "LanternRoof", createConeGeometry(.155, .12, 8), brassCapMat, -.32, postH - .04, 0);
+			var plEnt = root.createChild("WarmLampPoint");
+			plEnt.transform.setPosition(-.32, postH - .23, 0);
+			var pl = plEnt.addComponent(PointLight);
+			pl.color = 0xffb347;
+			pl.intensity = 2.65;
+			pl.range = lightRange;
+		}
+		spawnHarborLanternPost("QuayLanternFront", 2.65, .76, 5.95, 1.98, 7.5);
+		spawnHarborLanternPost("QuayLanternMid", 2.65, .76, 2.65, 1.98, 7.5);
+		spawnHarborLanternPost("PierEndLantern", -2.35, .76, 4.08, 1.38, 6.2);
+		// Cozy Harbor Master Tavern / Boathouse on the Quay (x = 6.1, z = 4.35) with glowing amber panes!
+		var plasterMat = new PhysicalMaterial3D({
+			color: 0xf6ead7,
+			roughness: .78,
+			metalness: .02
+		});
+		var terracottaRoofMat = new PhysicalMaterial3D({
+			color: 0xb84a32,
+			roughness: .58,
+			metalness: .06
+		});
+		var tavernWindowMat = new PhysicalMaterial3D({
+			color: 0xffe6a3,
+			emissive: 0xff9e2c,
+			emissiveIntensity: 2.6,
+			roughness: .18,
+			unlit: true
+		});
+		var tavernRoot = scene.createRootEntity("HarborBoathouseTavern");
+		tavernRoot.transform.setPosition(6.1, .76, 4.35);
+		tavernRoot.transform.setRotationEuler(0, -.18, 0);
+		addMesh(tavernRoot, "Walls", createBoxGeometry(3.1, 2.4, 3.6), plasterMat, 0, 1.2, 0);
+		var beamOffsets = [
+			[-1.53, -1.78],
+			[1.53, -1.78],
+			[-1.53, 1.78],
+			[1.53, 1.78]
+		];
+		for (var tbi = 0; tbi < beamOffsets.length; tbi++) {
+			addMesh(tavernRoot, "Beam_" + tbi, createBoxGeometry(.15, 2.44, .15), weatheredTimberMat, beamOffsets[tbi][0], 1.2, beamOffsets[tbi][1]);
+		}
+		addMesh(tavernRoot, "RoofLeft", createBoxGeometry(2.08, .14, 4.05), terracottaRoofMat, -.85, 2.8, 0, 0, 0, .46);
+		addMesh(tavernRoot, "RoofRight", createBoxGeometry(2.08, .14, 4.05), terracottaRoofMat, .85, 2.8, 0, 0, 0, -.46);
+		addMesh(tavernRoot, "TavernWindow0", createBoxGeometry(.06, .78, .88), tavernWindowMat, -1.56, 1.28, -.92);
+		addMesh(tavernRoot, "TavernWindow1", createBoxGeometry(.06, .78, .88), tavernWindowMat, -1.56, 1.28, .92);
+		addMesh(tavernRoot, "TavernDoor", createBoxGeometry(.08, 1.48, .74), weatheredTimberMat, -1.55, .74, 0);
+		var lifebuoyMat = new PhysicalMaterial3D({
+			color: 0xef4444,
+			roughness: .42,
+			metalness: .05
+		});
+		addMesh(tavernRoot, "TavernLifebuoy", createTorusGeometry(.22, .06, 10, 18), lifebuoyMat, -1.6, 1.42, 0, 0, 0, Math.PI * .5);
+		var tavernAreaEnt = scene.createRootEntity("TavernWindowAreaGlow");
+		tavernAreaEnt.transform.setPosition(4.45, 1.98, 4.45).lookAt([
+			1.5,
+			.75,
+			4.6
+		]);
+		var tavernArea = tavernAreaEnt.addComponent(RectAreaLight);
+		tavernArea.color = 0xffa940;
+		tavernArea.intensity = 3;
+		tavernArea.width = 2.6;
+		tavernArea.height = .9;
+		tavernArea.range = 10;
+		// 5. Headland Cliff Red-and-White Striped Lighthouse Silhouetting the Golden Sun (God-Rays Occluder!)
+		var lighthouseStripeMat = new PhysicalMaterial3D({
+			color: 0xffffff,
+			map: makeStripeLighthouseTex(),
+			roughness: .55,
+			metalness: .05
+		});
+		var lighthouseBrassMat = new PhysicalMaterial3D({
+			color: 2503236,
+			roughness: .34,
+			metalness: .78
+		});
+		var lighthouseEnt = scene.createRootEntity("CliffsideLighthouse");
+		lighthouseEnt.transform.setPosition(-4.8, 2.68, -7.8);
+		lighthouseEnt.addComponent(ProceduralHarborRenderer3D).configure({
+			preset: "lighthouse-beacon",
+			height: 5.4,
+			width: 1.72,
+			primaryMaterial: lighthouseStripeMat,
+			accentMaterial: lighthouseBrassMat
+		});
+		var beaconOrb = addMesh(scene, "LighthouseBeaconLamp", createSphereGeometry(.34, 16, 12), new PhysicalMaterial3D({
+			color: 0xfff8dc,
+			emissive: 0xffcf5c,
+			emissiveIntensity: 4.8,
+			unlit: true
+		}), -4.8, 7.38, -7.8);
+		var beaconPt = beaconOrb.ent.addComponent(PointLight);
+		beaconPt.color = 0xffd269;
+		beaconPt.intensity = 3.8;
+		beaconPt.range = 14;
+		// Sea stacks & coastal boulders breaking the surf (creating vivid depth-intersection white foam rings!)
+		var boulderSpecs = [
+			[
+				-5.45,
+				.34,
+				1.48,
+				1.18,
+				.82,
+				1.08
+			],
+			[
+				-4.55,
+				.05,
+				2.12,
+				.68,
+				.48,
+				.64
+			],
+			[
+				-3.45,
+				.14,
+				-4.35,
+				.98,
+				.74,
+				.9
+			],
+			[
+				.45,
+				-.02,
+				-1.55,
+				1.05,
+				.46,
+				.92
+			],
+			[
+				-7.15,
+				.52,
+				-5.05,
+				1.38,
+				.98,
+				1.25
+			]
+		];
+		for (var rk = 0; rk < boulderSpecs.length; rk++) {
+			var bs = boulderSpecs[rk];
+			var rock = addMesh(scene, "CoastalReefRock_" + rk, createSphereGeometry(.86, 14, 10), graniteWallMat, bs[0], bs[1], bs[2], rk * .37, rk * 1.13, rk * .21);
+			rock.ent.transform.setScale(bs[3], bs[4], bs[5]);
+		}
+		// Coastal pines on the headland cliff & bluff framing the sunbeams
+		var pineFoliageMat = new PhysicalMaterial3D({
+			color: 2976335,
+			roughness: .78,
+			metalness: .02
+		});
+		var pineSpecs = [
+			[
+				-7.15,
+				-6.9,
+				2.55,
+				1.22,
+				101
+			],
+			[
+				-3.05,
+				-8.55,
+				2.25,
+				1.08,
+				202
+			],
+			[
+				-7.95,
+				-9.1,
+				2.85,
+				1.32,
+				303
+			],
+			[
+				7.85,
+				-7.6,
+				2.65,
+				1.24,
+				404
+			],
+			[
+				9.05,
+				-5.1,
+				2.35,
+				1.12,
+				505
+			]
+		];
+		for (var pi = 0; pi < pineSpecs.length; pi++) {
+			var ps = pineSpecs[pi];
+			var pyTree = terrain.sampleHeight(ps[0], ps[1]) - .06;
+			var treeEnt = scene.createRootEntity("CoastalPine_" + pi);
+			treeEnt.transform.setPosition(ps[0], pyTree, ps[1]);
+			treeEnt.addComponent(ProceduralTreeRenderer3D).configure({
+				preset: "pine",
+				seed: ps[4],
+				height: ps[2],
+				foliageRadius: ps[3],
+				canopyMaterial: pineFoliageMat
+			});
+		}
+		// 6. Two Hydrodynamic Buoyant Sailboats Surfing the 4-Wave Gerstner Ocean (`BuoyancyRig3D` + `WaterRenderer3D`)
+		var hullNavyMat = new PhysicalMaterial3D({
+			color: 1981023,
+			roughness: .36,
+			metalness: .12,
+			clearcoat: .45
+		});
+		var sailCreamMat = new PhysicalMaterial3D({
+			color: 0xfff8eb,
+			roughness: .68,
+			metalness: .02,
+			subsurface: .35
+		});
+		var hullTeakMat = new PhysicalMaterial3D({
+			color: 0x9a4428,
+			roughness: .42,
+			metalness: .08,
+			clearcoat: .38
+		});
+		var sailCoralMat = new PhysicalMaterial3D({
+			color: 0xfde68a,
+			roughness: .64,
+			metalness: .02,
+			subsurface: .35
+		});
+		var boat1Ent = scene.createRootEntity("CoveSailboatPrimary");
+		boat1Ent.transform.setPosition(-2.95, .1, -.45);
+		boat1Ent.transform.setRotationEuler(0, .48, 0);
+		boat1Ent.addComponent(ProceduralHarborRenderer3D).configure({
+			preset: "sailboat-hull",
+			length: 2.95,
+			width: 1.18,
+			height: 3.05,
+			sailBillow: .72,
+			primaryMaterial: hullNavyMat,
+			accentMaterial: sailCreamMat
+		});
+		var boat1Rig = boat1Ent.addComponent(BuoyancyRig3D).configure({
+			waterRenderer: oceanWater,
+			mass: 135,
+			buoyancyRatio: 2.05,
+			linearDrag: 3.6,
+			angularDrag: 4.5,
+			lockHorizontalTranslation: true,
+			pontoons: [
+				{
+					localOffset: [
+						-.5,
+						.05,
+						-1.05
+					],
+					radius: .34
+				},
+				{
+					localOffset: [
+						.5,
+						.05,
+						-1.05
+					],
+					radius: .34
+				},
+				{
+					localOffset: [
+						-.5,
+						.05,
+						1.05
+					],
+					radius: .34
+				},
+				{
+					localOffset: [
+						.5,
+						.05,
+						1.05
+					],
+					radius: .34
+				}
+			]
+		});
+		var boat2Ent = scene.createRootEntity("CoveSailboatFar");
+		boat2Ent.transform.setPosition(1.25, .1, -3.25);
+		boat2Ent.transform.setRotationEuler(0, -.78, 0);
+		boat2Ent.addComponent(ProceduralHarborRenderer3D).configure({
+			preset: "sailboat-hull",
+			length: 2.45,
+			width: 1.02,
+			height: 2.65,
+			sailBillow: .64,
+			primaryMaterial: hullTeakMat,
+			accentMaterial: sailCoralMat
+		});
+		boat2Ent.addComponent(BuoyancyRig3D).configure({
+			waterRenderer: oceanWater,
+			mass: 115,
+			buoyancyRatio: 2.05,
+			linearDrag: 3.6,
+			angularDrag: 4.5,
+			lockHorizontalTranslation: true
+		});
+		// 7. Expressive Costumed MToon Chibi Harbor Characters (`FacialDecalComposer3D` + Comic Ink Outlines)
+		var warmRamp = createProceduralToonRampTexture3D("anime-skin-warm", 64);
+		function buildHarborChibi(opts) {
+			var root = scene.createRootEntity(opts.name);
+			root.transform.setPosition(opts.x, opts.y, opts.z);
+			root.transform.setRotationEuler(0, opts.yaw, 0);
+			var coatMat = new PhysicalMaterial3D({
+				color: opts.coatColor,
+				roughness: .62,
+				toon: true,
+				toonGradientMap: warmRamp,
+				toonRimIntensity: .4,
+				outlineWidth: .016,
+				outlineColor: 1973038
+			});
+			var trimMat = new PhysicalMaterial3D({
+				color: opts.trimColor,
+				roughness: .45,
+				toon: true,
+				toonSteps: 3,
+				outlineWidth: .014,
+				outlineColor: 1973038
+			});
+			var hairMat = new PhysicalMaterial3D({
+				color: opts.hairColor,
+				toon: true,
+				toonSteps: 3,
+				toonShadowColor: 1973067,
+				outlineWidth: .016,
+				outlineColor: 988970
+			});
+			var bootMat = new PhysicalMaterial3D({
+				color: 2565930,
+				roughness: .55,
+				outlineWidth: .012,
+				outlineColor: 1579035
+			});
+			var faceMat = new PhysicalMaterial3D({
+				color: 0xffffff,
+				roughness: .68,
+				toon: true,
+				toonSteps: 3,
+				toonShadowColor: 0xc08497,
+				toonRimColor: 0xfff1f2,
+				toonRimIntensity: .3,
+				outlineWidth: .018,
+				outlineColor: 1839654
+			});
+			addMesh(root, "LegL", createCapsuleGeometry(.072, .23, 8, 10), bootMat, -.115, .21, 0);
+			addMesh(root, "LegR", createCapsuleGeometry(.072, .23, 8, 10), bootMat, .115, .21, 0);
+			addMesh(root, "Torso", createConeGeometry(.26, .5, 14), coatMat, 0, .56, 0);
+			addMesh(root, "CollarScarf", createTorusGeometry(.16, .05, 10, 18), trimMat, 0, .76, 0);
+			addMesh(root, "ArmL", createCapsuleGeometry(.06, .22, 8, 10), coatMat, -.25, .6, .04, 0, 0, .38);
+			var armR = addMesh(root, "ArmR", createCapsuleGeometry(.06, .23, 8, 10), coatMat, .27, .72, .08, -.35, 0, -.78);
+			var head = addMesh(root, "Head", createSphereGeometry(.245, 22, 16), faceMat, 0, 1.04, 0);
+			head.ent.addComponent(FacialDecalComposer3D).configure({
+				eyes: opts.eyes,
+				brows: "relaxed",
+				mouth: opts.mouth,
+				targetMaterial: faceMat
+			});
+			var hairCap = addMesh(head.ent, "HairCap", createSphereGeometry(.248, 16, 12), hairMat, 0, .05, -.035);
+			hairCap.ent.transform.setScale(1.06, .96, 1.05);
+			addMesh(head.ent, "SideLockL", createCapsuleGeometry(.045, .11, 6, 10), hairMat, -.21, -.04, .05);
+			addMesh(head.ent, "SideLockR", createCapsuleGeometry(.045, .11, 6, 10), hairMat, .21, -.04, .05);
+			// Nautical captain cap
+			addMesh(head.ent, "CapBrim", createCylinderGeometry(.25, .26, .055, 16), trimMat, 0, .18, .02, -.14, 0, 0);
+			addMesh(head.ent, "CapCrown", createCylinderGeometry(.245, .215, .125, 16), coatMat, 0, .25, -.015, -.14, 0, 0);
+			return {
+				root,
+				armR: armR.ent,
+				head: head.ent
+			};
+		}
+		var harborMaster = buildHarborChibi({
+			name: "HarborMasterCaptain",
+			x: 3.18,
+			y: .76,
+			z: 5.25,
+			yaw: -.26,
+			coatColor: 1914199,
+			trimColor: 0xfbbf24,
+			hairColor: 3878703,
+			eyeRgb: [
+				37,
+				99,
+				235
+			],
+			eyes: "anime-round",
+			mouth: "happy-smile"
+		});
+		var pierApprentice = buildHarborChibi({
+			name: "PierSailorApprentice",
+			x: -.85,
+			y: .76,
+			z: 3.38,
+			yaw: .18,
+			coatColor: 0xd97706,
+			trimColor: 0xf8fafc,
+			hairColor: 8138002,
+			eyeRgb: [
+				16,
+				185,
+				129
+			],
+			eyes: "happy-arc",
+			mouth: "cat-omega"
+		});
+		// Wind-animated coastal dune grass tufts on the headland & sandy bluff
+		var foliageEnt = scene.createRootEntity("HeadlandCoastalGrass");
+		var foliage = foliageEnt.addComponent(FoliageRenderer3D);
+		foliage.configure({
+			blade: {
+				height: .42,
+				width: .095,
+				segments: 4,
+				curve: .25,
+				tuftCross: true
+			},
+			rootColor: 1985845,
+			tipColor: 7653021,
+			windDirection: [.82, .57],
+			windStrength: .18,
+			windSpeed: 2.15,
+			trampleTarget: harborMaster.root,
+			trampleRadius: 1.15,
+			trampleStrength: .85
+		});
+		foliage.scatterOnTerrain(terrain, {
+			count: 520,
+			seed: 56086,
+			minBiomeGrass: .32,
+			minScale: .76,
+			maxScale: 1.28,
+			colorJitter: .18
+		});
+		// Interactive Studio Shell Controls
+		var seaPresetIdx = 1;
+		var seaPresets = [
+			{
+				label: "Calm Cove",
+				amp: .055,
+				steep: .36,
+				foamInt: .78,
+				crestInt: .15
+			},
+			{
+				label: "Harbor Swell",
+				amp: .115,
+				steep: .55,
+				foamInt: 1.05,
+				crestInt: .42
+			},
+			{
+				label: "Stormy Surf",
+				amp: .22,
+				steep: .72,
+				foamInt: 1.38,
+				crestInt: .85
+			}
+		];
+		var raysAoOn = true;
+		var ssrOn = true;
+		var dofModeIdx = 0;
+		var dofModes = [
+			{
+				label: "Subtle",
+				enabled: true,
+				maxBlur: 3.2,
+				focusRange: 13.5,
+				deadband: 5.8
+			},
+			{
+				label: "Cinema Macro",
+				enabled: true,
+				maxBlur: 11,
+				focusRange: 6.5,
+				deadband: 2.2
+			},
+			{
+				label: "OFF",
+				enabled: false,
+				maxBlur: 0,
+				focusRange: 13.5,
+				deadband: 5.8
+			}
+		];
+		btnSea.addEventListener("click", function() {
+			seaPresetIdx = (seaPresetIdx + 1) % seaPresets.length;
+			var sp = seaPresets[seaPresetIdx];
+			oceanWater.configure({
+				waveAmplitude: sp.amp,
+				waveSteepness: sp.steep,
+				foamIntensity: sp.foamInt,
+				crestFoamIntensity: sp.crestInt
+			});
+			boat1Rig.applyImpulseWorld([
+				0,
+				38,
+				0
+			]);
+			btnSea.textContent = "🌊 Sea: " + sp.label;
+		});
+		btnRays.addEventListener("click", function() {
+			raysAoOn = !raysAoOn;
+			scene.postProcessing.ssao.enabled = raysAoOn;
+			scene.postProcessing.godRays.enabled = raysAoOn;
+			scene.shadows.contactShadows.enabled = raysAoOn;
+			btnRays.textContent = "☀ GTAO & God-Rays: " + (raysAoOn ? "ON" : "OFF");
+		});
+		btnSsr.addEventListener("click", function() {
+			ssrOn = !ssrOn;
+			scene.postProcessing.ssr.enabled = ssrOn;
+			btnSsr.textContent = "🪞 Quay & Sea SSR: " + (ssrOn ? "ON" : "OFF");
+		});
+		btnDof.addEventListener("click", function() {
+			dofModeIdx = (dofModeIdx + 1) % dofModes.length;
+			var dm = dofModes[dofModeIdx];
+			scene.postProcessing.dof.enabled = dm.enabled;
+			scene.postProcessing.dof.maxBlur = dm.maxBlur;
+			scene.postProcessing.dof.focusRange = dm.focusRange;
+			scene.postProcessing.dof.inFocusDeadband = dm.deadband;
+			btnDof.textContent = "📷 Bokeh DoF: " + dm.label;
+		});
+		var elapsed = 0;
+		var stepHarborCove = function(dt) {
+			elapsed += dt;
+			harborMaster.armR.transform.setRotationEuler(-.42, 0, -.82 - Math.sin(elapsed * 2.8) * .24);
+			pierApprentice.armR.transform.setRotationEuler(-.35, 0, -.78 + Math.cos(elapsed * 2.4) * .2);
+			camEnt.transform.setPosition(1.35 + Math.sin(elapsed * .26) * .34, 3.28 + Math.cos(elapsed * .22) * .09, 11.2);
+			scene.update(dt);
+		};
+		// Warm up buoyancy settle over a few sub-steps for crisp initial frame
+		for (var warm = 0; warm < 8; warm++) {
+			stepHarborCove(1 / 60);
+		}
+		var rgba = await engine.renderFrameAsync();
+		var ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		var syncStats = function() {
+			var st = engine.lastRenderStats || {};
+			window.__STAGE_EXAMPLE_STATS__ = {
+				backend: engine.backend,
+				webGl2: engine.isWebGl2,
+				softwareFallback: engine.isSoftwareFallback,
+				fallbackReason: engine.fallbackReason || null,
+				ssaoActive: Boolean(st.ssaoActive),
+				gtaoActive: Boolean(st.gtaoActive),
+				multiBounceAoActive: Boolean(st.multiBounceAoActive),
+				contactShadowsActive: Boolean(st.contactShadowsActive),
+				godRaysActive: Boolean(st.godRaysActive),
+				ssrActive: Boolean(st.ssrActive),
+				dofActive: Boolean(st.dofActive),
+				bloomActive: Boolean(st.bloomActive),
+				customShaderDraws: st.customShaderDraws !== undefined ? st.customShaderDraws : 0,
+				outlineDraws: st.outlineDraws !== undefined ? st.outlineDraws : 0,
+				shadowDraws: st.shadowDraws !== undefined ? st.shadowDraws : 0,
+				boatFloating: boat1Rig.isFloating
+			};
+		};
+		syncStats();
+		if (window.__HOLT_MOUNT_INTERACTIVE__) {
+			window.__HOLT_MOUNT_INTERACTIVE__({
+				engine,
+				canvas,
+				onBeforeRender: function(dt) {
+					stepHarborCove(Math.min(.05, dt));
+				},
+				onAfterRender: syncStats
+			});
+		}
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack || err);
+	}
+})();
+</script>
+  </body>
+</html>

@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>18 · Biome-Aware GPU Foliage, 3D Ribbon Trails &amp; Spherical Harmonics GI — @holtjs/stage (v0.47.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="18-foliage-scatter-ribbon-trails-sh-gi" />
+  <meta name="holt-example-version" content="v0.47.0" />
+  <meta name="holt-example-title" content="18 · Biome-Aware GPU Foliage, 3D Ribbon Trails &amp; Spherical Harmonics GI" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0b1628;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 99px;
+      background: rgba(11, 20, 35, 0.85);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 9.1px; font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .pill {
+      padding: 2px 7px; border-radius: 99px;
+      font-size: 8.2px; font-weight: 700;
+      background: rgba(132, 204, 22, 0.22);
+      border: 1px solid rgba(163, 230, 53, 0.6);
+      color: #bef264;
+    }
+    .pill.cyan {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+    }
+    .pill.amber {
+      background: rgba(251, 146, 60, 0.22);
+      border-color: rgba(251, 146, 60, 0.58);
+      color: #fdba74;
+    }
+    #legend {
+      position: fixed; left: 12px; bottom: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 4px 10px; border-radius: 8px;
+      background: rgba(11, 20, 35, 0.84);
+      border: 1px solid rgba(248, 250, 252, 0.18);
+      color: #e2e8f0; font-size: 8.5px; font-weight: 600;
+    }
+    .sw-em { color: #a3e635; font-weight: 800; }
+    .sw-cy { color: #38bdf8; font-weight: 800; }
+    .sw-am { color: #fb923c; font-weight: 800; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.47.0</span>
+      <span class="pill">FoliageRenderer3D + GPU Trample</span>
+      <span class="pill cyan">Catmull-Rom TrailRenderer3D</span>
+      <span class="pill amber">L2 LightProbe3D + 3D ProbeVolume GI</span>
+    </div>
+    <div class="bar" id="stats-pill">Initializing WebGPU...</div>
+  </div>
+  <div id="legend">
+    <div class="tag"><span class="sw-em">♣ 3,500+ GPU Blades</span>: Biome Scatter + MeshSurfaceSampler Roof Moss + Live Orb Trample</div>
+    <div class="tag"><span class="sw-cy">↝ 3D Motion Ribbons</span>: Catmull-Rom Smoothed HDR Emissive Trails (0-GC VBO Reuse)</div>
+    <div class="tag"><span class="sw-am">☀ L2 SH9 + ProbeVolume</span>: Warm Amber Brazier ↔ Cool Cyan Crystal Trilinear Sanctuary GI</div>
+  </div>
+  <script type="module">import { Camera, createBoxGeometry, createConeGeometry, createCylinderGeometry, createEngine, createIcosphereGeometry, createSphereGeometry, createTorusGeometry, DirectLight, FoliageRenderer3D, LightProbe3D, LightProbeVolume3D, mat4Identity, mergeSubMeshGeometries3D, MeshRenderer, PhysicalMaterial3D, PointLight, TerrainRenderer3D, TrailRenderer3D, WaterRenderer3D } from "@holtjs/stage/entity";
+function makeTranslation(x, y, z) {
+	const m = mat4Identity();
+	m[12] = x;
+	m[13] = y;
+	m[14] = z;
+	return m;
+}
+async function main() {
+	const W = 1600;
+	const H = 900;
+	const engine = await createEngine({
+		width: W,
+		height: H,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (e) => {
+		var _e$error;
+		validationErrors.push(String((e === null || e === void 0 || (_e$error = e.error) === null || _e$error === void 0 ? void 0 : _e$error.message) || e));
+	});
+	const scene = engine.activeScene;
+	scene.floor.enabled = false;
+	scene.exposure = 1.18;
+	scene.environmentIntensity = .72;
+	scene.timeSec = 2.8;
+	// Golden-hour sunset Rayleigh/Mie physical sky + drifting FBM cumulus clouds
+	const sunDir = [
+		.64,
+		.36,
+		-.68
+	];
+	scene.sky = {
+		mode: "physical",
+		rayleigh: 1.38,
+		turbidity: 3.1,
+		mieCoefficient: .014,
+		mieDirectionalG: .84,
+		sunDirection: sunDir,
+		sunGlow: 1.35,
+		clouds: {
+			enabled: true,
+			coverage: .46,
+			density: .88,
+			altitude: 420,
+			speed: .8,
+			silverLining: .78
+		}
+	};
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		frustumSize: 16,
+		cascadeSplitRatio: 2.8,
+		near: .5,
+		far: 85,
+		bias: .0024,
+		darkness: .74,
+		snapToTexels: true,
+		focusTarget: [
+			0,
+			1.8,
+			0
+		],
+		contactShadows: {
+			enabled: true,
+			intensity: .45,
+			maxDistance: .55,
+			thickness: .16,
+			steps: 12
+		}
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.05,
+		knee: .48,
+		intensity: .44,
+		radius: 1.65
+	};
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			radius: .65,
+			intensity: .55,
+			bias: .03
+		},
+		colorGrading: {
+			contrast: 1.06,
+			saturation: 1.12
+		},
+		vignette: {
+			intensity: .22,
+			smoothness: .65
+		},
+		fxaa: { enabled: true }
+	};
+	// Camera overlooking the sunlit foreground meadow, parted trample furrow, & GI-lit limestone sanctuary
+	const camEnt = scene.createRootEntity("MainCamera");
+	const cam = camEnt.addComponent(Camera);
+	cam.fovDeg = 43;
+	cam.near = .25;
+	cam.far = 220;
+	camEnt.transform.setPosition(.4, 5.55, 14.8);
+	camEnt.transform.lookAt([
+		0,
+		2.35,
+		-.3
+	]);
+	const sunEnt = scene.createRootEntity("GoldenHourSun");
+	sunEnt.transform.setPosition(sunDir[0] * 36, sunDir[1] * 36, sunDir[2] * 36);
+	sunEnt.transform.lookAt([
+		0,
+		0,
+		0
+	]);
+	const sunLight = sunEnt.addComponent(DirectLight);
+	sunLight.color = 0xffdfa8;
+	sunLight.intensity = 2.75;
+	sunLight.castShadow = true;
+	// 1. Sculpted Sanctuary Meadow Island (`TerrainRenderer3D`) + Crystal Ocean (`WaterRenderer3D`)
+	const rows = 81;
+	const cols = 81;
+	const cellSize = .62;
+	const heights = new Float32Array(rows * cols);
+	for (let r = 0; r < rows; r++) {
+		const z = (r - (rows - 1) * .5) * cellSize;
+		for (let c = 0; c < cols; c++) {
+			const x = (c - (cols - 1) * .5) * cellSize;
+			const rad = Math.hypot(x * .88, (z - 1.2) * .95);
+			const islandMask = Math.max(0, 1 - Math.pow(rad / 18.5, 2.2));
+			const roll = Math.sin(x * .24) * Math.cos(z * .22) * .65 + Math.sin((x + z) * .42) * .24;
+			// Flat sanctuary terrace centered around (0, -1.6), lush sloping foreground meadow around z = +3..+9
+			const shrineDist = Math.hypot(x * .72, z + 1.8);
+			const terraceBlend = Math.exp(-(shrineDist * shrineDist) / 26);
+			let h = -2.2 + islandMask * (3.65 + roll);
+			h = h * (1 - terraceBlend) + 2.05 * terraceBlend;
+			heights[r * cols + c] = h;
+		}
+	}
+	const terrEnt = scene.createRootEntity("SanctuaryIsland");
+	const terrain = terrEnt.addComponent(TerrainRenderer3D).configure({
+		rows,
+		cols,
+		cellSize,
+		heights,
+		minHeight: 0,
+		maxHeight: 5.2
+	});
+	const waterEnt = scene.createRootEntity("LagoonOcean");
+	const water = waterEnt.addComponent(WaterRenderer3D).configure({
+		width: 120,
+		depth: 120,
+		segmentsX: 112,
+		segmentsZ: 112,
+		shallowColor: 3003583,
+		deepColor: 470879,
+		foamColor: 0xf8fafc,
+		opacity: .92,
+		foamWidth: 1.15,
+		foamIntensity: .92,
+		waveAmplitude: .065,
+		waveFrequency: .62,
+		waveSpeed: 1.15,
+		sunGlitterIntensity: 1.65
+	});
+	void water;
+	// 2. White Limestone Sanctuary Colonnade + Warm West Brazier & Cool East Crystal Monolith
+	const terraceBaseY = terrain.sampleHeight(0, -1.8);
+	const shrineParts = [
+		(
+		// Group 0..1: Stepped limestone plinth
+		{
+			geometry: createBoxGeometry(10.6, .36, 4.2),
+			materialIndex: 0,
+			transform: makeTranslation(0, .18, 0)
+		}),
+		{
+			geometry: createBoxGeometry(9.6, .28, 3.4),
+			materialIndex: 0,
+			transform: makeTranslation(0, .48, 0)
+		},
+		(
+		// Group 2 (`groupIndex: 2`): Top architrave roof lintel targeted exclusively by `MeshSurfaceSampler3D` rooftop moss!
+		{
+			geometry: createBoxGeometry(9.8, .48, 2.5),
+			materialIndex: 2,
+			transform: makeTranslation(0, 3.98, 0)
+		}),
+		(
+		// Back vaulted shrine alcoves reflecting warm/cool LightProbeVolume3D GI
+		{
+			geometry: createBoxGeometry(3, 3.1, .45),
+			materialIndex: 0,
+			transform: makeTranslation(-3.1, 2.15, -1.15)
+		}),
+		{
+			geometry: createBoxGeometry(3, 3.1, .45),
+			materialIndex: 0,
+			transform: makeTranslation(3.1, 2.15, -1.15)
+		}
+	];
+	const colXs = [
+		-4.1,
+		-1.85,
+		1.85,
+		4.1
+	];
+	for (const cx of colXs) {
+		shrineParts.push({
+			geometry: createCylinderGeometry(.36, .42, 3.15, 18),
+			materialIndex: 0,
+			transform: makeTranslation(cx, 2.18, .45)
+		}, {
+			geometry: createBoxGeometry(1.02, .24, 1.02),
+			materialIndex: 1,
+			transform: makeTranslation(cx, 3.66, .45)
+		}, {
+			geometry: createBoxGeometry(1.04, .22, 1.04),
+			materialIndex: 1,
+			transform: makeTranslation(cx, .72, .45)
+		});
+	}
+	const shrineGeom = mergeSubMeshGeometries3D(shrineParts);
+	const shrineEnt = scene.createRootEntity("LimestoneSanctuary");
+	shrineEnt.transform.setPosition(0, terraceBaseY - .08, -1.9);
+	const shrineMr = shrineEnt.addComponent(MeshRenderer);
+	shrineMr.geometry = shrineGeom;
+	shrineMr.setMaterials([
+		new PhysicalMaterial3D({
+			color: 0xf4f1ea,
+			roughness: .62,
+			metalness: .03
+		}),
+		new PhysicalMaterial3D({
+			color: 0xe2d9c8,
+			roughness: .48,
+			metalness: .08
+		}),
+		new PhysicalMaterial3D({
+			color: 0xebe6da,
+			roughness: .66,
+			metalness: .03
+		})
+	]);
+	// West Warm Flame Brazier (`X = -3.2, Z = -1.3`) & East Cool Cyan Crystal Monolith (`X = +3.2, Z = -1.3`)
+	const brazierY = terraceBaseY + .55;
+	const westPedEnt = scene.createRootEntity("WestBrazierPedestal");
+	westPedEnt.transform.setPosition(-3.2, brazierY + .45, -1.15);
+	const westPedMr = westPedEnt.addComponent(MeshRenderer);
+	westPedMr.geometry = createCylinderGeometry(.46, .34, .95, 14);
+	westPedMr.material = new PhysicalMaterial3D({
+		color: 4472892,
+		roughness: .52,
+		metalness: .35
+	});
+	const flameOrbEnt = scene.createRootEntity("WestFlameCore");
+	flameOrbEnt.transform.setPosition(-3.2, brazierY + 1.25, -1.15);
+	const flameOrbMr = flameOrbEnt.addComponent(MeshRenderer);
+	flameOrbMr.geometry = createIcosphereGeometry(.38, 1);
+	flameOrbMr.material = new PhysicalMaterial3D({
+		color: 0xffedd5,
+		emissive: 0xff6a14,
+		emissiveIntensity: 3.6,
+		roughness: .2
+	});
+	const westLight = flameOrbEnt.addComponent(PointLight);
+	westLight.color = 0xff6b1a;
+	westLight.intensity = 22;
+	westLight.range = 13;
+	const eastPedEnt = scene.createRootEntity("EastCrystalPedestal");
+	eastPedEnt.transform.setPosition(3.2, brazierY + .45, -1.15);
+	const eastPedMr = eastPedEnt.addComponent(MeshRenderer);
+	eastPedMr.geometry = createCylinderGeometry(.46, .34, .95, 14);
+	eastPedMr.material = new PhysicalMaterial3D({
+		color: 3359061,
+		roughness: .48,
+		metalness: .38
+	});
+	const crystalEnt = scene.createRootEntity("EastCyanCrystal");
+	crystalEnt.transform.setPosition(3.2, brazierY + 1.38, -1.15);
+	crystalEnt.transform.setRotationEuler(8, 28, -6);
+	const crystalMr = crystalEnt.addComponent(MeshRenderer);
+	crystalMr.geometry = createConeGeometry(.42, 1.18, 6);
+	crystalMr.material = new PhysicalMaterial3D({
+		color: 0xe0f2fe,
+		emissive: 58879,
+		emissiveIntensity: 3.4,
+		roughness: .14
+	});
+	const eastLight = crystalEnt.addComponent(PointLight);
+	eastLight.color = 58879;
+	eastLight.intensity = 22;
+	eastLight.range = 13;
+	// 3. L2 9-Band Spherical Harmonics `LightProbe3D` + Spatial 3D Trilinear `LightProbeVolume3D` GI
+	const skyProbeEnt = scene.createRootEntity("SkyLightProbeSH9");
+	const skyProbe = skyProbeEnt.addComponent(LightProbe3D);
+	skyProbe.fromSky(scene.sky, {
+		sunDirection: sunDir,
+		intensity: .62
+	});
+	const probeVolEnt = scene.createRootEntity("SanctuaryGiVolume");
+	probeVolEnt.transform.setPosition(0, terraceBaseY + 2, -1.3);
+	const probeVol = probeVolEnt.addComponent(LightProbeVolume3D).configure({
+		size: [
+			12.5,
+			5.4,
+			7
+		],
+		resolution: [
+			4,
+			2,
+			3
+		],
+		intensity: 1.35,
+		falloffDistance: 3.5
+	});
+	probeVol.bakeFromScene({
+		skyIntensity: .38,
+		groundBounceColor: 5078079,
+		sunBounceIntensity: .28,
+		punctualLightScale: 1.65,
+		raycastOcclusion: false
+	});
+	// 4. Foreground Guardian Spirit Orb (`trampleTarget` + Solar-Gold `TrailRenderer3D`) & Twin Arcane Ribbon Helices
+	const spiritOrbEnt = scene.createRootEntity("MeadowSpiritOrb");
+	const spiritOrbMr = spiritOrbEnt.addComponent(MeshRenderer);
+	spiritOrbMr.geometry = createSphereGeometry(.46, 20, 16);
+	spiritOrbMr.material = new PhysicalMaterial3D({
+		color: 0xfef9c3,
+		emissive: 0xfbbf24,
+		emissiveIntensity: 2.9,
+		roughness: .15
+	});
+	const spiritOrbLight = spiritOrbEnt.addComponent(PointLight);
+	spiritOrbLight.color = 0xfde047;
+	spiritOrbLight.intensity = 8.5;
+	spiritOrbLight.range = 6.5;
+	const spiritRingEnt = spiritOrbEnt.createChild("OrbHaloRing");
+	spiritRingEnt.transform.setRotationEuler(68, 15, 0);
+	const spiritRingMr = spiritRingEnt.addComponent(MeshRenderer);
+	spiritRingMr.geometry = createTorusGeometry(.68, .045, 12, 32);
+	spiritRingMr.material = new PhysicalMaterial3D({
+		color: 0xffffff,
+		emissive: 0xf59e0b,
+		emissiveIntensity: 2.4
+	});
+	const spiritTrail = spiritOrbEnt.addComponent(TrailRenderer3D).configure({
+		lifetime: .95,
+		widthStart: .62,
+		widthEnd: .04,
+		minVertexDistance: .09,
+		cornerSubdivisions: 3,
+		alignment: "view",
+		colorStart: 0xfef08a,
+		colorEnd: 0xf97316,
+		coreColor: 0xffffff,
+		emissiveIntensity: 2.6,
+		coreIntensity: .9,
+		blendMode: "additive"
+	});
+	// Twin Valkyrie / Arcane Wisp Flyers weaving 3D Catmull-Rom ribbons through the sanctuary arch!
+	const cyanWispEnt = scene.createRootEntity("CyanArcaneWisp");
+	const cyanWispMr = cyanWispEnt.addComponent(MeshRenderer);
+	cyanWispMr.geometry = createIcosphereGeometry(.22, 1);
+	cyanWispMr.material = new PhysicalMaterial3D({
+		color: 0xe0f2fe,
+		emissive: 3718648,
+		emissiveIntensity: 3.5
+	});
+	cyanWispEnt.addComponent(TrailRenderer3D).configure({
+		lifetime: .88,
+		widthStart: .46,
+		widthEnd: .03,
+		minVertexDistance: .08,
+		cornerSubdivisions: 3,
+		colorStart: 8246268,
+		colorEnd: 2450411,
+		coreColor: 0xffffff,
+		emissiveIntensity: 2.75,
+		coreIntensity: .95,
+		blendMode: "additive"
+	});
+	const violetWispEnt = scene.createRootEntity("VioletArcaneWisp");
+	const violetWispMr = violetWispEnt.addComponent(MeshRenderer);
+	violetWispMr.geometry = createIcosphereGeometry(.22, 1);
+	violetWispMr.material = new PhysicalMaterial3D({
+		color: 0xfae8ff,
+		emissive: 0xe879f9,
+		emissiveIntensity: 3.5
+	});
+	violetWispEnt.addComponent(TrailRenderer3D).configure({
+		lifetime: .88,
+		widthStart: .44,
+		widthEnd: .03,
+		minVertexDistance: .08,
+		cornerSubdivisions: 3,
+		colorStart: 0xf5d0fe,
+		colorEnd: 9647082,
+		coreColor: 0xffffff,
+		emissiveIntensity: 2.65,
+		coreIntensity: .9,
+		blendMode: "additive"
+	});
+	function updateOrbitalPaths(tSec) {
+		// Foreground meadow sweep: spirit orb glides from (-4.2, z=5.8) across to (+2.4, z=4.9), parting tall meadow grass!
+		const sx = -3.8 + tSec * 6.4;
+		const sz = 5.35 + Math.sin(tSec * 2.6) * 1.15;
+		const groundY = terrain.sampleHeight(sx, sz);
+		spiritOrbEnt.transform.setPosition(sx, groundY + .52, sz);
+		spiritRingEnt.transform.setRotationEuler(68, tSec * 140, 22);
+		// Cyan & Violet wisps weave figure-8 helices through the central sanctuary gateway (`Z = -2.4 .. +2.2`)
+		const a = tSec * 3.4;
+		cyanWispEnt.transform.setPosition(Math.cos(a) * 3.35, terraceBaseY + 2.05 + Math.sin(a * 2) * .88, -.9 + Math.sin(a) * 2.35);
+		const b = a + Math.PI * .82;
+		violetWispEnt.transform.setPosition(Math.cos(b) * 3.05, terraceBaseY + 2.25 - Math.sin(b * 2) * .82, -.8 + Math.sin(b) * 2.15);
+	}
+	// 5. Biome-Aware GPU Wind-Animated Meadow Grass, Sunlit Wildflowers & MeshSurfaceSampler Rooftop Moss!
+	const shrineExclusions = [
+		[
+			-3.4,
+			-1.9,
+			2.45
+		],
+		[
+			0,
+			-1.9,
+			2.45
+		],
+		[
+			3.4,
+			-1.9,
+			2.45
+		]
+	];
+	const grassEnt = scene.createRootEntity("MeadowGrassFoliage");
+	const grassFoliage = grassEnt.addComponent(FoliageRenderer3D).configure({
+		blade: {
+			width: .135,
+			height: .78,
+			segments: 4,
+			crossPlanes: true,
+			curveBend: .11
+		},
+		rootColor: 1332013,
+		tipColor: 0xa3e635,
+		subsurfaceColor: 0xd9f99d,
+		subsurface: .68,
+		windStrength: .26,
+		windSpeed: 2.2,
+		windDirection: [.86, .51],
+		trampleTarget: spiritOrbEnt,
+		trampleRadius: 2.25,
+		trampleStrength: .86
+	});
+	const grassPlaced = grassFoliage.scatterOnTerrain(terrain, {
+		count: 3750,
+		biomeChannel: "grass",
+		minBiomeWeight: .34,
+		waterLevel: 0,
+		minHeightAboveWater: .42,
+		maxSlopeDeg: 33,
+		scaleRange: [.85, 1.42],
+		colorVariation: .2,
+		excludeCircles: shrineExclusions,
+		seed: 4701
+	});
+	const flowerEnt = scene.createRootEntity("SunlitWildflowers");
+	const flowerFoliage = flowerEnt.addComponent(FoliageRenderer3D).configure({
+		blade: {
+			width: .17,
+			height: .92,
+			segments: 3,
+			crossPlanes: true,
+			curveBend: .13
+		},
+		rootColor: 4153874,
+		tipColor: 0xfef08a,
+		subsurfaceColor: 0xfde047,
+		subsurface: .74,
+		windStrength: .3,
+		windSpeed: 2.35,
+		trampleTarget: spiritOrbEnt,
+		trampleRadius: 2.25,
+		trampleStrength: .88
+	});
+	const flowersPlaced = flowerFoliage.scatterOnTerrain(terrain, {
+		count: 520,
+		biomeChannel: "grass",
+		minBiomeWeight: .44,
+		waterLevel: 0,
+		minHeightAboveWater: .6,
+		maxSlopeDeg: 28,
+		scaleRange: [.8, 1.25],
+		colorVariation: .24,
+		excludeCircles: shrineExclusions,
+		seed: 8819
+	});
+	// Scatter 260 lush moss tufts strictly onto the horizontal `+Y` roof lintel (`groupIndex: 2`, `minNormalY: 0.8`)!
+	const roofMossEnt = shrineEnt.createChild("ArchitraveRoofMoss");
+	const roofMoss = roofMossEnt.addComponent(FoliageRenderer3D).configure({
+		blade: {
+			width: .15,
+			height: .56,
+			segments: 3,
+			crossPlanes: true,
+			curveBend: .09
+		},
+		rootColor: 1467700,
+		tipColor: 0xa3e635,
+		windStrength: .2
+	});
+	const mossPlaced = roofMoss.scatterOnMesh(shrineGeom, 260, {
+		groupIndex: 2,
+		minNormalY: .8,
+		minScale: .82,
+		maxScale: 1.32,
+		seed: 31415
+	});
+	// Step 54 deterministic 60Hz simulation frames (`0.90s`) so the 3 ribbon trails trace full sweeping 3D arcs!
+	updateOrbitalPaths(0);
+	for (let f = 1; f <= 54; f++) {
+		const simT = f / 60;
+		updateOrbitalPaths(simT);
+		engine.update(1 / 60);
+	}
+	const rgba = await engine.renderFrameAsync();
+	const canvas = document.getElementById("gpu");
+	const ctx = canvas.getContext("2d");
+	ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+	const st = engine.lastRenderStats;
+	const totalFoliage = grassPlaced + flowersPlaced + mossPlaced;
+	// The 3D grid of light probes (LightProbeVolume3D) is applied by the WebGPU renderer only
+	// (engine.supports("probeVolume")): on the other backends the scene keeps its single ambient probe and the page says so.
+	const hasProbeVolume = engine.supports("probeVolume");
+	if (!hasProbeVolume) {
+		const note = document.createElement("div");
+		note.setAttribute("data-needs-webgpu", "");
+		note.setAttribute("data-holt-canvas-ui", "");
+		note.style.cssText = "position:absolute;left:16px;right:16px;bottom:14px;padding:9px 14px;border-radius:10px;background:rgba(7,12,26,0.88);border:1px solid rgba(251,191,36,0.6);color:#fde68a;font:600 11.5px/1.45 system-ui,-apple-system,sans-serif;";
+		note.textContent = "Running on " + engine.backendLabel + ". One part of this example needs WebGPU and is not applied: the light-probe volume (LightProbeVolume3D) that tints the sanctuary by position. The single ambient light probe, the foliage, the moss and the ribbon trails are drawn.";
+		canvas.parentNode.appendChild(note);
+	}
+	if (!st.ambientShActive || hasProbeVolume && !st.probeVolumeActive || totalFoliage < 1500 || spiritTrail.pointCount < 8) {
+		throw new Error("v0.47.0 verification failed: " + JSON.stringify({
+			st,
+			totalFoliage,
+			trailPts: spiritTrail.pointCount
+		}));
+	}
+	document.getElementById("stats-pill").textContent = "Foliage: " + totalFoliage.toLocaleString() + " blades (3 draws) · Trails: 3 ribbons (" + spiritTrail.pointCount + " knots) · " + (hasProbeVolume ? "SH9 + ProbeVolume GI" : "SH9 ambient probe, no probe volume on " + engine.backendLabel) + " · 1600x900 4x MSAA";
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas
+	});
+	window.__RENDER_DONE__ = {
+		stats: st,
+		grassPlaced,
+		flowersPlaced,
+		mossPlaced,
+		totalFoliage,
+		trailPoints: spiritTrail.pointCount,
+		westIrradiance: probeVol.sampleIrradiance([
+			-3,
+			terraceBaseY + 1.6,
+			-1.1
+		], [
+			-1,
+			0,
+			0
+		]),
+		eastIrradiance: probeVol.sampleIrradiance([
+			3,
+			terraceBaseY + 1.6,
+			-1.1
+		], [
+			1,
+			0,
+			0
+		]),
+		validationErrors
+	};
+}
+main().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

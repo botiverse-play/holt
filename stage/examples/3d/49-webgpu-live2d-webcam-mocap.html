@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="holt-example-slug" content="49-webgpu-live2d-webcam-mocap" />
+    <meta name="holt-example-version" content="v0.81.0" />
+    <meta
+      name="holt-example-title"
+      content="49 · WebGPU / WebGL2 Real-Time Browser Webcam -&gt; Live2D Motion Capture (52 ARKit Blendshapes, 1-Euro Filter, Independent Wink/Smile &amp; Craft Bundle Drop)"
+    />
+    <title>49 · Real-Time Browser Webcam -&gt; Live2D Motion Capture — @holtjs/stage (v0.81.0)</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+          "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+          "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js"
+        }
+      }
+    </script>
+    <script type="module" src="./example-shell.js?v=0.89.32"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 800px;
+        height: 450px;
+        overflow: hidden;
+        background: #0d1224;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      #gpu {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 800px;
+        height: 450px;
+        display: block;
+      }
+      #hud-top {
+        position: fixed;
+        left: 10px;
+        top: 8px;
+        right: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        z-index: 20;
+        pointer-events: none;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3.5px 8.5px;
+        border-radius: 999px;
+        background: rgba(13, 18, 36, 0.90);
+        border: 1px solid rgba(167, 139, 250, 0.36);
+        color: #f8fafc;
+        font-size: 6.3px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .pill {
+        padding: 1.8px 6px;
+        border-radius: 999px;
+        font-size: 5.9px;
+        font-weight: 700;
+        background: rgba(139, 92, 246, 0.28);
+        border: 1px solid rgba(196, 181, 253, 0.80);
+        color: #ede9fe;
+      }
+      .pill-live {
+        background: rgba(16, 185, 129, 0.24);
+        border-color: rgba(110, 231, 183, 0.85);
+        color: #d1fae5;
+      }
+      .pill-cyan {
+        background: rgba(14, 165, 233, 0.22);
+        border-color: rgba(125, 211, 252, 0.80);
+        color: #e0f2fe;
+      }
+      #telemetry-panel {
+        position: fixed;
+        left: 12px;
+        top: 36px;
+        width: 158px;
+        padding: 7px 8px;
+        border-radius: 10px;
+        background: rgba(11, 16, 32, 0.88);
+        border: 1px solid rgba(148, 163, 184, 0.26);
+        z-index: 20;
+        pointer-events: none;
+      }
+      .tel-title {
+        font-size: 6.2px;
+        font-weight: 800;
+        color: #c4b5fd;
+        letter-spacing: 0.04em;
+        margin-bottom: 4px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .tel-row {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 2.8px;
+        font-size: 5.6px;
+        color: #cbd5e1;
+      }
+      .tel-lbl {
+        width: 42px;
+        font-weight: 600;
+        flex-shrink: 0;
+      }
+      .tel-track {
+        flex: 1;
+        height: 4.2px;
+        border-radius: 99px;
+        background: rgba(51, 65, 85, 0.72);
+        overflow: hidden;
+      }
+      .tel-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 99px;
+        background: linear-gradient(90deg, #38bdf8, #a78bfa);
+      }
+      .tel-fill.rose {
+        background: linear-gradient(90deg, #fb7185, #f472b6);
+      }
+      .tel-fill.emerald {
+        background: linear-gradient(90deg, #34d399, #22d3ee);
+      }
+      .tel-val {
+        width: 24px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: #f1f5f9;
+      }
+      #pip-card {
+        position: fixed;
+        right: 12px;
+        top: 36px;
+        width: 124px;
+        height: 94px;
+        border-radius: 10px;
+        background: rgba(11, 16, 32, 0.88);
+        border: 1px solid rgba(56, 189, 248, 0.42);
+        overflow: hidden;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      #webcam-video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scaleX(-1);
+        display: none;
+      }
+      #pip-placeholder {
+        padding: 6px;
+        text-align: center;
+        font-size: 5.6px;
+        line-height: 1.4;
+        color: #94a3b8;
+      }
+      #pip-badge {
+        position: absolute;
+        left: 5px;
+        top: 4px;
+        padding: 1.2px 4.5px;
+        border-radius: 99px;
+        background: rgba(15, 23, 42, 0.82);
+        border: 1px solid rgba(125, 211, 252, 0.5);
+        font-size: 5.2px;
+        font-weight: 700;
+        color: #bae6fd;
+      }
+      #controls-dock {
+        position: fixed;
+        left: 50%;
+        bottom: 26px;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: rgba(13, 18, 36, 0.92);
+        border: 1px solid rgba(196, 181, 253, 0.42);
+        z-index: 25;
+        pointer-events: auto;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+      }
+      .ctrl-btn {
+        appearance: none;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(30, 41, 59, 0.86);
+        color: #f8fafc;
+        font-size: 6.1px;
+        font-weight: 700;
+        padding: 3.2px 7.5px;
+        border-radius: 999px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ctrl-btn:hover {
+        border-color: rgba(167, 139, 250, 0.85);
+        background: rgba(51, 65, 85, 0.95);
+      }
+      .ctrl-btn.primary {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.36), rgba(14, 165, 233, 0.36));
+        border-color: rgba(110, 231, 183, 0.85);
+        color: #ecfdf5;
+      }
+      #tune-drawer {
+        position: fixed;
+        right: 10px;
+        bottom: 58px;
+        width: 196px;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background: rgba(13, 18, 36, 0.94);
+        border: 1px solid rgba(125, 211, 252, 0.38);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        z-index: 28;
+        display: none;
+        flex-direction: column;
+        gap: 5px;
+        pointer-events: auto;
+      }
+      #tune-drawer.open {
+        display: flex;
+      }
+      .tune-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 6.4px;
+        font-weight: 800;
+        color: #bae6fd;
+        padding-bottom: 3px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      }
+      .tune-row {
+        display: grid;
+        grid-template-columns: 60px 1fr 28px;
+        align-items: center;
+        gap: 5px;
+        font-size: 5.8px;
+        color: #cbd5e1;
+      }
+      .tune-row input[type='range'] {
+        width: 100%;
+        height: 4px;
+        accent-color: #38bdf8;
+        cursor: pointer;
+      }
+      .tune-val {
+        text-align: right;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #7dd3fc;
+        font-weight: 700;
+      }
+      .tune-actions {
+        display: flex;
+        gap: 5px;
+        padding-top: 4px;
+      }
+      .tune-actions .ctrl-btn {
+        flex: 1;
+        text-align: center;
+        font-size: 5.8px;
+        padding: 3px 5px;
+      }
+      @media (max-width: 640px) {
+        #telemetry-panel, #pip-card, #hud-bottom {
+          display: none;
+        }
+        #controls-dock {
+          bottom: 10px;
+          max-width: calc(100vw - 16px);
+          flex-wrap: wrap;
+          justify-content: center;
+          border-radius: 14px;
+        }
+        #tune-drawer {
+          right: 8px;
+          left: 8px;
+          width: auto;
+          bottom: 68px;
+        }
+      }
+      #hud-bottom {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        bottom: 6px;
+        display: flex;
+        justify-content: space-between;
+        gap: 5px;
+        z-index: 20;
+        pointer-events: none;
+      }
+      .tag {
+        padding: 2.6px 7px;
+        border-radius: 999px;
+        background: rgba(13, 18, 36, 0.88);
+        border: 1px solid rgba(226, 232, 240, 0.18);
+        color: #e2e8f0;
+        font-size: 5.5px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .tag b.violet {
+        color: #c4b5fd;
+      }
+      .tag b.emerald {
+        color: #6ee7b7;
+      }
+      .tag b.cyan {
+        color: #7dd3fc;
+      }
+    </style>
+    <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+  <body>
+    <canvas id="gpu" width="800" height="450"></canvas>
+
+    <div id="hud-top">
+      <div class="bar">
+        <span class="pill">v0.80.1 · Wave 47</span>
+        <span>WebGPU Webcam -&gt; Live2D Motion Capture (52 ARKit Blendshapes · 1€ Filter · Wink/Smile/Vowels)</span>
+      </div>
+      <div class="bar">
+        <span class="pill pill-live" id="mode-pill">AUTO DEMO MOCAP</span>
+        <span class="pill pill-cyan" id="stats">Booting WebGPU Live2D Studio...</span>
+      </div>
+    </div>
+
+    <div id="telemetry-panel">
+      <div class="tel-title">
+        <span>ARKit -&gt; Live2D Solver</span>
+        <span id="cal-tag">1€ Active</span>
+      </div>
+      <div class="tel-row"><span class="tel-lbl">Head Yaw</span><div class="tel-track"><div class="tel-fill" id="bar-yaw"></div></div><span class="tel-val" id="val-yaw">0°</span></div>
+      <div class="tel-row"><span class="tel-lbl">Head Pitch</span><div class="tel-track"><div class="tel-fill" id="bar-pitch"></div></div><span class="tel-val" id="val-pitch">0°</span></div>
+      <div class="tel-row"><span class="tel-lbl">Wink L / R</span><div class="tel-track"><div class="tel-fill emerald" id="bar-wink"></div></div><span class="tel-val" id="val-wink">0/0</span></div>
+      <div class="tel-row"><span class="tel-lbl">Smile</span><div class="tel-track"><div class="tel-fill rose" id="bar-smile"></div></div><span class="tel-val" id="val-smile">0%</span></div>
+      <div class="tel-row"><span class="tel-lbl">Vowel A</span><div class="tel-track"><div class="tel-fill rose" id="bar-va"></div></div><span class="tel-val" id="val-va">0%</span></div>
+      <div class="tel-row"><span class="tel-lbl">Vowel I / E</span><div class="tel-track"><div class="tel-fill rose" id="bar-vi"></div></div><span class="tel-val" id="val-vi">0%</span></div>
+      <div class="tel-row"><span class="tel-lbl">Vowel O / U</span><div class="tel-track"><div class="tel-fill rose" id="bar-vo"></div></div><span class="tel-val" id="val-vo">0%</span></div>
+    </div>
+
+    <div id="pip-card">
+      <span id="pip-badge">WEBCAM MIRROR</span>
+      <video id="webcam-video" autoplay playsinline muted></video>
+      <div id="pip-placeholder">
+        Click <b>Start Webcam</b> below to stream 52 facial blendshapes into WebGPU Live2D!
+      </div>
+    </div>
+
+    <div id="tune-drawer">
+      <div class="tune-head">
+        <span>🎛 Rig Deform Fine-Tuning</span>
+        <span id="tune-status">Live 60Hz</span>
+      </div>
+      <label class="tune-row"><span>Turn Angle</span><input type="range" min="0.3" max="1.8" step="0.05" value="1.0" data-tune="turnScale" /><span class="tune-val" id="tv-turnScale">1.00×</span></label>
+      <label class="tune-row"><span>Nod Angle</span><input type="range" min="0.3" max="1.8" step="0.05" value="1.0" data-tune="nodScale" /><span class="tune-val" id="tv-nodScale">1.00×</span></label>
+      <label class="tune-row"><span>3D Depth</span><input type="range" min="0.2" max="2.0" step="0.05" value="1.0" data-tune="depthParallax" /><span class="tune-val" id="tv-depthParallax">1.00×</span></label>
+      <label class="tune-row"><span>Cheek Curve</span><input type="range" min="0.0" max="2.0" step="0.05" value="1.0" data-tune="cheekProfile" /><span class="tune-val" id="tv-cheekProfile">1.00×</span></label>
+      <label class="tune-row"><span>Jaw Follow</span><input type="range" min="0.0" max="2.0" step="0.05" value="1.0" data-tune="jawDrop" /><span class="tune-val" id="tv-jawDrop">1.00×</span></label>
+      <label class="tune-row"><span>Mouth Open</span><input type="range" min="0.4" max="1.8" step="0.05" value="1.0" data-tune="mouthOpenScale" /><span class="tune-val" id="tv-mouthOpenScale">1.00×</span></label>
+      <label class="tune-row"><span>Mouth Width</span><input type="range" min="0.5" max="1.6" step="0.05" value="1.0" data-tune="mouthWidthScale" /><span class="tune-val" id="tv-mouthWidthScale">1.00×</span></label>
+      <label class="tune-row"><span>Eye Gaze</span><input type="range" min="0.3" max="1.8" step="0.05" value="1.0" data-tune="eyeGazeScale" /><span class="tune-val" id="tv-eyeGazeScale">1.00×</span></label>
+      <label class="tune-row"><span>Hair Sway</span><input type="range" min="0.0" max="2.2" step="0.05" value="1.0" data-tune="hairSway" /><span class="tune-val" id="tv-hairSway">1.00×</span></label>
+      <div class="tune-actions">
+        <button class="ctrl-btn" id="btn-tune-reset" type="button">↺ Reset</button>
+        <button class="ctrl-btn primary" id="btn-tune-export" type="button">⬇ Export JSON</button>
+      </div>
+    </div>
+
+    <div id="controls-dock">
+      <button class="ctrl-btn primary" id="btn-webcam" type="button">🎥 Start Webcam Mocap</button>
+      <button class="ctrl-btn" id="btn-calibrate" type="button">🎯 Calibrate Neutral</button>
+      <button class="ctrl-btn" id="btn-mirror" type="button">🪞 Mirror: ON</button>
+      <button class="ctrl-btn" id="btn-preset" type="button">🎭 Avatar: Lyra</button>
+      <button class="ctrl-btn" id="btn-import" type="button">📂 Load Craft Bundle</button>
+      <button class="ctrl-btn" id="btn-tune" type="button">🎛 Fine-Tune</button>
+      <input id="file-input" type="file" multiple accept=".json,image/png" style="display:none" />
+    </div>
+
+    <div id="hud-bottom">
+      <div class="tag"><b class="violet">WebcamMocapController25D:</b> 52 ARKit Blendshapes + 4×4 Head Matrix -&gt; 1€ Filter</div>
+      <div class="tag"><b class="emerald">Studio Live2D Mesh:</b> 49-Vert Dual-Zone Mouth + 80-Vert Painter's-Aperture Wink/Smile</div>
+      <div class="tag"><b class="cyan">Custom Rig Ready:</b> Drop @holtjs/craft portrait25d.json + atlas.png onto Canvas</div>
+    </div>
+
+    <script type="module">import { Camera, DirectLight, MeshRenderer, ModularBuildingRenderer3D, PhysicalMaterial3D, PointLight, PortraitRigRenderer25D, ProceduralArchiveRenderer3D, WebcamMocapController25D, createCylinderGeometry, createEngine, deserializeCraftPortraitBundle25D, resolvePortraitDeformTune25D } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const modePillEl = document.getElementById("mode-pill");
+const statsEl = document.getElementById("stats");
+const calTagEl = document.getElementById("cal-tag");
+const videoEl = document.getElementById("webcam-video");
+const pipPlaceholderEl = document.getElementById("pip-placeholder");
+const btnWebcam = document.getElementById("btn-webcam");
+const btnCalibrate = document.getElementById("btn-calibrate");
+const btnMirror = document.getElementById("btn-mirror");
+const btnPreset = document.getElementById("btn-preset");
+const btnImport = document.getElementById("btn-import");
+const btnTune = document.getElementById("btn-tune");
+const tuneDrawer = document.getElementById("tune-drawer");
+const tuneStatusEl = document.getElementById("tune-status");
+const btnTuneReset = document.getElementById("btn-tune-reset");
+const btnTuneExport = document.getElementById("btn-tune-export");
+const fileInput = document.getElementById("file-input");
+const mpOverride = window.__HOLT_MEDIAPIPE_CONFIG__ || {};
+const MEDIAPIPE_VISION_ESM = mpOverride.visionEsm || "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs";
+const MEDIAPIPE_WASM_ROOT = mpOverride.wasmRoot || "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm";
+const FACE_LANDMARKER_MODEL = mpOverride.faceLandmarkerModelUrl || "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+(async () => {
+	try {
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4
+		});
+		const scene = engine.activeScene;
+		scene.background = [
+			.06,
+			.08,
+			.16
+		];
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.36,
+				.44,
+				-.82
+			],
+			turbidity: 2.6,
+			rayleigh: 1.85,
+			mieCoefficient: .005,
+			mieDirectionalG: .82,
+			clouds: {
+				enabled: true,
+				coverage: .3,
+				density: .62,
+				altitude: 1100,
+				speed: .014
+			}
+		};
+		scene.floor = {
+			enabled: true,
+			y: 0,
+			baseColor: 1383214,
+			gridColor: 3359061,
+			gridSpacing: 1.2,
+			gridOpacity: .3
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .94,
+			knee: .35,
+			intensity: .28,
+			radius: 1.05
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			celShade: {
+				enabled: true,
+				bands: 4,
+				softness: .26,
+				rimIntensity: .42,
+				rimTintPreset: "warm-sun",
+				inkStrength: .48,
+				blend: .72
+			},
+			vignette: {
+				intensity: .2,
+				smoothness: .58
+			}
+		};
+		const camEnt = scene.createRootEntity("StudioCamera");
+		camEnt.transform.setPosition(0, 1.44, 3.15);
+		const cam = camEnt.addComponent(Camera);
+		cam.fovDeg = 30;
+		cam.lookAtTarget = [
+			0,
+			1.22,
+			0
+		];
+		const keySun = scene.createRootEntity("KeySun");
+		keySun.transform.setPosition(3.5, 5.4, 4).lookAt([
+			0,
+			1.15,
+			0
+		]);
+		const dl = keySun.addComponent(DirectLight);
+		dl.color = 0xfff5e4;
+		dl.intensity = 2.4;
+		dl.castShadow = true;
+		const addStudioLamp = (name, pos, color, intensity, range) => {
+			const e = scene.createRootEntity(name);
+			e.transform.setPosition(pos[0], pos[1], pos[2]);
+			const pl = e.addComponent(PointLight);
+			pl.color = color;
+			pl.intensity = intensity;
+			pl.range = range;
+		};
+		addStudioLamp("KeyLamp", [
+			0,
+			2.25,
+			1.7
+		], 0xfde68a, 3.1, 7.2);
+		addStudioLamp("RimLeft", [
+			-2.3,
+			1.95,
+			1.1
+		], 0xc4b5fd, 2.4, 6.2);
+		addStudioLamp("RimRight", [
+			2.3,
+			1.95,
+			1.1
+		], 7268279, 2.4, 6.2);
+		// 3D Streaming Sanctuary Stage Backdrop
+		const stoneMat = new PhysicalMaterial3D({
+			color: 3359061,
+			roughness: .66,
+			metalness: .08
+		});
+		const trimMat = new PhysicalMaterial3D({
+			color: 0xd97706,
+			roughness: .36,
+			metalness: .6
+		});
+		const woodMat = new PhysicalMaterial3D({
+			color: 4528643,
+			roughness: .64,
+			metalness: .08
+		});
+		const dais = scene.createRootEntity("MocapDais");
+		dais.transform.setPosition(0, .07, -.1);
+		const daisMr = dais.addComponent(MeshRenderer);
+		daisMr.geometry = createCylinderGeometry(2.65, 2.82, .14, 36);
+		daisMr.material = new PhysicalMaterial3D({
+			color: 1976635,
+			roughness: .42,
+			metalness: .24
+		});
+		const arch = scene.createRootEntity("StudioColonnade");
+		arch.transform.setPosition(0, 0, -2.35);
+		arch.addComponent(ModularBuildingRenderer3D).configure({
+			preset: "archway",
+			width: 5.8,
+			depth: 1.7,
+			wallHeight: 3,
+			foundationHeight: .22,
+			southWall: "colonnade",
+			northWall: "archway",
+			eastWall: "open",
+			westWall: "open",
+			roofStyle: "gable",
+			roofHeight: .9,
+			entryStairs: false,
+			wallMaterial: stoneMat,
+			trimMaterial: trimMat,
+			roofMaterial: woodMat
+		});
+		for (const [lx, rotY, preset] of [[
+			-1.75,
+			.42,
+			"celestial-globe"
+		], [
+			1.75,
+			-.42,
+			"lectern-codex"
+		]]) {
+			const prop = scene.createRootEntity(`Prop_${preset}`);
+			prop.transform.setPosition(lx, .14, -.55);
+			prop.transform.setRotationEuler(0, rotY, 0);
+			prop.addComponent(ProceduralArchiveRenderer3D).configure({
+				preset,
+				radius: .44,
+				height: 1,
+				primaryMaterial: woodMat,
+				accentMaterial: trimMat
+			});
+		}
+		// Hero Studio-Aperture 17-Layer Live2D Avatar + Zero-GC WebcamMocapController25D!
+		const presets = [
+			{
+				name: "Lyra",
+				preset: "scholar-mage"
+			},
+			{
+				name: "Rowan",
+				preset: "island-ranger"
+			},
+			{
+				name: "Mika",
+				preset: "cyber-idol"
+			}
+		];
+		let presetIdx = 0;
+		const avatarEnt = scene.createRootEntity("Live2DAvatar");
+		avatarEnt.transform.setPosition(0, .14, .25);
+		const rig = avatarEnt.addComponent(PortraitRigRenderer25D).configure({
+			name: presets[0].name,
+			preset: presets[0].preset,
+			cellSize: 160,
+			studioAperture: true,
+			alphaMode: "BLEND",
+			width: 1.92,
+			height: 1.92,
+			billboard: "y-axis",
+			lit: false
+		});
+		const mocap = avatarEnt.addComponent(WebcamMocapController25D).configure({
+			targetRig: rig,
+			mode: "synthetic-demo",
+			mirror: true
+		});
+		// Live Browser Webcam + MediaPipe FaceLandmarker GPU Pipeline
+		let faceLandmarker = null;
+		let webcamStream = null;
+		let webcamRunning = false;
+		let lastVideoTime = -1;
+		async function ensureFaceLandmarker() {
+			if (faceLandmarker) return faceLandmarker;
+			modePillEl.textContent = "LOADING MEDIAPIPE GPU...";
+			const vision = await import(MEDIAPIPE_VISION_ESM);
+			const fileset = await vision.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_ROOT);
+			try {
+				faceLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
+					baseOptions: {
+						modelAssetPath: FACE_LANDMARKER_MODEL,
+						delegate: "GPU"
+					},
+					runningMode: "VIDEO",
+					numFaces: 1,
+					outputFaceBlendshapes: true,
+					outputFacialTransformationMatrixes: true
+				});
+			} catch {
+				faceLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
+					baseOptions: {
+						modelAssetPath: FACE_LANDMARKER_MODEL,
+						delegate: "CPU"
+					},
+					runningMode: "VIDEO",
+					numFaces: 1,
+					outputFaceBlendshapes: true,
+					outputFacialTransformationMatrixes: true
+				});
+			}
+			return faceLandmarker;
+		}
+		async function toggleWebcamMocap() {
+			if (webcamRunning) {
+				webcamRunning = false;
+				if (webcamStream) {
+					for (const tr of webcamStream.getTracks()) tr.stop();
+					webcamStream = null;
+				}
+				videoEl.style.display = "none";
+				pipPlaceholderEl.style.display = "block";
+				mocap.setDemoMode(true);
+				btnWebcam.textContent = "🎥 Start Webcam Mocap";
+				modePillEl.textContent = "AUTO DEMO MOCAP";
+				return;
+			}
+			try {
+				btnWebcam.textContent = "⏳ Starting Camera...";
+				const stream = await navigator.mediaDevices.getUserMedia({
+					video: {
+						facingMode: "user",
+						width: { ideal: 640 },
+						height: { ideal: 480 },
+						frameRate: { ideal: 60 }
+					},
+					audio: false
+				});
+				webcamStream = stream;
+				videoEl.srcObject = stream;
+				await videoEl.play();
+				await ensureFaceLandmarker();
+				videoEl.style.display = "block";
+				pipPlaceholderEl.style.display = "none";
+				lastVideoTime = -1;
+				webcamRunning = true;
+				mocap.setDemoMode(false);
+				btnWebcam.textContent = "⏹ Stop Webcam";
+				modePillEl.textContent = "WEBCAM LIVE · 52 ARKIT";
+			} catch (err) {
+				btnWebcam.textContent = "🎥 Start Webcam Mocap";
+				modePillEl.textContent = "CAMERA BLOCKED · DEMO";
+				console.warn("Webcam capture unavailable:", err);
+			}
+		}
+		btnWebcam.addEventListener("click", () => {
+			toggleWebcamMocap();
+		});
+		btnCalibrate.addEventListener("click", () => {
+			const cal = mocap.calibrateNeutral();
+			calTagEl.textContent = cal ? `Zeroed (${cal.yawOffsetDeg.toFixed(0)}°)` : "Calibrated";
+		});
+		btnMirror.addEventListener("click", () => {
+			mocap.mirror = !mocap.mirror;
+			videoEl.style.transform = mocap.mirror ? "scaleX(-1)" : "none";
+			btnMirror.textContent = `🪞 Mirror: ${mocap.mirror ? "ON" : "OFF"}`;
+		});
+		btnPreset.addEventListener("click", () => {
+			presetIdx = (presetIdx + 1) % presets.length;
+			const sp = presets[presetIdx];
+			rig.configure({
+				name: sp.name,
+				preset: sp.preset,
+				studioAperture: true,
+				cellSize: 160
+			});
+			btnPreset.textContent = `🎭 Avatar: ${sp.name}`;
+		});
+		let stagedJsonFile = null;
+		let stagedPngFile = null;
+		async function loadCustomCraftFiles(fileList) {
+			for (const f of fileList) {
+				if (f.name.toLowerCase().endsWith(".json")) stagedJsonFile = f;
+				else if (f.type.startsWith("image/") || /\.(png|webp|jpe?g)$/i.test(f.name)) stagedPngFile = f;
+			}
+			if (!stagedJsonFile && !stagedPngFile) return;
+			if (!stagedJsonFile || !stagedPngFile) {
+				modePillEl.textContent = stagedJsonFile ? "STAGED JSON · DROP ATLAS.PNG" : "STAGED ATLAS · DROP PORTRAIT25D.JSON";
+				return;
+			}
+			try {
+				const jsonText = await stagedJsonFile.text();
+				const bmp = await createImageBitmap(stagedPngFile);
+				const off = document.createElement("canvas");
+				off.width = bmp.width;
+				off.height = bmp.height;
+				const octx = off.getContext("2d");
+				octx.drawImage(bmp, 0, 0);
+				const imgData = octx.getImageData(0, 0, bmp.width, bmp.height);
+				const customBundle = deserializeCraftPortraitBundle25D(jsonText, imgData.data, bmp.width, bmp.height);
+				rig.bundle = customBundle;
+				syncTuneSlidersFromRig();
+				stagedJsonFile = null;
+				stagedPngFile = null;
+				btnPreset.textContent = `🎭 Custom: ${customBundle.name}`;
+				modePillEl.textContent = webcamRunning ? "WEBCAM LIVE · CUSTOM RIG" : "CUSTOM RIG LOADED";
+				updateHud();
+			} catch (err) {
+				console.error("Failed to load custom Craft bundle:", err);
+				modePillEl.textContent = "BUNDLE LOAD ERROR";
+				statsEl.textContent = "Invalid Craft bundle: " + (err && err.message ? err.message : String(err));
+			}
+		}
+		const tuneInputs = Array.from(tuneDrawer.querySelectorAll("input[data-tune]"));
+		function syncTuneSlidersFromRig() {
+			const eff = resolvePortraitDeformTune25D(rig.bundle ? rig.bundle.tune : undefined, rig.tune);
+			for (const inp of tuneInputs) {
+				const key = inp.getAttribute("data-tune");
+				const val = eff[key] !== undefined ? eff[key] : 1;
+				inp.value = String(val);
+				const lbl = document.getElementById(`tv-${key}`);
+				if (lbl) lbl.textContent = `${Number(val).toFixed(2)}×`;
+			}
+		}
+		for (const inp of tuneInputs) {
+			inp.addEventListener("input", () => {
+				const key = inp.getAttribute("data-tune");
+				const val = Number(inp.value);
+				rig.setTune({ [key]: val });
+				const lbl = document.getElementById(`tv-${key}`);
+				if (lbl) lbl.textContent = `${val.toFixed(2)}×`;
+				tuneStatusEl.textContent = `${key}=${val.toFixed(2)}`;
+			});
+		}
+		btnTune.addEventListener("click", () => {
+			syncTuneSlidersFromRig();
+			tuneDrawer.classList.toggle("open");
+		});
+		btnTuneReset.addEventListener("click", () => {
+			rig.resetTune();
+			syncTuneSlidersFromRig();
+			tuneStatusEl.textContent = "Reset 1.00×";
+		});
+		btnTuneExport.addEventListener("click", () => {
+			const exported = rig.exportBundleJson();
+			const blob = new Blob([JSON.stringify(exported, null, 2) + "\n"], { type: "application/json" });
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement("a");
+			const stem = String(rig.bundle && rig.bundle.name || "portrait").toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
+			a.href = url;
+			a.download = `${stem}.portrait25d.json`;
+			a.click();
+			setTimeout(() => URL.revokeObjectURL(url), 1e3);
+			tuneStatusEl.textContent = "Exported JSON!";
+		});
+		syncTuneSlidersFromRig();
+		btnImport.addEventListener("click", () => fileInput.click());
+		fileInput.addEventListener("change", (e) => {
+			if (e.target && e.target.files && e.target.files.length) loadCustomCraftFiles(e.target.files);
+		});
+		window.addEventListener("dragover", (e) => e.preventDefault());
+		window.addEventListener("drop", (e) => {
+			e.preventDefault();
+			if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) loadCustomCraftFiles(e.dataTransfer.files);
+		});
+		const stepStudio = (dt) => {
+			if (webcamRunning && faceLandmarker && videoEl.readyState >= 2 && videoEl.currentTime !== lastVideoTime) {
+				lastVideoTime = videoEl.currentTime;
+				const res = faceLandmarker.detectForVideo(videoEl, performance.now());
+				if (res && res.faceBlendshapes && res.faceBlendshapes.length > 0) {
+					mocap.applyTrackingFrame(res, dt);
+				}
+			}
+			scene.update(dt);
+		};
+		// Pre-warm 80 frames (`1.33s`) so Frame 0 showcases a playful viewer-left wink, warm smile, 3D head parallax & speech vowel!
+		for (let i = 0; i < 80; i++) {
+			stepStudio(1 / 60);
+		}
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		let geom = rig.getGeometry();
+		let vertCount = geom.vertices.length / 8;
+		let triCount = geom.indices.length / 3;
+		const setBar = (barId, valId, pct01, labelText) => {
+			const b = document.getElementById(barId);
+			const v = document.getElementById(valId);
+			if (b) b.style.width = `${Math.max(0, Math.min(100, pct01 * 100)).toFixed(0)}%`;
+			if (v) v.textContent = labelText;
+		};
+		const updateHud = () => {
+			const curGeom = rig.getGeometry();
+			vertCount = curGeom.vertices.length / 8;
+			triCount = curGeom.indices.length / 3;
+			const layerCount = rig.bundle && rig.bundle.layers ? rig.bundle.layers.length : 17;
+			const p = mocap.lastPose;
+			const backend = engine.backendLabel || engine.backend;
+			setBar("bar-yaw", "val-yaw", .5 + p.yawDeg / 70, `${p.yawDeg >= 0 ? "+" : ""}${p.yawDeg.toFixed(0)}°`);
+			setBar("bar-pitch", "val-pitch", .5 + p.pitchDeg / 50, `${p.pitchDeg >= 0 ? "+" : ""}${p.pitchDeg.toFixed(0)}°`);
+			setBar("bar-wink", "val-wink", Math.max(p.blinkLeft, p.blinkRight), `${(p.blinkLeft * 9).toFixed(0)}/${(p.blinkRight * 9).toFixed(0)}`);
+			setBar("bar-smile", "val-smile", p.smile, `${(p.smile * 100).toFixed(0)}%`);
+			setBar("bar-va", "val-va", p.vowels.A, `${(p.vowels.A * 100).toFixed(0)}%`);
+			setBar("bar-vi", "val-vi", Math.max(p.vowels.I, p.vowels.E), `${(Math.max(p.vowels.I, p.vowels.E) * 100).toFixed(0)}%`);
+			setBar("bar-vo", "val-vo", Math.max(p.vowels.O, p.vowels.U), `${(Math.max(p.vowels.O, p.vowels.U) * 100).toFixed(0)}%`);
+			statsEl.textContent = `${layerCount} Layers (${vertCount} Verts / ${triCount} Tris · 1-VBO BLEND) · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			layers: rig.bundle && rig.bundle.layers ? rig.bundle.layers.length : 17,
+			vertCount,
+			triCount,
+			alphaMode: rig.alphaMode,
+			mode: mocap.mode,
+			winkLeft: +mocap.lastPose.blinkLeft.toFixed(3),
+			winkRight: +mocap.lastPose.blinkRight.toFixed(3),
+			smile: +mocap.lastPose.smile.toFixed(3),
+			backend: engine.backend,
+			webGl2: engine.isWebGl2,
+			softwareFallback: engine.isSoftwareFallback
+		};
+		if (typeof window.__HOLT_MOUNT_INTERACTIVE__ === "function") {
+			window.__HOLT_MOUNT_INTERACTIVE__({
+				engine,
+				canvas,
+				onBeforeRender: (dt) => stepStudio(Math.min(.05, dt)),
+				onAfterRender: updateHud
+			});
+		}
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		statsEl.textContent = "Error: " + (err && err.message ? err.message : String(err));
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+  </body>
+</html>

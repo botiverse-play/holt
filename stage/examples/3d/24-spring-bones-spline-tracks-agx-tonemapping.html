@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>24 · VRMSpringBone 3D Secondary Hair/Tail Physics, Multi-Material SplineTrackRenderer3D &amp; AgX Tone-Mapping — @holtjs/stage (v0.53.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="24-spring-bones-spline-tracks-agx-tonemapping" />
+  <meta name="holt-example-version" content="v0.53.0" />
+  <meta name="holt-example-title" content="24 · VRMSpringBone 3D Secondary Hair/Tail Physics, Multi-Material SplineTrackRenderer3D &amp; AgX Tone-Mapping" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #070d18;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.4px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.8px; font-weight: 700;
+      background: rgba(244, 114, 182, 0.22);
+      border: 1px solid rgba(244, 114, 182, 0.72);
+      color: #fbcfe8;
+    }
+    .pill-cyan {
+      background: rgba(56, 189, 248, 0.20);
+      border-color: rgba(56, 189, 248, 0.68);
+      color: #bae6fd;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.68);
+      color: #fde68a;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.7px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.pink { color: #f472b6; }
+    .tag b.cyan { color: #7dd3fc; }
+    .tag b.gold { color: #fcd34d; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.53.0</span>
+      <span class="pill">SpringBone3D Hair &amp; Tails</span>
+      <span class="pill pill-cyan">SplineTrackRenderer3D</span>
+      <span class="pill pill-amber">AgX Filmic Tone-Mapping</span>
+    </div>
+    <div class="bar" id="stats-pill">Stepping 3D SpringBone chains &amp; sweeping banked viaduct…</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="pink">◆ SpringBone3D:</b> 15 Joints · Glass Collider · ΔL=0</div>
+    <div class="tag"><b class="cyan">◉ SplineTrack3D:</b> 1-VBO 3-Material Banked Viaduct + Rail</div>
+    <div class="tag"><b class="gold">✦ AgX ToneMap:</b> 14× HDR Cores · Zero Hue Skew</div>
+  </div>
+
+  <script type="module">import { Camera, createBoxGeometry, createCapsuleGeometry, createConeGeometry, createCylinderGeometry, createEngine, createProceduralStudioHdr3D, createSphereGeometry, createTriplanarMaterial3D, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, SplineTrackRenderer3D, SpringBone3D } from "@holtjs/stage/entity";
+const W = 1600;
+const H = 900;
+async function main() {
+	var _engine$lastRenderSta, _engine$lastRenderSta2;
+	const forceFallback = new URLSearchParams(location.search).get("fallback") === "1";
+	const validationErrors = [];
+	const engine = await createEngine({
+		width: W,
+		height: H,
+		msaaSamples: 4,
+		allowSoftwareFallback: true,
+		onValidationError: (msg) => validationErrors.push(msg)
+	});
+	if (forceFallback) {
+		engine.enableSoftwareFallback("explicit ?fallback=1 query parameter");
+	}
+	const scene = engine.activeScene;
+	scene.timeSec = 1.8;
+	scene.exposure = 1.15;
+	scene.environmentMap = createProceduralStudioHdr3D(128, 64);
+	scene.environmentIntensity = .94;
+	scene.sky = {
+		mode: "physical",
+		sunDirection: [
+			.46,
+			.48,
+			.75
+		],
+		turbidity: 2.5,
+		rayleigh: 1.35,
+		mieCoefficient: .007,
+		mieDirectionalG: .82,
+		clouds: {
+			enabled: true,
+			coverage: .38,
+			altitude: 340,
+			density: .82
+		}
+	};
+	scene.fog = {
+		enabled: true,
+		mode: "height-exp",
+		color: 0x9bbddc,
+		density: .009,
+		baseHeight: -1.6,
+		heightFalloff: .14
+	};
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		contactShadows: {
+			enabled: true,
+			intensity: .5,
+			maxDistance: .65
+		}
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: .92,
+		knee: .35,
+		intensity: .38
+	};
+	scene.postProcessing = {
+		// Three.js r17x-parity AgX Base Contrast tone-mapping (`0` bytes added to ExtFrameUniforms!)
+		toneMapping: "agx",
+		ssao: {
+			enabled: true,
+			mode: "gtao",
+			multiBounce: true,
+			intensity: .95,
+			radius: .68
+		},
+		outline: {
+			enabled: true,
+			color: 0xf472b6,
+			secondaryColor: 3718648,
+			thickness: 2.2
+		},
+		colorGrading: {
+			contrast: 1.04,
+			saturation: 1.06
+		},
+		vignette: {
+			intensity: .22,
+			smoothness: .52
+		},
+		fxaa: { enabled: true }
+	};
+	const camEnt = scene.createRootEntity("MainCamera");
+	camEnt.transform.setPosition(.15, 3.85, 10.15);
+	const cam = camEnt.addComponent(Camera);
+	cam.near = .2;
+	cam.far = 150;
+	cam.lookAtTarget = [
+		0,
+		1.55,
+		-1.2
+	];
+	const sunEnt = scene.createRootEntity("SunLight");
+	sunEnt.transform.setPosition(9, 13.5, 9.5);
+	sunEnt.transform.lookAt([
+		0,
+		1.2,
+		-1
+	]);
+	sunEnt.addComponent(DirectLight).configure({
+		color: 0xfff3dd,
+		intensity: 3.25,
+		castShadow: true
+	});
+	const rimEnt = scene.createRootEntity("CoolRimLight");
+	rimEnt.transform.setPosition(-9.5, 6.8, -8);
+	rimEnt.transform.lookAt([
+		0,
+		1.5,
+		-1
+	]);
+	rimEnt.addComponent(DirectLight).configure({
+		color: 6333946,
+		intensity: 1.05,
+		castShadow: false
+	});
+	// Triplanar sanctuary basin floor
+	const basinFloor = scene.createRootEntity("BasinFloor");
+	basinFloor.transform.setPosition(0, -.22, -4);
+	const basinMr = basinFloor.addComponent(MeshRenderer);
+	basinMr.geometry = createBoxGeometry(38, .44, 46);
+	basinMr.material = createTriplanarMaterial3D({
+		color: 2832717,
+		scale: .4,
+		sharpness: 4.5,
+		roughness: .58,
+		metalness: .08,
+		normalScale: .72,
+		topColor: 3886435,
+		topRoughness: .48,
+		topThreshold: .56
+	});
+	basinMr.castShadow = false;
+	// ======================================================================
+	// 1. RIGHT/BACKGROUND HERO: Multi-Material Banked S-Curve Skyway Viaduct
+	//    (`SplineTrackRenderer3D` mode: 'road' + mode: 'profile')
+	// ======================================================================
+	const roadControlPts = [
+		[
+			3.35,
+			.46,
+			5.2
+		],
+		[
+			4.25,
+			.92,
+			1.4
+		],
+		[
+			2.55,
+			1.52,
+			-2.5
+		],
+		[
+			-1.45,
+			1.98,
+			-6.3
+		],
+		[
+			-5.45,
+			2.38,
+			-10.6
+		]
+	];
+	const roadAsphaltMat = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .58,
+		metalness: .08
+	});
+	const goldCurbMat = new PhysicalMaterial3D({
+		color: 0xf59e0b,
+		emissive: 0xd97706,
+		emissiveIntensity: .42,
+		roughness: .28,
+		metalness: .52
+	});
+	const viaductStoneMat = new PhysicalMaterial3D({
+		color: 6583435,
+		roughness: .48,
+		metalness: .18
+	});
+	const trackEnt = scene.createRootEntity("BankedSkywayViaduct");
+	const splineRoad = trackEnt.addComponent(SplineTrackRenderer3D).configure({
+		mode: "road",
+		points: roadControlPts,
+		roadWidth: 2.85,
+		curbWidth: .3,
+		curbHeight: .24,
+		deckThickness: .36,
+		segments: 88,
+		bankAngle: (t) => Math.sin(t * Math.PI * 2) * .21,
+		materials: [
+			roadAsphaltMat,
+			goldCurbMat,
+			viaductStoneMat
+		],
+		buildBvh: true
+	});
+	const roadGeom = splineRoad.rebuild();
+	// Custom 2D-profile luminous guide-rail swept alongside the viaduct (`mode: 'profile'`)
+	const railProfile = [
+		[.14, -.1],
+		[.14, .14],
+		[-.14, .14],
+		[-.14, -.1]
+	];
+	const railPts = roadControlPts.map((p) => [
+		p[0] + 1.88,
+		p[1] + .52,
+		p[2]
+	]);
+	const railEnt = scene.createRootEntity("CustomProfileGuideRail");
+	const railTrack = railEnt.addComponent(SplineTrackRenderer3D).configure({
+		mode: "profile",
+		points: railPts,
+		profile: railProfile,
+		segments: 72,
+		segmentMaterials: [
+			1,
+			0,
+			1,
+			1
+		],
+		materials: [new PhysicalMaterial3D({
+			color: 3718648,
+			emissive: 959977,
+			emissiveIntensity: 2.2,
+			roughness: .2
+		}), viaductStoneMat]
+	});
+	const railGeom = railTrack.rebuild();
+	// Support piers beneath the elevated viaduct
+	const pierGeom = createCylinderGeometry(.28, .36, 2.4, 16, 1);
+	for (const idx of [
+		1,
+		2,
+		3
+	]) {
+		const pt = roadControlPts[idx];
+		const pier = scene.createRootEntity("ViaductPier_" + idx);
+		pier.transform.setPosition(pt[0], pt[1] * .5 - .12, pt[2]);
+		pier.transform.setScale(1, Math.max(.4, pt[1] / 2.1), 1);
+		const pmr = pier.addComponent(MeshRenderer);
+		pmr.geometry = pierGeom;
+		pmr.material = viaductStoneMat;
+	}
+	// ======================================================================
+	// 2. LEFT-CENTER HERO: `SpringBone3D` Secondary Hair Twin-Tails & Ribbon
+	//    Streamers Draping Around Character Head & Torso Sphere/Capsule Colliders
+	// ======================================================================
+	const daisEnt = scene.createRootEntity("GuardianDais");
+	daisEnt.transform.setPosition(-2.15, .18, .65);
+	const daisMr = daisEnt.addComponent(MeshRenderer);
+	daisMr.geometry = createCylinderGeometry(1.55, 1.75, .36, 32, 1);
+	daisMr.material = viaductStoneMat;
+	const guardianRoot = scene.createRootEntity("CelestialGuardian");
+	guardianRoot.transform.setPosition(-2.15, .36, .65);
+	const armorMat = new PhysicalMaterial3D({
+		color: 0xe2e8f0,
+		roughness: .24,
+		metalness: .35,
+		clearcoat: .75
+	});
+	const silkHairMat = new PhysicalMaterial3D({
+		color: 0xf472b6,
+		roughness: .28,
+		metalness: .08,
+		sheen: .85,
+		sheenColor: 0xfbcfe8,
+		sheenRoughness: .25
+	});
+	const goldTrimMat = new PhysicalMaterial3D({
+		color: 0xfbbf24,
+		roughness: .22,
+		metalness: .78
+	});
+	const cyanRibbonMat = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 165063,
+		emissiveIntensity: .45,
+		roughness: .22,
+		metalness: .12,
+		iridescence: .75
+	});
+	// Torso + Shoulder Sphere Collider + Head
+	const torsoEnt = guardianRoot.createChild("Torso");
+	torsoEnt.transform.setPosition(0, 1.08, 0);
+	const torsoMr = torsoEnt.addComponent(MeshRenderer);
+	torsoMr.geometry = createCapsuleGeometry(.42, .82, 16, 22);
+	torsoMr.material = armorMat;
+	const collarEnt = torsoEnt.createChild("GoldCollar");
+	collarEnt.transform.setPosition(0, .48, 0);
+	const collarMr = collarEnt.addComponent(MeshRenderer);
+	collarMr.geometry = createCylinderGeometry(.48, .54, .16, 24, 1);
+	collarMr.material = goldTrimMat;
+	const headEnt = torsoEnt.createChild("Head");
+	headEnt.transform.setPosition(0, .92, 0);
+	const headMr = headEnt.addComponent(MeshRenderer);
+	headMr.geometry = createSphereGeometry(.38, 24, 18);
+	headMr.material = armorMat;
+	// Translucent collider aura sphere on right shoulder so the SpringBone push-out arc is visibly legible!
+	const shoulderShield = torsoEnt.createChild("ShoulderColliderOrb");
+	shoulderShield.transform.setPosition(.62, .18, .08);
+	const shieldMr = shoulderShield.addComponent(MeshRenderer);
+	shieldMr.geometry = createSphereGeometry(.44, 22, 16);
+	shieldMr.material = new PhysicalMaterial3D({
+		color: 9684477,
+		roughness: .08,
+		metalness: 0,
+		transmission: .78,
+		ior: 1.45,
+		thickness: .65
+	});
+	const bodyColliders = [
+		{
+			shape: "capsule",
+			entity: torsoEnt,
+			offset: [
+				0,
+				-.35,
+				0
+			],
+			tailOffset: [
+				0,
+				.45,
+				0
+			],
+			radius: .46
+		},
+		{
+			shape: "sphere",
+			entity: headEnt,
+			offset: [
+				0,
+				0,
+				0
+			],
+			radius: .41
+		},
+		{
+			shape: "sphere",
+			entity: shoulderShield,
+			offset: [
+				0,
+				0,
+				0
+			],
+			radius: .46
+		}
+	];
+	// Helper building an articulated 5-joint secondary bone chain (`SpringBone3D`) with tapered capsule/cone links
+	const springChains = [];
+	let totalSpringJoints = 0;
+	function createHairOrRibbonChain(name, parentEnt, anchorPos, segLen, segCount, mat, outlineGrp) {
+		const joints = [];
+		let curParent = parentEnt;
+		for (let i = 0; i < segCount; i++) {
+			const jEnt = curParent.createChild(`${name}_J${i}`);
+			if (i === 0) {
+				jEnt.transform.setPosition(anchorPos[0], anchorPos[1], anchorPos[2]);
+			} else {
+				jEnt.transform.setPosition(0, -segLen, 0);
+			}
+			// Visual segment mesh centered halfway along `[0, -segLen, 0]`
+			const vis = jEnt.createChild(`${name}_Mesh${i}`);
+			vis.transform.setPosition(0, -segLen * .5, 0);
+			const rTop = Math.max(.05, .155 * (1 - i / segCount * .58));
+			const rBot = Math.max(.035, .155 * (1 - (i + 1) / segCount * .65));
+			const vmr = vis.addComponent(MeshRenderer);
+			vmr.geometry = i === segCount - 1 ? createConeGeometry(rTop * 1.15, segLen * 1.15, 16, 1) : createCylinderGeometry(rTop, rBot, segLen * .96, 16, 1);
+			if (i === segCount - 1) {
+				vis.transform.setRotationEuler(Math.PI, 0, 0);
+			}
+			vmr.material = mat;
+			vmr.outlineGroup = outlineGrp;
+			// Gold ring bead at joint articulation
+			const bead = jEnt.createChild(`${name}_Bead${i}`);
+			const bmr = bead.addComponent(MeshRenderer);
+			bmr.geometry = createSphereGeometry(rTop * 1.12, 14, 10);
+			bmr.material = goldTrimMat;
+			joints.push(jEnt);
+			curParent = jEnt;
+		}
+		const sb = joints[0].addComponent(SpringBone3D).configure({
+			joints,
+			stiffness: 19.5,
+			drag: 4.2,
+			gravityDir: [
+				0,
+				-1,
+				0
+			],
+			gravityPower: 6.2,
+			wind: [
+				9.8,
+				1.2,
+				2.6
+			],
+			windTurbulence: 3.4,
+			windFrequency: 3.6,
+			hitRadius: .09,
+			tailLocalOffset: [
+				0,
+				-segLen,
+				0
+			],
+			colliders: bodyColliders
+		});
+		sb.rebuildChain();
+		springChains.push(sb);
+		totalSpringJoints += joints.length;
+		return sb;
+	}
+	// Twin hair tails + long back iridescent ribbon streamer swept rightward over the glass collider sphere!
+	createHairOrRibbonChain("RightTwinTail", headEnt, [
+		.34,
+		.12,
+		-.04
+	], .36, 5, silkHairMat, 1);
+	createHairOrRibbonChain("LeftTwinTail", headEnt, [
+		-.34,
+		.12,
+		-.04
+	], .36, 5, silkHairMat, 1);
+	createHairOrRibbonChain("BackSilkStreamer", collarEnt, [
+		0,
+		-.04,
+		.28
+	], .38, 5, cyanRibbonMat, 2);
+	// Step SpringBone3D chains across a brisk character turn + wind gust (`1.1s` @ 60Hz) and verify exact bone-length invariance!
+	let maxLengthError = 0;
+	for (let f = 0; f < 66; f++) {
+		const t = f / 60;
+		guardianRoot.transform.setRotationEuler(0, Math.sin(t * 2.6) * .28, 0);
+		for (const sb of springChains) sb.stepSpringChain(1 / 60);
+	}
+	for (const sb of springChains) {
+		const states = sb.jointStates;
+		for (let i = 0; i < states.length - 1; i++) {
+			const pA = states[i].entity.transform.getWorldPosition();
+			const pB = states[i + 1].entity.transform.getWorldPosition();
+			const actual = Math.hypot(pB[0] - pA[0], pB[1] - pA[1], pB[2] - pA[2]);
+			maxLengthError = Math.max(maxLengthError, Math.abs(actual - states[i].boneLength));
+		}
+	}
+	// ======================================================================
+	// 3. CENTER-FOREGROUND SHOWCASE: `AgX` Tone-Mapping Ultra-Bright HDR
+	//    Saturated Flame, Cobalt Plasma & Emerald Prisms (Zero Hue Skew!)
+	// ======================================================================
+	const agxSpecs = [
+		{
+			name: "SolarFlame",
+			x: -.45,
+			z: 2.55,
+			color: 0xff3b08,
+			emissive: 0xff4500,
+			emInt: 12.5,
+			lightCol: 0xff6a1a
+		},
+		{
+			name: "CobaltPlasma",
+			x: .58,
+			z: 2.55,
+			color: 1920728,
+			emissive: 2450411,
+			emInt: 11.5,
+			lightCol: 3900150
+		},
+		{
+			name: "EmeraldCore",
+			x: 1.62,
+			z: 2.55,
+			color: 366185,
+			emissive: 1096065,
+			emInt: 10.5,
+			lightCol: 3462041
+		}
+	];
+	const plinthGeom = createCylinderGeometry(.36, .44, .52, 22, 1);
+	const orbGeom = createSphereGeometry(.31, 24, 18);
+	for (const sp of agxSpecs) {
+		const pl = scene.createRootEntity("AgxPlinth_" + sp.name);
+		pl.transform.setPosition(sp.x, .26, sp.z);
+		const pmr = pl.addComponent(MeshRenderer);
+		pmr.geometry = plinthGeom;
+		pmr.material = viaductStoneMat;
+		const orb = scene.createRootEntity("AgxEmitter_" + sp.name);
+		orb.transform.setPosition(sp.x, .86, sp.z);
+		const omr = orb.addComponent(MeshRenderer);
+		omr.geometry = orbGeom;
+		omr.material = new PhysicalMaterial3D({
+			color: sp.color,
+			emissive: sp.emissive,
+			emissiveIntensity: sp.emInt,
+			roughness: .14,
+			metalness: .1
+		});
+		const ptL = scene.createRootEntity("AgxLight_" + sp.name);
+		ptL.transform.setPosition(sp.x, 1.05, sp.z + .2);
+		ptL.addComponent(PointLight).configure({
+			color: sp.lightCol,
+			intensity: 5.2,
+			range: 5.5
+		});
+	}
+	const rgba = await engine.renderFrameAsync();
+	const canvas = document.getElementById("gpu");
+	const ctx = canvas.getContext("2d");
+	ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+	const sweepTris = (roadGeom.indices.length + railGeom.indices.length) / 3 | 0;
+	const modeLabel = `${engine.backendLabel} · AgX`;
+	document.getElementById("stats-pill").textContent = totalSpringJoints + " SpringBones (ΔL=" + maxLengthError.toExponential(1) + ") · " + sweepTris.toLocaleString() + " Sweep-Tris · " + modeLabel;
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas
+	});
+	window.__RENDER_DONE__ = {
+		stats: engine.lastRenderStats,
+		totalSpringJoints,
+		maxLengthError,
+		sweepTris,
+		toneMapping: (_engine$lastRenderSta = (_engine$lastRenderSta2 = engine.lastRenderStats) === null || _engine$lastRenderSta2 === void 0 ? void 0 : _engine$lastRenderSta2.toneMapping) !== null && _engine$lastRenderSta !== void 0 ? _engine$lastRenderSta : "agx",
+		softwareFallback: engine.isSoftwareFallback,
+		fallbackReason: engine.fallbackReason,
+		validationErrors
+	};
+}
+main().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

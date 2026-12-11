@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>11 · glTF EXT_mesh_gpu_instancing, Thin-Lens Bokeh DoF &amp; 3D Beveled Typography — @holtjs/stage (v0.41.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="11-gltf-gpu-instancing-dof-text3d" />
+  <meta name="holt-example-version" content="v0.41.0" />
+  <meta name="holt-example-title" content="11 · glTF EXT_mesh_gpu_instancing, Thin-Lens Bokeh DoF &amp; 3D Beveled Typography" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #050a14; font-family: system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 15;
+    }
+    .badge-bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 9px;
+      background: rgba(7, 13, 27, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.40);
+      font-size: 10.0px; font-weight: 600;
+    }
+    .pill {
+      padding: 2px 7px; border-radius: 99px;
+      font-size: 9.0px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      color: #38bdf8;
+    }
+    .pill.emerald {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.44);
+      color: #34d399;
+    }
+    .pill.amber {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(251, 191, 36, 0.44);
+      color: #fde047;
+    }
+    .pill.pink {
+      background: rgba(236, 72, 153, 0.16);
+      border-color: rgba(244, 114, 182, 0.44);
+      color: #f472b6;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; bottom: 10px; right: 12px;
+      display: flex; justify-content: space-between; gap: 10px;
+      z-index: 15;
+    }
+    .card {
+      padding: 7px 10px; border-radius: 8px;
+      background: rgba(8, 14, 28, 0.88);
+      border: 1px solid rgba(71, 85, 105, 0.52);
+      font-size: 9.4px; line-height: 1.44;
+    }
+    .card b { color: #38bdf8; }
+    .card code { color: #fde047; font-family: ui-monospace, monospace; font-size: 9.0px; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="badge-bar" id="title-left"></div>
+    <div class="badge-bar" id="title-right"></div>
+  </div>
+  <div id="hud-bottom">
+    <div class="card" id="card-left"></div>
+    <div class="card" id="card-right"></div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, PlanarReflector3D, PointLight, TextRenderer3D, computeThinLensCoc3D, createBoxGeometry, createCylinderGeometry, createEngine, createIcosphereGeometry, createProceduralStudioHdr3D, quatFromEulerXYZ } from "@holtjs/stage/entity";
+import { encodeMeshToGlb, loadGltfIntoScene } from "@holtjs/stage/gltf";
+async function boot() {
+	const engine = await createEngine({
+		width: 1600,
+		height: 900,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (ev) => validationErrors.push(String(ev.error && ev.error.message || ev.error)));
+	const scene = engine.activeScene;
+	scene.environmentMap = createProceduralStudioHdr3D(128, 64);
+	scene.environmentBackground = false;
+	scene.background = 330262;
+	scene.horizonColor = 991552;
+	scene.fogDensity = .015;
+	scene.environmentIntensity = 1.28;
+	scene.exposure = 1.14;
+	scene.floor = { enabled: false };
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		frustumSize: 7.5,
+		cascadeSplitRatio: 2.8,
+		darkness: .76,
+		bias: .0028
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.12,
+		knee: .45,
+		intensity: .34,
+		radius: 1.55
+	};
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			intensity: .78,
+			radius: .42,
+			bias: .022
+		},
+		dof: {
+			enabled: true,
+			focusDistance: 7.52,
+			focusRange: 4.8,
+			inFocusDeadband: .85,
+			maxBlur: 13.5,
+			highlightGain: 1.55
+		},
+		vignette: {
+			intensity: .24,
+			smoothness: .48
+		},
+		fxaa: { enabled: true }
+	};
+	// Main Camera focused on hero z = 0 typography stage (distance = hypot(0, 1.58 - 0.88, 7.49) ≈ 7.52m)
+	const camEnt = scene.createRootEntity("MainCamera");
+	const mainCam = camEnt.addComponent(Camera);
+	mainCam.priority = 20;
+	mainCam.fovDeg = 38;
+	mainCam.near = .15;
+	mainCam.far = 90;
+	camEnt.transform.setPosition(0, 1.58, 7.49);
+	camEnt.transform.lookAt([
+		0,
+		.88,
+		0
+	]);
+	// Studio Directional Key + Rim Lights + Accent Point Lights
+	const keyEnt = scene.createRootEntity("KeySun");
+	keyEnt.transform.setPosition(5.4, 8.8, 6.4);
+	keyEnt.transform.lookAt([
+		0,
+		.8,
+		0
+	]);
+	const keyLight = keyEnt.addComponent(DirectLight);
+	keyLight.color = 0xfff8eb;
+	keyLight.intensity = 2.95;
+	keyLight.castShadow = true;
+	const rimEnt = scene.createRootEntity("RimLight");
+	rimEnt.transform.setPosition(-6, 4.5, -5.5);
+	rimEnt.transform.lookAt([
+		0,
+		.9,
+		0
+	]);
+	const rimLight = rimEnt.addComponent(DirectLight);
+	rimLight.color = 9684477;
+	rimLight.intensity = 1.35;
+	rimLight.castShadow = false;
+	const warmPt = scene.createRootEntity("WarmAccent");
+	warmPt.transform.setPosition(-2.6, 2.2, 2);
+	const pl1 = warmPt.addComponent(PointLight);
+	pl1.color = 0xfbbf24;
+	pl1.intensity = 5.5;
+	pl1.range = 10;
+	const cyanPt = scene.createRootEntity("CyanAccent");
+	cyanPt.transform.setPosition(2.8, 2.1, 2);
+	const pl2 = cyanPt.addComponent(PointLight);
+	pl2.color = 3718648;
+	pl2.intensity = 5.2;
+	pl2.range = 10;
+	// Reflective Dark Obsidian Wet Marble Floor (PlanarReflector3D)
+	const floorEnt = scene.createRootEntity("MirrorStageFloor");
+	floorEnt.transform.setPosition(0, 0, -2.5);
+	floorEnt.addComponent(PlanarReflector3D).configure({
+		width: 30,
+		height: 38,
+		resolution: 512,
+		planeAxis: "y",
+		baseColor: 660260,
+		reflectivity: .44,
+		roughness: .14,
+		metalness: .25,
+		fresnelPower: 3.6,
+		rippleStrength: .004
+	});
+	// Dark Architectural Plinths under the 3D Hero Typography (exact focal plane z = 0)
+	const plinthMat = new PhysicalMaterial3D({
+		color: 1121328,
+		metalness: .65,
+		roughness: .24,
+		clearcoat: .45,
+		clearcoatRoughness: .12
+	});
+	const centerPlinth = scene.createRootEntity("CenterPlinth");
+	centerPlinth.transform.setPosition(0, .14, 0);
+	const cpMr = centerPlinth.addComponent(MeshRenderer);
+	cpMr.geometry = createBoxGeometry(3.65, .28, .92, .04, 3);
+	cpMr.material = plinthMat;
+	const leftPlinth = scene.createRootEntity("LeftPlinth");
+	leftPlinth.transform.setPosition(-3.05, .11, .16);
+	leftPlinth.transform.setRotationDegrees(0, 14, 0);
+	const lpMr = leftPlinth.addComponent(MeshRenderer);
+	lpMr.geometry = createBoxGeometry(1.75, .22, .78, .035, 3);
+	lpMr.material = plinthMat;
+	const rightPlinth = scene.createRootEntity("RightPlinth");
+	rightPlinth.transform.setPosition(3.05, .11, .16);
+	rightPlinth.transform.setRotationDegrees(0, -14, 0);
+	const rpMr = rightPlinth.addComponent(MeshRenderer);
+	rpMr.geometry = createBoxGeometry(1.75, .22, .78, .035, 3);
+	rpMr.material = plinthMat;
+	// 1. HERO 3D EXTRUDED & 45-DEGREE BEVELED TYPOGRAPHY (z = 0, razor-sharp in DoF focal zone!)
+	// Center: 'STAGE' in Brushed Anisotropic Gold
+	const heroStageEnt = scene.createRootEntity("HeroTextStage");
+	heroStageEnt.transform.setPosition(0, .85, 0);
+	const heroTr = heroStageEnt.addComponent(TextRenderer3D).configure({
+		text: "STAGE",
+		mode: "extruded",
+		size: .96,
+		depth: .3,
+		bevelSize: .038,
+		extrudeStrokeWidth: .165,
+		letterSpacing: .09,
+		curveSegments: 8,
+		capSegments: 5,
+		material: new PhysicalMaterial3D({
+			color: 0xfacc15,
+			metalness: .95,
+			roughness: .18,
+			anisotropy: .92,
+			anisotropyRotation: .25,
+			clearcoat: .35,
+			clearcoatRoughness: .08
+		})
+	});
+	const heroGeom = heroTr.getGeometry();
+	// Left: '0.41' in Anodized TiO2 Thin-Film Iridescent Titanium
+	const leftTextEnt = scene.createRootEntity("LeftText041");
+	leftTextEnt.transform.setPosition(-3.05, .6, .16);
+	leftTextEnt.transform.setRotationDegrees(0, 14, 0);
+	leftTextEnt.addComponent(TextRenderer3D).configure({
+		text: "0.41",
+		mode: "extruded",
+		size: .6,
+		depth: .22,
+		bevelSize: .028,
+		extrudeStrokeWidth: .16,
+		curveSegments: 8,
+		material: new PhysicalMaterial3D({
+			color: 1120295,
+			metalness: .5,
+			roughness: .15,
+			iridescence: 1,
+			iridescenceIor: 2.15,
+			iridescenceThicknessRange: [190, 560],
+			clearcoat: .6,
+			clearcoatRoughness: .06
+		})
+	});
+	// Right: '3D' in 2-Pass Snell Refractive Emerald Optical Glass
+	const rightTextEnt = scene.createRootEntity("RightText3D");
+	rightTextEnt.transform.setPosition(3.05, .62, .16);
+	rightTextEnt.transform.setRotationDegrees(0, -14, 0);
+	rightTextEnt.addComponent(TextRenderer3D).configure({
+		text: "3D",
+		mode: "extruded",
+		size: .66,
+		depth: .26,
+		bevelSize: .032,
+		extrudeStrokeWidth: .165,
+		curveSegments: 8,
+		material: new PhysicalMaterial3D({
+			color: 0xa7f3d0,
+			transmission: .92,
+			ior: 1.52,
+			thickness: .68,
+			attenuationColor: 1096065,
+			attenuationDistance: 1.4,
+			roughness: .05,
+			metalness: 0,
+			clearcoat: 1,
+			clearcoatRoughness: .03
+		})
+	});
+	// Analytical Vector-SDF World Badges floating above the focal stage (MASK writes exact distCam -> razor-sharp in DoF!)
+	const sdfCenter = scene.createRootEntity("SdfBannerCenter");
+	sdfCenter.transform.setPosition(0, 1.66, .05);
+	sdfCenter.addComponent(TextRenderer3D).configure({
+		text: "BEVELED 3D + ANALYTICAL SDF",
+		mode: "sdf",
+		billboard: "y-axis",
+		fontSize: 44,
+		pixelsPerUnit: 175,
+		color: 0xfef08a,
+		outlineWidth: 3.2,
+		outlineColor: 594724,
+		glowRadius: 3.5,
+		glowColor: 0xf59e0b,
+		backgroundColor: 726312,
+		backgroundOpacity: .94,
+		backgroundRadius: 14,
+		padding: [
+			10,
+			18,
+			10,
+			18
+		]
+	});
+	const sdfLeft = scene.createRootEntity("SdfBannerLeft");
+	sdfLeft.transform.setPosition(-3.05, 1.18, .16);
+	sdfLeft.addComponent(TextRenderer3D).configure({
+		text: "TiO2 IRIDESCENCE",
+		mode: "sdf",
+		billboard: "y-axis",
+		fontSize: 38,
+		pixelsPerUnit: 185,
+		color: 0xf472b6,
+		outlineWidth: 2.8,
+		outlineColor: 594724,
+		glowRadius: 3,
+		glowColor: 0xec4899,
+		backgroundColor: 726312,
+		backgroundOpacity: .94,
+		padding: [
+			8,
+			14,
+			8,
+			14
+		]
+	});
+	const sdfRight = scene.createRootEntity("SdfBannerRight");
+	sdfRight.transform.setPosition(3.05, 1.18, .16);
+	sdfRight.addComponent(TextRenderer3D).configure({
+		text: "SNELL GLASS 3D",
+		mode: "sdf",
+		billboard: "y-axis",
+		fontSize: 38,
+		pixelsPerUnit: 185,
+		color: 7268279,
+		outlineWidth: 2.8,
+		outlineColor: 594724,
+		glowRadius: 3,
+		glowColor: 1096065,
+		backgroundColor: 726312,
+		backgroundOpacity: .94,
+		padding: [
+			8,
+			14,
+			8,
+			14
+		]
+	});
+	// 2. glTF 2.0 EXT_mesh_gpu_instancing + KHR_mesh_quantization -> Zero-Entity InstancedMeshRenderer + GpuIndirectCuller3D!
+	const COL_COUNT = 2048;
+	const colTrans = new Float32Array(COL_COUNT * 3);
+	const colRot = new Float32Array(COL_COUNT * 4);
+	const colScale = new Float32Array(COL_COUNT * 3);
+	const colColor = new Float32Array(COL_COUNT * 4);
+	const qTmp = [
+		0,
+		0,
+		0,
+		1
+	];
+	for (let i = 0; i < COL_COUNT; i++) {
+		const ring = Math.floor(i / 32);
+		const slot = i % 32;
+		const ang = slot / 32 * Math.PI * 2 + ring * .11;
+		const radius = 5.4 + ring % 12 * 1.45;
+		const zOff = -5 - ring * .42;
+		const x = Math.cos(ang) * radius;
+		const z = zOff + Math.sin(ang) * 2.2;
+		const h = 1.1 + i * 37 % 19 * .14;
+		colTrans[i * 3] = x;
+		colTrans[i * 3 + 1] = h * .5;
+		colTrans[i * 3 + 2] = z;
+		quatFromEulerXYZ(qTmp, 0, ang * .7, 0);
+		colRot[i * 4] = qTmp[0];
+		colRot[i * 4 + 1] = qTmp[1];
+		colRot[i * 4 + 2] = qTmp[2];
+		colRot[i * 4 + 3] = qTmp[3];
+		colScale[i * 3] = .28;
+		colScale[i * 3 + 1] = h;
+		colScale[i * 3 + 2] = .28;
+		const t = slot / 32;
+		colColor[i * 4] = .22 + .35 * t;
+		colColor[i * 4 + 1] = .38 + .25 * (1 - t);
+		colColor[i * 4 + 2] = .68 + .28 * (1 - t);
+		colColor[i * 4 + 3] = 1;
+	}
+	const ORB_COUNT = 1024;
+	const orbTrans = new Float32Array(ORB_COUNT * 3);
+	const orbScale = new Float32Array(ORB_COUNT * 3);
+	const orbColor = new Float32Array(ORB_COUNT * 4);
+	const palette = [
+		[
+			3.6,
+			2.3,
+			.55
+		],
+		[
+			.55,
+			2.5,
+			3.8
+		],
+		[
+			3.4,
+			.85,
+			2.4
+		],
+		[
+			.75,
+			3.3,
+			1.8
+		]
+	];
+	for (let i = 0; i < ORB_COUNT; i++) {
+		const u = i * .61803398875 % 1;
+		const v = (i * .38196601125 + .17) % 1;
+		const depthIdx = i % 64;
+		const z = -5.6 - depthIdx * .36;
+		const x = (u - .5) * 26;
+		const y = .45 + v * 5.2;
+		const s = .085 + i % 5 * .022;
+		orbTrans[i * 3] = x;
+		orbTrans[i * 3 + 1] = y;
+		orbTrans[i * 3 + 2] = z;
+		orbScale[i * 3] = s;
+		orbScale[i * 3 + 1] = s;
+		orbScale[i * 3 + 2] = s;
+		const c = palette[i % palette.length];
+		orbColor[i * 4] = c[0];
+		orbColor[i * 4 + 1] = c[1];
+		orbColor[i * 4 + 2] = c[2];
+		orbColor[i * 4 + 3] = 1;
+	}
+	const instancedGlb = encodeMeshToGlb([{
+		name: "InstancedColumns",
+		geometry: createCylinderGeometry(.5, .55, 1, 6, 1),
+		material: new PhysicalMaterial3D({
+			color: 0xffffff,
+			metalness: .78,
+			roughness: .22
+		}),
+		instances: {
+			count: COL_COUNT,
+			translations: colTrans,
+			rotations: colRot,
+			scales: colScale,
+			colors: colColor
+		}
+	}, {
+		name: "BokehLightOrbs",
+		geometry: createIcosphereGeometry(1, 1),
+		material: new PhysicalMaterial3D({
+			color: 0xffffff,
+			unlit: true
+		}),
+		instances: {
+			count: ORB_COUNT,
+			translations: orbTrans,
+			scales: orbScale,
+			colors: orbColor
+		}
+	}], { quantize16Bit: true });
+	const loadedGltf = await loadGltfIntoScene(scene, instancedGlb);
+	const [colImr, orbImr] = loadedGltf.instancedRenderers;
+	orbImr.castShadow = false;
+	const colCuller = await engine.createGpuIndirectCuller({
+		geometry: colImr.geometry,
+		capacity: COL_COUNT,
+		maxDistance: 36
+	});
+	colCuller.writeInstances(colImr.instanceMatrices, colImr.instanceColors, colImr.count);
+	colImr.bindGpuIndirectCuller(colCuller, colImr.count);
+	const orbCuller = await engine.createGpuIndirectCuller({
+		geometry: orbImr.geometry,
+		capacity: ORB_COUNT,
+		maxDistance: 36
+	});
+	orbCuller.writeInstances(orbImr.instanceMatrices, orbImr.instanceColors, orbImr.count);
+	orbImr.bindGpuIndirectCuller(orbCuller, orbImr.count);
+	// Subtle close-foreground side crystals (z = +4.45m, dist ≈ 3.1m -> signedCoc < 0 foreground bokeh feathering at bottom corners!)
+	for (const side of [-1, 1]) {
+		const fgEnt = scene.createRootEntity("ForegroundBokehGem_" + side);
+		fgEnt.transform.setPosition(side * 2.05, .4, 4.45);
+		fgEnt.transform.setRotationDegrees(18, side * 28, 12);
+		const fgMr = fgEnt.addComponent(MeshRenderer);
+		fgMr.geometry = createIcosphereGeometry(.22, 1);
+		fgMr.material = new PhysicalMaterial3D({
+			color: side < 0 ? 3718648 : 0xfbbf24,
+			emissive: side < 0 ? 165063 : 0xd97706,
+			emissiveIntensity: 1.4,
+			metalness: .4,
+			roughness: .16
+		});
+	}
+	const { camera3d } = scene.toScene3D();
+	colCuller.cullFromCamera(camera3d, 1600 / 900, colImr.count, colImr.transform.worldMatrix);
+	orbCuller.cullFromCamera(camera3d, 1600 / 900, orbImr.count, orbImr.transform.worldMatrix);
+	const colIndirect = await colCuller.readIndirectArgsAsync();
+	const orbIndirect = await orbCuller.readIndirectArgsAsync();
+	const rgba = await engine.renderFrameAsync();
+	const stats = engine.lastRenderStats;
+	const canvas = document.getElementById("gpu");
+	canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), 1600, 900), 0, 0);
+	const totalGltfInstances = COL_COUNT + ORB_COUNT;
+	const visibleIndirect = colIndirect.instanceCount + orbIndirect.instanceCount;
+	const glbKb = (instancedGlb.byteLength / 1024).toFixed(1);
+	const heroTris = heroGeom.indices.length / 3 | 0;
+	const cocFg = computeThinLensCoc3D(3.1, scene.postProcessing.dof).toFixed(1);
+	const cocHero = computeThinLensCoc3D(7.52, scene.postProcessing.dof).toFixed(1);
+	const cocBg = computeThinLensCoc3D(18.5, scene.postProcessing.dof).toFixed(1);
+	document.getElementById("title-left").innerHTML = "<span>@holtjs/stage v0.41.0 &middot; glTF EXT_mesh_gpu_instancing + Bokeh DoF + 3D Text</span>" + "<span class=\"pill emerald\">EXT_mesh_gpu_instancing: " + totalGltfInstances + " -> 2 Nodes (" + glbKb + " kB .glb)</span>";
+	document.getElementById("title-right").innerHTML = "<span class=\"pill amber\">Vogel Bokeh DoF (CoC " + cocFg + " / " + cocHero + " / +" + cocBg + " px)</span>" + "<span class=\"pill pink\">Beveled 3D + Analytical SDF Text</span>";
+	document.getElementById("card-left").innerHTML = "<b>Zero-Entity glTF Instancing &amp; Indirect GPU Culling</b><br/>" + "16-bit <code>EXT_mesh_gpu_instancing</code> + <code>drawIndexedIndirect</code>: <code>" + visibleIndirect + " / " + totalGltfInstances + "</code> Visible &middot; " + "glTF Node Entities: <code>" + loadedGltf.entitiesByNode.length + "</code> &middot; Dawn Errors: <code>" + validationErrors.length + "</code>";
+	document.getElementById("card-right").innerHTML = "<b>Linear-HDR Thin-Lens Bokeh DoF &amp; Zero-DOM 3D Typography</b><br/>" + "Center: <code>createText3DGeometry(\"STAGE\")</code> (" + heroTris + " tris, Brushed Gold) &middot; " + "Left: <code>\"0.41\"</code> TiO2 Iridescence &middot; Right: <code>\"3D\"</code> Snell Glass + <code>TextRenderer3D</code> SDF";
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu")
+	});
+	window.__RENDER_DONE__ = {
+		validationErrors,
+		glbBytes: instancedGlb.byteLength,
+		gltfNodeEntities: loadedGltf.entitiesByNode.length,
+		totalGltfInstances,
+		colVisible: colIndirect.instanceCount,
+		orbVisible: orbIndirect.instanceCount,
+		heroTris,
+		cocSample: {
+			fg: Number(cocFg),
+			hero: Number(cocHero),
+			bg: Number(cocBg)
+		},
+		stats
+	};
+}
+boot().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

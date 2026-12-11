@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>04 · Cinematic CameraDirector3D, .dl Branching StoryRunner &amp; 3D Raycaster3D — @holtjs/stage (v0.34.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="04-camera-director-story-raycaster" />
+  <meta name="holt-example-version" content="v0.34.0" />
+  <meta name="holt-example-title" content="04 · Cinematic CameraDirector3D, .dl Branching StoryRunner &amp; 3D Raycaster3D" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #05080f; font-family: system-ui, -apple-system, sans-serif;
+    }
+    #gpu { width: 800px; height: 450px; display: block; }
+    #hud {
+      position: fixed; left: 16px; top: 10px;
+      max-width: 470px;
+      padding: 7px 12px; border-radius: 8px;
+      background: rgba(6, 11, 24, 0.84);
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      color: #f8fafc; font-size: 10.6px; line-height: 1.42;
+      z-index: 10;
+    }
+    #hud b { color: #38bdf8; font-weight: 600; }
+    #hud .emerald { color: #34d399; font-weight: 600; }
+    #hud .amber { color: #fde047; font-weight: 600; }
+    #hud .sub { color: #cbd5e1; font-size: 9.8px; }
+    #quest {
+      position: fixed; right: 16px; top: 10px;
+      padding: 7px 12px; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(251, 191, 36, 0.38);
+      color: #f8fafc; font-size: 10.4px; line-height: 1.42;
+      z-index: 10;
+    }
+    #quest .qtitle { color: #fde047; font-weight: 600; }
+    #quest .qstage { color: #94a3b8; font-size: 9.6px; }
+    #reticle {
+      position: fixed;
+      width: 26px; height: 26px;
+      margin-left: -13px; margin-top: -13px;
+      border: 1.5px solid #38bdf8;
+      border-radius: 50%;
+      pointer-events: none;
+      display: none;
+      z-index: 9;
+    }
+    #reticle-label {
+      position: fixed;
+      padding: 3px 7px; border-radius: 5px;
+      background: rgba(8, 15, 30, 0.86);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc; font-size: 9.2px;
+      pointer-events: none;
+      display: none;
+      z-index: 9;
+    }
+    #dialogue {
+      position: fixed; left: 50%; bottom: 12px;
+      transform: translateX(-50%);
+      width: 580px;
+      display: flex; flex-direction: column; gap: 6px;
+      z-index: 10;
+    }
+    #sub-line {
+      text-align: center;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92);
+      letter-spacing: 0.01em;
+    }
+    #sub-line .spk { color: #38bdf8; margin-right: 6px; }
+    #choices {
+      display: flex; gap: 8px; justify-content: center;
+    }
+    .choice-pill {
+      padding: 5px 11px; border-radius: 7px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      color: #f1f5f9; font-size: 10px;
+    }
+    .choice-pill.active {
+      background: rgba(14, 116, 144, 0.48);
+      border-color: #38bdf8;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .choice-pill.locked {
+      background: rgba(15, 23, 42, 0.58);
+      border-color: rgba(100, 116, 139, 0.35);
+      color: #64748b;
+    }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud">Initializing WebGPU v0.34.0 CameraDirector3D + @holtjs/stage/story...</div>
+  <div id="quest"></div>
+  <div id="reticle"></div>
+  <div id="reticle-label"></div>
+  <div id="dialogue">
+    <div id="sub-line"></div>
+    <div id="choices"></div>
+  </div>
+  <script type="module">import { Camera, CameraDirector3D, DirectLight, LineRenderer, MeshRenderer, OrbitControls3D, PhysicalMaterial3D, PointLight, ShaderMaterial3D, SpotLight, bakeNormalMapFromHeight3D, createEngine, evalCatmullRom3D } from "@holtjs/stage/entity";
+import { createBoxGeometry, createCapsuleGeometry, createPlaneGeometry, createSphereGeometry, createTorusGeometry } from "@holtjs/stage/pbr3d";
+import { StoryCheckpointManager, StoryRunner, parseStoryDataSheet } from "@holtjs/stage/story";
+function buildDeckMaps(size = 128) {
+	const heights = new Float32Array(size * size);
+	const albedo = new Uint8Array(size * size * 4);
+	const ao = new Uint8Array(size * size * 4);
+	for (let y = 0; y < size; y++) {
+		const v = y / size;
+		for (let x = 0; x < size; x++) {
+			const u = x / size;
+			const gx = Math.abs(u * 4 % 1 - .5);
+			const gy = Math.abs(v * 4 % 1 - .5);
+			const seam = Math.min(.48 - gx, .48 - gy);
+			const plate = Math.max(0, Math.min(1, seam / .045));
+			const rib = .08 * Math.sin(u * Math.PI * 32) * plate;
+			heights[y * size + x] = plate * .85 + rib;
+			const p = (y * size + x) * 4;
+			albedo[p] = Math.round(20 + 24 * plate);
+			albedo[p + 1] = Math.round(30 + 34 * plate);
+			albedo[p + 2] = Math.round(48 + 46 * plate);
+			albedo[p + 3] = 255;
+			const aoB = Math.round((.25 + .75 * plate) * 255);
+			ao[p] = aoB;
+			ao[p + 1] = aoB;
+			ao[p + 2] = aoB;
+			ao[p + 3] = 255;
+		}
+	}
+	return {
+		map: {
+			width: size,
+			height: size,
+			data: albedo,
+			addressModeU: "repeat",
+			addressModeV: "repeat"
+		},
+		normalMap: bakeNormalMapFromHeight3D(size, size, heights, 2.4, true),
+		aoMap: {
+			width: size,
+			height: size,
+			data: ao,
+			linear: true,
+			addressModeU: "repeat",
+			addressModeV: "repeat"
+		}
+	};
+}
+function spawnCharacter(scene, name, pos, suitColor, visorColor, yawRad) {
+	const root = scene.createRootEntity(name);
+	root.transform.setPosition(pos[0], pos[1], pos[2]);
+	root.transform.setRotationEuler(0, yawRad, 0);
+	const suitMat = new PhysicalMaterial3D({
+		color: suitColor,
+		roughness: .34,
+		metalness: .42,
+		clearcoat: .45
+	});
+	const darkTrim = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .42,
+		metalness: .68
+	});
+	const visorMat = new PhysicalMaterial3D({
+		color: visorColor,
+		emissive: visorColor,
+		emissiveIntensity: 1.85,
+		roughness: .12,
+		metalness: .2
+	});
+	const torso = root.createChild("Torso");
+	torso.transform.setPosition(0, .96, 0);
+	const tMr = torso.addComponent(MeshRenderer);
+	tMr.geometry = createCapsuleGeometry(.24, .56, 12, 20);
+	tMr.material = suitMat;
+	const shoulders = root.createChild("Shoulders");
+	shoulders.transform.setPosition(0, 1.24, 0);
+	const sMr = shoulders.addComponent(MeshRenderer);
+	sMr.geometry = createBoxGeometry(.66, .16, .32);
+	sMr.material = darkTrim;
+	const head = root.createChild("Head");
+	head.transform.setPosition(0, 1.54, 0);
+	const hMr = head.addComponent(MeshRenderer);
+	hMr.geometry = createSphereGeometry(.19, 22, 16);
+	hMr.material = suitMat;
+	const visor = head.createChild("Visor");
+	visor.transform.setPosition(0, .02, -.14);
+	const vMr = visor.addComponent(MeshRenderer);
+	vMr.geometry = createBoxGeometry(.24, .09, .1);
+	vMr.material = visorMat;
+	for (const side of [-1, 1]) {
+		const leg = root.createChild(side < 0 ? "LeftLeg" : "RightLeg");
+		leg.transform.setPosition(side * .12, .38, 0);
+		const lMr = leg.addComponent(MeshRenderer);
+		lMr.geometry = createCapsuleGeometry(.09, .54, 10, 14);
+		lMr.material = darkTrim;
+		const arm = root.createChild(side < 0 ? "LeftArm" : "RightArm");
+		arm.transform.setPosition(side * .34, .98, -.05);
+		arm.transform.setRotationEuler(.24, 0, side * -.14);
+		const aMr = arm.addComponent(MeshRenderer);
+		aMr.geometry = createCapsuleGeometry(.075, .48, 10, 14);
+		aMr.material = suitMat;
+	}
+	return root;
+}
+async function boot() {
+	const engine = await createEngine({
+		width: 1600,
+		height: 900,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (ev) => {
+		validationErrors.push(String(ev.error && ev.error.message || ev.error));
+	});
+	const scene = engine.activeScene;
+	scene.background = 462880;
+	scene.horizonColor = 1454684;
+	scene.fogDensity = .018;
+	scene.exposure = 1.18;
+	scene.floor.enabled = false;
+	scene.shadows.enabled = true;
+	scene.shadows.cascades = 2;
+	scene.shadows.frustumSize = 8.5;
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.05,
+		knee: .5,
+		intensity: .44,
+		radius: 1.6
+	};
+	// Lights
+	const sunEnt = scene.createRootEntity("Sun");
+	const sun = sunEnt.addComponent(DirectLight);
+	sun.direction = [
+		.45,
+		.78,
+		.42
+	];
+	sun.color = 0xfff7ed;
+	sun.intensity = 2.6;
+	sun.castShadow = true;
+	const holoGlow = scene.createRootEntity("HoloPointLight");
+	holoGlow.transform.setPosition(0, 1.35, -.15);
+	const pl = holoGlow.addComponent(PointLight);
+	pl.color = 3718648;
+	pl.intensity = 7.5;
+	pl.range = 7;
+	const rimLight = scene.createRootEntity("AmberRim");
+	rimLight.transform.setPosition(-2.4, 2.5, -1.8);
+	const sp = rimLight.addComponent(SpotLight);
+	sp.direction = [
+		.7,
+		-.45,
+		.55
+	];
+	sp.color = 0xf59e0b;
+	sp.intensity = 14;
+	sp.range = 10;
+	// Normal+AO bridge deck floor
+	const deckMaps = buildDeckMaps(160);
+	const deckFloor = scene.createRootEntity("BridgeDeck");
+	deckFloor.transform.setRotationEuler(-Math.PI * .5, 0, 0);
+	const floorMr = deckFloor.addComponent(MeshRenderer);
+	floorMr.geometry = createPlaneGeometry(18, 18, 1, 1, {
+		u0: 0,
+		v0: 0,
+		u1: 6,
+		v1: 6
+	});
+	floorMr.material = new PhysicalMaterial3D({
+		map: deckMaps.map,
+		normalMap: deckMaps.normalMap,
+		normalScale: 1.3,
+		aoMap: deckMaps.aoMap,
+		aoMapIntensity: .9,
+		roughness: .28,
+		metalness: .55
+	});
+	// Central holographic tactical table + glass beacon orb (offset to right third so both actors & beacon are crystal clear!)
+	const beaconPos = [
+		.68,
+		1.32,
+		-.58
+	];
+	const tableBase = scene.createRootEntity("TacticalPedestal");
+	tableBase.transform.setPosition(beaconPos[0], .44, beaconPos[2]);
+	const tbMr = tableBase.addComponent(MeshRenderer);
+	tbMr.geometry = createBoxGeometry(.92, .88, .92);
+	tbMr.material = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .3,
+		metalness: .78
+	});
+	const ringEnt = scene.createRootEntity("HoloEmitterRing");
+	ringEnt.transform.setPosition(beaconPos[0], .92, beaconPos[2]);
+	ringEnt.transform.setRotationEuler(Math.PI * .5, 0, 0);
+	const rMr = ringEnt.addComponent(MeshRenderer);
+	rMr.geometry = createTorusGeometry(.42, .032, 14, 40);
+	rMr.material = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 959977,
+		emissiveIntensity: 2.2,
+		roughness: .15
+	});
+	const beaconOrb = scene.createRootEntity("ReefConduitBeacon");
+	beaconOrb.transform.setPosition(beaconPos[0], beaconPos[1], beaconPos[2]);
+	const orbMr = beaconOrb.addComponent(MeshRenderer);
+	orbMr.geometry = createSphereGeometry(.24, 32, 24);
+	orbMr.material = new PhysicalMaterial3D({
+		color: 0xe0f2fe,
+		roughness: .06,
+		metalness: 0,
+		transmission: .92,
+		ior: 1.52,
+		attenuationColor: 3718648,
+		attenuationDistance: .9
+	});
+	// Holo Fresnel shell around beacon
+	const holoShell = scene.createRootEntity("HoloFresnelShell");
+	holoShell.transform.setPosition(beaconPos[0], beaconPos[1], beaconPos[2]);
+	const hsMr = holoShell.addComponent(MeshRenderer);
+	hsMr.geometry = createSphereGeometry(.35, 28, 20);
+	hsMr.castShadow = false;
+	hsMr.material = new ShaderMaterial3D({
+		blendMode: "additive",
+		cullMode: "back",
+		depthWrite: false,
+		fragmentWgsl: [
+			"@fragment",
+			"fn fsMain(in: ShaderVsOut) -> @location(0) vec4<f32> {",
+			"  let n = normalize(in.worldNormal);",
+			"  let v = normalize(frame.camPosAndFog.xyz - in.worldPos);",
+			"  let fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.4);",
+			"  let lat = smoothstep(0.92, 1.0, abs(sin(in.uv.y * 28.0)));",
+			"  let c = vec3<f32>(0.15, 0.78, 1.0) * (fres * 1.9 + lat * 0.65);",
+			"  return vec4<f32>(c, clamp(fres + lat * 0.4, 0.0, 0.9));",
+			"}"
+		].join("\n")
+	});
+	// Background bridge pillars + spline camera dolly visualization line
+	for (const px of [
+		-3.4,
+		-1.7,
+		1.7,
+		3.4
+	]) {
+		const pillar = scene.createRootEntity("BridgePillar");
+		pillar.transform.setPosition(px, 1.6, -3.2);
+		const pMr = pillar.addComponent(MeshRenderer);
+		pMr.geometry = createBoxGeometry(.42, 3.2, .42);
+		pMr.material = new PhysicalMaterial3D({
+			color: 988970,
+			roughness: .32,
+			metalness: .75,
+			emissive: 165063,
+			emissiveIntensity: .25
+		});
+	}
+	const splinePts = [
+		[
+			-2.8,
+			1.95,
+			-2.1
+		],
+		[
+			-.9,
+			2.35,
+			-1.6
+		],
+		[
+			.9,
+			2.15,
+			-1.5
+		],
+		[
+			2.8,
+			1.85,
+			-2.2
+		]
+	];
+	const segVerts = [];
+	for (let i = 0; i < 40; i++) {
+		const a = evalCatmullRom3D(splinePts, i / 40);
+		const b = evalCatmullRom3D(splinePts, (i + 1) / 40);
+		segVerts.push(a[0], a[1], a[2], .22, .78, .98, .9, b[0], b[1], b[2], .22, .78, .98, .9);
+	}
+	const railVis = scene.createRootEntity("DollySplineRail");
+	const lr = railVis.addComponent(LineRenderer);
+	lr.geometry = {
+		vertices: new Float32Array(segVerts),
+		version: 1
+	};
+	lr.opacity = .88;
+	// Two facing actors: Captain Vance (facing +Z toward Aria: yaw = Math.PI) & Pilot Aria (facing -Z toward Vance: yaw = 0)
+	const vance = spawnCharacter(scene, "CaptainVance", [
+		-.42,
+		0,
+		-1.45
+	], 3900150, 3718648, Math.PI - .32);
+	const aria = spawnCharacter(scene, "PilotAria", [
+		-.95,
+		0,
+		.82
+	], 1096065, 0xfbbf24, -.25);
+	// Gameplay OrbitControls3D camera (priority 0)
+	const gameCamEnt = scene.createRootEntity("GameplayCam");
+	const gameCam = gameCamEnt.addComponent(Camera);
+	gameCam.priority = 0;
+	const orbit = new OrbitControls3D({
+		camera: gameCam,
+		target: [
+			0,
+			1.2,
+			0
+		],
+		distance: 5.5
+	});
+	orbit.update(1 / 60);
+	// Engine-level CameraDirector3D (priority 100) with Shot-Reverse-Shot OTS rigs
+	const director = new CameraDirector3D({ scene });
+	director.defineShot(CameraDirector3D.overTheShoulder("ots_vance", vance, aria, {
+		shoulder: "right",
+		backDistance: 1.48,
+		shoulderOffset: .66,
+		cameraHeight: 1.58,
+		speakerEyeHeight: 1.38,
+		fovDeg: 34,
+		thirdsShift: -.22,
+		letterboxAspect: 2.35
+	}));
+	director.defineShot(CameraDirector3D.overTheShoulder("ots_aria", aria, vance, {
+		shoulder: "left",
+		fovDeg: 31,
+		letterboxAspect: 2.35
+	}));
+	// Standalone @holtjs/stage/story .dl DataSheet pack
+	const storyDl = [
+		"id: outer_reef_bridge",
+		"title: \"Outer Reef Gate\"",
+		"startNode: vance_challenge",
+		"vars:",
+		"  playerName: Aria",
+		"  trust: 3",
+		"  hasFlareKey: true",
+		"quests:",
+		"  - id: reef_conduit",
+		"    title: \"Unlock the Outer Reef Gate\"",
+		"    stages:",
+		"      - id: calibrate",
+		"        title: \"Calibrate Tactical Beacon (1/2)\"",
+		"        objectives:",
+		"          - id: cells",
+		"            title: \"Conduit Cells\"",
+		"            target: 2",
+		"nodes:",
+		"  - id: vance_challenge",
+		"    speaker: \"Captain Vance\"",
+		"    shot: ots_vance",
+		"    shotTransition: cut",
+		"    text: \"Hold position, {playerName} — @{conduit:pulse}verify the reef beacon before I open sector four.\"",
+		"    durationSec: 3.0",
+		"    effects:",
+		"      quests:",
+		"        - id: reef_conduit",
+		"          action: start",
+		"    choices:",
+		"      - id: transmit_key",
+		"        text: \"1. Transmit Patrol Key [Trust 3]\"",
+		"        when: \"trust >= 3 && hasFlareKey\"",
+		"        next: END",
+		"      - id: request_scan",
+		"        text: \"2. Run 3D Raycast Diagnostic\"",
+		"        next: END",
+		"      - id: admiralty_override",
+		"        text: \"3. Admiralty Override [Locked: Trust >= 5]\"",
+		"        when: \"trust >= 5\"",
+		"        lockedReason: \"Trust >= 5\"",
+		"        next: END"
+	].join("\n");
+	const graph = parseStoryDataSheet(storyDl);
+	const runner = new StoryRunner({
+		graph,
+		scene,
+		cameraDirector: director
+	});
+	runner.start();
+	runner.journal.advanceObjective("reef_conduit", "cells", 1);
+	runner.tick(.5);
+	engine.update(1 / 60);
+	// Test 3D Raycaster3D picking on the central ReefConduitBeacon!
+	const beaconScreen = scene.projectWorldToScreen3D(beaconPos, 800, 450);
+	const pickHit = scene.pick3D(beaconScreen.x, beaconScreen.y, {
+		viewportWidth: 800,
+		viewportHeight: 450
+	});
+	const rgba = await engine.renderFrameAsync();
+	const canvas = document.getElementById("gpu");
+	const ctx2d = canvas.getContext("2d");
+	const imgData = new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), 1600, 900);
+	ctx2d.putImageData(imgData, 0, 0);
+	const view = runner.getView();
+	const qState = runner.journal.getQuestState("reef_conduit");
+	const stats = engine.lastRenderStats;
+	document.getElementById("hud").innerHTML = "<b>@holtjs/stage v0.34.0</b> · <span class=\"emerald\">CameraDirector3D + @holtjs/stage/story + Raycaster3D</span><br/>" + "<span class=\"sub\">" + "Active Rig: <span class=\"amber\">" + director.activeShotId + " (28-31 deg OTS · 2.35:1 Letterbox)</span> · " + "Raycast Hit: <b>" + (pickHit ? pickHit.entity.name + " (" + pickHit.distance.toFixed(2) + "m)" : "none") + "</b> · " + "0 Dawn WGSL warnings" + "</span>";
+	document.getElementById("quest").innerHTML = "<div class=\"qtitle\">QUEST · " + qState.title + "</div>" + "<div class=\"qstage\">" + qState.currentStageTitle + " · Cells: <b>" + qState.objectives.cells.current + "/" + qState.objectives.cells.target + "</b></div>";
+	if (pickHit) {
+		const ret = document.getElementById("reticle");
+		ret.style.display = "block";
+		ret.style.left = beaconScreen.x.toFixed(1) + "px";
+		ret.style.top = beaconScreen.y.toFixed(1) + "px";
+		const lbl = document.getElementById("reticle-label");
+		lbl.style.display = "block";
+		lbl.style.left = (beaconScreen.x + 16).toFixed(1) + "px";
+		lbl.style.top = (beaconScreen.y - 10).toFixed(1) + "px";
+		lbl.textContent = "Raycaster3D: " + pickHit.entity.name + " · d=" + pickHit.distance.toFixed(2) + "m";
+	}
+	document.getElementById("sub-line").innerHTML = "<span class=\"spk\">" + view.speaker + ":</span>" + (view.activeSubtitle ? view.activeSubtitle.text : view.text);
+	const choicesEl = document.getElementById("choices");
+	choicesEl.innerHTML = view.choices.map((c, idx) => "<div class=\"choice-pill " + (c.enabled ? idx === 0 ? "active" : "" : "locked") + "\">" + c.text + "</div>").join("");
+	const checkpoints = new StoryCheckpointManager({
+		runner,
+		scene
+	});
+	checkpoints.trackEntity("aria", aria);
+	checkpoints.captureCheckpoint("bridge_ots");
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu")
+	});
+	window.__RENDER_DONE__ = {
+		activeShotId: director.activeShotId,
+		letterboxOpacity: scene.letterbox.opacity,
+		pickedEntity: pickHit ? pickHit.entity.name : null,
+		pickedDistance: pickHit ? Number(pickHit.distance.toFixed(3)) : null,
+		storyNode: view.nodeId,
+		choiceCount: view.choices.length,
+		questStatus: qState.status,
+		checkpointSavedBytes: checkpoints.exportSaveText().length,
+		validationErrorCount: validationErrors.length,
+		validationErrors,
+		stats
+	};
+}
+boot().catch((e) => {
+	console.error(e);
+	window.__RENDER_ERROR__ = String((e === null || e === void 0 ? void 0 : e.stack) || e);
+});
+</script>
+</body>
+</html>

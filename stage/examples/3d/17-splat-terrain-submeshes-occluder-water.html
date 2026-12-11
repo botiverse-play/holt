@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>17 · 4-Biome Splat TerrainRenderer3D, Multi-Material SubMeshes + Occluder3D &amp; Depth-Foam Water3D — @holtjs/stage (v0.46.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="17-splat-terrain-submeshes-occluder-water" />
+  <meta name="holt-example-version" content="v0.46.0" />
+  <meta name="holt-example-title" content="17 · 4-Biome Splat TerrainRenderer3D, Multi-Material SubMeshes + Occluder3D &amp; Depth-Foam Water3D" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0c192c;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 99px;
+      background: rgba(12, 22, 38, 0.84);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 9.2px; font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .pill {
+      padding: 2px 7px; border-radius: 99px;
+      font-size: 8.3px; font-weight: 700;
+      background: rgba(52, 211, 153, 0.2);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      color: #6ee7b7;
+    }
+    .pill.cyan {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+    }
+    .pill.amber {
+      background: rgba(251, 191, 36, 0.2);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fde047;
+    }
+    #legend {
+      position: fixed; left: 12px; bottom: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 4px 10px; border-radius: 8px;
+      background: rgba(12, 22, 38, 0.82);
+      border: 1px solid rgba(248, 250, 252, 0.18);
+      color: #e2e8f0; font-size: 8.6px; font-weight: 600;
+    }
+    .sw-em { color: #6ee7b7; font-weight: 800; }
+    .sw-cy { color: #38bdf8; font-weight: 800; }
+    .sw-am { color: #fde047; font-weight: 800; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.46.0</span>
+      <span class="pill">4-Biome TerrainRenderer3D + LOD Skirts</span>
+      <span class="pill amber">Multi-Material SubMeshes + Occluder3D</span>
+      <span class="pill cyan">Gerstner WaterRenderer3D + Depth Surf Foam</span>
+    </div>
+    <div class="bar" id="stats-pill">Initializing WebGPU...</div>
+  </div>
+  <div id="legend">
+    <div class="tag"><span class="sw-em">▲ 4-Layer Island Splat</span>: Wet Sand → Meadow Grass → Cliff Rock → Alpine Snow</div>
+    <div class="tag"><span class="sw-am">◆ 1-VBO Multi-Material</span>: 4-Group Lighthouse &amp; Boats + Wall Occluder3D Culling</div>
+    <div class="tag"><span class="sw-cy">≈ Depth-Aware Water3D</span>: Seabed Refraction + Beer-Lambert + Shoreline Foam</div>
+  </div>
+  <script type="module">import { Camera, createBoxGeometry, createConeGeometry, createCylinderGeometry, createEngine, createIcosphereGeometry, createSphereGeometry, DirectLight, InstancedMeshRenderer, mat4Identity, mergeSubMeshGeometries3D, MeshRenderer, Occluder3D, PhysicalMaterial3D, PointLight, TerrainRenderer3D, WaterRenderer3D } from "@holtjs/stage/entity";
+import { createGridHeightfieldShape3D, PhysicsWorld3D } from "@holtjs/stage/physics3d";
+function makeTranslation(x, y, z) {
+	const m = mat4Identity();
+	m[12] = x;
+	m[13] = y;
+	m[14] = z;
+	return m;
+}
+function makeScaleTranslation(sx, sy, sz, x, y, z) {
+	const m = mat4Identity();
+	m[0] = sx;
+	m[5] = sy;
+	m[10] = sz;
+	m[12] = x;
+	m[13] = y;
+	m[14] = z;
+	return m;
+}
+async function main() {
+	const W = 1600;
+	const H = 900;
+	const engine = await createEngine({
+		width: W,
+		height: H,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (e) => {
+		validationErrors.push(String(e.error && e.error.message || e.error || e));
+	});
+	const scene = engine.activeScene;
+	scene.timeSec = 3.8;
+	scene.exposure = 1.12;
+	scene.floor = {
+		enabled: false,
+		y: -12,
+		baseColor: 595498,
+		gridColor: 1976635,
+		gridSpacing: 2,
+		gridOpacity: 0
+	};
+	const sunDir = [
+		.58,
+		.34,
+		-.738
+	];
+	scene.sky = {
+		mode: "physical",
+		sunDirection: sunDir,
+		rayleigh: 1.32,
+		turbidity: 2.22,
+		mieCoefficient: .012,
+		mieDirectionalG: .83,
+		sunGlow: 1.15,
+		sunCosineRadius: .9991,
+		groundColor: 862276,
+		clouds: {
+			enabled: true,
+			coverage: .54,
+			density: .92,
+			altitude: 360,
+			speed: 1,
+			windDirection: [.9, .35],
+			color: 0xfff8f0,
+			shadowColor: 6058382,
+			silverLining: .9
+		}
+	};
+	scene.fog = {
+		enabled: true,
+		mode: "height-exp",
+		density: .004,
+		baseHeight: 0,
+		heightFalloff: .24,
+		sunScatterIntensity: .22,
+		sunScatterExponent: 8,
+		maxOpacity: .36
+	};
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		frustumSize: 26,
+		near: .5,
+		far: 85,
+		bias: .0024,
+		darkness: .66,
+		focusTarget: [
+			0,
+			1.5,
+			.5
+		],
+		cascadeSplitRatio: 3.4,
+		contactShadows: {
+			enabled: true,
+			intensity: .45,
+			maxDistance: .42,
+			steps: 16
+		}
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.22,
+		intensity: .24,
+		radius: 1.5
+	};
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			radius: .52,
+			intensity: .5,
+			bias: .025
+		},
+		godRays: {
+			enabled: true,
+			intensity: .2,
+			decay: .94,
+			steps: 24
+		},
+		colorGrading: {
+			contrast: 1.05,
+			saturation: 1.1,
+			temperature: .04
+		},
+		vignette: {
+			intensity: .14,
+			smoothness: .55
+		},
+		fxaa: { enabled: true }
+	};
+	const camPos = [
+		7.8,
+		8.8,
+		21.2
+	];
+	const camEnt = scene.createRootEntity("OverlookCam");
+	camEnt.transform.setPosition(camPos[0], camPos[1], camPos[2]);
+	const cam = camEnt.addComponent(Camera);
+	cam.fovDeg = 41;
+	cam.near = .2;
+	cam.far = 160;
+	cam.lookAtTarget = [
+		.2,
+		1.45,
+		.6
+	];
+	const sunEnt = scene.createRootEntity("CoastalSun");
+	const sunLight = sunEnt.addComponent(DirectLight);
+	sunLight.direction = sunDir;
+	sunLight.color = 0xfff1dc;
+	sunLight.intensity = 3.25;
+	sunLight.castShadow = true;
+	const fillEnt = scene.createRootEntity("SkyBounce");
+	const fillLight = fillEnt.addComponent(DirectLight);
+	fillLight.direction = [
+		-.58,
+		.74,
+		.34
+	];
+	fillLight.color = 0xbae6fd;
+	fillLight.intensity = 1.32;
+	fillLight.castShadow = false;
+	// 1. Terraced 4-Biome Coastal Island + Seamless Deep-Ocean Dropoff (113x113, cellSize 0.34 -> 38m x 38m)
+	// Circular atoll dropoff plunges smoothly to -11m well inside the grid perimeter so Beer-Lambert absorption
+	// blends 100% seamlessly into the surrounding infinite deep ocean with ZERO square shelf border!
+	const rows = 113;
+	const cols = 113;
+	const cs = .34;
+	const heights = new Float32Array(rows * cols);
+	const smooth = (e0, e1, v) => {
+		const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
+		return t * t * (3 - 2 * t);
+	};
+	for (let r = 0; r < rows; r++) {
+		const z = (r - (rows - 1) * .5) * cs;
+		for (let c = 0; c < cols; c++) {
+			const x = (c - (cols - 1) * .5) * cs;
+			// Broad grassy meadow terrace + sandy beach shelf + alpine snow crown + shallow turquoise lagoon bay!
+			const dMeadow = Math.hypot((x + .6) * .82, (z + .8) * .92);
+			const dSummit = Math.hypot((x + 1.9) * .95, (z + 2.5) * 1.02);
+			const dHeadland = Math.hypot((x - 4.8) * .95, (z + .9) * 1.05);
+			const dWestTerrace = Math.hypot((x + 5.2) * 1, (z - .8) * 1.05);
+			const dLagoonBay = Math.hypot((x - 1) * .82, (z - 3.9) * .95);
+			// Gentle rolling meadow plateau (flat enough on top for lush emerald grass, steep on flanks for cliff rock!)
+			const meadowPlateau = 2.35 * (1 - smooth(2.8, 7.6, dMeadow));
+			// Steep alpine peak with a rounded snow-capped summit crown (h = 5.4..6.3m, flat crown normalY > 0.9 -> pure snow!)
+			const alpineShoulder = 3.85 * Math.exp(-Math.pow(dSummit / 2.75, 2.4));
+			// Eastern lighthouse grassy headland + western bastion meadow
+			const eastPromontory = 1.95 * (1 - smooth(1.6, 4.4, dHeadland));
+			const westMeadow = 1.55 * (1 - smooth(1.5, 4.2, dWestTerrace));
+			// Shallow sandy turquoise lagoon bay in the foreground (y = -0.5..-1.6m)
+			const lagoonShoal = .45 * (1 - smooth(2.2, 6.8, dLagoonBay));
+			const lagoonCarve = 1.95 * Math.exp(-(dLagoonBay * dLagoonBay) / 11.5);
+			const ridgeDetail = (Math.sin(x * .9 + z * .6) * .18 + Math.cos(x * 1.9 - z * 1.6) * .09) * (1 - smooth(5, 11, dMeadow));
+			// Smooth circular continental shelf dropoff from -0.6m lagoon shelf down to -11.5m deep ocean by r = 14.5m!
+			const rAtoll = Math.hypot(x * .86, (z - .6) * .88);
+			const deepDropoff = -.55 - 11.2 * smooth(6.8, 14.8, rAtoll);
+			heights[r * cols + c] = deepDropoff + lagoonShoal + meadowPlateau + alpineShoulder + eastPromontory + westMeadow - lagoonCarve + ridgeDetail;
+		}
+	}
+	const islandEnt = scene.createRootEntity("MainIsland");
+	const terrain = islandEnt.addComponent(TerrainRenderer3D).configure({
+		rows,
+		cols,
+		cellSize: cs,
+		heights,
+		lodStep: 1,
+		skirtDepth: 2,
+		minHeight: 0,
+		maxHeight: 5.9,
+		cliffSlopeThreshold: .3,
+		detailRepeat: .38,
+		sandColor: 0xf4d794,
+		grassColor: 4560446,
+		rockColor: 7038043,
+		snowColor: 0xf8fcff
+	});
+	// Distant background sea-stack islet at LOD step 2 with crack-free 2.0m perimeter skirts & deep ocean dropoff!
+	const rows2 = 49;
+	const cols2 = 49;
+	const cs2 = .32;
+	const heights2 = new Float32Array(rows2 * cols2);
+	for (let r = 0; r < rows2; r++) {
+		const z = (r - (rows2 - 1) * .5) * cs2;
+		for (let c = 0; c < cols2; c++) {
+			const x = (c - (cols2 - 1) * .5) * cs2;
+			const d = Math.hypot(x, z);
+			heights2[r * cols2 + c] = -10.5 * smooth(2.8, 6.8, d) + 4.9 * Math.exp(-Math.pow(d / 2.6, 2.1));
+		}
+	}
+	const farIsletEnt = scene.createRootEntity("DistantSeaStack");
+	farIsletEnt.transform.setPosition(-12.2, 0, -12.8);
+	farIsletEnt.addComponent(TerrainRenderer3D).configure({
+		rows: rows2,
+		cols: cols2,
+		cellSize: cs2,
+		heights: heights2,
+		lodStep: 2,
+		skirtDepth: 2,
+		minHeight: 0,
+		maxHeight: 4.5,
+		cliffSlopeThreshold: .28,
+		sandColor: 0xf4d794,
+		grassColor: 4560446,
+		rockColor: 7038043,
+		snowColor: 0xf8fcff
+	});
+	// Zero-copy PhysicsWorld3D sync verification: drop a boulder onto the meadow terrace!
+	const physWorld = new PhysicsWorld3D({ gravity: [
+		0,
+		-9.81,
+		0
+	] });
+	physWorld.addCollider({ shape: createGridHeightfieldShape3D(terrain.toHeightfieldOptions()) });
+	const boulderBody = physWorld.addRigidBody({
+		type: "dynamic",
+		shape: {
+			kind: "sphere",
+			radius: .32
+		},
+		position: [
+			1.1,
+			terrain.sampleHeight(1.1, -.2) + 1,
+			-.2
+		],
+		restitution: .05,
+		friction: .9
+	});
+	for (let step = 0; step < 90; step++) physWorld.step(1 / 60);
+	// 2. Multi-Material 4-Group Coastal Lighthouse on the Eastern Grassy Headland (1 shared VBO/IBO!)
+	const lhX = 4.85;
+	const lhZ = -.95;
+	const lhY = terrain.sampleHeight(lhX, lhZ) - .12;
+	const lighthouseGeom = mergeSubMeshGeometries3D([
+		{
+			geometry: createCylinderGeometry(.88, 1.08, 1, 10),
+			materialIndex: 0,
+			transform: makeTranslation(0, .5, 0)
+		},
+		{
+			geometry: createCylinderGeometry(.54, .76, 1.88, 18),
+			materialIndex: 1,
+			transform: makeTranslation(0, 1.94, 0)
+		},
+		{
+			geometry: createCylinderGeometry(.6, .56, .4, 18),
+			materialIndex: 0,
+			transform: makeTranslation(0, 3.08, 0)
+		},
+		{
+			geometry: createCylinderGeometry(.78, .7, .18, 18),
+			materialIndex: 2,
+			transform: makeTranslation(0, 3.37, 0)
+		},
+		{
+			geometry: createConeGeometry(.74, .65, 18),
+			materialIndex: 2,
+			transform: makeTranslation(0, 4.32, 0)
+		},
+		{
+			geometry: createCylinderGeometry(.48, .48, .54, 16),
+			materialIndex: 3,
+			transform: makeTranslation(0, 3.73, 0)
+		}
+	]);
+	const lhEnt = scene.createRootEntity("CoastalLighthouse");
+	lhEnt.transform.setPosition(lhX, lhY, lhZ);
+	const lhMr = lhEnt.addComponent(MeshRenderer);
+	lhMr.geometry = lighthouseGeom;
+	lhMr.setMaterials([
+		new PhysicalMaterial3D({
+			color: 0xebe5da,
+			roughness: .7,
+			metalness: .04
+		}),
+		new PhysicalMaterial3D({
+			color: 0xdc2626,
+			roughness: .36,
+			metalness: .08,
+			clearcoat: .38
+		}),
+		new PhysicalMaterial3D({
+			color: 0xb45309,
+			roughness: .26,
+			metalness: .88,
+			anisotropy: .65
+		}),
+		new PhysicalMaterial3D({
+			color: 0xfff3c4,
+			emissive: 0xffb703,
+			emissiveIntensity: 2.3,
+			transmission: .74,
+			ior: 1.45,
+			roughness: .08
+		})
+	]);
+	const beaconGlow = scene.createRootEntity("BeaconLight");
+	beaconGlow.transform.setPosition(lhX, lhY + 3.75, lhZ);
+	const bPl = beaconGlow.addComponent(PointLight);
+	bPl.color = 0xffd166;
+	bPl.intensity = 4.5;
+	bPl.range = 11;
+	const lhHit = scene.raycast3D({
+		origin: camPos,
+		direction: [
+			lhX - camPos[0],
+			lhY + 1.94 - camPos[1],
+			lhZ - camPos[2]
+		]
+	});
+	if (!lhHit || lhHit.materialIndex !== 1) {
+		throw new Error("Expected multi-material raycast hit on lighthouse crimson shaft (materialIndex=1), got " + JSON.stringify(lhHit));
+	}
+	// Multi-material wooden harbor pier extending from the golden sandy beach into the turquoise lagoon!
+	const pierX = 2.6;
+	const pierZ = 2.1;
+	const pierGeom = mergeSubMeshGeometries3D([
+		{
+			geometry: createBoxGeometry(1.1, .14, 2.9),
+			materialIndex: 0,
+			transform: makeTranslation(0, .42, 0)
+		},
+		{
+			geometry: createCylinderGeometry(.08, .09, 1.35, 8),
+			materialIndex: 1,
+			transform: makeTranslation(-.42, -.15, -1.15)
+		},
+		{
+			geometry: createCylinderGeometry(.08, .09, 1.35, 8),
+			materialIndex: 1,
+			transform: makeTranslation(.42, -.15, -1.15)
+		},
+		{
+			geometry: createCylinderGeometry(.08, .09, 1.55, 8),
+			materialIndex: 1,
+			transform: makeTranslation(-.42, -.25, 0)
+		},
+		{
+			geometry: createCylinderGeometry(.08, .09, 1.55, 8),
+			materialIndex: 1,
+			transform: makeTranslation(.42, -.25, 0)
+		},
+		{
+			geometry: createCylinderGeometry(.08, .09, 1.75, 8),
+			materialIndex: 1,
+			transform: makeTranslation(-.42, -.35, 1.2)
+		},
+		{
+			geometry: createCylinderGeometry(.08, .09, 1.75, 8),
+			materialIndex: 1,
+			transform: makeTranslation(.42, -.35, 1.2)
+		}
+	]);
+	const pierEnt = scene.createRootEntity("LagoonPier");
+	pierEnt.transform.setPosition(pierX, 0, pierZ);
+	pierEnt.transform.setRotationEuler(0, -12, 0);
+	const pierMr = pierEnt.addComponent(MeshRenderer);
+	pierMr.geometry = pierGeom;
+	pierMr.setMaterials([new PhysicalMaterial3D({
+		color: 0xb07d4f,
+		roughness: .78
+	}), new PhysicalMaterial3D({
+		color: 6044964,
+		roughness: .85
+	})]);
+	// Coastal reef boulders protruding out of the lagoon so depth-intersection surf foam rings wrap around them!
+	const rockCoords = [
+		[
+			-2.2,
+			4.4,
+			.65
+		],
+		[
+			-1.1,
+			5,
+			.42
+		],
+		[
+			5.8,
+			3.1,
+			.72
+		],
+		[
+			6.7,
+			2.2,
+			.45
+		],
+		[
+			-6.2,
+			3.6,
+			.68
+		]
+	];
+	const rockMat = new PhysicalMaterial3D({
+		color: 6051664,
+		roughness: .74,
+		metalness: .05
+	});
+	for (let i = 0; i < rockCoords.length; i++) {
+		const [rx, rz, rs] = rockCoords[i];
+		const rEnt = scene.createRootEntity("LagoonRock_" + i);
+		rEnt.transform.setPosition(rx, -.05 + rs * .24, rz);
+		rEnt.transform.setScale(rs * 1.25, rs * .82, rs * 1.1);
+		const rMr = rEnt.addComponent(MeshRenderer);
+		rMr.geometry = createIcosphereGeometry(1, 2);
+		rMr.material = rockMat;
+	}
+	const settledRock = scene.createRootEntity("PhysicsSettledBoulder");
+	settledRock.transform.setPosition(boulderBody.position[0], boulderBody.position[1], boulderBody.position[2]);
+	const srMr = settledRock.addComponent(MeshRenderer);
+	srMr.geometry = createIcosphereGeometry(.32, 2);
+	srMr.material = new PhysicalMaterial3D({
+		color: 7893356,
+		roughness: .65
+	});
+	// Biome-driven foliage scatter across the emerald meadow terrace (evaluateBiomeWeights()[1] > 0.62)!
+	const treeGeom = mergeSubMeshGeometries3D([
+		{
+			geometry: createCylinderGeometry(.09, .13, .6, 8),
+			materialIndex: 0,
+			transform: makeTranslation(0, .3, 0)
+		},
+		{
+			geometry: createConeGeometry(.45, .92, 9),
+			materialIndex: 1,
+			transform: makeTranslation(0, .92, 0)
+		},
+		{
+			geometry: createConeGeometry(.34, .76, 9),
+			materialIndex: 1,
+			transform: makeTranslation(0, 1.4, 0)
+		}
+	]);
+	const treeMats = [new PhysicalMaterial3D({
+		color: 7029795,
+		roughness: .85
+	}), new PhysicalMaterial3D({
+		color: 2977342,
+		roughness: .72,
+		subsurface: .38,
+		subsurfaceColor: 8843180
+	})];
+	let treeCount = 0;
+	for (let gx = -6; gx <= 5.5; gx += 1.25) {
+		for (let gz = -4.5; gz <= 2.5; gz += 1.25) {
+			const jx = gx + Math.sin(gz * 3.1) * .32;
+			const jz = gz + Math.cos(gx * 2.7) * .32;
+			if (Math.hypot(jx - lhX, jz - lhZ) < 1.85) continue;
+			if (Math.hypot(jx - -5.1, jz - -.5) < 2) continue;
+			const wy = terrain.sampleHeight(jx, jz);
+			if (wy < .75 || wy > 3.6) continue;
+			const bw = terrain.evaluateBiomeWeights(jx, jz);
+			if (bw[1] > .62 && treeCount < 16) {
+				const tEnt = scene.createRootEntity("MeadowPine_" + treeCount);
+				const sc = .72 + treeCount * 17 % 6 * .055;
+				tEnt.transform.setPosition(jx, wy - .05, jz);
+				tEnt.transform.setScale(sc, sc, sc);
+				const tMr = tEnt.addComponent(MeshRenderer);
+				tMr.geometry = treeGeom;
+				tMr.setMaterials(treeMats);
+				treeCount++;
+			}
+		}
+	}
+	// Grounded stone watch-wall bastion with Occluder3D on the western meadow terrace!
+	const keepX = -5.1;
+	const keepZ = -.5;
+	const keepGround = Math.min(terrain.sampleHeight(keepX - 1.1, keepZ), terrain.sampleHeight(keepX + 1.1, keepZ));
+	const keepY = keepGround + .82;
+	const keepEnt = scene.createRootEntity("StoneBastionOccluder");
+	keepEnt.transform.setPosition(keepX, keepY, keepZ);
+	keepEnt.transform.setRotationEuler(0, 18, 0);
+	const keepGeom = mergeSubMeshGeometries3D([{
+		geometry: createBoxGeometry(2.7, 1.95, .85),
+		materialIndex: 0
+	}, {
+		geometry: createBoxGeometry(2.9, .25, .98),
+		materialIndex: 1,
+		transform: makeTranslation(0, 1.06, 0)
+	}]);
+	const keepMr = keepEnt.addComponent(MeshRenderer);
+	keepMr.geometry = keepGeom;
+	keepMr.setMaterials([new PhysicalMaterial3D({
+		color: 0xd6d3cd,
+		roughness: .78
+	}), new PhysicalMaterial3D({
+		color: 0xb45309,
+		roughness: .48,
+		metalness: .35
+	})]);
+	keepEnt.addComponent(Occluder3D).configure({ size: [
+		2.6,
+		1.85,
+		.8
+	] });
+	const rayDirX = keepX - camPos[0];
+	const rayDirY = keepY - camPos[1];
+	const rayDirZ = keepZ - camPos[2];
+	for (let h = 0; h < 3; h++) {
+		const tHide = 1.15 + h * .07;
+		const hEnt = scene.createRootEntity("HiddenVaultMesh_" + h);
+		hEnt.transform.setPosition(camPos[0] + rayDirX * tHide, camPos[1] + rayDirY * tHide, camPos[2] + rayDirZ * tHide);
+		const hMr = hEnt.addComponent(MeshRenderer);
+		hMr.geometry = createSphereGeometry(.2, 12, 8);
+		hMr.material = new PhysicalMaterial3D({ color: 0xd946ef });
+	}
+	const crateInstEnt = scene.createRootEntity("SupplyCratesInstanced");
+	const crateImr = crateInstEnt.addComponent(InstancedMeshRenderer);
+	crateImr.configure(createBoxGeometry(.3, .3, .3), new PhysicalMaterial3D({
+		color: 0xd97706,
+		roughness: .65
+	}), 16, 16);
+	for (let ci = 0; ci < 16; ci++) {
+		const m = mat4Identity();
+		if (ci < 12) {
+			const tC = 1.14 + ci % 3 * .05;
+			const lat = (ci / 3 | 0) * .15 - .22;
+			m[12] = camPos[0] + rayDirX * tC + lat;
+			m[13] = camPos[1] + rayDirY * tC;
+			m[14] = camPos[2] + rayDirZ * tC;
+		} else {
+			const k = ci - 12;
+			const px = 2.45 + k % 2 * .36;
+			const pz = 1.35 + (k / 2 | 0) * .4;
+			m[12] = px;
+			m[13] = .64;
+			m[14] = pz;
+		}
+		crateImr.setMatrixAt(ci, m);
+	}
+	// 3. Depth-Aware 3D Gerstner Ocean WaterRenderer3D (y = 0.0)
+	const waterEnt = scene.createRootEntity("CoastalOcean");
+	waterEnt.transform.setPosition(0, 0, 0);
+	const water = waterEnt.addComponent(WaterRenderer3D).configure({
+		width: 120,
+		depth: 120,
+		segmentsX: 144,
+		segmentsZ: 144,
+		shallowColor: 3731678,
+		deepColor: 407142,
+		foamColor: 0xf8fcff,
+		subsurfaceColor: 2282478,
+		opacity: .92,
+		absorptionScale: .46,
+		foamWidth: 1.25,
+		foamIntensity: .96,
+		foamSpeed: 1.55,
+		waveAmplitude: .085,
+		waveFrequency: .6,
+		waveSpeed: 1.25,
+		waveSteepness: .54,
+		windDirection: [.82, .57],
+		refractionStrength: .03,
+		sunGlitterIntensity: 1.85,
+		roughness: .052,
+		crestFoamThreshold: .72,
+		crestFoamIntensity: .36,
+		subsurfaceIntensity: .7
+	});
+	// Two Multi-Material Wooden Sailboats floating in the turquoise lagoon & harbor entrance!
+	const boatGeom = mergeSubMeshGeometries3D([
+		{
+			geometry: createBoxGeometry(1.42, .28, .62),
+			materialIndex: 0,
+			transform: makeTranslation(0, .08, 0)
+		},
+		{
+			geometry: createConeGeometry(.32, .55, 4),
+			materialIndex: 0,
+			transform: makeScaleTranslation(1, .55, 1, .86, .11, 0)
+		},
+		{
+			geometry: createCylinderGeometry(.04, .055, 1.8, 8),
+			materialIndex: 1,
+			transform: makeTranslation(.05, .98, 0)
+		},
+		{
+			geometry: createBoxGeometry(.82, 1.24, .05),
+			materialIndex: 2,
+			transform: makeTranslation(-.08, 1.1, .04)
+		}
+	]);
+	const boatMats = [
+		new PhysicalMaterial3D({
+			color: 0x9a3412,
+			roughness: .42,
+			clearcoat: .32
+		}),
+		new PhysicalMaterial3D({
+			color: 0xd97706,
+			roughness: .65
+		}),
+		new PhysicalMaterial3D({
+			color: 0xfef3c7,
+			roughness: .78,
+			sheen: .45,
+			subsurface: .42,
+			subsurfaceColor: 0xfde68a
+		})
+	];
+	const boatSpots = [[
+		1.3,
+		6.6,
+		-20
+	], [
+		6.1,
+		6.8,
+		34
+	]];
+	for (let bi = 0; bi < boatSpots.length; bi++) {
+		const [bx, bz, yaw] = boatSpots[bi];
+		const bedY = terrain.sampleHeight(bx, bz);
+		if (bedY > -.5) {
+			throw new Error("Expected sailboat " + bi + " to be over open water, got bedY=" + bedY);
+		}
+		const wv = water.sampleWave(bx, bz, scene.timeSec);
+		const bEnt = scene.createRootEntity("BuoyantSailboat_" + bi);
+		bEnt.transform.setPosition(bx + wv.displacement[0] * .5, wv.displacement[1] + .04, bz + wv.displacement[2] * .5);
+		bEnt.transform.setRotationEuler(wv.normal[2] * 11, yaw, -wv.normal[0] * 11);
+		const bMr = bEnt.addComponent(MeshRenderer);
+		bMr.geometry = boatGeom;
+		bMr.setMaterials(boatMats);
+	}
+	const rgba = await engine.renderFrameAsync();
+	const canvas = document.getElementById("gpu");
+	const ctx = canvas.getContext("2d");
+	ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+	const st = engine.lastRenderStats;
+	// The counts below are what the WebGPU renderer reports (WebGL2 culls the hidden meshes but not single instances).
+	if (engine.backend === "webgpu" && ((st.occlusionCulledMeshes || 0) < 3 || (st.occlusionCulledInstances || 0) < 10)) {
+		throw new Error("Expected Occluder3D to cull >=3 hidden meshes and >=10 hidden instances, got " + JSON.stringify(st));
+	}
+	document.getElementById("stats-pill").textContent = "SubMesh Draws: " + st.subMeshDraws + " · Occluder Culled: " + st.occlusionCulledMeshes + " meshes + " + st.occlusionCulledInstances + " insts · UBO Writes: " + st.uboUploads + " · 1600x900 4x MSAA";
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu")
+	});
+	window.__RENDER_DONE__ = {
+		stats: st,
+		lighthousePickedMaterialIndex: lhHit.materialIndex,
+		physicsBoulderY: boulderBody.position[1],
+		meadowTreesPlaced: treeCount,
+		validationErrors
+	};
+}
+main().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

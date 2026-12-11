@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>36 · 1-VBO 3D CatenaryCableRenderer3D, 1-VBO 3D Marketplace Kit &amp; Zero-Pass Tilt-Shift Miniature Lens — @holtjs/stage (v0.65.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="36-catenary-cables-market-kit-tilt-shift" />
+  <meta name="holt-example-version" content="v0.65.0" />
+  <meta name="holt-example-title" content="36 · 1-VBO 3D CatenaryCableRenderer3D, 1-VBO 3D Marketplace Kit &amp; Zero-Pass Tilt-Shift Miniature Lens" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0a0c14;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(12, 14, 24, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.2px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.6px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.74);
+      color: #a7f3d0;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(251, 191, 36, 0.76);
+      color: #fde68a;
+    }
+    .pill-violet {
+      background: rgba(139, 92, 246, 0.24);
+      border-color: rgba(167, 139, 250, 0.78);
+      color: #ddd6fe;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 6.5px; border-radius: 99px;
+      background: rgba(12, 14, 24, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.1px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.violet { color: #c4b5fd; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.65.0</span>
+      <span class="pill">CatenaryCableRenderer3D</span>
+      <span class="pill pill-amber">1-VBO Marketplace Kit</span>
+      <span class="pill pill-violet">0-Pass Tilt-Shift Diorama</span>
+    </div>
+    <div class="bar" id="stats">Initializing Festival Bazaar Plaza...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="emerald">Catenary Spans:</b> 4 hyperbolic ropes · 15 lanterns &amp; pennants (1 VBO)</div>
+    <div class="tag"><b class="amber">Market Kit:</b> awning-stall · fountain · merchant-cart · signpost · amphora</div>
+    <div class="tag"><b class="violet">Tilt-Shift:</b> 0-pass 12-tap Vogel miniature plane &amp; color boost</div>
+  </div>
+
+  <script type="module">import { Camera, CatenaryCableRenderer3D, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralMarketRenderer3D, createBoxGeometry, createCylinderGeometry, createEngine, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.timeSec = 1.35;
+		scene.ambientTopColor = 4944035;
+		scene.ambientBottomColor = 1906466;
+		scene.ambientIntensity = 1.02;
+		scene.exposure = 1.18;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2,
+			contactShadows: {
+				enabled: true,
+				intensity: .48,
+				maxDistance: .55
+			}
+		};
+		scene.sky = {
+			mode: "physical",
+			sunDirection: [
+				.58,
+				.42,
+				-.7
+			],
+			rayleigh: 1.4,
+			turbidity: 2.7,
+			mieCoefficient: .005,
+			mieDirectionalG: .8
+		};
+		scene.studioFloor = {
+			enabled: true,
+			y: -.17,
+			size: 32,
+			baseColor: [
+				.07,
+				.09,
+				.14
+			],
+			gridMajorColor: [
+				.22,
+				.34,
+				.52
+			],
+			gridMinorColor: [
+				.11,
+				.17,
+				.27
+			]
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .88,
+			knee: .46,
+			intensity: .54,
+			radius: 1.55
+		};
+		// Zero-Extra-Pass 12-Tap Gaussian-Tapered Golden-Angle Vogel Tilt-Shift Miniature Diorama Lens
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				multiBounce: true,
+				intensity: .88,
+				radius: .5
+			},
+			tiltShift: {
+				enabled: true,
+				focusPos: .54,
+				bandHalfWidth: .16,
+				feather: .22,
+				blurRadiusPx: 7.5,
+				angleRad: 0,
+				saturationBoost: .24
+			},
+			vignette: {
+				intensity: .2,
+				smoothness: .6
+			}
+		};
+		// 1. Elevated 3/4 Miniature Diorama Camera (`45°` oblique overview so foreground & background defocus frame the sharp plaza band!)
+		const camEnt = scene.createRootEntity("MainCamera");
+		camEnt.transform.setPosition(.1, 4.95, 8.65);
+		camEnt.transform.lookAt([
+			0,
+			1.25,
+			-.2
+		]);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .1;
+		cam.far = 90;
+		// 2. Warm Mediterranean Bazaar Sun
+		const sunEnt = scene.createRootEntity("SunLight");
+		sunEnt.transform.setPosition(8.5, 9, -8.5);
+		sunEnt.transform.lookAt([
+			0,
+			.8,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = [
+			1,
+			.91,
+			.76
+		];
+		sun.intensity = 3.35;
+		sun.castShadow = true;
+		// 3. Cobblestone Town-Square Plaza & 2 Left/Front Anchor Mooring Posts for Catenary Festoon Ropes
+		const plazaStoneMat = createTriplanarMaterial3D({
+			color: [
+				.36,
+				.34,
+				.31
+			],
+			topColor: [
+				.44,
+				.41,
+				.36
+			],
+			roughness: .8,
+			metalness: .04,
+			scale: .7
+		});
+		const plazaEnt = scene.createRootEntity("TownPlaza");
+		plazaEnt.transform.setPosition(0, -.08, -.15);
+		const plazaMr = plazaEnt.addComponent(MeshRenderer);
+		plazaMr.geometry = createCylinderGeometry(5.15, 5.45, .16, 48);
+		plazaMr.material = plazaStoneMat;
+		plazaMr.receiveShadow = true;
+		// Materials for the 1-VBO 2-Material Marketplace & Town-Square Kit
+		const seasonedCedarMat = new PhysicalMaterial3D({
+			color: [
+				.56,
+				.36,
+				.2
+			],
+			roughness: .62,
+			metalness: .06
+		});
+		const travertineMarbleMat = new PhysicalMaterial3D({
+			color: [
+				.8,
+				.77,
+				.71
+			],
+			roughness: .54,
+			metalness: .06
+		});
+		const crimsonCanopyMat = new PhysicalMaterial3D({
+			color: [
+				.92,
+				.28,
+				.22
+			],
+			roughness: .56,
+			metalness: .06
+		});
+		const azureFountainWaterMat = new PhysicalMaterial3D({
+			color: [
+				.18,
+				.76,
+				.94
+			],
+			roughness: .12,
+			metalness: .16,
+			emissive: [
+				.06,
+				.38,
+				.56
+			],
+			emissiveIntensity: .85
+		});
+		const terracottaClayMat = new PhysicalMaterial3D({
+			color: [
+				.84,
+				.44,
+				.24
+			],
+			roughness: .52,
+			metalness: .06
+		});
+		const brassCargoMat = new PhysicalMaterial3D({
+			color: [
+				.78,
+				.6,
+				.32
+			],
+			roughness: .36,
+			metalness: .64
+		});
+		const festivalLanternMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.8,
+				.34
+			],
+			roughness: .24,
+			metalness: .14,
+			emissive: [
+				1,
+				.6,
+				.16
+			],
+			emissiveIntensity: 3.6
+		});
+		const hempCableMat = new PhysicalMaterial3D({
+			color: [
+				.34,
+				.25,
+				.16
+			],
+			roughness: .74,
+			metalness: .08
+		});
+		// Two subtle carved timber festoon mast posts on far-left & rear-left to anchor the multi-span lantern canopy
+		for (const [pname, px, pz] of [
+			[
+				"FestoonMast_NW",
+				-3.05,
+				-2.05
+			],
+			[
+				"FestoonMast_NE",
+				2.85,
+				-2.05
+			],
+			[
+				"FestoonMast_SE",
+				3.42,
+				1.38
+			]
+		]) {
+			const mEnt = scene.createRootEntity(pname);
+			mEnt.transform.setPosition(px, 1.48, pz);
+			const mr = mEnt.addComponent(MeshRenderer);
+			mr.geometry = createBoxGeometry(.14, 2.96, .14);
+			mr.material = seasonedCedarMat;
+			mr.castShadow = true;
+		}
+		// 4. All 5 Parameterized 1-VBO 2-Material Marketplace & Town-Square Presets (`ProceduralMarketRenderer3D`)
+		let totalMarketTris = 0;
+		const spawnMarketProp = (name, pos, rotY, opts) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, rotY, 0);
+			const comp = ent.addComponent(ProceduralMarketRenderer3D).configure({
+				...opts,
+				buildBvh: true
+			});
+			totalMarketTris += comp.getGeometry().indices.length / 3;
+			return {
+				ent,
+				comp
+			};
+		};
+		// (a) Center Plaza: Tiered Octagonal Marble Fountain (`fountain-basin`)
+		const fountain = spawnMarketProp("PlazaFountain", [
+			.05,
+			0,
+			-.25
+		], 0, {
+			preset: "fountain-basin",
+			radius: 1.24,
+			height: 1.86,
+			primaryMaterial: travertineMarbleMat,
+			accentMaterial: azureFountainWaterMat
+		});
+		const fntJet = fountain.comp.getFocalWorldPosition();
+		const fntLightEnt = scene.createRootEntity("FountainGlow");
+		fntLightEnt.transform.setPosition(fntJet[0], fntJet[1] + .1, fntJet[2]);
+		const fntLight = fntLightEnt.addComponent(PointLight);
+		fntLight.color = [
+			.24,
+			.8,
+			1
+		];
+		fntLight.intensity = 2.4;
+		fntLight.range = 4.6;
+		// (b) Left Midground: Striped Bazaar Awning Stall (`awning-stall`)
+		const stall = spawnMarketProp("AwningStall", [
+			-2.55,
+			0,
+			-.65
+		], .52, {
+			preset: "awning-stall",
+			radius: 1.12,
+			height: 2.18,
+			primaryMaterial: seasonedCedarMat,
+			accentMaterial: crimsonCanopyMat
+		});
+		// (c) Left Foreground: Classical Two-Tier Terracotta Amphora Rack (`amphora-rack`)
+		const amphoraRack = spawnMarketProp("AmphoraRack", [
+			-1.85,
+			0,
+			1.65
+		], .34, {
+			preset: "amphora-rack",
+			radius: .86,
+			height: 1.4,
+			primaryMaterial: seasonedCedarMat,
+			accentMaterial: terracottaClayMat
+		});
+		// (d) Right Mid-Foreground: Two-Wheeled Spoked Merchant Handcart (`merchant-cart`)
+		const merchantCart = spawnMarketProp("MerchantCart", [
+			2.1,
+			0,
+			1.12
+		], -.68, {
+			preset: "merchant-cart",
+			radius: 1.04,
+			height: 1.3,
+			primaryMaterial: seasonedCedarMat,
+			accentMaterial: brassCargoMat
+		});
+		// (e) Rear-Right Crossroads: Tall Signpost with Hanging Lantern (`signpost-lantern`)
+		const signpost = spawnMarketProp("SignpostLantern", [
+			1.55,
+			0,
+			-1.95
+		], -.35, {
+			preset: "signpost-lantern",
+			radius: .78,
+			height: 2.86,
+			primaryMaterial: seasonedCedarMat,
+			accentMaterial: festivalLanternMat
+		});
+		// 5. 1-VBO 2-Material Multi-Span Hyperbolic `CatenaryCableRenderer3D` Festival Canopy!
+		const festoonEnt = scene.createRootEntity("FestivalCatenaryCanopy");
+		const catenary = festoonEnt.addComponent(CatenaryCableRenderer3D).configure({
+			cableRadius: .032,
+			segments: 22,
+			radialSegments: 6,
+			primaryMaterial: hempCableMat,
+			accentMaterial: festivalLanternMat,
+			buildBvh: true,
+			spans: [
+				{
+					start: [
+						-3.05,
+						2.88,
+						-2.05
+					],
+					end: [
+						1.55,
+						2.74,
+						-1.95
+					],
+					sag: .56,
+					attachmentKind: "lantern",
+					attachmentCount: 4,
+					attachmentScale: 1.05,
+					windSway: .06,
+					windFreqHz: .65,
+					phaseOffsetRad: .2
+				},
+				{
+					start: [
+						1.55,
+						2.74,
+						-1.95
+					],
+					end: [
+						2.85,
+						2.88,
+						-2.05
+					],
+					sag: .3,
+					attachmentKind: "pennant",
+					attachmentCount: 3,
+					attachmentScale: 1,
+					windSway: .05,
+					windFreqHz: .8,
+					phaseOffsetRad: 1.1
+				},
+				{
+					start: [
+						-3.05,
+						2.88,
+						-2.05
+					],
+					end: [
+						3.42,
+						2.88,
+						1.38
+					],
+					sag: .78,
+					attachmentKind: "lantern",
+					attachmentCount: 5,
+					attachmentScale: 1.08,
+					windSway: .08,
+					windFreqHz: .58,
+					phaseOffsetRad: 2
+				},
+				{
+					start: [
+						2.85,
+						2.88,
+						-2.05
+					],
+					end: [
+						3.42,
+						2.88,
+						1.38
+					],
+					sag: .48,
+					attachmentKind: "lantern",
+					attachmentCount: 3,
+					attachmentScale: 1,
+					windSway: .06,
+					windFreqHz: .72,
+					phaseOffsetRad: .7
+				}
+			]
+		});
+		const lanternPositions = catenary.getAttachmentWorldPositions();
+		// Illuminate the bazaar square from 3 key overhead catenary lanterns!
+		for (let idx = 0; idx < lanternPositions.length; idx += 5) {
+			const lp = lanternPositions[idx];
+			const plEnt = scene.createRootEntity(`FestoonGlow_${idx}`);
+			plEnt.transform.setPosition(lp[0], lp[1], lp[2]);
+			const pl = plEnt.addComponent(PointLight);
+			pl.color = [
+				1,
+				.72,
+				.3
+			];
+			pl.intensity = 2.6;
+			pl.range = 5.4;
+		}
+		const catenaryTris = catenary.getGeometry().indices.length / 3;
+		void stall;
+		void amphoraRack;
+		void merchantCart;
+		void signpost;
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			statsEl.textContent = `4 Catenary Spans (${lanternPositions.length} Attachments) · ${(totalMarketTris + catenaryTris).toLocaleString()} Tris · Tilt-Shift · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			tiltShiftActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.tiltShiftActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			catenarySpans: 4,
+			attachmentCount: lanternPositions.length,
+			totalMarketTris,
+			catenaryTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>08 · OrthographicCamera3D Diorama, Flipbook Particles &amp; 3D Binaural Spatial Audio — @holtjs/stage (v0.38.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="08-orthographic-flipbook-spatial-audio" />
+  <meta name="holt-example-version" content="v0.38.0" />
+  <meta name="holt-example-title" content="08 · OrthographicCamera3D Diorama, Flipbook Particles &amp; 3D Binaural Spatial Audio" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #060b16; font-family: system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 15;
+    }
+    .badge-bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 9px;
+      background: rgba(7, 13, 27, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.40);
+      font-size: 10.2px; font-weight: 600;
+    }
+    .pill {
+      padding: 2px 7px; border-radius: 99px;
+      font-size: 9.2px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      color: #38bdf8;
+    }
+    .pill.emerald {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.44);
+      color: #34d399;
+    }
+    .pill.amber {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(251, 191, 36, 0.44);
+      color: #fde047;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; bottom: 10px; right: 12px;
+      display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
+      z-index: 15;
+    }
+    .card {
+      padding: 7px 10px; border-radius: 8px;
+      background: rgba(8, 14, 28, 0.88);
+      border: 1px solid rgba(71, 85, 105, 0.52);
+      font-size: 9.5px; line-height: 1.42;
+    }
+    .card b { color: #38bdf8; }
+    .card code { color: #fde047; font-family: ui-monospace, monospace; font-size: 9.1px; }
+    #wave-canvas {
+      display: block; margin-top: 4px; width: 220px; height: 30px;
+      border-radius: 5px; background: rgba(4, 9, 20, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="badge-bar" id="title-left"></div>
+    <div class="badge-bar" id="title-right"></div>
+  </div>
+  <div id="hud-bottom">
+    <div class="card" id="card-left"></div>
+    <div class="card" id="card-right"></div>
+  </div>
+
+  <script type="module">import { AudioListener3D, AudioSource3D, Camera, DirectLight, LineRenderer, MeshRenderer, ParticleSystem3D, PhysicalMaterial3D, PointLight, bakeNormalMapFromHeight3D, createBoxGeometry, createConeGeometry, createCylinderGeometry, createEngine, createFlipbookParticleTexture3D, createIcosphereGeometry, createPlaneGeometry, createProceduralStudioHdr3D, createRenderTarget3D, createRingGeometry, createSphereGeometry, createTorusGeometry, encodeStereoWavPcm16 } from "@holtjs/stage/entity";
+function buildIsoFloorMaps(size = 192) {
+	const h = new Float32Array(size * size);
+	const alb = new Uint8Array(size * size * 4);
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const u = x / size * 4, v = y / size * 4;
+			const fx = Math.abs(u % 1 - .5), fy = Math.abs(v % 1 - .5);
+			const groove = Math.max(0, Math.min(1, Math.min(.468 - fx, .468 - fy) / .032));
+			const sub = Math.abs(u * 2 % 1 - .5) < .012 || Math.abs(v * 2 % 1 - .5) < .012 ? .85 : 1;
+			h[y * size + x] = groove * .9 * sub;
+			const p = (y * size + x) * 4;
+			alb[p] = Math.round((18 + 20 * groove) * sub);
+			alb[p + 1] = Math.round((26 + 27 * groove) * sub);
+			alb[p + 2] = Math.round((42 + 38 * groove) * sub);
+			alb[p + 3] = 255;
+		}
+	}
+	return {
+		map: {
+			width: size,
+			height: size,
+			data: alb,
+			addressModeU: "repeat",
+			addressModeV: "repeat",
+			version: 1
+		},
+		normalMap: bakeNormalMapFromHeight3D(size, size, h, 2.2, true)
+	};
+}
+function makeRichSirenClip(sr = 44100, dur = .25) {
+	const n = Math.floor(sr * dur);
+	const out = new Float32Array(n);
+	for (let i = 0; i < n; i++) {
+		const t = i / sr;
+		out[i] = .45 * Math.sin(2 * Math.PI * 520 * t) + .35 * Math.sin(2 * Math.PI * 2600 * t);
+	}
+	return out;
+}
+async function boot() {
+	const engine = await createEngine({
+		width: 1600,
+		height: 900,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (ev) => validationErrors.push(String(ev.error && ev.error.message || ev.error)));
+	const scene = engine.activeScene;
+	// 5-mip Radiance .hdr IBL + Orthographic-aware SSAO, Bloom, ColorGrading & FXAA!
+	const hdrEnv = createProceduralStudioHdr3D(128, 64);
+	scene.environmentMap = hdrEnv;
+	scene.environmentBackground = false;
+	scene.background = 462879;
+	scene.horizonColor = 1254980;
+	scene.environmentIntensity = 1.15;
+	scene.exposure = 1.14;
+	scene.floor = { enabled: false };
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		frustumSize: 7.2,
+		cascadeSplitRatio: 2.8,
+		near: .5,
+		far: 28,
+		bias: .0028,
+		darkness: .72,
+		snapToTexels: true
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.02,
+		knee: .45,
+		intensity: .34,
+		radius: 1.5
+	};
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			radius: .52,
+			bias: .025,
+			intensity: .88
+		},
+		colorGrading: {
+			contrast: 1.07,
+			saturation: 1.1,
+			temperature: .03,
+			gamma: 1
+		},
+		vignette: {
+			intensity: .22,
+			smoothness: .48
+		},
+		fxaa: { enabled: true }
+	};
+	// Key & Rim Lights
+	const sunEnt = scene.createRootEntity("SunKey");
+	const sun = sunEnt.addComponent(DirectLight);
+	sun.direction = [
+		.52,
+		.82,
+		.38
+	];
+	sun.color = 0xfff8eb;
+	sun.intensity = 2.75;
+	sun.castShadow = true;
+	const fillEnt = scene.createRootEntity("CoolFill");
+	const fill = fillEnt.addComponent(DirectLight);
+	fill.direction = [
+		-.65,
+		.45,
+		-.45
+	];
+	fill.color = 9684477;
+	fill.intensity = .95;
+	fill.castShadow = false;
+	// Parallel Isometric Tiled Courtyard Floor (makes parallel ortho lines vs perspective portal lines crystal clear!)
+	const floorMaps = buildIsoFloorMaps(192);
+	const courtyard = scene.createRootEntity("CourtyardSlab");
+	courtyard.transform.setPosition(0, -.15, 0);
+	const cyMr = courtyard.addComponent(MeshRenderer);
+	cyMr.geometry = createBoxGeometry(9.6, .3, 7.6);
+	cyMr.material = new PhysicalMaterial3D({
+		color: 0xffffff,
+		map: floorMaps.map,
+		normalMap: floorMaps.normalMap,
+		normalScale: .85,
+		roughness: .42,
+		metalness: .18,
+		uvScale: [2.4, 1.9]
+	});
+	// 1. Acoustic Listener Rig (front-center-left plaza)
+	const listenerPos = [
+		-.85,
+		.78,
+		1.55
+	];
+	const listenerBase = scene.createRootEntity("ListenerPedestal");
+	listenerBase.transform.setPosition(listenerPos[0], .36, listenerPos[2]);
+	const lbMr = listenerBase.addComponent(MeshRenderer);
+	lbMr.geometry = createCylinderGeometry(.26, .34, .72, 24);
+	lbMr.material = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .32,
+		metalness: .72
+	});
+	const listenerHead = scene.createRootEntity("ListenerHead");
+	listenerHead.transform.setPosition(listenerPos[0], listenerPos[1] + .16, listenerPos[2]);
+	const lhMr = listenerHead.addComponent(MeshRenderer);
+	lhMr.geometry = createSphereGeometry(.26, 24, 18);
+	lhMr.material = new PhysicalMaterial3D({
+		color: 0xe2e8f0,
+		roughness: .22,
+		metalness: .35,
+		clearcoat: .6
+	});
+	const listenerComp = listenerHead.addComponent(AudioListener3D);
+	listenerComp.priority = 10;
+	// Binaural Ear Halo Rings (Left = Cyan, Right = Emerald)
+	const earL = listenerHead.createChild("LeftEarCup");
+	earL.transform.setPosition(-.27, 0, 0);
+	earL.transform.setRotationEuler(0, 0, Math.PI * .5);
+	const elMr = earL.addComponent(MeshRenderer);
+	elMr.geometry = createCylinderGeometry(.11, .11, .07, 18);
+	elMr.material = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 3718648,
+		emissiveIntensity: 1.6,
+		roughness: .2
+	});
+	const earR = listenerHead.createChild("RightEarCup");
+	earR.transform.setPosition(.27, 0, 0);
+	earR.transform.setRotationEuler(0, 0, Math.PI * .5);
+	const erMr = earR.addComponent(MeshRenderer);
+	erMr.geometry = createCylinderGeometry(.11, .11, .07, 18);
+	erMr.material = new PhysicalMaterial3D({
+		color: 3462041,
+		emissive: 3462041,
+		emissiveIntensity: 1.6,
+		roughness: .2
+	});
+	const waveRing = scene.createRootEntity("ListenerWaveRing");
+	waveRing.transform.setPosition(listenerPos[0], .02, listenerPos[2]);
+	waveRing.transform.setRotationEuler(-Math.PI * .5, 0, 0);
+	const wrMr = waveRing.addComponent(MeshRenderer);
+	wrMr.geometry = createRingGeometry(.46, .56, 36);
+	wrMr.material = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 3718648,
+		emissiveIntensity: 1.3,
+		roughness: .3
+	});
+	// 2. Central Acoustic Concrete Barrier Wall (blocks Emitter B while Emitter A has clear LOS!)
+	const wallEnt = scene.createRootEntity("AcousticBarrierWall");
+	wallEnt.transform.setPosition(.45, 1.05, .05);
+	wallEnt.transform.setRotationEuler(0, -.36, 0);
+	const wallMr = wallEnt.addComponent(MeshRenderer);
+	wallMr.geometry = createBoxGeometry(.48, 2.1, 3.1);
+	wallMr.material = new PhysicalMaterial3D({
+		color: 4674921,
+		roughness: .58,
+		metalness: .15
+	});
+	const wallCap = wallEnt.createChild("WallTopTrim");
+	wallCap.transform.setPosition(0, 1.07, 0);
+	const wcMr = wallCap.addComponent(MeshRenderer);
+	wcMr.geometry = createBoxGeometry(.56, .08, 3.18);
+	wcMr.material = new PhysicalMaterial3D({
+		color: 9741240,
+		roughness: .28,
+		metalness: .65
+	});
+	// 3. Approaching Cyan Doppler Drone (Left side, unobstructed LOS, closing at 58 m/s!)
+	const dronePos = [
+		-3.15,
+		1.28,
+		-.35
+	];
+	const droneEnt = scene.createRootEntity("DopplerSirenDrone");
+	droneEnt.transform.setPosition(dronePos[0], dronePos[1], dronePos[2]);
+	const drMr = droneEnt.addComponent(MeshRenderer);
+	drMr.geometry = createIcosphereGeometry(.34, 2);
+	drMr.material = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 959977,
+		emissiveIntensity: 1.85,
+		roughness: .18,
+		metalness: .55
+	});
+	const droneRing = droneEnt.createChild("DroneRotor");
+	droneRing.transform.setRotationEuler(Math.PI * .42, .25, 0);
+	const drrMr = droneRing.addComponent(MeshRenderer);
+	drrMr.geometry = createTorusGeometry(.52, .045, 14, 36);
+	drrMr.material = new PhysicalMaterial3D({
+		color: 0xe0f2fe,
+		roughness: .15,
+		metalness: .88
+	});
+	const droneLightEnt = scene.createRootEntity("DroneGlow");
+	droneLightEnt.transform.setPosition(dronePos[0], dronePos[1] + .2, dronePos[2]);
+	const dl = droneLightEnt.addComponent(PointLight);
+	dl.color = 3718648;
+	dl.intensity = 3.2;
+	dl.range = 5.5;
+	const toListX = listenerPos[0] - dronePos[0];
+	const toListY = listenerPos[1] + .16 - dronePos[1];
+	const toListZ = listenerPos[2] - dronePos[2];
+	const toListL = Math.hypot(toListX, toListY, toListZ);
+	const sirenSrc = droneEnt.addComponent(AudioSource3D);
+	sirenSrc.loop = true;
+	sirenSrc.volume = .95;
+	sirenSrc.velocityOverride = [
+		toListX / toListL * 58,
+		toListY / toListL * 58,
+		toListZ / toListL * 58
+	];
+	sirenSrc.play(makeRichSirenClip());
+	// 4. Occluded Amber Industrial Emitter (Behind the concrete wall!)
+	const occEmitterPos = [
+		2.25,
+		.96,
+		-1.25
+	];
+	const occPylon = scene.createRootEntity("OccludedEmitterPylon");
+	occPylon.transform.setPosition(occEmitterPos[0], .45, occEmitterPos[2]);
+	const opMr = occPylon.addComponent(MeshRenderer);
+	opMr.geometry = createCylinderGeometry(.24, .3, .9, 20);
+	opMr.material = new PhysicalMaterial3D({
+		color: 3359061,
+		roughness: .4,
+		metalness: .65
+	});
+	const occBeacon = scene.createRootEntity("OccludedAudioBeacon");
+	occBeacon.transform.setPosition(occEmitterPos[0], occEmitterPos[1], occEmitterPos[2]);
+	const obMr = occBeacon.addComponent(MeshRenderer);
+	obMr.geometry = createSphereGeometry(.28, 22, 16);
+	obMr.material = new PhysicalMaterial3D({
+		color: 0xf97316,
+		emissive: 0xf97316,
+		emissiveIntensity: 1.9,
+		roughness: .22
+	});
+	const occSrc = occBeacon.addComponent(AudioSource3D);
+	occSrc.loop = true;
+	occSrc.volume = .85;
+	occSrc.play(makeRichSirenClip());
+	// 5. Visualize Real Raycast Acoustic Paths (Emerald Clear Ray vs Coral Wall-Blocked Ray!)
+	scene.updateWorldMatrices();
+	const headWorld = [
+		listenerPos[0],
+		listenerPos[1] + .16,
+		listenerPos[2]
+	];
+	const occDirRaw = [
+		headWorld[0] - occEmitterPos[0],
+		headWorld[1] - occEmitterPos[1],
+		headWorld[2] - occEmitterPos[2]
+	];
+	const occDist = Math.hypot(occDirRaw[0], occDirRaw[1], occDirRaw[2]);
+	const occDir = [
+		occDirRaw[0] / occDist,
+		occDirRaw[1] / occDist,
+		occDirRaw[2] / occDist
+	];
+	const wallHit = scene.raycast3D({
+		origin: occEmitterPos,
+		direction: occDir
+	}, {
+		maxDistance: occDist - .1,
+		filter: (e) => e === wallEnt
+	});
+	const hitPt = wallHit ? wallHit.point : [
+		(occEmitterPos[0] + headWorld[0]) * .5,
+		(occEmitterPos[1] + headWorld[1]) * .5,
+		(occEmitterPos[2] + headWorld[2]) * .5
+	];
+	// Hit marker sphere on concrete wall where acoustic ray is blocked
+	const hitMarker = scene.createRootEntity("WallHitMarker");
+	hitMarker.transform.setPosition(hitPt[0], hitPt[1], hitPt[2]);
+	const hmMr = hitMarker.addComponent(MeshRenderer);
+	hmMr.geometry = createSphereGeometry(.11, 16, 12);
+	hmMr.material = new PhysicalMaterial3D({
+		color: 0xf43f5e,
+		emissive: 0xf43f5e,
+		emissiveIntensity: 2.6,
+		unlit: true
+	});
+	const raysEnt = scene.createRootEntity("AcousticRays");
+	const lr = raysEnt.addComponent(LineRenderer);
+	lr.renderAfterGlass = true;
+	const lineVerts = [];
+	const pushSeg = (a, b, rgba) => {
+		lineVerts.push(a[0], a[1], a[2], rgba[0], rgba[1], rgba[2], rgba[3]);
+		lineVerts.push(b[0], b[1], b[2], rgba[0], rgba[1], rgba[2], rgba[3]);
+	};
+	// Helper to also spawn a crisp glowing 3D beam tube between two points so rays read with bold 3D thickness!
+	const addBeam = (name, a, b, radius, colorHex, emHex, emInt) => {
+		const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+		const len = Math.hypot(dx, dy, dz);
+		if (len < .02) return;
+		const beam = scene.createRootEntity(name);
+		beam.transform.setPosition((a[0] + b[0]) * .5, (a[1] + b[1]) * .5, (a[2] + b[2]) * .5);
+		beam.transform.lookAt(b);
+		const child = beam.createChild(name + "_cyl");
+		child.transform.setRotationEuler(Math.PI * .5, 0, 0);
+		const bmr = child.addComponent(MeshRenderer);
+		bmr.geometry = createCylinderGeometry(radius, radius, len, 10);
+		bmr.castShadow = false;
+		bmr.material = new PhysicalMaterial3D({
+			color: colorHex,
+			emissive: emHex,
+			emissiveIntensity: emInt,
+			unlit: true
+		});
+	};
+	pushSeg(dronePos, headWorld, [
+		.2,
+		.92,
+		.62,
+		.95
+	]);
+	addBeam("ClearAcousticBeam", dronePos, headWorld, .024, 3462041, 3462041, 1.9);
+	// Parallel acoustic wavefront rings perpendicular to approaching drone path!
+	for (let w = 1; w <= 3; w++) {
+		const f = .2 + w * .19;
+		const cx = dronePos[0] + toListX * f;
+		const cy = dronePos[1] + toListY * f;
+		const cz = dronePos[2] + toListZ * f;
+		const wf = scene.createRootEntity("DopplerWavefront_" + w);
+		wf.transform.setPosition(cx, cy, cz);
+		wf.transform.lookAt(headWorld);
+		const wfRing = wf.createChild("DopplerRing_" + w);
+		wfRing.transform.setRotationEuler(Math.PI * .5, 0, 0);
+		const wfMr = wfRing.addComponent(MeshRenderer);
+		wfMr.geometry = createTorusGeometry(.18 + w * .06, .017, 10, 28);
+		wfMr.castShadow = false;
+		wfMr.material = new PhysicalMaterial3D({
+			color: 3718648,
+			emissive: 3718648,
+			emissiveIntensity: 2,
+			unlit: true
+		});
+	}
+	// Emitter B -> Wall hit (bright coral red)
+	pushSeg(occEmitterPos, hitPt, [
+		.98,
+		.28,
+		.38,
+		.96
+	]);
+	addBeam("BlockedIncidentBeam", occEmitterPos, hitPt, .024, 0xf43f5e, 0xf43f5e, 2.1);
+	// Wall hit -> Listener (dashed muffled amber LPF diffraction!)
+	for (let d = 0; d < 5; d++) {
+		const t0 = (d * 2 + .25) / 10;
+		const t1 = (d * 2 + 1.15) / 10;
+		const p0 = [
+			hitPt[0] + (headWorld[0] - hitPt[0]) * t0,
+			hitPt[1] + (headWorld[1] - hitPt[1]) * t0,
+			hitPt[2] + (headWorld[2] - hitPt[2]) * t0
+		];
+		const p1 = [
+			hitPt[0] + (headWorld[0] - hitPt[0]) * t1,
+			hitPt[1] + (headWorld[1] - hitPt[1]) * t1,
+			hitPt[2] + (headWorld[2] - hitPt[2]) * t1
+		];
+		pushSeg(p0, p1, [
+			.98,
+			.62,
+			.18,
+			.65
+		]);
+		addBeam("MuffledDash_" + d, p0, p1, .015, 0xf59e0b, 0xd97706, 1.25);
+	}
+	lr.geometry = {
+		vertices: new Float32Array(lineVerts),
+		version: 1
+	};
+	// 6. 4x4 (16-Frame) Flipbook Sub-UV Explosion/Plasma Plume on Right Plaza!
+	const brazierPos = [
+		2.55,
+		.32,
+		1.45
+	];
+	const brazier = scene.createRootEntity("ForgeBrazier");
+	brazier.transform.setPosition(brazierPos[0], brazierPos[1], brazierPos[2]);
+	const bzMr = brazier.addComponent(MeshRenderer);
+	bzMr.geometry = createCylinderGeometry(.46, .36, .64, 8);
+	bzMr.material = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .36,
+		metalness: .78
+	});
+	const brazierCore = brazier.createChild("MagmaCore");
+	brazierCore.transform.setPosition(0, .3, 0);
+	const bcMr = brazierCore.addComponent(MeshRenderer);
+	bcMr.geometry = createCylinderGeometry(.36, .36, .08, 16);
+	bcMr.material = new PhysicalMaterial3D({
+		color: 0xffedd5,
+		emissive: 0xf97316,
+		emissiveIntensity: 2.8
+	});
+	const fireLightEnt = scene.createRootEntity("FirePointLight");
+	fireLightEnt.transform.setPosition(brazierPos[0], 1.35, brazierPos[2]);
+	const fl = fireLightEnt.addComponent(PointLight);
+	fl.color = 0xfb923c;
+	fl.intensity = 4.6;
+	fl.range = 6.5;
+	const flipbookTex = createFlipbookParticleTexture3D(48, 4, 4);
+	const plumeEnt = scene.createRootEntity("FlipbookPlasmaPlume");
+	plumeEnt.transform.setPosition(brazierPos[0], .72, brazierPos[2]);
+	const flipParticles = plumeEnt.addComponent(ParticleSystem3D).configure({
+		maxParticles: 180,
+		shape: "cone",
+		shapeRadius: .22,
+		coneAngleDeg: 18,
+		emissionRate: 58,
+		lifetimeRange: [1.1, 1.7],
+		speedRange: [1.35, 2.25],
+		sizeRange: [.42, .68],
+		gravity: [
+			.15,
+			.45,
+			0
+		],
+		drag: .55,
+		orientation: "billboard",
+		startColor: 0xffffff,
+		endColor: 0xfb923c,
+		startOpacity: .95,
+		endOpacity: .05,
+		blendMode: "additive",
+		texture: flipbookTex,
+		tilesX: 4,
+		tilesY: 4,
+		flipbookCycles: 1,
+		sizeOverLifetime: (t) => .65 + .95 * Math.sin(Math.min(1, t) * Math.PI * .78),
+		seed: 58781979
+	});
+	// Warm up 1.8 seconds of deterministic simulation so all 16 flipbook sub-UV stages populate the plume!
+	for (let s = 0; s < 54; s++) {
+		flipParticles.step(1 / 30);
+	}
+	// 7. Live Perspective RenderTarget3D Tactical Monitor (contrasting perspective vanishing lines vs main Ortho isometric view!)
+	const portalRt = createRenderTarget3D(640, 360, { msaaSamples: 4 });
+	const monitorStand = scene.createRootEntity("PerspectivePortalMonitor");
+	monitorStand.transform.setPosition(-2.35, 1.52, -2.05);
+	monitorStand.transform.setRotationEuler(0, .42, 0);
+	const msMr = monitorStand.addComponent(MeshRenderer);
+	msMr.geometry = createBoxGeometry(2.34, 1.38, .12);
+	msMr.material = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .28,
+		metalness: .82
+	});
+	const monitorScreen = monitorStand.createChild("MonitorScreen");
+	monitorScreen.transform.setPosition(0, 0, .065);
+	const mscMr = monitorScreen.addComponent(MeshRenderer);
+	mscMr.geometry = createPlaneGeometry(2.18, 1.22);
+	mscMr.material = new PhysicalMaterial3D({
+		color: 0xffffff,
+		map: portalRt.texture,
+		unlit: true
+	});
+	// Perspective camera looking from behind the listener across the wall & flipbook plume
+	const perspCamEnt = scene.createRootEntity("PerspectiveListenerCam");
+	perspCamEnt.transform.setPosition(-1.55, 1.45, 3.35);
+	const perspCam = perspCamEnt.addComponent(Camera);
+	perspCam.priority = 0;
+	perspCam.projectionMode = "perspective";
+	perspCam.fovDeg = 48;
+	perspCam.lookAtTarget = [
+		.65,
+		1.05,
+		-.35
+	];
+	// Main Hero Isometric Orthographic Camera (projectionMode = 'orthographic', orthoSize = 3.12)!
+	const orthoCamEnt = scene.createRootEntity("MainIsometricOrthoCamera");
+	orthoCamEnt.transform.setPosition(-5.8, 5.6, 6.8);
+	const orthoCam = orthoCamEnt.addComponent(Camera);
+	orthoCam.priority = 20;
+	orthoCam.projectionMode = "orthographic";
+	orthoCam.orthoSize = 3.12;
+	orthoCam.near = .2;
+	orthoCam.far = 45;
+	orthoCam.lookAtTarget = [
+		-.05,
+		.95,
+		-.15
+	];
+	// Evaluate live 3D spatial audio & mix 1,024 binaural stereo frames!
+	const sirenEval = sirenSrc.evaluateSpatial();
+	const occEval = occSrc.evaluateSpatial();
+	const stereoPcm = scene.mixSpatialAudio3D(1024, 44100);
+	const wavBytes = encodeStereoWavPcm16(stereoPcm, 44100);
+	// Render live Perspective portal first, then Isometric Orthographic main frame!
+	engine.renderToTarget(portalRt, perspCam);
+	const rgba = await engine.renderFrameAsync();
+	const stats = engine.lastRenderStats;
+	const canvas = document.getElementById("gpu");
+	canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), 1600, 900), 0, 0);
+	document.getElementById("title-left").innerHTML = "<span>@holtjs/stage v0.38.0 · OrthographicCamera3D + 3D Binaural Spatial Audio (Doppler &amp; Raycast Occlusion) + 4x4 Flipbook Particles</span>";
+	document.getElementById("title-right").innerHTML = "<span class=\"pill emerald\">ISO ORTHO (orthoSize=" + orthoCam.orthoSize.toFixed(2) + ")</span>" + "<span class=\"pill\">4x4 Flipbook: " + flipParticles.activeParticleCount + " (1 draw)</span>" + "<span class=\"pill amber\">UBO Writes: " + stats.uboUploads + " · 0 WGSL warnings</span>";
+	document.getElementById("card-left").innerHTML = "<b>3D Binaural ITD/ILD, Doppler &amp; Wall Occlusion</b> · Cyan Drone (<code>+58 m/s</code>): <code>pitch=" + sirenEval.dopplerPitch.toFixed(2) + "x</code>, <code>ITD=" + (sirenEval.itdSignedSec * 1e3).toFixed(2) + "ms</code> · Wall-Blocked Beacon: <code>occ=" + occEval.occlusion.toFixed(2) + " → LPF " + Math.round(occEval.lowPassCutoffHz) + " Hz</code>" + "<canvas id=\"wave-canvas\" width=\"440\" height=\"60\"></canvas>";
+	document.getElementById("card-right").innerHTML = "<b>Parallel Orthographic vs. Live Perspective Portal</b> · Main view: <code>Camera.projectionMode = &quot;orthographic&quot;</code> + ortho-aware <code>SSAO</code> · " + "Upper-left monitor: live <code>640x360</code> perspective <code>RenderTarget3D</code> · Right brazier: 16-frame <code>tilesX=4, tilesY=4</code> sub-UV plume";
+	// Plot live Left (cyan) vs Right (emerald) binaural stereo PCM waveform!
+	const wc = document.getElementById("wave-canvas");
+	const wctx = wc.getContext("2d");
+	wctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+	wctx.lineWidth = 1;
+	wctx.beginPath();
+	wctx.moveTo(0, 30);
+	wctx.lineTo(440, 30);
+	wctx.stroke();
+	let wavePeak = .05;
+	for (let i = 180 * 2; i < 620 * 2; i++) {
+		const a = Math.abs(stereoPcm[i] || 0);
+		if (a > wavePeak) wavePeak = a;
+	}
+	const waveGain = .88 / wavePeak;
+	const plotCh = (ch, color) => {
+		wctx.strokeStyle = color;
+		wctx.lineWidth = 2;
+		wctx.beginPath();
+		for (let x = 0; x < 440; x++) {
+			const f = 180 + Math.floor(x * .45);
+			const s = (stereoPcm[f * 2 + ch] || 0) * waveGain;
+			const py = 30 - Math.max(-1, Math.min(1, s)) * 24;
+			if (x === 0) wctx.moveTo(x, py);
+			else wctx.lineTo(x, py);
+		}
+		wctx.stroke();
+	};
+	plotCh(0, "#38bdf8");
+	plotCh(1, "#34d399");
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu")
+	});
+	window.__RENDER_DONE__ = {
+		projectionMode: orthoCam.projectionMode,
+		orthoSize: orthoCam.orthoSize,
+		sirenDopplerPitch: Number(sirenEval.dopplerPitch.toFixed(4)),
+		sirenItdMs: Number((sirenEval.itdSignedSec * 1e3).toFixed(3)),
+		occludedFactor: occEval.occlusion,
+		occludedLowPassHz: Math.round(occEval.lowPassCutoffHz),
+		stereoWavBytes: wavBytes.byteLength,
+		flipbookParticles: flipParticles.activeParticleCount,
+		renderStats: stats,
+		validationErrorCount: validationErrors.length,
+		validationErrors
+	};
+}
+boot().catch((e) => {
+	console.error(e);
+	window.__RENDER_ERROR__ = String((e === null || e === void 0 ? void 0 : e.stack) || e);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1325 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="holt-example-slug" content="54-lantern-festival-webgl2-crowd-bloom-arealights" />
+    <meta name="holt-example-version" content="v0.84.0" />
+    <meta
+      name="holt-example-title"
+      content="54 · Water-Town Canal Lantern Festival: Hardware WebGL2 GPU Crowd Skinning, Analytic Area &amp; Tube Lights, Triplanar Masonry &amp; Anamorphic HDR Bloom"
+    />
+    <title>54 · Water-Town Canal Lantern Festival (WebGL2 GPU Crowd, Area Lights, Triplanar &amp; HDR Bloom) — @holtjs/stage (v0.84.0)</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+          "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+          "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js"
+        }
+      }
+    </script>
+    <script type="module" src="./example-shell.js?v=0.89.32"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 800px;
+        height: 450px;
+        overflow: hidden;
+        background: #16243d;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      #gpu {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 800px;
+        height: 450px;
+        display: block;
+      }
+      #hud-controls {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        z-index: 20;
+      }
+      .ctrl-btn {
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 7px;
+        border: 1px solid rgba(248, 250, 252, 0.25);
+        background: rgba(15, 23, 42, 0.88);
+        color: #f8fafc;
+        font: 600 11px/1 system-ui, -apple-system, sans-serif;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .ctrl-btn:hover {
+        border-color: rgba(251, 191, 36, 0.75);
+      }
+    </style>
+    <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+  <body>
+    <canvas id="gpu" width="800" height="450"></canvas>
+
+    <div id="hud-controls">
+      <button type="button" class="ctrl-btn" id="btn-bloom">✨ Anamorphic HDR Bloom: ON</button>
+      <button type="button" class="ctrl-btn" id="btn-area">🏮 Shoji Area &amp; Tube Lights: ON</button>
+      <button type="button" class="ctrl-btn" id="btn-crowd">🎭 Crowd Pose: Stroll &amp; Wave</button>
+    </div>
+
+    <script type="module">import { Camera, CatenaryCableRenderer3D, DirectLight, FacialDecalComposer3D, InstancedCrowdRenderer3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralMarketRenderer3D, ProceduralPagodaRenderer3D, ProceduralTreeRenderer3D, RectAreaLight, TubeLight, bakeSkinnedCrowd3D, createBoxGeometry, createCapsuleGeometry, createConeGeometry, createCylinderGeometry, createEngine, createPlaneGeometry, createProceduralStudioHdr3D, createProceduralToonRampTexture3D, createSphereGeometry, createTorusGeometry, createTriplanarMaterial3D, projectHdrToSh3D } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const btnBloom = document.getElementById("btn-bloom");
+const btnArea = document.getElementById("btn-area");
+const btnCrowd = document.getElementById("btn-crowd");
+// Build a crisp 64x64 8-tile RGBA villager palette atlas so all 16 GPU-skinned crowd
+// characters render in 1 InstancedCrowdRenderer3D draw call with rich skin, dark hair/eyes,
+// straw kasa hat, patterned yukata coat, gold obi sash, boots & glowing paper lantern!
+function createVillagerPaletteTexture() {
+	const size = 64;
+	const data = new Uint8Array(size * size * 4);
+	// 4x2 grid of 16x16 UV tiles:
+	// (0,0) peach skin | (1,0) dark indigo hair/eyes | (2,0) golden straw kasa hat | (3,0) patterned indigo-teal festival yukata
+	// (0,1) crimson/gold obi | (1,1) dark navy hakama/boot | (2,1) warm paper lantern | (3,1) rosy cheek blush
+	const tiles = [
+		[
+			255,
+			230,
+			212
+		],
+		[
+			32,
+			26,
+			52
+		],
+		[
+			232,
+			182,
+			96
+		],
+		[
+			82,
+			146,
+			228
+		],
+		[
+			228,
+			72,
+			92
+		],
+		[
+			44,
+			40,
+			68
+		],
+		[
+			255,
+			216,
+			118
+		],
+		[
+			246,
+			132,
+			152
+		]
+	];
+	for (let y = 0; y < size; y++) {
+		const ty = Math.min(1, Math.floor(y / 32));
+		for (let x = 0; x < size; x++) {
+			const tx = Math.min(3, Math.floor(x / 16));
+			const idx = ty * 4 + tx;
+			const c = tiles[idx];
+			let r = c[0];
+			let g = c[1];
+			let b = c[2];
+			// Woven golden sakura motif on the festival yukata tile (3,0)
+			if (idx === 3 && (x + y) % 6 < 2) {
+				r = 245;
+				g = 204;
+				b = 124;
+			}
+			const o = (y * size + x) * 4;
+			data[o + 0] = r;
+			data[o + 1] = g;
+			data[o + 2] = b;
+			data[o + 3] = 255;
+		}
+	}
+	return {
+		width: size,
+		height: size,
+		data,
+		filter: "nearest",
+		version: 1
+	};
+}
+function tileUv(tileIndex) {
+	const tx = tileIndex % 4;
+	const ty = Math.floor(tileIndex / 4);
+	return [(tx + .5) / 4, (ty + .5) / 2];
+}
+// Merge rigid/skinned sub-parts into one 6-joint costumed chibi villager mesh
+// Joints: 0 = Torso/Obi, 1 = Head/Hat/Eyes, 2 = Left Sleeve, 3 = Right Sleeve + Lantern, 4 = Left Boot, 5 = Right Boot
+function buildBakedFestivalCrowd() {
+	const parts = [];
+	function addPart(geom, ox, oy, oz, rx, tileIdx, jointIdx, sx, sy, sz) {
+		const uv = tileUv(tileIdx);
+		const scaleX = sx !== undefined ? sx : 1;
+		const scaleY = sy !== undefined ? sy : 1;
+		const scaleZ = sz !== undefined ? sz : 1;
+		const cr = Math.cos(rx);
+		const sr = Math.sin(rx);
+		parts.push({
+			geom,
+			ox,
+			oy,
+			oz,
+			cr,
+			sr,
+			u: uv[0],
+			v: uv[1],
+			joint: jointIdx,
+			sx: scaleX,
+			sy: scaleY,
+			sz: scaleZ
+		});
+	}
+	// Joint 0: Yukata kimono torso + golden obi sash + collar
+	addPart(createCapsuleGeometry(.165, .28, 8, 14), 0, .44, 0, 0, 3, 0, 1, 1, .92);
+	addPart(createTorusGeometry(.155, .036, 8, 18), 0, .45, 0, Math.PI * .5, 4, 0, 1, 1, 1);
+	// Joint 1: Chibi head + dark bob hair + eyes + rosy cheeks + straw festival kasa hat
+	addPart(createSphereGeometry(.185, 14, 10), 0, .84, 0, 0, 0, 1, 1, .96, .96);
+	addPart(createSphereGeometry(.192, 12, 9), 0, .87, -.025, 0, 1, 1, 1.02, .95, .96);
+	addPart(createSphereGeometry(.028, 8, 6), -.068, .835, .168, 0, 1, 1, 1, 1.25, .6);
+	addPart(createSphereGeometry(.028, 8, 6), .068, .835, .168, 0, 1, 1, 1, 1.25, .6);
+	addPart(createSphereGeometry(.024, 6, 5), -.105, .795, .155, 0, 7, 1, 1.2, .75, .5);
+	addPart(createSphereGeometry(.024, 6, 5), .105, .795, .155, 0, 7, 1, 1.2, .75, .5);
+	addPart(createConeGeometry(.3, .13, 16), 0, 1.03, 0, 0, 2, 1, 1, 1, 1);
+	// Joint 2: Left sleeve + peach hand
+	addPart(createCapsuleGeometry(.052, .17, 6, 10), -.215, .52, .02, .15, 3, 2, 1, 1, 1);
+	addPart(createSphereGeometry(.044, 7, 6), -.22, .39, .04, 0, 0, 2, 1, 1, 1);
+	// Joint 3: Right sleeve + peach hand + handheld festival paper lantern!
+	addPart(createCapsuleGeometry(.052, .17, 6, 10), .215, .54, .08, -.45, 3, 3, 1, 1, 1);
+	addPart(createSphereGeometry(.044, 7, 6), .22, .45, .18, 0, 0, 3, 1, 1, 1);
+	addPart(createCapsuleGeometry(.058, .075, 8, 10), .22, .32, .21, 0, 6, 3, 1, 1, 1);
+	// Joint 4 & 5: Left & Right dark boots
+	addPart(createCapsuleGeometry(.056, .15, 6, 10), -.085, .14, 0, 0, 5, 4, 1, 1, 1.15);
+	addPart(createCapsuleGeometry(.056, .15, 6, 10), .085, .14, 0, 0, 5, 5, 1, 1, 1.15);
+	let totalVerts = 0;
+	let totalIndices = 0;
+	for (let i = 0; i < parts.length; i++) {
+		totalVerts += parts[i].geom.vertices.length / 8 | 0;
+		totalIndices += parts[i].geom.indices.length;
+	}
+	const vertices = new Float32Array(totalVerts * 8);
+	const indices = new Uint32Array(totalIndices);
+	const jointIndices = new Uint16Array(totalVerts * 4);
+	const jointWeights = new Float32Array(totalVerts * 4);
+	let vCursor = 0;
+	let iCursor = 0;
+	for (let p = 0; p < parts.length; p++) {
+		const part = parts[p];
+		const sv = part.geom.vertices;
+		const si = part.geom.indices;
+		const vCount = sv.length / 8 | 0;
+		for (let v = 0; v < vCount; v++) {
+			const sOff = v * 8;
+			const dOff = (vCursor + v) * 8;
+			const lx = sv[sOff + 0] * part.sx;
+			const ly = sv[sOff + 1] * part.sy;
+			const lz = sv[sOff + 2] * part.sz;
+			const ny0 = sv[sOff + 4];
+			const nz0 = sv[sOff + 5];
+			vertices[dOff + 0] = lx + part.ox;
+			vertices[dOff + 1] = ly * part.cr - lz * part.sr + part.oy;
+			vertices[dOff + 2] = ly * part.sr + lz * part.cr + part.oz;
+			vertices[dOff + 3] = sv[sOff + 3];
+			vertices[dOff + 4] = ny0 * part.cr - nz0 * part.sr;
+			vertices[dOff + 5] = ny0 * part.sr + nz0 * part.cr;
+			vertices[dOff + 6] = part.u;
+			vertices[dOff + 7] = part.v;
+			const jOff = (vCursor + v) * 4;
+			jointIndices[jOff + 0] = part.joint;
+			jointWeights[jOff + 0] = 1;
+		}
+		for (let k = 0; k < si.length; k++) {
+			indices[iCursor + k] = si[k] + vCursor;
+		}
+		vCursor += vCount;
+		iCursor += si.length;
+	}
+	// Helper writing column-major rotation around a local pivot (px, py, pz) + translation (tx, ty, tz)
+	function writePivotRotXYSkinMat(out, px, py, pz, rx, ry, rz, tx, ty, tz) {
+		const cx = Math.cos(rx), sx = Math.sin(rx);
+		const cy = Math.cos(ry), sy = Math.sin(ry);
+		const cz = Math.cos(rz), sz = Math.sin(rz);
+		// R = Ry * Rx * Rz
+		const m00 = cy * cz + sy * sx * sz;
+		const m01 = cz * sy * sx - cy * sz;
+		const m02 = cx * sy;
+		const m10 = cx * sz;
+		const m11 = cx * cz;
+		const m12 = -sx;
+		const m20 = cy * sx * sz - cz * sy;
+		const m21 = sy * sz + cy * cz * sx;
+		const m22 = cy * cx;
+		out[0] = m00;
+		out[1] = m10;
+		out[2] = m20;
+		out[3] = 0;
+		out[4] = m01;
+		out[5] = m11;
+		out[6] = m21;
+		out[7] = 0;
+		out[8] = m02;
+		out[9] = m12;
+		out[10] = m22;
+		out[11] = 0;
+		out[12] = px - (m00 * px + m01 * py + m02 * pz) + tx;
+		out[13] = py - (m10 * px + m11 * py + m12 * pz) + ty;
+		out[14] = pz - (m20 * px + m21 * py + m22 * pz) + tz;
+		out[15] = 1;
+	}
+	return bakeSkinnedCrowd3D({
+		bindGeometry: {
+			vertices,
+			indices,
+			version: 1
+		},
+		jointIndices,
+		jointWeights,
+		jointCount: 6,
+		clips: [{
+			name: "stroll",
+			duration: 1.1,
+			sampleFps: 24,
+			loop: true
+		}, {
+			name: "festival-wave",
+			duration: 1.5,
+			sampleFps: 24,
+			loop: true
+		}],
+		evaluateJointMatrix: function(clipIdx, _timeSec, phase01, jointIdx, out) {
+			const a = phase01 * Math.PI * 2;
+			if (clipIdx === 0) {
+				// Bouncy lantern-walk cycle
+				const bob = Math.abs(Math.sin(a)) * .038;
+				const sway = Math.sin(a) * .06;
+				if (jointIdx === 0) {
+					writePivotRotXYSkinMat(out, 0, .44, 0, .04, sway * .8, sway * .35, 0, bob, 0);
+				} else if (jointIdx === 1) {
+					writePivotRotXYSkinMat(out, 0, .72, 0, Math.sin(a * 2) * .04, -sway * 1.1, -sway * .4, 0, bob, 0);
+				} else if (jointIdx === 2) {
+					writePivotRotXYSkinMat(out, -.2, .6, 0, Math.sin(a) * .42, 0, .06, 0, bob, 0);
+				} else if (jointIdx === 3) {
+					writePivotRotXYSkinMat(out, .2, .6, .05, -.22 - Math.sin(a) * .24, 0, -.06, 0, bob, 0);
+				} else if (jointIdx === 4) {
+					writePivotRotXYSkinMat(out, -.085, .26, 0, -Math.sin(a) * .48, 0, 0, 0, Math.max(0, Math.sin(a)) * .04, 0);
+				} else {
+					writePivotRotXYSkinMat(out, .085, .26, 0, Math.sin(a) * .48, 0, 0, 0, Math.max(0, -Math.sin(a)) * .04, 0);
+				}
+			} else {
+				// Cheerful riverside lantern greeting wave
+				const hop = Math.max(0, Math.sin(a * 2)) * .042;
+				const tilt = Math.sin(a) * .09;
+				if (jointIdx === 0) {
+					writePivotRotXYSkinMat(out, 0, .44, 0, 0, tilt, tilt * .4, 0, hop, 0);
+				} else if (jointIdx === 1) {
+					writePivotRotXYSkinMat(out, 0, .72, 0, -.06, Math.sin(a) * .22, tilt * .7, 0, hop, 0);
+				} else if (jointIdx === 2) {
+					writePivotRotXYSkinMat(out, -.2, .6, 0, -.45, 0, .45 + Math.sin(a * 2) * .25, 0, hop, 0);
+				} else if (jointIdx === 3) {
+					writePivotRotXYSkinMat(out, .2, .6, .06, -.75 + Math.sin(a * 2) * .18, 0, -.28, 0, hop, 0);
+				} else if (jointIdx === 4) {
+					writePivotRotXYSkinMat(out, -.085, .26, 0, 0, 0, 0, 0, hop * .5, 0);
+				} else {
+					writePivotRotXYSkinMat(out, .085, .26, 0, 0, 0, 0, 0, hop * .5, 0);
+				}
+			}
+		}
+	});
+}
+// Hero foreground chibi festival hosts with FacialDecalComposer3D anime expressions
+function spawnHeroChibiHost(scene, opts) {
+	const root = scene.createRootEntity(opts.name);
+	root.transform.setPosition(opts.x, opts.y, opts.z);
+	root.transform.setRotationEuler(0, opts.yaw, 0);
+	const kimonoMat = new PhysicalMaterial3D({
+		color: opts.robeColor,
+		toon: true,
+		toonGradientMap: opts.rampTex,
+		toonShadowColor: opts.shadowColor,
+		toonRimColor: 0xfef3c7,
+		toonRimIntensity: .42,
+		outlineWidth: .02,
+		outlineColor: 1708069
+	});
+	const bodyEnt = root.createChild("KimonoBody");
+	bodyEnt.transform.setPosition(0, .45, 0);
+	const bMr = bodyEnt.addComponent(MeshRenderer);
+	bMr.geometry = createCapsuleGeometry(.19, .32, 10, 16);
+	bMr.material = kimonoMat;
+	const sashEnt = root.createChild("ObiSash");
+	sashEnt.transform.setPosition(0, .47, 0);
+	sashEnt.transform.setRotationEuler(Math.PI * .5, 0, 0);
+	const sMr = sashEnt.addComponent(MeshRenderer);
+	sMr.geometry = createTorusGeometry(.175, .04, 10, 22);
+	sMr.material = new PhysicalMaterial3D({
+		color: opts.sashColor,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: 7877903,
+		outlineWidth: .016,
+		outlineColor: 1708069
+	});
+	const headEnt = root.createChild("Head");
+	headEnt.transform.setPosition(0, .9, 0);
+	const faceMat = new PhysicalMaterial3D({
+		color: 0xffffff,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: 0xc08497,
+		toonRimColor: 0xfff1f2,
+		toonRimIntensity: .3,
+		outlineWidth: .02,
+		outlineColor: 1708069
+	});
+	const hMr = headEnt.addComponent(MeshRenderer);
+	hMr.geometry = createSphereGeometry(.24, 18, 14);
+	hMr.material = faceMat;
+	const faceDecal = headEnt.addComponent(FacialDecalComposer3D);
+	faceDecal.configure({
+		eyes: opts.eyes,
+		brows: opts.brows,
+		mouth: opts.mouth,
+		targetMaterial: faceMat
+	});
+	const hairMat = new PhysicalMaterial3D({
+		color: opts.hairColor,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: 988970,
+		outlineWidth: .018,
+		outlineColor: 593174
+	});
+	const hairBack = headEnt.createChild("HairCap");
+	hairBack.transform.setPosition(0, .05, -.03);
+	hairBack.transform.setScale(1.06, .96, 1.04);
+	const hbMr = hairBack.addComponent(MeshRenderer);
+	hbMr.geometry = createSphereGeometry(.24, 14, 12);
+	hbMr.material = hairMat;
+	const bunL = headEnt.createChild("HairBunL");
+	bunL.transform.setPosition(-.18, .19, -.02);
+	const blMr = bunL.addComponent(MeshRenderer);
+	blMr.geometry = createSphereGeometry(.085, 10, 8);
+	blMr.material = hairMat;
+	const bunR = headEnt.createChild("HairBunR");
+	bunR.transform.setPosition(.18, .19, -.02);
+	const brMr = bunR.addComponent(MeshRenderer);
+	brMr.geometry = createSphereGeometry(.085, 10, 8);
+	brMr.material = hairMat;
+	const lArm = root.createChild("LeftSleeve");
+	lArm.transform.setPosition(-.24, .54, .05);
+	lArm.transform.setRotationEuler(.25, 0, .3);
+	const laMr = lArm.addComponent(MeshRenderer);
+	laMr.geometry = createCapsuleGeometry(.056, .18, 8, 12);
+	laMr.material = kimonoMat;
+	const rArm = root.createChild("RightSleeve");
+	rArm.transform.setPosition(.24, .58, .09);
+	rArm.transform.setRotationEuler(-.62, 0, -.26);
+	const raMr = rArm.addComponent(MeshRenderer);
+	raMr.geometry = createCapsuleGeometry(.056, .18, 8, 12);
+	raMr.material = kimonoMat;
+	return {
+		root,
+		headEnt,
+		rArm,
+		baseY: opts.y
+	};
+}
+(async function() {
+	try {
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4
+		});
+		const scene = engine.activeScene;
+		scene.background = 1385277;
+		scene.horizonColor = 0xc97b5d;
+		scene.exposure = 1.08;
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.46,
+				.22,
+				-.86
+			],
+			turbidity: 3.1,
+			rayleigh: 1.75,
+			clouds: {
+				enabled: true,
+				coverage: .3,
+				density: .5,
+				speed: .01
+			}
+		};
+		scene.floor = { enabled: false };
+		const sunsetHdr = createProceduralStudioHdr3D(128, 64, "sunset");
+		scene.environmentMap = sunsetHdr;
+		scene.ambientSh = projectHdrToSh3D(sunsetHdr);
+		scene.environmentIntensity = .85;
+		scene.environmentRotation = .42;
+		scene.ambientShIntensity = .62;
+		scene.shadows = {
+			enabled: true,
+			frustumSize: 13,
+			near: .5,
+			far: 34,
+			bias: .0026,
+			darkness: .68,
+			snapToTexels: true,
+			focusTarget: [
+				0,
+				.8,
+				.1
+			],
+			cascades: 1
+		};
+		scene.fog = {
+			enabled: true,
+			mode: "height-exp",
+			color: 3877447,
+			density: .022,
+			baseHeight: .45,
+			heightFalloff: .42,
+			maxOpacity: .58
+		};
+		// Wave 51: Hardware WebGL2 Linear-HDR Offscreen FBO + Soft-Knee Golden Anamorphic Bloom + AgX Grading
+		scene.bloom = {
+			enabled: true,
+			threshold: 1.12,
+			knee: .45,
+			intensity: .36,
+			radius: 1.65,
+			anamorphic: .48,
+			tint: 0xffedd5
+		};
+		scene.postProcessing = {
+			colorGrading: {
+				toneMapping: "agx",
+				contrast: 1.04,
+				saturation: 1.08,
+				temperature: .05
+			},
+			vignette: {
+				intensity: .18,
+				smoothness: .58
+			},
+			chromaticAberration: { intensity: 9e-4 }
+		};
+		const camEnt = scene.createRootEntity("CanalFestivalCamera");
+		camEnt.transform.setPosition(.28, 2.58, 6.45);
+		const cam = camEnt.addComponent(Camera);
+		cam.fovDeg = 43;
+		cam.near = .2;
+		cam.far = 65;
+		cam.lookAtTarget = [
+			0,
+			1.05,
+			-.85
+		];
+		// Twilight sun & cool sky fill casting crisp 1024x1024 PCF shadows across crowd & canal bridge
+		const moonEnt = scene.createRootEntity("EveningKeyLight");
+		moonEnt.transform.setPosition(4.8, 5.4, -5.2).lookAt([
+			0,
+			.4,
+			.1
+		]);
+		const moon = moonEnt.addComponent(DirectLight);
+		moon.color = 0xffd2a8;
+		moon.intensity = 1.65;
+		moon.castShadow = true;
+		const skyFillEnt = scene.createRootEntity("CoolTwilightFill");
+		skyFillEnt.transform.setPosition(-4.4, 5, 4.6).lookAt([
+			0,
+			.6,
+			0
+		]);
+		const skyFill = skyFillEnt.addComponent(DirectLight);
+		skyFill.color = 9684477;
+		skyFill.intensity = .68;
+		// 1. Zero-UV-Stretch 3-Axis Triplanar Carved Granite & Moss Canal Embankments
+		const canalStoneMat = createTriplanarMaterial3D({
+			scale: 1.35,
+			sharpness: 4.5,
+			baseColor: 6583435,
+			veinColor: 3359061,
+			normalScale: .88,
+			roughness: .76,
+			metalness: .04,
+			topColor: 4942680,
+			topBlend: .52,
+			topThreshold: .62,
+			topRoughness: .84
+		});
+		const westBank = scene.createRootEntity("WestCanalEmbankment");
+		westBank.transform.setPosition(-4.35, -.28, -.4);
+		const wbMr = westBank.addComponent(MeshRenderer);
+		wbMr.geometry = createBoxGeometry(4.4, .82, 13);
+		wbMr.material = canalStoneMat;
+		const eastBank = scene.createRootEntity("EastCanalEmbankment");
+		eastBank.transform.setPosition(4.35, -.28, -.4);
+		const ebMr = eastBank.addComponent(MeshRenderer);
+		ebMr.geometry = createBoxGeometry(4.4, .82, 13);
+		ebMr.material = canalStoneMat;
+		// Canal stone curb bollards with Anisotropic Brushed-Brass finial caps
+		const brushedBrassMat = new PhysicalMaterial3D({
+			color: 0xfbbf24,
+			metalness: .92,
+			roughness: .25,
+			anisotropy: .88,
+			anisotropyRotation: .35,
+			clearcoat: .35,
+			clearcoatRoughness: .14
+		});
+		const bollardZ = [
+			-3.2,
+			-1.5,
+			1.8,
+			3.4
+		];
+		for (let side = -1; side <= 1; side += 2) {
+			for (let i = 0; i < bollardZ.length; i++) {
+				const bx = side * 2.26;
+				const bz = bollardZ[i];
+				const post = scene.createRootEntity("CanalBollard_" + side + "_" + i);
+				post.transform.setPosition(bx, .36, bz);
+				const pMr = post.addComponent(MeshRenderer);
+				pMr.geometry = createBoxGeometry(.22, .46, .22);
+				pMr.material = canalStoneMat;
+				const cap = scene.createRootEntity("BrassFinial_" + side + "_" + i);
+				cap.transform.setPosition(bx, .64, bz);
+				const cMr = cap.addComponent(MeshRenderer);
+				cMr.geometry = createSphereGeometry(.115, 14, 10);
+				cMr.material = brushedBrassMat;
+			}
+		}
+		// 2. Two-Pass Refractive Water-Town Canal + Underwater Riverbed + Koi + Floating Glowing Lotus Lanterns
+		const canalBed = scene.createRootEntity("CanalRiverbed");
+		canalBed.transform.setPosition(0, -.52, -.4);
+		canalBed.transform.setRotationEuler(-Math.PI * .5, 0, 0);
+		const cbMr = canalBed.addComponent(MeshRenderer);
+		cbMr.geometry = createPlaneGeometry(4.8, 13, 1, 1);
+		cbMr.material = new PhysicalMaterial3D({
+			color: 664115,
+			roughness: .88,
+			metalness: .04
+		});
+		const canalWater = scene.createRootEntity("RefractiveCanalWater");
+		canalWater.transform.setPosition(0, -.14, -.4);
+		canalWater.transform.setRotationEuler(-Math.PI * .5, 0, 0);
+		const cwMr = canalWater.addComponent(MeshRenderer);
+		cwMr.geometry = createPlaneGeometry(4.36, 13, 1, 1);
+		cwMr.material = new PhysicalMaterial3D({
+			color: 3718648,
+			roughness: .07,
+			metalness: .04,
+			transmission: .74,
+			ior: 1.333,
+			thickness: .85,
+			attenuationColor: 537412,
+			attenuationDistance: .78
+		});
+		cwMr.castShadow = false;
+		// Floating glowing lotus river lanterns drifting along the canal (triggering warm HDR Bloom!)
+		const lotusPetalMat = new PhysicalMaterial3D({
+			color: 0xfda4af,
+			roughness: .35,
+			emissive: 0xfb7185,
+			emissiveIntensity: 1.55
+		});
+		const lotusCoreMat = new PhysicalMaterial3D({
+			color: 0xfef3c7,
+			roughness: .18,
+			emissive: 0xffb74d,
+			emissiveIntensity: 3.1
+		});
+		const lotusBoats = [];
+		const lotusSpecs = [
+			[
+				-.95,
+				2.85,
+				0
+			],
+			[
+				.65,
+				2.05,
+				1.3
+			],
+			[
+				-.35,
+				1.15,
+				2.5
+			],
+			[
+				1.1,
+				-1.25,
+				3.7
+			],
+			[
+				-.75,
+				-2.35,
+				4.9
+			],
+			[
+				.3,
+				-3.45,
+				.8
+			]
+		];
+		for (let i = 0; i < lotusSpecs.length; i++) {
+			const ls = lotusSpecs[i];
+			const boat = scene.createRootEntity("LotusRiverLantern_" + i);
+			boat.transform.setPosition(ls[0], -.11, ls[1]);
+			const pMr = boat.addComponent(MeshRenderer);
+			pMr.geometry = createTorusGeometry(.14, .045, 8, 14);
+			pMr.material = lotusPetalMat;
+			boat.transform.setRotationEuler(Math.PI * .5, 0, 0);
+			const flame = scene.createRootEntity("LotusCandle_" + i);
+			flame.transform.setPosition(ls[0], -.07, ls[1]);
+			const fMr = flame.addComponent(MeshRenderer);
+			fMr.geometry = createSphereGeometry(.075, 10, 8);
+			fMr.material = lotusCoreMat;
+			lotusBoats.push({
+				boat,
+				flame,
+				baseX: ls[0],
+				baseZ: ls[1],
+				phase: ls[2]
+			});
+		}
+		// 3. Arched Vermilion Canal Bridge + Background Sanctuary Tower + Timber Tea-House & Night-Market Stalls
+		const vermilionLacquer = new PhysicalMaterial3D({
+			color: 0xdc2626,
+			roughness: .34,
+			metalness: .08,
+			clearcoat: .42,
+			clearcoatRoughness: .18
+		});
+		const darkCedarMat = new PhysicalMaterial3D({
+			color: 3023131,
+			roughness: .68,
+			metalness: .06
+		});
+		const slateRoofMat = new PhysicalMaterial3D({
+			color: 1976635,
+			roughness: .48,
+			metalness: .16
+		});
+		const bridgeEnt = scene.createRootEntity("CanalArchedBridge");
+		bridgeEnt.transform.setPosition(0, .06, .15);
+		const bridge = bridgeEnt.addComponent(ProceduralPagodaRenderer3D);
+		bridge.preset = "koi-bridge";
+		bridge.radius = 2.38;
+		bridge.height = 1.24;
+		bridge.primaryMaterial = vermilionLacquer;
+		bridge.accentMaterial = brushedBrassMat;
+		const towerEnt = scene.createRootEntity("DistantCanalPagoda");
+		towerEnt.transform.setPosition(-3.55, .13, -3.75);
+		const tower = towerEnt.addComponent(ProceduralPagodaRenderer3D);
+		tower.preset = "tiered-pagoda";
+		tower.radius = 1.28;
+		tower.height = 4.05;
+		tower.primaryMaterial = slateRoofMat;
+		tower.accentMaterial = vermilionLacquer;
+		const toriiEnt = scene.createRootEntity("DistantCanalToriiGate");
+		toriiEnt.transform.setPosition(0, .02, -4.45);
+		const torii = toriiEnt.addComponent(ProceduralPagodaRenderer3D);
+		torii.preset = "torii-archway";
+		torii.radius = 2.15;
+		torii.height = 2.85;
+		torii.primaryMaterial = vermilionLacquer;
+		torii.accentMaterial = darkCedarMat;
+		// East Bank Timber Tea-House with glowing Shoji Screens & Analytic RectAreaLight Softboxes!
+		const teaHouse = scene.createRootEntity("EastCanalTeaHouse");
+		teaHouse.transform.setPosition(4.05, 1.15, -.85);
+		const thMr = teaHouse.addComponent(MeshRenderer);
+		thMr.geometry = createBoxGeometry(2.1, 2.05, 3.8);
+		thMr.material = darkCedarMat;
+		const teaRoof = scene.createRootEntity("TeaHouseEaveRoof");
+		teaRoof.transform.setPosition(3.95, 2.34, -.85);
+		const trMr = teaRoof.addComponent(MeshRenderer);
+		trMr.geometry = createBoxGeometry(2.55, .34, 4.3);
+		trMr.material = slateRoofMat;
+		const shojiScreenMat = new PhysicalMaterial3D({
+			color: 0xfffbeb,
+			roughness: .4,
+			emissive: 0xffb35c,
+			emissiveIntensity: 2.55
+		});
+		const areaLights = [];
+		const shojiZOffsets = [-1.75, .05];
+		for (let i = 0; i < shojiZOffsets.length; i++) {
+			const sz = shojiZOffsets[i];
+			const pane = scene.createRootEntity("TeaHouseShojiWindow_" + i);
+			pane.transform.setPosition(2.98, 1.18, sz);
+			pane.transform.setRotationEuler(0, -Math.PI * .5, 0);
+			const spMr = pane.addComponent(MeshRenderer);
+			spMr.geometry = createPlaneGeometry(1.28, 1.05, 1, 1);
+			spMr.material = shojiScreenMat;
+			// Analytic RectAreaLight facing -X across the canal!
+			const rlEnt = scene.createRootEntity("ShojiRectAreaLight_" + i);
+			rlEnt.transform.setPosition(2.9, 1.18, sz);
+			rlEnt.transform.lookAt([
+				0,
+				.75,
+				sz
+			]);
+			const rl = rlEnt.addComponent(RectAreaLight);
+			rl.configure({
+				color: 0xffb36b,
+				intensity: 5.2,
+				width: 1.28,
+				height: 1.05,
+				range: 12,
+				twoSided: false
+			});
+			areaLights.push(rl);
+		}
+		// West Bank Night-Market Awning Stalls + 360-degree Capsule TubeLight!
+		const stallStripedRed = new PhysicalMaterial3D({
+			color: 0xe11d48,
+			roughness: .52,
+			metalness: .05
+		});
+		const stallStripedGold = new PhysicalMaterial3D({
+			color: 0xf59e0b,
+			roughness: .5,
+			metalness: .06
+		});
+		const stallAEnt = scene.createRootEntity("NightMarketStallA");
+		stallAEnt.transform.setPosition(-3.45, .13, 1.55);
+		stallAEnt.transform.setRotationEuler(0, Math.PI * .48, 0);
+		const stallA = stallAEnt.addComponent(ProceduralMarketRenderer3D);
+		stallA.configure({
+			preset: "awning-stall",
+			radius: 1.02,
+			height: 1.85,
+			primaryMaterial: darkCedarMat,
+			accentMaterial: stallStripedRed
+		});
+		const stallBEnt = scene.createRootEntity("NightMarketStallB");
+		stallBEnt.transform.setPosition(-3.55, .13, -.95);
+		stallBEnt.transform.setRotationEuler(0, Math.PI * .52, 0);
+		const stallB = stallBEnt.addComponent(ProceduralMarketRenderer3D);
+		stallB.configure({
+			preset: "awning-stall",
+			radius: 1.02,
+			height: 1.85,
+			primaryMaterial: darkCedarMat,
+			accentMaterial: stallStripedGold
+		});
+		// Warm Festival Market Capsule TubeLight + emissive glass bar along the West promenade
+		const tubeEnt = scene.createRootEntity("WestMarketTubeLight");
+		tubeEnt.transform.setPosition(-2.62, 1.92, .3);
+		tubeEnt.transform.setRotationEuler(0, Math.PI * .5, 0);
+		const marketTube = tubeEnt.addComponent(TubeLight);
+		marketTube.configure({
+			color: 0xffcf7d,
+			intensity: 5.2,
+			length: 3.2,
+			radius: .065,
+			range: 11.5
+		});
+		const tubeBar = scene.createRootEntity("WestMarketLightBarMesh");
+		tubeBar.transform.setPosition(-2.62, 1.92, .3);
+		tubeBar.transform.setRotationEuler(Math.PI * .5, 0, 0);
+		const tbMr = tubeBar.addComponent(MeshRenderer);
+		tbMr.geometry = createCylinderGeometry(.042, .042, 3.1, 10);
+		const tubeEmissiveMat = new PhysicalMaterial3D({
+			color: 0xfff7ed,
+			roughness: .2,
+			emissive: 0xffc46b,
+			emissiveIntensity: 2.8
+		});
+		tbMr.material = tubeEmissiveMat;
+		// Overhead Catenary Festival Lantern Garlands anchored to timber festival poles on both banks!
+		const ropeMat = new PhysicalMaterial3D({
+			color: 3876892,
+			roughness: .8
+		});
+		const garlandLanternMat = new PhysicalMaterial3D({
+			color: 0xfef3c7,
+			roughness: .25,
+			emissive: 0xff9e3d,
+			emissiveIntensity: 2.95
+		});
+		const garlandZ = [1.85, -1.65];
+		for (let i = 0; i < garlandZ.length; i++) {
+			const gzL = garlandZ[i];
+			const gzR = garlandZ[i] - .25;
+			const poleL = scene.createRootEntity("LanternPoleW_" + i);
+			poleL.transform.setPosition(-2.85, 1.48, gzL);
+			const plMr = poleL.addComponent(MeshRenderer);
+			plMr.geometry = createCylinderGeometry(.055, .068, 2.75, 8);
+			plMr.material = darkCedarMat;
+			const poleR = scene.createRootEntity("LanternPoleE_" + i);
+			poleR.transform.setPosition(2.85, 1.48, gzR);
+			const prMr = poleR.addComponent(MeshRenderer);
+			prMr.geometry = createCylinderGeometry(.055, .068, 2.75, 8);
+			prMr.material = darkCedarMat;
+			const cEnt = scene.createRootEntity("OverheadLanternGarland_" + i);
+			const cable = cEnt.addComponent(CatenaryCableRenderer3D);
+			cable.configure({
+				start: [
+					-2.85,
+					2.75,
+					gzL
+				],
+				end: [
+					2.85,
+					2.75,
+					gzR
+				],
+				sag: .48,
+				attachmentCount: 6,
+				attachmentKind: "lantern",
+				attachmentScale: 1.05,
+				windSway: .06,
+				windFreqHz: .55,
+				phaseOffsetRad: i * 1.4,
+				primaryMaterial: ropeMat,
+				accentMaterial: garlandLanternMat,
+				castShadow: false
+			});
+		}
+		// Sakura & Pine Trees framing the outer canal banks cleanly without occluding the central vista
+		const treeSpecs = [
+			{
+				name: "EastSakuraFront",
+				preset: "sakura",
+				x: 3.95,
+				z: 2.15,
+				h: 2.85,
+				seed: 21,
+				col: 0xffb7d5
+			},
+			{
+				name: "WestSakuraBridge",
+				preset: "sakura",
+				x: -3.95,
+				z: 2.75,
+				h: 2.75,
+				seed: 37,
+				col: 0xffc4dd
+			},
+			{
+				name: "EastSakuraBack",
+				preset: "sakura",
+				x: 3.55,
+				z: -3.55,
+				h: 3.15,
+				seed: 53,
+				col: 0xffadd2
+			},
+			{
+				name: "WestPinePagoda",
+				preset: "pine",
+				x: -4.55,
+				z: -2.05,
+				h: 3.45,
+				seed: 71,
+				col: 2976335
+			}
+		];
+		for (let i = 0; i < treeSpecs.length; i++) {
+			const ts = treeSpecs[i];
+			const tEnt = scene.createRootEntity(ts.name);
+			tEnt.transform.setPosition(ts.x, .13, ts.z);
+			const tr = tEnt.addComponent(ProceduralTreeRenderer3D);
+			tr.preset = ts.preset;
+			tr.seed = ts.seed;
+			tr.height = ts.h;
+			tr.barkMaterial = new PhysicalMaterial3D({
+				color: 4862498,
+				roughness: .84
+			});
+			tr.canopyMaterial = new PhysicalMaterial3D({
+				color: ts.col,
+				roughness: .58,
+				subsurface: .35
+			});
+		}
+		// 4. Wave 51: 1-Draw-Call WebGL2 RGBA32F texelFetch GPU-Skinned Festival Crowd (16 Costumed Villagers)
+		const warmRamp = createProceduralToonRampTexture3D({
+			preset: "anime-skin-warm",
+			width: 128
+		});
+		const ghibliRamp = createProceduralToonRampTexture3D({
+			preset: "ghibli-soft-3band",
+			width: 128
+		});
+		const bakedCrowd = buildBakedFestivalCrowd();
+		const crowdEnt = scene.createRootEntity("FestivalVillagerCrowd");
+		const crowdRenderer = crowdEnt.addComponent(InstancedCrowdRenderer3D);
+		crowdRenderer.configure({
+			crowd: bakedCrowd,
+			capacity: 16,
+			count: 16,
+			castShadow: true,
+			receiveShadow: true,
+			material: new PhysicalMaterial3D({
+				color: 0xffffff,
+				map: createVillagerPaletteTexture(),
+				toon: true,
+				toonGradientMap: warmRamp,
+				toonShadowColor: 4994390,
+				toonRimColor: 0xffedd5,
+				toonRimIntensity: .32,
+				outlineWidth: .016,
+				outlineColor: 1511460
+			})
+		});
+		// Soft pastel yukata tints keeping peach skin & dark indigo hair harmonious
+		const villagerTints = [
+			0xffd6e0,
+			0xd6f0ff,
+			0xffe8c2,
+			0xd8f8e1,
+			0xeadbff,
+			0xffdfcc,
+			0xcffafe,
+			0xfde2e4
+		];
+		// 16 villagers distributed across 3 scenic festival lanes:
+		// - 6 crossing the arched vermilion bridge (x in [-1.85 .. +1.85], arched y)
+		// - 5 strolling along the West night-market promenade (x ~ -2.55)
+		// - 5 strolling along the East tea-house shoji promenade (x ~ +2.48)
+		const villagerSpecs = [
+			{
+				lane: "bridge",
+				u: .16,
+				dir: 1,
+				zOff: -.14,
+				clip: "stroll",
+				scale: .86
+			},
+			{
+				lane: "bridge",
+				u: .34,
+				dir: 1,
+				zOff: .16,
+				clip: "festival-wave",
+				scale: .84
+			},
+			{
+				lane: "bridge",
+				u: .52,
+				dir: -1,
+				zOff: -.1,
+				clip: "stroll",
+				scale: .88
+			},
+			{
+				lane: "bridge",
+				u: .68,
+				dir: -1,
+				zOff: .15,
+				clip: "stroll",
+				scale: .83
+			},
+			{
+				lane: "bridge",
+				u: .84,
+				dir: 1,
+				zOff: -.06,
+				clip: "festival-wave",
+				scale: .85
+			},
+			{
+				lane: "bridge",
+				u: .03,
+				dir: -1,
+				zOff: .12,
+				clip: "stroll",
+				scale: .84
+			},
+			{
+				lane: "west",
+				z: 2.55,
+				dir: -1,
+				xOff: -2.48,
+				clip: "stroll",
+				scale: .88
+			},
+			{
+				lane: "west",
+				z: 1.35,
+				dir: 1,
+				xOff: -2.68,
+				clip: "festival-wave",
+				scale: .85
+			},
+			{
+				lane: "west",
+				z: .45,
+				dir: -1,
+				xOff: -2.52,
+				clip: "stroll",
+				scale: .87
+			},
+			{
+				lane: "west",
+				z: -.75,
+				dir: 1,
+				xOff: -2.64,
+				clip: "festival-wave",
+				scale: .84
+			},
+			{
+				lane: "west",
+				z: -2.05,
+				dir: 1,
+				xOff: -2.5,
+				clip: "stroll",
+				scale: .86
+			},
+			{
+				lane: "east",
+				z: 2.35,
+				dir: -1,
+				xOff: 2.48,
+				clip: "stroll",
+				scale: .88
+			},
+			{
+				lane: "east",
+				z: 1.05,
+				dir: -1,
+				xOff: 2.62,
+				clip: "festival-wave",
+				scale: .85
+			},
+			{
+				lane: "east",
+				z: -.35,
+				dir: 1,
+				xOff: 2.46,
+				clip: "stroll",
+				scale: .87
+			},
+			{
+				lane: "east",
+				z: -1.55,
+				dir: -1,
+				xOff: 2.58,
+				clip: "festival-wave",
+				scale: .84
+			},
+			{
+				lane: "east",
+				z: -2.75,
+				dir: 1,
+				xOff: 2.5,
+				clip: "stroll",
+				scale: .86
+			}
+		];
+		function bridgeDeckHeight(x) {
+			const norm = Math.min(1, Math.abs(x) / 2.25);
+			return .14 + Math.cos(norm * Math.PI * .5) * .44;
+		}
+		let forceAllWave = false;
+		function updateCrowdAgents(timeSec) {
+			for (let i = 0; i < villagerSpecs.length; i++) {
+				const vs = villagerSpecs[i];
+				const clipName = forceAllWave ? "festival-wave" : vs.clip;
+				let px = 0;
+				let py = .13;
+				let pz = 0;
+				let yaw = 0;
+				if (vs.lane === "bridge") {
+					let u = (vs.u + timeSec * .055 * vs.dir) % 1;
+					if (u < 0) u += 1;
+					px = -1.95 + u * 3.9;
+					py = bridgeDeckHeight(px);
+					pz = .15 + vs.zOff;
+					yaw = vs.dir > 0 ? Math.PI * .5 : -Math.PI * .5;
+					if (clipName === "festival-wave") {
+						yaw = .15;
+					}
+				} else {
+					const span = 4.75;
+					let rel = (vs.z + 3.1 + timeSec * .34 * vs.dir) % span;
+					if (rel < 0) rel += span;
+					px = vs.xOff;
+					py = .13;
+					pz = -3.1 + rel;
+					yaw = vs.dir > 0 ? 0 : Math.PI;
+					if (clipName === "festival-wave") {
+						yaw = vs.lane === "west" ? Math.PI * .42 : -Math.PI * .42;
+					}
+				}
+				crowdRenderer.setAgent(i, {
+					position: [
+						px,
+						py,
+						pz
+					],
+					yawRad: yaw,
+					scale: vs.scale,
+					color: villagerTints[i % villagerTints.length],
+					clip: clipName,
+					phase: i * .19 % 1
+				});
+			}
+		}
+		// 5. Two Hero Foreground Expressive Chibi Festival Hosts on the West & East Stone Quays
+		const hostEast = spawnHeroChibiHost(scene, {
+			name: "TeaHouseFestivalHostess",
+			x: 2.34,
+			y: .13,
+			z: 2.25,
+			yaw: -.58,
+			robeColor: 0xf43f5e,
+			sashColor: 0xfef08a,
+			shadowColor: 8917815,
+			hairColor: 1973067,
+			rampTex: warmRamp,
+			eyes: "happy-arc",
+			brows: "relaxed",
+			mouth: "smile",
+			eyeRgb: [
+				190,
+				24,
+				93
+			]
+		});
+		const hostWest = spawnHeroChibiHost(scene, {
+			name: "CanalLanternGuide",
+			x: -2.34,
+			y: .13,
+			z: 2.25,
+			yaw: .58,
+			robeColor: 3718648,
+			sashColor: 0xf59e0b,
+			shadowColor: 1981066,
+			hairColor: 3223169,
+			rampTex: ghibliRamp,
+			eyes: "starry-eyed",
+			brows: "determined",
+			mouth: "cat-omega",
+			eyeRgb: [
+				37,
+				99,
+				235
+			]
+		});
+		// Warm welcoming lantern point glow between the bridge entrance and foreground hosts
+		const bridgeGlow = scene.createRootEntity("BridgeLanternAccentLight");
+		bridgeGlow.transform.setPosition(.35, 1.35, 1.45);
+		const bgPt = bridgeGlow.addComponent(PointLight);
+		bgPt.color = 0xffd27d;
+		bgPt.intensity = 2.2;
+		bgPt.range = 5.4;
+		let bloomOn = true;
+		let areaOn = true;
+		let elapsed = .6;
+		btnBloom.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			bloomOn = !bloomOn;
+			scene.bloom.enabled = bloomOn;
+			btnBloom.textContent = "✨ Anamorphic HDR Bloom: " + (bloomOn ? "ON" : "OFF");
+		});
+		btnArea.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			areaOn = !areaOn;
+			for (let i = 0; i < areaLights.length; i++) {
+				areaLights[i].intensity = areaOn ? 4.8 : 0;
+			}
+			marketTube.intensity = areaOn ? 5.2 : 0;
+			shojiScreenMat.emissiveIntensity = areaOn ? 2.55 : .25;
+			tubeEmissiveMat.emissiveIntensity = areaOn ? 2.8 : .25;
+			btnArea.textContent = "🏮 Shoji Area & Tube Lights: " + (areaOn ? "ON" : "OFF");
+		});
+		btnCrowd.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			forceAllWave = !forceAllWave;
+			btnCrowd.textContent = forceAllWave ? "🎭 Crowd Pose: All Festival Wave" : "🎭 Crowd Pose: Stroll & Wave";
+		});
+		const stepFestival = function(dt) {
+			elapsed += dt;
+			updateCrowdAgents(elapsed);
+			hostEast.root.transform.setPosition(2.34, hostEast.baseY + Math.sin(elapsed * 2.3) * .018, 2.25);
+			hostEast.rArm.transform.setRotationEuler(-.55, 0, -2.15 + Math.sin(elapsed * 3.6) * .26);
+			hostEast.headEnt.transform.setRotationEuler(Math.sin(elapsed * 1.6) * .05, -.08 + Math.sin(elapsed * 1.1) * .1, 0);
+			hostWest.root.transform.setPosition(-2.34, hostWest.baseY + Math.cos(elapsed * 2.1) * .018, 2.25);
+			hostWest.rArm.transform.setRotationEuler(-.62 + Math.cos(elapsed * 2.8) * .16, 0, -.28);
+			hostWest.headEnt.transform.setRotationEuler(Math.cos(elapsed * 1.5) * .05, .1 + Math.cos(elapsed * 1.2) * .1, 0);
+			for (let i = 0; i < lotusBoats.length; i++) {
+				const lb = lotusBoats[i];
+				const driftZ = (lb.baseZ + 4.2 + elapsed * .18) % 8.4 - 4.2;
+				const bobY = -.11 + Math.sin(elapsed * 2 + lb.phase) * .012;
+				const swayX = lb.baseX + Math.sin(elapsed * .9 + lb.phase) * .08;
+				lb.boat.transform.setPosition(swayX, bobY, driftZ);
+				lb.flame.transform.setPosition(swayX, bobY + .04, driftZ);
+			}
+			scene.update(dt);
+		};
+		stepFestival(1 / 60);
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const syncStats = function() {
+			const st = engine.lastRenderStats || {};
+			window.__STAGE_EXAMPLE_STATS__ = {
+				backend: engine.backend,
+				webGl2: engine.isWebGl2,
+				softwareFallback: engine.isSoftwareFallback,
+				crowdCount: crowdRenderer.count,
+				crowdBatches: st.crowdBatches !== undefined ? st.crowdBatches : 0,
+				activeRectAreaLights: st.activeRectAreaLights !== undefined ? st.activeRectAreaLights : 0,
+				totalRectAreaLights: st.totalRectAreaLights !== undefined ? st.totalRectAreaLights : 0,
+				bloomActive: Boolean(st.bloomActive),
+				anamorphicBloomActive: Boolean(st.anamorphicBloomActive),
+				transmissiveDraws: st.transmissiveDraws !== undefined ? st.transmissiveDraws : 0,
+				outlineDraws: st.outlineDraws !== undefined ? st.outlineDraws : 0,
+				shadowDraws: st.shadowDraws !== undefined ? st.shadowDraws : 0
+			};
+		};
+		syncStats();
+		if (window.__HOLT_MOUNT_INTERACTIVE__) {
+			window.__HOLT_MOUNT_INTERACTIVE__({
+				engine,
+				canvas,
+				onBeforeRender: function(dt) {
+					stepFestival(Math.min(.05, dt));
+				},
+				onAfterRender: syncStats
+			});
+		}
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack || err);
+	}
+})();
+</script>
+  </body>
+</html>

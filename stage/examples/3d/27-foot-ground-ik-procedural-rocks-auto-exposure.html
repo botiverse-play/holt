@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>27 · Uneven-Terrain &amp; Staircase FootGroundIk3D, 1-VBO 3D Geological Rocks/Crystals &amp; AutoExposure — @holtjs/stage (v0.56.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="27-foot-ground-ik-procedural-rocks-auto-exposure" />
+  <meta name="holt-example-version" content="v0.56.0" />
+  <meta name="holt-example-title" content="27 · Uneven-Terrain &amp; Staircase FootGroundIk3D, 1-VBO 3D Geological Rocks &amp; Crystals + Eye-Adaptation AutoExposure" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #060b16;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.2px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.6px; font-weight: 700;
+      background: rgba(163, 230, 53, 0.20);
+      border: 1px solid rgba(163, 230, 53, 0.72);
+      color: #d9f99d;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.72);
+      color: #fde68a;
+    }
+    .pill-cyan {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.74);
+      color: #bae6fd;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.5px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.lime { color: #bef264; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.cyan { color: #7dd3fc; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.56.0</span>
+      <span class="pill">FootGroundIk3D Stair/Slope IK</span>
+      <span class="pill-amber pill">1-VBO 2-Mat Rocks &amp; Crystals</span>
+      <span class="pill-cyan pill">Eye-Adaptation AutoExposure</span>
+    </div>
+    <div class="bar" id="stats-pill">Initializing Geological Shrine…</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="lime">FootGroundIk3D:</b> Pelvis Sink · 2-Bone Stair Knee · Slope Sole</div>
+    <div class="tag"><b class="amber">ProceduralRock3D:</b> Cliff · Hex Basalt · 10-Spire Crystal</div>
+    <div class="tag"><b class="cyan">AutoExposure:</b> Log-EV Eye Adaptation · 0 Extra Passes</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, FootGroundIk3D, MeshRenderer, ModularBuildingRenderer3D, PhysicalMaterial3D, PointLight, ProceduralRockRenderer3D, createBoxGeometry, createCapsuleGeometry, createConeGeometry, createCylinderGeometry, createEngine, createPlaneGeometry, createProceduralStudioHdr3D, createProceduralTriplanarTextures3D, createSphereGeometry, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const W = 1600;
+const H = 900;
+(async () => {
+	try {
+		var _engine$lastRenderSta, _engine$lastRenderSta2, _engine$lastRenderSta3;
+		const canvas = document.getElementById("gpu");
+		const statsEl = document.getElementById("stats-pill");
+		const params = new URLSearchParams(location.search);
+		const forceFallback = params.get("fallback") === "1";
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true
+		});
+		if (forceFallback && !engine.isSoftwareFallback) {
+			engine.enableSoftwareFallback("Forced ?fallback=1 verification");
+		}
+		const scene = engine.activeScene;
+		scene.exposure = 1.04;
+		scene.background = 726568;
+		scene.horizonColor = 1914199;
+		scene.environmentMap = createProceduralStudioHdr3D(64, 32);
+		scene.environmentIntensity = .7;
+		scene.sky = {
+			mode: "physical",
+			turbidity: 2.6,
+			rayleigh: 1.15,
+			clouds: {
+				enabled: true,
+				coverage: .4,
+				altitude: .34,
+				speed: .02,
+				density: .72
+			}
+		};
+		scene.shadows = {
+			enabled: true,
+			cascades: 2,
+			darkness: .72,
+			contactShadows: {
+				enabled: true,
+				intensity: .55,
+				maxDistance: .75
+			}
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .82,
+			intensity: 1.15,
+			radius: 1.4,
+			anamorphic: .78,
+			tint: 0xdff6ff
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				multiBounce: true,
+				intensity: .95,
+				radius: .62
+			},
+			autoExposure: {
+				enabled: true,
+				keyValue: .31,
+				minExposure: .55,
+				maxExposure: 2.4,
+				adaptSpeedBright: 3.2,
+				adaptSpeedDark: 1.2,
+				compensationEv: .12
+			},
+			outline: {
+				enabled: true,
+				thickness: 2,
+				secondaryColor: 3718648
+			},
+			vignette: {
+				intensity: .22,
+				smoothness: .5
+			}
+		};
+		// Camera framing the stair-climbing hero (left-center), crystal shrine (center-right) & basalt/cliff backdrop
+		const camEnt = scene.createRootEntity("MainCamera");
+		camEnt.transform.setPosition(.35, 3.05, 7.65);
+		const camera = camEnt.addComponent(Camera);
+		camera.fovDeg = 42;
+		camera.near = .15;
+		camera.far = 140;
+		camera.lookAtTarget = [
+			.1,
+			1.35,
+			-.35
+		];
+		// Warm golden dusk directional sun + cool cavern rim lights
+		const sunEnt = scene.createRootEntity("SunLight");
+		sunEnt.transform.setPosition(6.5, 5.4, 5.8).lookAt([
+			0,
+			1,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = 0xffe4b5;
+		sun.intensity = 2.65;
+		sun.castShadow = true;
+		const crystalGlowLight = scene.createRootEntity("CrystalPointLight");
+		crystalGlowLight.transform.setPosition(2.15, 1.85, -.25);
+		const cPt = crystalGlowLight.addComponent(PointLight);
+		cPt.color = 3718648;
+		cPt.intensity = 5.4;
+		cPt.range = 8.5;
+		const stairWarmLight = scene.createRootEntity("StairLantern");
+		stairWarmLight.transform.setPosition(-2.65, 2.05, 1.65);
+		const sPt = stairWarmLight.addComponent(PointLight);
+		sPt.color = 0xfbbf24;
+		sPt.intensity = 3.8;
+		sPt.range = 7.5;
+		// Triplanar stone sanctuary courtyard plaza
+		const triTex = createProceduralTriplanarTextures3D({
+			size: 128,
+			seed: 91
+		});
+		const courtyardMat = createTriplanarMaterial3D({
+			...triTex,
+			color: 4674921,
+			topColor: 5399930,
+			topBlend: .55,
+			scale: .42,
+			roughness: .78
+		});
+		const floorEnt = scene.createRootEntity("PlazaFloor");
+		floorEnt.transform.setRotationEuler(-Math.PI / 2, 0, 0);
+		const floorMr = floorEnt.addComponent(MeshRenderer);
+		floorMr.geometry = createPlaneGeometry(24, 20, 1, 1);
+		floorMr.material = courtyardMat;
+		floorMr.receiveShadow = true;
+		// 1. Monumental Stone Staircase (`ModularBuildingRenderer3D` `mode: 'staircase'`, facing along `-Z`)
+		const limestoneMat = new PhysicalMaterial3D({
+			color: 0xd6d1c4,
+			roughness: .72,
+			metalness: .05
+		});
+		const bronzeTrimMat = new PhysicalMaterial3D({
+			color: 0xc59b57,
+			roughness: .36,
+			metalness: .55
+		});
+		const stairEnt = scene.createRootEntity("TempleStairs");
+		// Rotate staircase 90° around Y so steps ascend from Left (`-X`) toward Right (`+X`) in profile for crystal-clear IK leg visibility!
+		stairEnt.transform.setPosition(-1.45, 0, .35);
+		stairEnt.transform.setRotationEuler(0, -Math.PI / 2, 0);
+		const stairMbr = stairEnt.addComponent(ModularBuildingRenderer3D).configure({
+			mode: "staircase",
+			width: 2.35,
+			stairHeight: 1.55,
+			stairLength: 3.35,
+			stairSteps: 7,
+			railingHeight: .1,
+			railingWidth: .14,
+			wallMaterial: limestoneMat,
+			trimMaterial: bronzeTrimMat,
+			roofMaterial: limestoneMat,
+			buildBvh: true
+		});
+		// Lantern pillar beside stair base
+		const lanternPost = scene.createRootEntity("LanternPost");
+		lanternPost.transform.setPosition(-3.25, .58, 1.35);
+		const lpMr = lanternPost.addComponent(MeshRenderer);
+		lpMr.geometry = createCylinderGeometry(.11, .16, 1.16, 16);
+		lpMr.material = bronzeTrimMat;
+		const lanternOrb = lanternPost.createChild("Orb");
+		lanternOrb.transform.setPosition(0, .72, 0);
+		const loMr = lanternOrb.addComponent(MeshRenderer);
+		loMr.geometry = createSphereGeometry(.18, 18, 14);
+		loMr.material = new PhysicalMaterial3D({
+			color: 0xfef3c7,
+			emissive: 0xfbbf24,
+			emissiveIntensity: 3.4,
+			roughness: .15
+		});
+		// 2. Articulated 2-Legged Temple Strider Hero climbing the stone steps in side-three-quarter profile (`+X` forward)!
+		const armorIvory = new PhysicalMaterial3D({
+			color: 0xe2e8f0,
+			roughness: .32,
+			metalness: .35
+		});
+		const armorGold = new PhysicalMaterial3D({
+			color: 0xd99b38,
+			roughness: .28,
+			metalness: .75
+		});
+		const armorSlate = new PhysicalMaterial3D({
+			color: 3359061,
+			roughness: .48,
+			metalness: .45
+		});
+		const visorMat = new PhysicalMaterial3D({
+			color: 0xbae6fd,
+			emissive: 3718648,
+			emissiveIntensity: 3.8,
+			roughness: .12
+		});
+		const hero = scene.createRootEntity("StriderHero");
+		// Positioned midway up the staircase, facing `+X` (up the stairs) with Left foot striding 2 steps higher than Right foot!
+		hero.transform.setPosition(-1.55, .72, .35);
+		hero.transform.setRotationEuler(0, Math.PI / 2, 0);
+		const hips = hero.createChild("hips");
+		hips.transform.setPosition(0, .96, 0);
+		const pelvisMesh = hips.createChild("PelvisMesh");
+		const pmr = pelvisMesh.addComponent(MeshRenderer);
+		pmr.geometry = createBoxGeometry(.46, .22, .3);
+		pmr.material = armorSlate;
+		// Torso, Chest Crest, Head + Glowing Visor, Arms & Sun Spear
+		const torso = hips.createChild("spine");
+		torso.transform.setPosition(0, .36, .03);
+		torso.transform.setRotationEuler(.1, 0, 0);
+		const tmr = torso.addComponent(MeshRenderer);
+		tmr.geometry = createBoxGeometry(.58, .56, .34);
+		tmr.material = armorIvory;
+		const chestTrim = torso.createChild("ChestTrim");
+		chestTrim.transform.setPosition(0, .06, .18);
+		const ctmr = chestTrim.addComponent(MeshRenderer);
+		ctmr.geometry = createBoxGeometry(.36, .16, .06);
+		ctmr.material = armorGold;
+		const head = torso.createChild("head");
+		head.transform.setPosition(0, .46, .02);
+		const hmr = head.addComponent(MeshRenderer);
+		hmr.geometry = createSphereGeometry(.21, 18, 14);
+		hmr.material = armorIvory;
+		const crest = head.createChild("Crest");
+		crest.transform.setPosition(0, .24, -.02);
+		const crmr = crest.addComponent(MeshRenderer);
+		crmr.geometry = createConeGeometry(.08, .22, 10);
+		crmr.material = armorGold;
+		const visor = head.createChild("Visor");
+		visor.transform.setPosition(0, .02, .18);
+		const vmr = visor.addComponent(MeshRenderer);
+		vmr.geometry = createBoxGeometry(.24, .06, .08);
+		vmr.material = visorMat;
+		// Left & Right Arms
+		for (const side of [-1, 1]) {
+			const shoulder = torso.createChild(side < 0 ? "shoulder_l" : "shoulder_r");
+			shoulder.transform.setPosition(side * .38, .18, 0);
+			const smr = shoulder.addComponent(MeshRenderer);
+			smr.geometry = createSphereGeometry(.13, 14, 12);
+			smr.material = armorGold;
+			const arm = shoulder.createChild(side < 0 ? "arm_l" : "arm_r");
+			arm.transform.setPosition(side * .04, -.24, side < 0 ? .14 : -.08);
+			arm.transform.setRotationEuler(side < 0 ? -.55 : .28, 0, 0);
+			const amr = arm.addComponent(MeshRenderer);
+			amr.geometry = createCapsuleGeometry(.075, .34, 8, 10);
+			amr.material = armorIvory;
+		}
+		// Articulated Left & Right Legs (`upper_leg_* -> lower_leg_* -> foot_*`) with strict vertical `-Y` bind alignment + hip pitch stride!
+		function buildStriderLeg(side, hipX, hipPitchRad, kneePitchRad) {
+			const upper = hips.createChild(`upper_leg_${side}`);
+			upper.transform.setPosition(hipX, -.06, 0);
+			upper.transform.setRotationEuler(hipPitchRad, 0, 0);
+			const hipJoint = upper.createChild("HipJoint");
+			const hjMr = hipJoint.addComponent(MeshRenderer);
+			hjMr.geometry = createSphereGeometry(.1, 12, 10);
+			hjMr.material = armorGold;
+			// Visual thigh segment anchored midway down the exact `[0, -0.46, 0]` thigh bone axis
+			const thighVis = upper.createChild("ThighVis");
+			thighVis.transform.setPosition(0, -.23, 0);
+			const uMr = thighVis.addComponent(MeshRenderer);
+			uMr.geometry = createCapsuleGeometry(.092, .28, 10, 12);
+			uMr.material = armorIvory;
+			const lower = upper.createChild(`lower_leg_${side}`);
+			lower.transform.setPosition(0, -.46, 0);
+			lower.transform.setRotationEuler(kneePitchRad, 0, 0);
+			const kneeVis = lower.createChild("KneeJoint");
+			const kMr = kneeVis.addComponent(MeshRenderer);
+			kMr.geometry = createSphereGeometry(.102, 12, 10);
+			kMr.material = armorGold;
+			const shinVis = lower.createChild("ShinVis");
+			shinVis.transform.setPosition(0, -.22, 0);
+			const lMr = shinVis.addComponent(MeshRenderer);
+			lMr.geometry = createCapsuleGeometry(.08, .26, 10, 12);
+			lMr.material = armorSlate;
+			const foot = lower.createChild(`foot_${side}`);
+			foot.transform.setPosition(0, -.44, 0);
+			// Compensate initial hip+knee pitch so the animated foot sole starts horizontal in world space!
+			foot.transform.setRotationEuler(-(hipPitchRad + kneePitchRad), 0, 0);
+			const bootVis = foot.createChild("BootVis");
+			bootVis.transform.setPosition(0, -.04, .06);
+			const fMr = bootVis.addComponent(MeshRenderer);
+			fMr.geometry = createBoxGeometry(.18, .1, .32);
+			fMr.material = armorGold;
+			return {
+				upper,
+				lower,
+				foot
+			};
+		}
+		// Left leg pitches forward (`-0.56 rad` around local `+X` raises `+Z` knee/ankle forward onto an upper stair step!), Right leg trails behind (`+0.36 rad`) onto a lower step!
+		const leftChain = buildStriderLeg("l", -.17, -.56, .22);
+		const rightChain = buildStriderLeg("r", .17, .36, .08);
+		const footIk = hero.addComponent(FootGroundIk3D).configure({
+			pelvis: hips,
+			leftLeg: leftChain,
+			rightLeg: rightChain,
+			forwardAxisLocal: [
+				0,
+				0,
+				1
+			],
+			footHeightOffset: .095,
+			maxStepUp: .75,
+			maxStepDown: .75,
+			pelvisSmoothSpeed: 0,
+			footSmoothSpeed: 0,
+			normalSmoothSpeed: 0
+		});
+		scene.setEntityOutline(hero, 1);
+		// 3. Geological 1-VBO 2-Material Showcase (`ProceduralRockRenderer3D`)
+		const graniteMat = new PhysicalMaterial3D({
+			color: 6583435,
+			roughness: .84,
+			metalness: .06
+		});
+		const mossMat = new PhysicalMaterial3D({
+			color: 5081926,
+			roughness: .76,
+			metalness: .02
+		});
+		const basaltMat = new PhysicalMaterial3D({
+			color: 2699841,
+			roughness: .68,
+			metalness: .14
+		});
+		const lichenMat = new PhysicalMaterial3D({
+			color: 7117395,
+			roughness: .74,
+			metalness: .03
+		});
+		const obsidianMat = new PhysicalMaterial3D({
+			color: 1976635,
+			roughness: .52,
+			metalness: .22
+		});
+		const crystalSpireMat = new PhysicalMaterial3D({
+			color: 3718648,
+			emissive: 2282478,
+			emissiveIntensity: 2.35,
+			roughness: .12,
+			metalness: .08,
+			iridescence: .75,
+			subsurface: .5,
+			subsurfaceColor: 0xa5f3fc
+		});
+		const amethystSpireMat = new PhysicalMaterial3D({
+			color: 0xc084fc,
+			emissive: 0xa855f7,
+			emissiveIntensity: 2.15,
+			roughness: .14,
+			metalness: .08,
+			iridescence: .7,
+			subsurface: .45,
+			subsurfaceColor: 0xe9d5ff
+		});
+		let totalRockTris = Math.round(stairMbr.getGeometry().indices.length / 3);
+		const addRock = (name, pos, rotY, opts) => {
+			const e = scene.createRootEntity(name);
+			e.transform.setPosition(pos[0], pos[1], pos[2]);
+			e.transform.setRotationEuler(0, rotY, 0);
+			const pr = e.addComponent(ProceduralRockRenderer3D).configure({
+				buildBvh: true,
+				...opts
+			});
+			totalRockTris += Math.round(pr.getGeometry().indices.length / 3);
+			return e;
+		};
+		// Left-background stratified sedimentary cliff escarpment
+		addRock("StratifiedCliff", [
+			-3.85,
+			0,
+			-2.55
+		], .35, {
+			preset: "cliff",
+			seed: 707,
+			radius: 1.55,
+			detail: 3,
+			rockMaterial: graniteMat,
+			accentMaterial: mossMat
+		});
+		// Center-back hexagonal Giant's-Causeway columnar basalt formation
+		addRock("ColumnarBasalt", [
+			.45,
+			0,
+			-2.75
+		], -.25, {
+			preset: "columnar-basalt",
+			seed: 1204,
+			radius: 1.65,
+			clusterCount: 14,
+			rockMaterial: basaltMat,
+			accentMaterial: lichenMat
+		});
+		// Center-right hero 9-spire cyan quartz crystal cluster
+		const heroCrystal = addRock("HeroCrystalCluster", [
+			2.15,
+			0,
+			.25
+		], .42, {
+			preset: "crystal",
+			seed: 2027,
+			radius: 1.32,
+			clusterCount: 10,
+			rockMaterial: obsidianMat,
+			accentMaterial: crystalSpireMat
+		});
+		scene.setEntityOutline(heroCrystal, 2);
+		// Right-flank secondary amethyst crystal cluster + mossy granite boulder + foreground slate slab
+		addRock("AmethystCluster", [
+			3.75,
+			0,
+			-1.25
+		], -.7, {
+			preset: "crystal",
+			seed: 884,
+			radius: .95,
+			clusterCount: 7,
+			rockMaterial: obsidianMat,
+			accentMaterial: amethystSpireMat
+		});
+		addRock("MossyBoulder", [
+			.55,
+			0,
+			1.95
+		], 1.1, {
+			preset: "boulder",
+			seed: 419,
+			radius: .72,
+			detail: 2,
+			rockMaterial: graniteMat,
+			accentMaterial: mossMat
+		});
+		addRock("LayeredSlate", [
+			-3.05,
+			0,
+			2.35
+		], -.45, {
+			preset: "slate",
+			seed: 515,
+			radius: .68,
+			detail: 2,
+			rockMaterial: graniteMat,
+			accentMaterial: mossMat
+		});
+		// Step simulation & render initial frame
+		engine.update(1 / 60);
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			var _st$adaptedExposure;
+			const st = engine.lastRenderStats;
+			const expVal = (_st$adaptedExposure = st === null || st === void 0 ? void 0 : st.adaptedExposure) !== null && _st$adaptedExposure !== void 0 ? _st$adaptedExposure : scene.exposure;
+			const stepDiffCm = Math.round(Math.abs(leftChain.foot.transform.getWorldPosition()[1] - rightChain.foot.transform.getWorldPosition()[1]) * 100);
+			const backend = engine.backendLabel;
+			statsEl.textContent = `Stride Δ${stepDiffCm}cm · ${totalRockTris.toLocaleString()} Geo-Tris · Exp ${expVal.toFixed(2)}× · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			autoExposureActive: Boolean(!engine.isSoftwareFallback && ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.autoExposureActive)),
+			adaptedExposure: Number(((_engine$lastRenderSta2 = (_engine$lastRenderSta3 = engine.lastRenderStats) === null || _engine$lastRenderSta3 === void 0 ? void 0 : _engine$lastRenderSta3.adaptedExposure) !== null && _engine$lastRenderSta2 !== void 0 ? _engine$lastRenderSta2 : scene.exposure).toFixed(3)),
+			softwareFallback: engine.isSoftwareFallback,
+			pelvisOffsetY: Number(footIk.lastPelvisOffsetY.toFixed(3)),
+			leftAnkleY: Number(leftChain.foot.transform.getWorldPosition()[1].toFixed(3)),
+			rightAnkleY: Number(rightChain.foot.transform.getWorldPosition()[1].toFixed(3)),
+			totalRockTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

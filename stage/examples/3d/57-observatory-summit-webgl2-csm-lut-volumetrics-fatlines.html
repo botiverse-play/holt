@@ -1,0 +1,1233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="holt-example-slug" content="57-observatory-summit-webgl2-csm-lut-volumetrics-fatlines" />
+    <meta name="holt-example-version" content="v0.87.0" />
+    <meta
+      name="holt-example-title"
+      content="57 · Starlit Alpine Observatory Summit: Hardware WebGL2 Dual-Cascade CSM, Native 3D LUT, CAS Sharpen, FXAA, Custom GLSL Shaders, Volumetric Cones, LensFlare &amp; Constellation FatLines"
+    />
+    <title>57 · Starlit Alpine Observatory Summit (WebGL2 Dual-Cascade CSM, 3D LUT, Custom GLSL, Volumetrics &amp; FatLines) — @holtjs/stage (v0.87.0)</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+          "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+          "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js"
+        }
+      }
+    </script>
+    <script type="module" src="./example-shell.js?v=0.89.32"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 800px;
+        height: 450px;
+        overflow: hidden;
+        background: #0d1b36;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      #gpu {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 800px;
+        height: 450px;
+        display: block;
+      }
+      #hud-controls {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        z-index: 20;
+      }
+      .ctrl-btn {
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 7px;
+        border: 1px solid rgba(248, 250, 252, 0.25);
+        background: rgba(15, 23, 42, 0.88);
+        color: #f8fafc;
+        font: 600 11px/1 system-ui, -apple-system, sans-serif;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .ctrl-btn:hover {
+        border-color: rgba(251, 191, 36, 0.75);
+      }
+    </style>
+    <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+  <body>
+    <canvas id="gpu" width="800" height="450"></canvas>
+
+    <div id="hud-controls">
+      <button type="button" class="ctrl-btn" id="btn-lut">🎞 3D LUT: Teal-Orange</button>
+      <button type="button" class="ctrl-btn" id="btn-csm">☀ Shadows: Dual-Cascade (2)</button>
+      <button type="button" class="ctrl-btn" id="btn-beam">✨ Astral Beam &amp; Charts: ON</button>
+      <button type="button" class="ctrl-btn" id="btn-aa">🔍 FXAA + CAS Sharpen: ON</button>
+    </div>
+
+    <script type="module">import { Camera, DirectLight, FacialDecalComposer3D, FatLineRenderer3D, FoliageRenderer3D, LensFlare3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralObservatoryRenderer3D, ProceduralTreeRenderer3D, RectAreaLight, ShaderMaterial3D, SpotLight, TerrainRenderer3D, VolumetricSpotCone3D, createBoxGeometry, createCapsuleGeometry, createConeGeometry, createCylinderGeometry, createEngine, createProceduralStudioHdr3D, createProceduralToonRampTexture3D, createSphereGeometry, createTorusGeometry, createTriplanarMaterial3D, parseCubeLut3D, projectHdrToSh3D } from "@holtjs/stage/entity";
+var W = 800;
+var H = 450;
+var canvas = document.getElementById("gpu");
+var btnLut = document.getElementById("btn-lut");
+var btnCsm = document.getElementById("btn-csm");
+var btnBeam = document.getElementById("btn-beam");
+var btnAa = document.getElementById("btn-aa");
+function addMesh(parent, name, geom, mat, px, py, pz, rx, ry, rz) {
+	var ent = parent.createChild ? parent.createChild(name) : parent.createRootEntity(name);
+	if (px !== undefined) ent.transform.setPosition(px, py, pz);
+	if (rx !== undefined) ent.transform.setRotationEuler(rx, ry, rz);
+	var mr = ent.addComponent(MeshRenderer);
+	mr.geometry = geom;
+	mr.material = mat;
+	return ent;
+}
+function buildAstralDuskCubeLutText() {
+	var lines = [
+		"TITLE \"Astral Summit Dusk 8x8x8\"",
+		"LUT_3D_SIZE 8",
+		"DOMAIN_MIN 0.0 0.0 0.0",
+		"DOMAIN_MAX 1.0 1.0 1.0"
+	];
+	for (var ib = 0; ib < 8; ib++) {
+		var b0 = ib / 7;
+		for (var ig = 0; ig < 8; ig++) {
+			var g0 = ig / 7;
+			for (var ir = 0; ir < 8; ir++) {
+				var r0 = ir / 7;
+				var luma = .2126 * r0 + .7152 * g0 + .0722 * b0;
+				var sh = Math.pow(1 - luma, 1.45);
+				var hi = Math.pow(luma, 1.35);
+				var r = Math.max(0, Math.min(1, Math.pow(r0, .94) * 1.04 + .055 * hi - .025 * sh));
+				var g = Math.max(0, Math.min(1, Math.pow(g0, .98) + .018 * hi + .012 * sh));
+				var b = Math.max(0, Math.min(1, Math.pow(b0, .92) * 1.05 + .075 * sh - .028 * hi));
+				lines.push(r.toFixed(5) + " " + g.toFixed(5) + " " + b.toFixed(5));
+			}
+		}
+	}
+	return lines.join("\n");
+}
+function makeFlagstoneTextures(size) {
+	var data = new Uint8Array(size * size * 4);
+	var norm = new Uint8Array(size * size * 4);
+	var heights = new Float32Array(size * size);
+	var courses = 6;
+	var rowH = size / courses;
+	for (var y = 0; y < size; y++) {
+		var row = Math.floor(y / rowH);
+		var rowV = (y - row * rowH) / rowH;
+		var cols = row % 2 === 0 ? 4 : 5;
+		var colW = size / cols;
+		var shift = row % 2 * (colW * .45);
+		for (var x = 0; x < size; x++) {
+			var sx = (x + shift) % size;
+			var col = Math.floor(sx / colW);
+			var colU = (sx - col * colW) / colW;
+			var edge = Math.min(colU, 1 - colU, rowV, 1 - rowV);
+			var mortar = edge < .065 ? 1 : 0;
+			var cellHash = Math.sin(row * 31.7 + col * 57.3) * .5 + .5;
+			var grain = Math.sin(x * .37 + y * .29) * 5 + Math.cos(x * .19 - y * .41) * 4;
+			var h = mortar ? .16 : .78 + cellHash * .16 + grain * .008;
+			heights[y * size + x] = h;
+			var idx = (y * size + x) * 4;
+			if (mortar) {
+				data[idx] = 68;
+				data[idx + 1] = 74;
+				data[idx + 2] = 92;
+			} else {
+				var base = 162 + Math.round(cellHash * 26 + grain);
+				data[idx] = Math.max(95, Math.min(225, base + 6));
+				data[idx + 1] = Math.max(95, Math.min(222, base + 2));
+				data[idx + 2] = Math.max(100, Math.min(230, base + 10));
+			}
+			data[idx + 3] = 255;
+		}
+	}
+	for (var ny = 0; ny < size; ny++) {
+		var ym = (ny - 1 + size) % size;
+		var yp = (ny + 1) % size;
+		for (var nx = 0; nx < size; nx++) {
+			var xm = (nx - 1 + size) % size;
+			var xp = (nx + 1) % size;
+			var dx = (heights[ny * size + xp] - heights[ny * size + xm]) * 2.1;
+			var dy = (heights[yp * size + nx] - heights[ym * size + nx]) * 2.1;
+			var nz = 1;
+			var nl = Math.hypot(dx, dy, nz) || 1;
+			var ni = (ny * size + nx) * 4;
+			norm[ni] = Math.round((-dx / nl * .5 + .5) * 255);
+			norm[ni + 1] = Math.round((-dy / nl * .5 + .5) * 255);
+			norm[ni + 2] = Math.round((nz / nl * .5 + .5) * 255);
+			norm[ni + 3] = 255;
+		}
+	}
+	return {
+		albedo: {
+			width: size,
+			height: size,
+			data,
+			version: 1
+		},
+		normal: {
+			width: size,
+			height: size,
+			data: norm,
+			linear: true,
+			version: 1
+		}
+	};
+}
+function evalObservatorySummitHeight(wx, wz) {
+	var rTerrace = Math.hypot(wx, wz + .6);
+	if (rTerrace < 6.4) {
+		return .42;
+	}
+	var terraceBlend = Math.min(1, Math.max(0, (rTerrace - 6.4) / 4.2));
+	var smoothB = terraceBlend * terraceBlend * (3 - 2 * terraceBlend);
+	// Twin scenic alpine mountain ridges left & right in the mid/far distance (12..28 m)
+	var ridgeBack = Math.max(0, (-wz - 6.5) * .28) + Math.exp(-((wx + 11.5) * (wx + 11.5) + (wz + 15) * (wz + 15)) / 52) * 6.8 + Math.exp(-((wx - 12.2) * (wx - 12.2) + (wz + 16.5) * (wz + 16.5)) / 58) * 7.4 + Math.exp(-((wx - 1.5) * (wx - 1.5) + (wz + 24.5) * (wz + 24.5)) / 78) * 8.6;
+	var meadowRoll = Math.sin(wx * .21) * Math.cos(wz * .19) * .55 + Math.sin(wx * .47 - wz * .38) * .22;
+	var frontSlope = wz > 4.8 ? -(wz - 4.8) * .18 : 0;
+	var rawH = .42 + ridgeBack + meadowRoll + frontSlope;
+	return .42 * (1 - smoothB) + rawH * smoothB;
+}
+function buildObservatorySummitHeights(rows, cols, cellSize) {
+	var heights = new Float32Array(rows * cols);
+	var halfW = (cols - 1) * cellSize * .5;
+	var halfD = (rows - 1) * cellSize * .5;
+	for (var r = 0; r < rows; r++) {
+		var wz = r * cellSize - halfD;
+		for (var c = 0; c < cols; c++) {
+			var wx = c * cellSize - halfW;
+			heights[r * cols + c] = evalObservatorySummitHeight(wx, wz);
+		}
+	}
+	return heights;
+}
+async function boot() {
+	try {
+		var engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4
+		});
+		var scene = engine.activeScene;
+		var customAstralLut = parseCubeLut3D(buildAstralDuskCubeLutText());
+		// Starlit alpine twilight sky & zero CAD floor grid (high-contrast mountain silhouettes + astral beams!)
+		scene.background = [
+			.03,
+			.06,
+			.16
+		];
+		scene.horizonColor = [
+			.36,
+			.22,
+			.34
+		];
+		scene.exposure = 1.12;
+		scene.floor = { enabled: false };
+		var sunDir = [
+			-.52,
+			.13,
+			-.844
+		];
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			turbidity: 2.4,
+			rayleigh: 1.85,
+			mieCoefficient: .008,
+			sunGlow: .85,
+			sunDirection: sunDir,
+			clouds: {
+				enabled: true,
+				coverage: .24,
+				density: .52,
+				speed: .012,
+				color: 0xf8c291,
+				shadowColor: 1976635
+			}
+		};
+		var envHdr = createProceduralStudioHdr3D(128, 64, "sunset");
+		scene.environmentMap = envHdr;
+		scene.environmentIntensity = .72;
+		scene.ambientSh = projectHdrToSh3D(envHdr);
+		scene.ambientShIntensity = .62;
+		scene.fog = {
+			enabled: true,
+			mode: "height-exp",
+			color: 1515586,
+			density: .0018,
+			baseHeight: 0,
+			heightFalloff: .12,
+			maxOpacity: .32
+		};
+		// Dual-Cascade Directional Shadow Maps (`cascades: 2`, `7.2m` near courtyard + `27.4m` far alpine pine ridge!)
+		var csmDual = true;
+		var lutMode = 0;
+		var beamAndChartsOn = true;
+		var fxaaAndCasOn = true;
+		function syncRenderConfig() {
+			scene.shadows = {
+				enabled: true,
+				cascades: csmDual ? 2 : 1,
+				cascadeSplitRatio: 3.8,
+				frustumSize: 7.2,
+				near: .5,
+				far: 44,
+				bias: .0024,
+				darkness: .72,
+				focusTarget: [
+					0,
+					1.4,
+					-1.2
+				],
+				snapToTexels: true,
+				contactShadows: {
+					enabled: true,
+					intensity: .52,
+					maxDistance: .42,
+					thickness: .14,
+					steps: 14
+				}
+			};
+			var activeLut = lutMode === 0 ? "teal-orange" : lutMode === 1 ? "kodak-2383" : lutMode === 2 ? customAstralLut : null;
+			scene.bloom = {
+				enabled: true,
+				intensity: .36,
+				threshold: 1.02,
+				knee: .52,
+				radius: 1.85,
+				anamorphic: .28,
+				tint: 0xfff3d6
+			};
+			scene.postProcessing = {
+				toneMapping: "agx",
+				ssao: {
+					enabled: true,
+					mode: "gtao",
+					multiBounce: true,
+					intensity: .78,
+					radius: .62,
+					bias: .024
+				},
+				godRays: {
+					enabled: true,
+					sunDirection: sunDir,
+					intensity: .34,
+					decay: .945,
+					skyThreshold: 52,
+					steps: 24,
+					color: 0xffcf8b
+				},
+				splitToning: {
+					enabled: true,
+					shadowColor: 1914199,
+					highlightColor: 0xfde68a,
+					intensity: .16,
+					balance: -.08
+				},
+				sharpen: {
+					enabled: fxaaAndCasOn,
+					intensity: .48,
+					clampLimit: .14
+				},
+				fxaa: { enabled: fxaaAndCasOn },
+				colorGrading: {
+					contrast: 1.04,
+					saturation: 1.08,
+					temperature: .03,
+					gamma: 1,
+					lut: activeLut,
+					lutIntensity: activeLut ? .78 : 0
+				},
+				vignette: {
+					intensity: .16,
+					smoothness: .55
+				}
+			};
+		}
+		syncRenderConfig();
+		// Camera framing the marble observatory terrace, telescope volumetric beam, constellation arcs & alpine pine ridges
+		var camEnt = scene.createRootEntity("SummitCamera");
+		camEnt.transform.setPosition(.45, 3.25, 8.95);
+		var cam = camEnt.addComponent(Camera);
+		cam.fovDeg = 39;
+		cam.near = .15;
+		cam.far = 150;
+		cam.lookAtTarget = [
+			-.15,
+			2.35,
+			-1.8
+		];
+		// Key golden-hour directional sun/sunset light (`direction` is surface-to-light!) + cool celestial sky fill
+		var sunEnt = scene.createRootEntity("SunsetKeyLight");
+		sunEnt.transform.setPosition(sunDir[0] * 30, sunDir[1] * 30, sunDir[2] * 30).lookAt([
+			0,
+			0,
+			0
+		]);
+		var sunLight = sunEnt.addComponent(DirectLight);
+		sunLight.direction = sunDir;
+		sunLight.color = 0xffd59e;
+		sunLight.intensity = 2.65;
+		sunLight.castShadow = true;
+		var fillEnt = scene.createRootEntity("AstralZenithFill");
+		fillEnt.transform.setPosition(8, 14, 10).lookAt([
+			0,
+			1,
+			0
+		]);
+		var fillLight = fillEnt.addComponent(DirectLight);
+		fillLight.color = 9684477;
+		fillLight.intensity = .85;
+		fillLight.castShadow = false;
+		var terraceWarmArea = scene.createRootEntity("PavilionWarmSoftbox");
+		terraceWarmArea.transform.setPosition(0, 2.65, 1.45);
+		var rectL = terraceWarmArea.addComponent(RectAreaLight);
+		rectL.color = 0xffd699;
+		rectL.intensity = 2.4;
+		rectL.width = 3.2;
+		rectL.height = 1.4;
+		rectL.range = 14;
+		rectL.twoSided = true;
+		// 1. Sculpted 4-Biome Alpine Summit Ridge & Observatory Plateau (`TerrainRenderer3D`)
+		var T_ROWS = 85;
+		var T_COLS = 85;
+		var T_CELL = .8;
+		var terrainEnt = scene.createRootEntity("AlpineSummitTerrain");
+		var terrain = terrainEnt.addComponent(TerrainRenderer3D);
+		terrain.configure({
+			rows: T_ROWS,
+			cols: T_COLS,
+			cellSize: T_CELL,
+			heights: buildObservatorySummitHeights(T_ROWS, T_COLS, T_CELL),
+			minHeight: -.45,
+			maxHeight: 11.8,
+			cliffSlopeThreshold: .3,
+			skirtDepth: 1.5
+		});
+		// Paint stone path & alpine meadow splat channels (`2` = rock, `0` = sand)
+		terrain.paintSplatCircle(0, -.6, 7, 2, .92, 128);
+		terrain.paintSplatCircle(0, 4.2, 2.4, 0, .65, 128);
+		// Scatter wind-animated alpine meadow grass tufts around the outer summit slopes
+		var foliageEnt = scene.createRootEntity("AlpineMeadowGrass");
+		var foliage = foliageEnt.addComponent(FoliageRenderer3D);
+		foliage.configure({
+			blade: {
+				width: .14,
+				height: .46
+			},
+			windStrength: .16,
+			windSpeed: 1.75,
+			baseColor: 2972199,
+			tipColor: 9225791
+		});
+		foliage.scatterOnTerrain(terrain, {
+			count: 680,
+			seed: 5701,
+			minSlopeY: .78,
+			minHeight: .35,
+			maxHeight: 2.45
+		});
+		// Shared Architectural & Prop Materials
+		var stoneTex = makeFlagstoneTextures(128);
+		var terraceStoneMat = createTriplanarMaterial3D({
+			color: 0xe7e2d8,
+			map: stoneTex.albedo,
+			normalMap: stoneTex.normal,
+			normalScale: .72,
+			roughness: .62,
+			metalness: .05,
+			scale: .42,
+			sharpness: 4.5
+		});
+		var marbleIvoryMat = new PhysicalMaterial3D({
+			color: 0xf4efe6,
+			roughness: .34,
+			metalness: .06,
+			clearcoat: .22,
+			clearcoatRoughness: .24
+		});
+		var darkSlateMat = new PhysicalMaterial3D({
+			color: 2635082,
+			roughness: .44,
+			metalness: .24
+		});
+		var burnishedBrassMat = new PhysicalMaterial3D({
+			color: 0xeab308,
+			roughness: .22,
+			metalness: .88,
+			anisotropy: .55,
+			anisotropyRotation: .4
+		});
+		var antiqueCopperMat = new PhysicalMaterial3D({
+			color: 0xc27849,
+			roughness: .28,
+			metalness: .84
+		});
+		var lanternGlowMat = new PhysicalMaterial3D({
+			color: 0xfff7ed,
+			emissive: 0xffb74d,
+			emissiveIntensity: 3.4,
+			roughness: .18,
+			unlit: true
+		});
+		var crystalStarNodeMat = new PhysicalMaterial3D({
+			color: 0xe0f2fe,
+			emissive: 8246268,
+			emissiveIntensity: 3.2,
+			roughness: .12,
+			unlit: true
+		});
+		var goldStarNodeMat = new PhysicalMaterial3D({
+			color: 0xfef3c7,
+			emissive: 0xfbbf24,
+			emissiveIntensity: 3.4,
+			roughness: .12,
+			unlit: true
+		});
+		// 2. Carved Circular Stone Observatory Terrace (`deck top = y = 0.60`) & Balustrade
+		// Note: `@holtjs/stage` `createTorusGeometry` lies horizontal in XZ by default (`rx = 0` = flat floor ring, `rx = PI/2` = vertical arch!)
+		var pavRoot = scene.createRootEntity("ObservatoryPavilion");
+		addMesh(pavRoot, "TerraceLowerPlinth", createCylinderGeometry(5.65, 5.95, .24, 32), terraceStoneMat, 0, .38, -.8);
+		addMesh(pavRoot, "TerraceUpperDeck", createCylinderGeometry(5.15, 5.35, .2, 32), terraceStoneMat, 0, .5, -.8);
+		addMesh(pavRoot, "TerraceBrassInlayRing", createTorusGeometry(3.85, .032, 10, 48), burnishedBrassMat, 0, .606, -.8);
+		addMesh(pavRoot, "TerraceInnerCompassRing", createTorusGeometry(2.15, .028, 10, 40), burnishedBrassMat, 0, .606, -.8);
+		// Front stone entry steps (`z = +4.45`)
+		addMesh(pavRoot, "FrontStep1", createBoxGeometry(2.3, .14, .55), marbleIvoryMat, 0, .49, 4.35);
+		addMesh(pavRoot, "FrontStep2", createBoxGeometry(2.6, .14, .65), terraceStoneMat, 0, .37, 4.72);
+		// Back semi-circular colonnade (`6` classical marble columns + curved architrave + open brass meridian dome ribs)
+		var colRadius = 4.55;
+		var colGeo = createCylinderGeometry(.19, .23, 2.75, 16);
+		var capGeo = createBoxGeometry(.56, .16, .56);
+		var baseGeo = createBoxGeometry(.6, .18, .6);
+		var balusterGeo = createCylinderGeometry(.065, .08, .62, 10);
+		for (var ci = 0; ci < 6; ci++) {
+			// Symmetric rear arc from 205 deg to 335 deg (`z < -0.8`)
+			var ang = Math.PI + .36 + ci / 5 * (Math.PI - .72);
+			var cx = Math.cos(ang) * colRadius;
+			var cz = -.8 + Math.sin(ang) * colRadius;
+			addMesh(pavRoot, "ColBase" + ci, baseGeo, marbleIvoryMat, cx, .69, cz, 0, -ang, 0);
+			addMesh(pavRoot, "ColShaft" + ci, colGeo, marbleIvoryMat, cx, 2.15, cz);
+			addMesh(pavRoot, "ColCap" + ci, capGeo, marbleIvoryMat, cx, 3.58, cz, 0, -ang, 0);
+			addMesh(pavRoot, "ColBrassCollar" + ci, createTorusGeometry(.21, .028, 8, 18), burnishedBrassMat, cx, 3.44, cz);
+			if (ci < 5) {
+				var nextAng = Math.PI + .36 + (ci + 1) / 5 * (Math.PI - .72);
+				var midAng = (ang + nextAng) * .5;
+				var mx = Math.cos(midAng) * colRadius;
+				var mz = -.8 + Math.sin(midAng) * colRadius;
+				var chord = 2 * colRadius * Math.sin((nextAng - ang) * .5);
+				// Tangent to circle at midAng points along `(-sin(midAng), 0, cos(midAng))` -> yaw around Y
+				var yawSeg = Math.atan2(-Math.cos(midAng), -Math.sin(midAng));
+				addMesh(pavRoot, "LintelBeam" + ci, createBoxGeometry(chord + .35, .24, .46), marbleIvoryMat, mx, 3.78, mz, 0, yawSeg, 0);
+				addMesh(pavRoot, "LintelTrim" + ci, createBoxGeometry(chord + .4, .07, .52), burnishedBrassMat, mx, 3.93, mz, 0, yawSeg, 0);
+				addMesh(pavRoot, "RearRailTop" + ci, createBoxGeometry(chord, .1, .22), marbleIvoryMat, mx, 1.24, mz, 0, yawSeg, 0);
+				for (var bi = 1; bi <= 3; bi++) {
+					var bf = bi / 4;
+					var bAng = ang + (nextAng - ang) * bf;
+					addMesh(pavRoot, "Baluster_" + ci + "_" + bi, balusterGeo, marbleIvoryMat, Math.cos(bAng) * colRadius, .91, -.8 + Math.sin(bAng) * colRadius);
+				}
+			}
+		}
+		// Open brass observatory meridian dome ring & crossed celestial arch ribs springing from the terrace plinth!
+		addMesh(pavRoot, "DomeEquatorialRing", createTorusGeometry(4.55, .055, 10, 48), burnishedBrassMat, 0, 3.95, -.8);
+		var ribArch1 = addMesh(pavRoot, "DomeMeridianRibA", createTorusGeometry(4.55, .058, 10, 48), burnishedBrassMat, 0, .55, -.8, Math.PI * .5, .42, 0);
+		ribArch1.transform.setScale(1, 1.06, 1);
+		var ribArch2 = addMesh(pavRoot, "DomeMeridianRibB", createTorusGeometry(4.55, .05, 10, 48), antiqueCopperMat, 0, .55, -.8, Math.PI * .5, -.42, 0);
+		ribArch2.transform.setScale(1, 1.06, 1);
+		// Twin warm stone & brass observatory lanterns flanking the terrace entrance
+		var lanternPositions = [[
+			-3.45,
+			.6,
+			2.55
+		], [
+			3.45,
+			.6,
+			2.55
+		]];
+		for (var li = 0; li < lanternPositions.length; li++) {
+			var lp = lanternPositions[li];
+			addMesh(pavRoot, "LanternPost" + li, createCylinderGeometry(.09, .13, 1.45, 12), darkSlateMat, lp[0], lp[1] + .72, lp[2]);
+			addMesh(pavRoot, "LanternCage" + li, createCylinderGeometry(.18, .15, .34, 8), lanternGlowMat, lp[0], lp[1] + 1.56, lp[2]);
+			addMesh(pavRoot, "LanternCap" + li, createConeGeometry(.27, .22, 8), burnishedBrassMat, lp[0], lp[1] + 1.84, lp[2]);
+			var ptEnt = scene.createRootEntity("LanternPointLight" + li);
+			ptEnt.transform.setPosition(lp[0], lp[1] + 1.58, lp[2]);
+			var ptL = ptEnt.addComponent(PointLight);
+			ptL.color = 0xffb74d;
+			ptL.intensity = 2.6;
+			ptL.range = 7.5;
+		}
+		// 3. `ProceduralObservatoryRenderer3D` Astronomical Instruments (`brass-telescope`, `armillary-sphere`, `orrery-planetarium`, `sundial-pedestal`)
+		var telescopeBaseYaw = Math.PI - .56;
+		var telescopeTiltDeg = 36;
+		var telescopeEnt = scene.createRootEntity("GrandBrassTelescope");
+		telescopeEnt.transform.setPosition(-1.42, .6, -.48);
+		telescopeEnt.transform.setRotationEuler(0, telescopeBaseYaw, 0);
+		var telescopeComp = telescopeEnt.addComponent(ProceduralObservatoryRenderer3D);
+		telescopeComp.configure({
+			preset: "brass-telescope",
+			radius: 1.05,
+			height: 2.35,
+			tiltDeg: telescopeTiltDeg,
+			phaseDeg: 0,
+			primaryMaterial: darkSlateMat,
+			accentMaterial: burnishedBrassMat,
+			buildBvh: true
+		});
+		var armillaryEnt = scene.createRootEntity("GrandArmillarySphere");
+		armillaryEnt.transform.setPosition(1.85, .6, -.95);
+		var armillaryComp = armillaryEnt.addComponent(ProceduralObservatoryRenderer3D);
+		armillaryComp.configure({
+			preset: "armillary-sphere",
+			radius: 1.05,
+			height: 2.3,
+			tiltDeg: 26,
+			ringCount: 4,
+			primaryMaterial: marbleIvoryMat,
+			accentMaterial: burnishedBrassMat,
+			buildBvh: true
+		});
+		var orreryEnt = scene.createRootEntity("ClockworkOrrery");
+		orreryEnt.transform.setPosition(-3.05, .6, -1.65);
+		var orreryComp = orreryEnt.addComponent(ProceduralObservatoryRenderer3D);
+		orreryComp.configure({
+			preset: "orrery-planetarium",
+			radius: .82,
+			height: 1.62,
+			phaseDeg: 42,
+			primaryMaterial: darkSlateMat,
+			accentMaterial: antiqueCopperMat
+		});
+		var sundialEnt = scene.createRootEntity("EquatorialSundial");
+		sundialEnt.transform.setPosition(3.15, .6, .45);
+		var sundialComp = sundialEnt.addComponent(ProceduralObservatoryRenderer3D);
+		sundialComp.configure({
+			preset: "sundial-pedestal",
+			radius: .62,
+			height: 1.28,
+			tiltDeg: 34,
+			primaryMaterial: marbleIvoryMat,
+			accentMaterial: burnishedBrassMat
+		});
+		// 4. Dual-Backend Custom `ShaderMaterial3D` (`fragmentGlsl` #version 300 es + `fragmentWgsl`) Holographic Astral Star-Globe!
+		var astralGlobeMat = new ShaderMaterial3D({
+			blendMode: "opaque",
+			cullMode: "back",
+			castShadow: false,
+			uniforms: [
+				.08,
+				.42,
+				.92,
+				1,
+				.98,
+				.78,
+				.28,
+				1.65,
+				.32,
+				.88,
+				1,
+				2.4
+			],
+			fragmentGlsl: [
+				"void main() {",
+				"  vec3 N = normalize(v_worldNormal);",
+				"  vec3 V = normalize(u_camPos - v_worldPos);",
+				"  float ndv = clamp(dot(N, V), 0.0, 1.0);",
+				"  float rim = pow(1.0 - ndv, u_params[2].w);",
+				"  float spin = u_timeSec * 0.55;",
+				"  vec3 sp = vec3(N.x * cos(spin) - N.z * sin(spin), N.y, N.x * sin(spin) + N.z * cos(spin));",
+				"  float swirl = 0.5 + 0.5 * sin(sp.x * 7.5 + sin(sp.y * 6.0 + u_timeSec * 1.1) * 1.8) * cos(sp.z * 7.5 - u_timeSec * 0.7);",
+				"  float latGrid = smoothstep(0.955, 0.995, abs(cos(sp.y * 15.70796)));",
+				"  float lonGrid = smoothstep(0.965, 0.996, abs(cos(atan(sp.z, sp.x) * 6.0)));",
+				"  float ecliptic = exp(-abs(sp.y * 0.88 - sp.x * 0.36) * 26.0);",
+				"  vec3 cell = floor((sp + vec3(2.0)) * 15.0);",
+				"  float starHash = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);",
+				"  float stars = smoothstep(0.968, 0.998, starHash) * (0.65 + 0.35 * sin(u_timeSec * 3.4 + starHash * 40.0));",
+				"  vec3 baseNebula = mix(u_params[0].rgb * 0.32, u_params[0].rgb * 1.45, swirl);",
+				"  vec3 goldLines = u_params[1].rgb * ((latGrid * 0.45 + lonGrid * 0.35 + ecliptic * 1.15 + stars * 1.8) * u_params[1].w);",
+				"  vec3 hdr = baseNebula + goldLines + u_params[2].rgb * (rim * 1.85);",
+				"  fragColor = stageEncodeHdrGl2(hdr, 1.0);",
+				"}"
+			].join("\n"),
+			fragmentWgsl: [
+				"@fragment",
+				"fn fsMain(in: ShaderVsOut) -> @location(0) vec4<f32> {",
+				"  let N = normalize(in.worldNormal);",
+				"  let V = normalize(frame.camPosAndFog.xyz - in.worldPos);",
+				"  let ndv = clamp(dot(N, V), 0.0, 1.0);",
+				"  let rim = pow(1.0 - ndv, customU.params[2].w);",
+				"  let t = stageTime();",
+				"  let spin = t * 0.55;",
+				"  let sp = vec3<f32>(N.x * cos(spin) - N.z * sin(spin), N.y, N.x * sin(spin) + N.z * cos(spin));",
+				"  let swirl = 0.5 + 0.5 * sin(sp.x * 7.5 + sin(sp.y * 6.0 + t * 1.1) * 1.8) * cos(sp.z * 7.5 - t * 0.7);",
+				"  let latGrid = smoothstep(0.955, 0.995, abs(cos(sp.y * 15.70796)));",
+				"  let lonGrid = smoothstep(0.965, 0.996, abs(cos(atan2(sp.z, sp.x) * 6.0)));",
+				"  let ecliptic = exp(-abs(sp.y * 0.88 - sp.x * 0.36) * 26.0);",
+				"  let cell = floor((sp + vec3<f32>(2.0)) * 15.0);",
+				"  let starHash = fract(sin(dot(cell, vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453);",
+				"  let stars = smoothstep(0.968, 0.998, starHash) * (0.65 + 0.35 * sin(t * 3.4 + starHash * 40.0));",
+				"  let baseNebula = mix(customU.params[0].xyz * 0.32, customU.params[0].xyz * 1.45, swirl);",
+				"  let goldLines = customU.params[1].xyz * ((latGrid * 0.45 + lonGrid * 0.35 + ecliptic * 1.15 + stars * 1.8) * customU.params[1].w);",
+				"  let hdr = baseNebula + goldLines + customU.params[2].xyz * (rim * 1.85);",
+				"  return vec4<f32>(hdr, 1.0);",
+				"}"
+			].join("\n")
+		});
+		var astralFocal = armillaryComp.getFocalLocalPosition();
+		var astralGlobeEnt = addMesh(armillaryEnt, "HolographicAstralGlobe", createSphereGeometry(.42, 28, 20), astralGlobeMat, astralFocal[0], astralFocal[1], astralFocal[2]);
+		// 5. Depth-Softened Fresnel `VolumetricSpotCone3D` Astral Telescope Beam + `SpotLight` + `LensFlare3D`
+		// Mounted directly as children of `telescopeEnt` at `getFocalLocalPosition()` so beam & lens flare stay locked 1:1 to the refractor lens!
+		var teleLensLocal = telescopeComp.getFocalLocalPosition();
+		var tiltRad = telescopeTiltDeg * Math.PI / 180;
+		var barrelDirLocal = [
+			0,
+			Math.sin(tiltRad),
+			Math.cos(tiltRad)
+		];
+		var beamEnt = telescopeEnt.createChild("TelescopeAstralBeam");
+		beamEnt.transform.setPosition(teleLensLocal[0], teleLensLocal[1], teleLensLocal[2]);
+		beamEnt.transform.lookAt([
+			teleLensLocal[0] + barrelDirLocal[0] * 10,
+			teleLensLocal[1] + barrelDirLocal[1] * 10,
+			teleLensLocal[2] + barrelDirLocal[2] * 10
+		]);
+		var beamSpot = beamEnt.addComponent(SpotLight);
+		beamSpot.color = 3718648;
+		beamSpot.intensity = 5.2;
+		beamSpot.range = 18;
+		beamSpot.innerConeAngle = .14;
+		beamSpot.outerConeAngle = .34;
+		var volCone = beamEnt.addComponent(VolumetricSpotCone3D);
+		volCone.configure({
+			axis: "-z",
+			topRadius: .15,
+			bottomRadius: 1.85,
+			length: 11.5,
+			radialSegments: 32,
+			heightSegments: 12,
+			color: 3718648,
+			intensity: 2.95,
+			opacity: .64,
+			edgePower: 2,
+			axialFalloff: 1.25,
+			dustStrength: .34,
+			dustSpeed: .95,
+			floorY: .62,
+			floorSoftness: .55,
+			blendMode: "additive"
+		});
+		// Subtle sapphire-cyan LensFlare3D on the front refractor lens aperture
+		var flareEnt = telescopeEnt.createChild("AstralApertureFlare");
+		flareEnt.transform.setPosition(teleLensLocal[0] + barrelDirLocal[0] * .05, teleLensLocal[1] + barrelDirLocal[1] * .05, teleLensLocal[2] + barrelDirLocal[2] * .05);
+		var lensFlare = flareEnt.addComponent(LensFlare3D);
+		lensFlare.configure({
+			sourceMode: "point",
+			intensity: .42,
+			color: 0xbae6fd,
+			streakColor: 3718648,
+			coronaScale: .095,
+			anamorphicIntensity: .68,
+			ghostIntensity: .48,
+			haloIntensity: .28,
+			occludeByScene: false
+		});
+		// 6. Anti-Aliased & Animated Dashed `FatLineRenderer3D` Golden Ecliptic Rings & Celestial Constellation Star-Charts!
+		var chartRoot = scene.createRootEntity("CelestialConstellationCharts");
+		var eclipticArcPts = [];
+		for (var ai = 0; ai <= 40; ai++) {
+			var tArc = -1.18 + ai / 40 * 2.36;
+			var ax = Math.sin(tArc) * 8.6;
+			var ay = 3.55 + Math.cos(tArc) * 3.15;
+			var az = -5.6 - Math.cos(tArc) * 2.2;
+			eclipticArcPts.push([
+				ax,
+				ay,
+				az
+			]);
+		}
+		var eclipticLineEnt = chartRoot.createChild("GoldenEclipticArc");
+		var eclipticFatLine = eclipticLineEnt.addComponent(FatLineRenderer3D);
+		eclipticFatLine.configure({
+			points: eclipticArcPts,
+			lineWidth: 3.4,
+			color: 0xfbbf24,
+			opacity: .88,
+			emissiveIntensity: 1.95,
+			dashSize: .52,
+			gapSize: .24,
+			dashSpeed: .62,
+			blendMode: "additive"
+		});
+		// Second intersecting cyan celestial meridian arc
+		var meridianPts = [];
+		for (var mi = 0; mi <= 36; mi++) {
+			var tm = -1.05 + mi / 36 * 2.1;
+			var mxp = Math.sin(tm) * 7.2 - .6;
+			var myp = 4.15 + Math.cos(tm * 1.05) * 2.45 + Math.sin(tm) * .55;
+			var mzp = -4.8 - Math.sin(tm + .7) * 2.6;
+			meridianPts.push([
+				mxp,
+				myp,
+				mzp
+			]);
+		}
+		var meridianEnt = chartRoot.createChild("CyanMeridianArc");
+		var meridianFatLine = meridianEnt.addComponent(FatLineRenderer3D);
+		meridianFatLine.configure({
+			points: meridianPts,
+			lineWidth: 2.6,
+			color: 3718648,
+			opacity: .78,
+			emissiveIntensity: 1.85,
+			dashSize: .36,
+			gapSize: .22,
+			dashSpeed: -.48,
+			blendMode: "additive"
+		});
+		// Two iconic glowing star-chart constellations overhead (Northern Crown / Dipper & Astral Swan)
+		var dipperStars = [
+			[
+				-5.2,
+				5.35,
+				-6.6
+			],
+			[
+				-4.1,
+				5.75,
+				-6.4
+			],
+			[
+				-3,
+				5.48,
+				-6.2
+			],
+			[
+				-2,
+				5.18,
+				-6
+			],
+			[
+				-1.85,
+				4.42,
+				-5.9
+			],
+			[
+				-.75,
+				4.55,
+				-5.8
+			],
+			[
+				-.85,
+				5.36,
+				-5.9
+			],
+			[
+				-2,
+				5.18,
+				-6
+			]
+		];
+		var dipperEnt = chartRoot.createChild("ConstellationDipper");
+		var dipperLine = dipperEnt.addComponent(FatLineRenderer3D);
+		dipperLine.configure({
+			points: dipperStars,
+			lineWidth: 3.2,
+			color: 8246268,
+			opacity: .92,
+			emissiveIntensity: 2.15,
+			blendMode: "additive"
+		});
+		var swanStars = [
+			[
+				1.65,
+				5.85,
+				-6.3
+			],
+			[
+				2.75,
+				5.45,
+				-6.1
+			],
+			[
+				3.95,
+				5.02,
+				-5.9
+			],
+			[
+				5.05,
+				4.58,
+				-5.8
+			]
+		];
+		var swanWingStars = [
+			[
+				2.15,
+				4.62,
+				-6
+			],
+			[
+				2.75,
+				5.45,
+				-6.1
+			],
+			[
+				3.45,
+				6.22,
+				-6.2
+			]
+		];
+		var swanEntA = chartRoot.createChild("ConstellationSwanSpine");
+		swanEntA.addComponent(FatLineRenderer3D).configure({
+			points: swanStars,
+			lineWidth: 3.2,
+			color: 0xfde047,
+			opacity: .92,
+			emissiveIntensity: 2.1,
+			blendMode: "additive"
+		});
+		var swanEntB = chartRoot.createChild("ConstellationSwanWings");
+		swanEntB.addComponent(FatLineRenderer3D).configure({
+			points: swanWingStars,
+			lineWidth: 3,
+			color: 0xfde047,
+			opacity: .9,
+			emissiveIntensity: 2.1,
+			blendMode: "additive"
+		});
+		var starSphereGeo = createSphereGeometry(.085, 10, 8);
+		var allStarNodes = dipperStars.slice(0, 7).concat(swanStars).concat([swanWingStars[0], swanWingStars[2]]);
+		for (var si = 0; si < allStarNodes.length; si++) {
+			var sp = allStarNodes[si];
+			addMesh(chartRoot, "ConstellationStar_" + si, starSphereGeo, si < 7 ? crystalStarNodeMat : goldStarNodeMat, sp[0], sp[1], sp[2]);
+		}
+		// 7. Alpine Pine & Spruce Forest Across BOTH Near Courtyard Flanks AND Far Mountain Ridges (showcasing Dual-Cascade CSM!)
+		var pineTrunkMat = new PhysicalMaterial3D({
+			color: 4863269,
+			roughness: .85,
+			metalness: .04
+		});
+		var pineFoliageMat = new PhysicalMaterial3D({
+			color: 2379322,
+			roughness: .72,
+			metalness: .04,
+			subsurface: .25
+		});
+		var distantPineSpecs = [
+			[
+				-6.4,
+				1.2,
+				"pine",
+				3.4,
+				71
+			],
+			[
+				6.6,
+				.8,
+				"pine",
+				3.6,
+				72
+			],
+			[
+				-7.2,
+				-3.5,
+				"pine",
+				3.8,
+				73
+			],
+			[
+				7.4,
+				-3.8,
+				"pine",
+				3.7,
+				74
+			],
+			[
+				-9.5,
+				-9.8,
+				"pine",
+				4.4,
+				81
+			],
+			[
+				-6.2,
+				-12.4,
+				"pine",
+				4.8,
+				82
+			],
+			[
+				-12.8,
+				-13.6,
+				"pine",
+				5.2,
+				83
+			],
+			[
+				-3.4,
+				-15.2,
+				"pine",
+				4.6,
+				84
+			],
+			[
+				4.2,
+				-14.6,
+				"pine",
+				4.9,
+				85
+			],
+			[
+				8.4,
+				-11.8,
+				"pine",
+				4.5,
+				86
+			],
+			[
+				11.6,
+				-14.2,
+				"pine",
+				5.3,
+				87
+			],
+			[
+				-8.8,
+				-18.5,
+				"pine",
+				5.5,
+				88
+			],
+			[
+				.8,
+				-19.4,
+				"pine",
+				5.1,
+				89
+			],
+			[
+				7.6,
+				-18.8,
+				"pine",
+				5.4,
+				90
+			]
+		];
+		for (var ti = 0; ti < distantPineSpecs.length; ti++) {
+			var ts = distantPineSpecs[ti];
+			var tx = ts[0];
+			var tz = ts[1];
+			var ty = terrain.sampleHeight(tx, tz) - .24;
+			var tEnt = scene.createRootEntity("AlpinePine_" + ti);
+			tEnt.transform.setPosition(tx, ty, tz);
+			var treeR = tEnt.addComponent(ProceduralTreeRenderer3D);
+			treeR.configure({
+				preset: ts[2],
+				height: ts[3],
+				seed: ts[4],
+				barkMaterial: pineTrunkMat,
+				canopyMaterial: pineFoliageMat
+			});
+		}
+		// 8. Costumed MToon Chibi Astronomers (`FacialDecalComposer3D` + Comic Ink Outlines) planted flush on terrace `y = 0.60`
+		var toonRamp = createProceduralToonRampTexture3D("anime-skin-warm", 64);
+		function makeToonMat(hexColor, outlineHex) {
+			return new PhysicalMaterial3D({
+				color: hexColor,
+				roughness: .62,
+				metalness: .06,
+				toon: true,
+				toonGradientMap: toonRamp,
+				toonSteps: 3,
+				toonRimColor: 0xffe8b3,
+				toonRimIntensity: .36,
+				outlineWidth: .014,
+				outlineColor: outlineHex || 1973038
+			});
+		}
+		function buildChibiAstronomer(name, x, z, yawRad, coatHex, trimHex, hatHex, eyeStyle, mouthStyle, irisRgb) {
+			var root = scene.createRootEntity(name);
+			root.transform.setPosition(x, .6, z);
+			root.transform.setRotationEuler(0, yawRad, 0);
+			var coatMat = makeToonMat(coatHex, 1513003);
+			var trimMat = makeToonMat(trimHex, 2825490);
+			var bootMat = makeToonMat(2827578, 1183772);
+			var hairMat = makeToonMat(hatHex, 1512742);
+			// Boots & legs (`y = 0.00 .. 0.34`)
+			addMesh(root, name + "_BootL", createCapsuleGeometry(.075, .14, 8, 10), bootMat, -.1, .13, 0);
+			addMesh(root, name + "_BootR", createCapsuleGeometry(.075, .14, 8, 10), bootMat, .1, .13, 0);
+			// Scholar robe torso & golden collar sash (`y = 0.24 .. 0.78`, `createTorusGeometry` is horizontal in XZ!)
+			addMesh(root, name + "_Robe", createConeGeometry(.28, .56, 16), coatMat, 0, .5, 0);
+			addMesh(root, name + "_CollarSash", createTorusGeometry(.16, .042, 8, 18), trimMat, 0, .74, 0);
+			// Sleeves
+			addMesh(root, name + "_ArmL", createCapsuleGeometry(.062, .2, 8, 10), coatMat, -.24, .58, .06, -.35, 0, .38);
+			addMesh(root, name + "_ArmR", createCapsuleGeometry(.062, .2, 8, 10), coatMat, .24, .62, .1, -.72, 0, -.32);
+			// Expressive Chibi Head (`u = 0.25` faces local `+Z`!)
+			var headEnt = root.createChild(name + "_Head");
+			headEnt.transform.setPosition(0, 1, 0);
+			var headMat = new PhysicalMaterial3D({
+				color: 0xffffff,
+				roughness: .65,
+				metalness: .02,
+				toon: true,
+				toonSteps: 3,
+				toonShadowColor: 0xc89f94,
+				toonRimColor: 0xfff1d6,
+				toonRimIntensity: .28,
+				outlineWidth: .013,
+				outlineColor: 2497060
+			});
+			var headMr = headEnt.addComponent(MeshRenderer);
+			headMr.geometry = createSphereGeometry(.23, 22, 18);
+			headMr.material = headMat;
+			var faceDecal = headEnt.addComponent(FacialDecalComposer3D);
+			faceDecal.configure({
+				eyes: eyeStyle,
+				brows: "relaxed",
+				mouth: mouthStyle,
+				blush: "peach-oval",
+				skinRgb: [
+					250,
+					224,
+					206
+				],
+				eyeRgb: irisRgb,
+				size: 128,
+				targetMaterial: headMat
+			});
+			headMat.map = faceDecal.texture;
+			// Astronomer starry brimmed hat (`y` relative to head, `createTorusGeometry` is horizontal in XZ!)
+			addMesh(headEnt, name + "_HatBrim", createCylinderGeometry(.33, .35, .035, 18), coatMat, 0, .15, -.02, -.14, 0, 0);
+			addMesh(headEnt, name + "_HatCone", createConeGeometry(.22, .34, 16), coatMat, 0, .32, -.04, -.18, 0, 0);
+			addMesh(headEnt, name + "_HatBand", createTorusGeometry(.205, .025, 8, 16), trimMat, 0, .175, -.025, -.14, 0, 0);
+			addMesh(headEnt, name + "_SideHairL", createSphereGeometry(.08, 10, 8), hairMat, -.19, .02, .05);
+			addMesh(headEnt, name + "_SideHairR", createSphereGeometry(.08, 10, 8), hairMat, .19, .02, .05);
+			// Glowing golden astrolabe ring held in right hand
+			addMesh(root, name + "_HandAstrolabe", createTorusGeometry(.11, .018, 8, 18), burnishedBrassMat, .3, .72, .24, .35, .25, 0);
+			return {
+				root,
+				headEnt,
+				faceDecal
+			};
+		}
+		var chiefAstrologer = buildChibiAstronomer("ChiefAstrologer", -.48, 1.15, .16, 1981066, 0xf59e0b, 3876896, "starry-eyed", "smile", [
+			56,
+			142,
+			232
+		]);
+		var apprenticeStargazer = buildChibiAstronomer("ApprenticeStargazer", 1.18, 1.35, -.24, 8138050, 0xfbbf24, 4862504, "neutral", "cat-omega", [
+			126,
+			88,
+			218
+		]);
+		// Interactive Studio Controls (`#hud-controls` absorbed into `🎛 Controls` popover by `example-shell.js`)
+		var lutLabels = [
+			"🎞 3D LUT: Teal-Orange",
+			"🎞 3D LUT: Kodak 2383",
+			"🎞 3D LUT: .cube Astral Dusk",
+			"🎞 3D LUT: OFF"
+		];
+		if (btnLut) {
+			btnLut.addEventListener("click", function() {
+				lutMode = (lutMode + 1) % 4;
+				btnLut.textContent = lutLabels[lutMode];
+				syncRenderConfig();
+			});
+		}
+		if (btnCsm) {
+			btnCsm.addEventListener("click", function() {
+				csmDual = !csmDual;
+				btnCsm.textContent = csmDual ? "☀ Shadows: Dual-Cascade (2)" : "☀ Shadows: Single Cascade (1)";
+				syncRenderConfig();
+			});
+		}
+		if (btnBeam) {
+			btnBeam.addEventListener("click", function() {
+				beamAndChartsOn = !beamAndChartsOn;
+				beamEnt.enabled = beamAndChartsOn;
+				flareEnt.enabled = beamAndChartsOn;
+				chartRoot.enabled = beamAndChartsOn;
+				btnBeam.textContent = beamAndChartsOn ? "✨ Astral Beam & Charts: ON" : "✨ Astral Beam & Charts: OFF";
+			});
+		}
+		if (btnAa) {
+			btnAa.addEventListener("click", function() {
+				fxaaAndCasOn = !fxaaAndCasOn;
+				btnAa.textContent = fxaaAndCasOn ? "🔍 FXAA + CAS Sharpen: ON" : "🔍 FXAA + CAS Sharpen: OFF";
+				syncRenderConfig();
+			});
+		}
+		// Gentle 60fps celestial animation & example-shell interactive mount
+		var elapsed = 1.45;
+		function stepSummit(dt) {
+			elapsed += dt;
+			scene.timeSec = elapsed;
+			// Rotate armillary rings & orrery planets smoothly
+			armillaryComp.phaseDeg = elapsed * 22 % 360;
+			armillaryComp.markDirty();
+			orreryComp.phaseDeg = (42 + elapsed * 34) % 360;
+			orreryComp.markDirty();
+			astralGlobeEnt.transform.setRotationEuler(0, elapsed * .45, .22);
+			// Gentle telescope sky-scan & character breathing/blinking
+			var scanYaw = telescopeBaseYaw + Math.sin(elapsed * .35) * .08;
+			telescopeEnt.transform.setRotationEuler(0, scanYaw, 0);
+			chiefAstrologer.headEnt.transform.setRotationEuler(Math.sin(elapsed * 1.4) * .05 - .08, Math.sin(elapsed * .8) * .12, 0);
+			apprenticeStargazer.headEnt.transform.setRotationEuler(Math.cos(elapsed * 1.6) * .05 - .06, Math.cos(elapsed * .9) * .14, 0);
+			scene.update(dt);
+		}
+		stepSummit(1 / 60);
+		var rgba = await engine.renderFrameAsync();
+		var ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		function syncStats() {
+			var st = engine.lastRenderStats || {};
+			window.__STAGE_EXAMPLE_STATS__ = {
+				backend: engine.backend,
+				webGl2: engine.isWebGl2,
+				softwareFallback: engine.isSoftwareFallback,
+				fallbackReason: engine.fallbackReason || null,
+				shadowCascades: st.shadowCascades !== undefined ? st.shadowCascades : 0,
+				shadowDraws: st.shadowDraws !== undefined ? st.shadowDraws : 0,
+				lutActive: Boolean(st.lutActive),
+				splitToningActive: Boolean(st.splitToningActive),
+				sharpenActive: Boolean(st.sharpenActive),
+				fxaaActive: Boolean(st.fxaaActive),
+				customShaderDraws: st.customShaderDraws !== undefined ? st.customShaderDraws : 0,
+				foliageCount: foliage.instanceCount,
+				outlineDraws: st.outlineDraws !== undefined ? st.outlineDraws : 0
+			};
+		}
+		syncStats();
+		if (window.__HOLT_MOUNT_INTERACTIVE__) {
+			window.__HOLT_MOUNT_INTERACTIVE__({
+				engine,
+				canvas,
+				onBeforeRender: function(dt) {
+					stepSummit(Math.min(.05, dt));
+				},
+				onAfterRender: syncStats
+			});
+		}
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack || err);
+	}
+}
+boot();
+</script>
+  </body>
+</html>

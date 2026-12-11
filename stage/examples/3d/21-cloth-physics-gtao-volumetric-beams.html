@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>21 · XPBD 3D Cloth Simulation, Horizon Multi-Bounce GTAO &amp; Volumetric Spotlight Beams + TubeLight — @holtjs/stage (v0.50.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="21-cloth-physics-gtao-volumetric-beams" />
+  <meta name="holt-example-version" content="v0.50.0" />
+  <meta name="holt-example-title" content="21 · XPBD 3D Cloth Simulation, Horizon Multi-Bounce GTAO &amp; Volumetric Spotlight Beams + TubeLight" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #070c17;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.5px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.9px; font-weight: 700;
+      background: rgba(132, 204, 22, 0.22);
+      border: 1px solid rgba(163, 230, 53, 0.65);
+      color: #d9f99d;
+    }
+    .pill-cyan {
+      background: rgba(56, 189, 248, 0.20);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #bae6fd;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.65);
+      color: #fde68a;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.7px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.lime { color: #bef264; }
+    .tag b.cyan { color: #7dd3fc; }
+    .tag b.gold { color: #fcd34d; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.50.0</span>
+      <span class="pill">XPBD ClothRenderer3D</span>
+      <span class="pill pill-cyan">Multi-Bounce GTAO</span>
+      <span class="pill pill-amber">Volumetric Beams + TubeLight</span>
+    </div>
+    <div class="bar" id="stats-pill">Simulating XPBD cloth &amp; GTAO…</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="lime">◆ XPBD Cloth:</b> 3 Silk/Velvet Sheets + Sphere Drape</div>
+    <div class="tag"><b class="cyan">◉ Horizon GTAO:</b> Jimenez Multi-Bounce Crease Bleed</div>
+    <div class="tag"><b class="gold">✦ Stage Optics:</b> 3 Volumetric Cones + 2 Capsule TubeLights</div>
+  </div>
+
+  <script type="module">import { Camera, ClothRenderer3D, createBoxGeometry, createCapsuleGeometry, createCylinderGeometry, createEngine, createProceduralStudioHdr3D, createSphereGeometry, createTorusGeometry, DirectLight, MeshRenderer, PhysicalMaterial3D, SpotLight, TubeLight, VolumetricSpotCone3D } from "@holtjs/stage/entity";
+const W = 1600;
+const H = 900;
+function createHeraldicBannerTexture() {
+	const tw = 128, th = 128;
+	const data = new Uint8Array(tw * th * 4);
+	for (let y = 0; y < th; y++) {
+		const v = y / (th - 1);
+		for (let x = 0; x < tw; x++) {
+			const u = x / (tw - 1);
+			const idx = (y * tw + x) * 4;
+			// Deep royal crimson field with woven damask micro-pattern, golden border trim & central sun-diamond emblem
+			const weave = .94 + .06 * Math.sin(x * .9) * Math.cos(y * .9);
+			let r = 198 * weave, g = 34 * weave, b = 52 * weave;
+			const edgeX = Math.min(u, 1 - u);
+			const edgeY = Math.min(v, 1 - v);
+			const isOuterGold = edgeX < .055 || edgeY < .045;
+			const isInnerLine = edgeX > .085 && edgeX < .105 || edgeY > .075 && edgeY < .095;
+			const dx = (u - .5) * 1.15;
+			const dy = v - .44;
+			const diamond = Math.abs(dx) + Math.abs(dy);
+			const ringDist = Math.hypot(dx, dy);
+			const isEmblem = diamond < .19 && diamond > .135 || diamond < .075 || ringDist > .23 && ringDist < .255;
+			if (isOuterGold || isInnerLine || isEmblem) {
+				r = 248 * weave;
+				g = 196 * weave;
+				b = 76 * weave;
+			}
+			data[idx] = Math.min(255, Math.round(r));
+			data[idx + 1] = Math.min(255, Math.round(g));
+			data[idx + 2] = Math.min(255, Math.round(b));
+			data[idx + 3] = 255;
+		}
+	}
+	return {
+		data,
+		width: tw,
+		height: th,
+		srgb: true
+	};
+}
+function createPennantStripeTexture(primaryRgb, accentRgb) {
+	const tw = 64, th = 64;
+	const data = new Uint8Array(tw * th * 4);
+	for (let y = 0; y < th; y++) {
+		const v = y / (th - 1);
+		for (let x = 0; x < tw; x++) {
+			const u = x / (tw - 1);
+			const idx = (y * tw + x) * 4;
+			const border = v < .11 || v > .89 || u > .91 || Math.abs(v - .5) < .055;
+			const c = border ? accentRgb : primaryRgb;
+			data[idx] = c[0];
+			data[idx + 1] = c[1];
+			data[idx + 2] = c[2];
+			data[idx + 3] = 255;
+		}
+	}
+	return {
+		data,
+		width: tw,
+		height: th,
+		srgb: true
+	};
+}
+async function main() {
+	const engine = await createEngine({
+		width: W,
+		height: H,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (e) => {
+		var _e$error;
+		validationErrors.push(String((e === null || e === void 0 || (_e$error = e.error) === null || _e$error === void 0 ? void 0 : _e$error.message) || e));
+	});
+	const scene = engine.activeScene;
+	scene.backgroundColor = 462107;
+	scene.exposure = 1.08;
+	scene.environmentMap = createProceduralStudioHdr3D(128, 64, {
+		skyZenith: [
+			.07,
+			.13,
+			.28
+		],
+		skyHorizon: [
+			.18,
+			.24,
+			.42
+		],
+		groundColor: [
+			.04,
+			.05,
+			.09
+		],
+		keyColor: [
+			2.4,
+			1.9,
+			1.3
+		]
+	});
+	scene.environmentIntensity = .62;
+	scene.sky = {
+		enabled: true,
+		mode: "physical",
+		sunDirection: [
+			.58,
+			.055,
+			-.81
+		],
+		rayleigh: 2.15,
+		turbidity: 3.4,
+		mieCoefficient: .01,
+		mieDirectionalG: .84,
+		clouds: {
+			enabled: true,
+			coverage: .34,
+			density: .68,
+			altitude: 230,
+			speed: .02,
+			silverLining: .52
+		}
+	};
+	scene.studioFloor = {
+		enabled: true,
+		y: 0,
+		color: 725536,
+		gridColor: 1981038,
+		roughness: .22
+	};
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		contactShadows: {
+			enabled: true,
+			intensity: .62,
+			maxDistance: .42,
+			thickness: .12,
+			steps: 16
+		}
+	};
+	// Three.js GTAOPass-parity Horizon-Based GTAO + Jimenez Multi-Bounce Albedo Bleed!
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			mode: "gtao",
+			multiBounce: true,
+			intensity: 1.05,
+			radius: .68,
+			bias: .022
+		},
+		ssr: {
+			enabled: true,
+			intensity: .36,
+			maxDistance: 12,
+			maxSurfaceY: .48,
+			roughnessBlur: .24
+		},
+		vignette: {
+			intensity: .24,
+			smoothness: .52
+		},
+		fxaa: { enabled: true }
+	};
+	// Camera framing the full marble portico, draping crimson banner, flanking silk flags, glowing capsule TubeLights & twilight volumetric beams
+	const camEnt = scene.createRootEntity("MainCamera");
+	camEnt.transform.setPosition(0, 2.48, 8.85);
+	const cam = camEnt.addComponent(Camera);
+	cam.near = .15;
+	cam.far = 120;
+	// Key warm directional light + cool architectural rim light
+	const sunEnt = scene.createRootEntity("KeyLight");
+	sunEnt.addComponent(DirectLight).configure({
+		direction: [
+			.44,
+			.76,
+			.46
+		],
+		color: 0xffecd0,
+		intensity: 1.85
+	});
+	// Shared materials
+	const marbleMat = new PhysicalMaterial3D({
+		color: 0xf1ece1,
+		roughness: .3,
+		metalness: .04,
+		clearcoat: .25,
+		clearcoatRoughness: .22
+	});
+	const obsidianStageMat = new PhysicalMaterial3D({
+		color: 1449779,
+		roughness: .16,
+		metalness: .32,
+		clearcoat: .55,
+		clearcoatRoughness: .14
+	});
+	const brassMat = new PhysicalMaterial3D({
+		color: 0xf4be52,
+		roughness: .19,
+		metalness: .92
+	});
+	function addStaticMesh(name, geom, mat, pos, rotY = 0) {
+		const e = scene.createRootEntity(name);
+		e.transform.setPosition(pos[0], pos[1], pos[2]);
+		if (rotY !== 0) e.transform.setRotationEuler(0, rotY, 0);
+		const mr = e.addComponent(MeshRenderer);
+		mr.geometry = geom;
+		mr.material = mat;
+		return e;
+	}
+	// 1. Stepped Obsidian & Warm Marble Stage Dais (multi-creased niches showcasing Multi-Bounce GTAO!)
+	addStaticMesh("StageLowerPlinth", createBoxGeometry(7.8, .22, 4.6), obsidianStageMat, [
+		0,
+		.11,
+		-.25
+	]);
+	addStaticMesh("StageUpperDais", createBoxGeometry(5.6, .22, 3.3), marbleMat, [
+		0,
+		.33,
+		-.25
+	]);
+	const colPillarGeo = createCylinderGeometry(.24, .27, 3.45, 28, 1);
+	const colBaseGeo = createBoxGeometry(.76, .24, .76);
+	const colRingGeo = createTorusGeometry(.28, .055, 16, 28);
+	for (const sx of [-1.78, 1.78]) {
+		addStaticMesh(`ColBase_${sx}`, colBaseGeo, marbleMat, [
+			sx,
+			.56,
+			-.35
+		]);
+		const ringLow = addStaticMesh(`ColRingLow_${sx}`, colRingGeo, brassMat, [
+			sx,
+			.7,
+			-.35
+		]);
+		ringLow.transform.setRotationEuler(Math.PI * .5, 0, 0);
+		addStaticMesh(`ColShaft_${sx}`, colPillarGeo, marbleMat, [
+			sx,
+			2.4,
+			-.35
+		]);
+		const ringHi = addStaticMesh(`ColRingHi_${sx}`, colRingGeo, brassMat, [
+			sx,
+			4.08,
+			-.35
+		]);
+		ringHi.transform.setRotationEuler(Math.PI * .5, 0, 0);
+		addStaticMesh(`ColCap_${sx}`, colBaseGeo, marbleMat, [
+			sx,
+			4.24,
+			-.35
+		]);
+	}
+	addStaticMesh("PorticoArchitrave", createBoxGeometry(4.55, .32, .84), marbleMat, [
+		0,
+		4.52,
+		-.35
+	]);
+	// Gilded crossbar holding the royal banner (`y = 3.82, z = -0.05`)
+	const barEnt = scene.createRootEntity("BannerCrossbar");
+	barEnt.transform.setPosition(0, 3.82, -.05);
+	barEnt.transform.setRotationEuler(0, 0, Math.PI * .5);
+	const barMr = barEnt.addComponent(MeshRenderer);
+	barMr.geometry = createCylinderGeometry(.048, .048, 3.25, 20, 1);
+	barMr.material = brassMat;
+	// Polished Gilded Brass Sphere Collider on a marble pedestal — the XPBD crimson banner drapes smoothly over it!
+	const colliderWorldPos = [
+		0,
+		1.88,
+		.28
+	];
+	const colliderRadius = .5;
+	addStaticMesh("PedestalColumn", createCylinderGeometry(.18, .24, 1, 22, 1), marbleMat, [
+		0,
+		.94,
+		.28
+	]);
+	addStaticMesh("GoldenDrapeOrb", createSphereGeometry(colliderRadius, 32, 24), brassMat, colliderWorldPos);
+	// 2. XPBD 3D Cloth Simulations (`ClothRenderer3D`)
+	// 2A. Center Royal Crimson-and-Gold Velvet Banner (`28 x 22`, draping dynamically over `GoldenDrapeOrb`!)
+	const bannerTopY = 3.8;
+	const bannerZ = -.05;
+	const bannerMat = new PhysicalMaterial3D({
+		color: 0xffffff,
+		map: createHeraldicBannerTexture(),
+		roughness: .54,
+		metalness: .06,
+		sheen: .82,
+		sheenRoughness: .36,
+		sheenColor: 0xffd6b8,
+		subsurface: .3,
+		cullMode: "none"
+	});
+	const royalBannerEnt = scene.createRootEntity("RoyalVelvetBanner");
+	royalBannerEnt.transform.setPosition(0, bannerTopY, bannerZ);
+	const royalCloth = royalBannerEnt.addComponent(ClothRenderer3D).configure({
+		width: 2.18,
+		height: 2.68,
+		cols: 28,
+		rows: 22,
+		orientation: "vertical-xy",
+		pinMode: "top-edge",
+		material: bannerMat,
+		wind: [
+			.85,
+			.15,
+			2.85
+		],
+		windStrength: 2.35,
+		windTurbulence: .42,
+		windFrequency: 2.5,
+		structuralCompliance: 0,
+		shearCompliance: 12e-5,
+		bendCompliance: .0028,
+		thickness: .035,
+		floorY: .44 - bannerTopY,
+		colliders: [{
+			type: "sphere",
+			center: [
+				colliderWorldPos[0],
+				colliderWorldPos[1] - bannerTopY,
+				colliderWorldPos[2] - bannerZ
+			],
+			radius: colliderRadius,
+			friction: .22
+		}],
+		substeps: 5,
+		iterations: 4,
+		warmupSeconds: 1.35,
+		buildBvh: true
+	});
+	// 2B & 2C. Flanking Left Sapphire & Right Emerald Silk Pennant Flags (`orientation: 'flag-xy'`, `pinMode: 'left-edge'`)
+	const flagSpecs = [{
+		name: "SapphireSilkFlag",
+		poleX: -3.25,
+		rotY: .24,
+		primary: [
+			28,
+			118,
+			226
+		],
+		accent: [
+			246,
+			202,
+			86
+		],
+		sheenCol: 0xbae6fd,
+		wind: [
+			4.6,
+			.35,
+			1.4
+		],
+		warm: 1.15
+	}, {
+		name: "EmeraldSilkFlag",
+		poleX: 2.35,
+		rotY: -.22,
+		primary: [
+			22,
+			152,
+			116
+		],
+		accent: [
+			248,
+			206,
+			92
+		],
+		sheenCol: 0xa7f3d0,
+		wind: [
+			4.4,
+			.28,
+			-1.35
+		],
+		warm: 1.3
+	}];
+	const sideCloths = [];
+	for (const fs of flagSpecs) {
+		addStaticMesh(`${fs.name}_PoleBase`, createCylinderGeometry(.18, .24, .26, 18, 1), marbleMat, [
+			fs.poleX,
+			.35,
+			.45
+		]);
+		addStaticMesh(`${fs.name}_Pole`, createCylinderGeometry(.038, .045, 3.45, 16, 1), brassMat, [
+			fs.poleX,
+			2.15,
+			.45
+		]);
+		addStaticMesh(`${fs.name}_Finial`, createSphereGeometry(.085, 16, 12), brassMat, [
+			fs.poleX,
+			3.92,
+			.45
+		]);
+		const flagMat = new PhysicalMaterial3D({
+			color: 0xffffff,
+			map: createPennantStripeTexture(fs.primary, fs.accent),
+			roughness: .42,
+			metalness: .05,
+			sheen: .76,
+			sheenRoughness: .32,
+			sheenColor: fs.sheenCol,
+			subsurface: .36,
+			cullMode: "none"
+		});
+		const fEnt = scene.createRootEntity(fs.name);
+		fEnt.transform.setPosition(fs.poleX + .04, 3.22, .45);
+		fEnt.transform.setRotationEuler(0, fs.rotY, 0);
+		const fc = fEnt.addComponent(ClothRenderer3D).configure({
+			width: 1.32,
+			height: .86,
+			cols: 18,
+			rows: 12,
+			orientation: "flag-xy",
+			pinMode: "left-edge",
+			material: flagMat,
+			wind: fs.wind,
+			windStrength: 2.75,
+			windTurbulence: .62,
+			windFrequency: 3.1,
+			bendCompliance: .0022,
+			substeps: 4,
+			iterations: 3,
+			warmupSeconds: fs.warm
+		});
+		sideCloths.push(fc);
+	}
+	// 3. Analytic 360-Degree Capsule Neon `TubeLight`s (`0` extra ExtFrameUniforms bytes!)
+	const tubeSpecs = [{
+		name: "CyanStageTube",
+		pos: [
+			-1.72,
+			.53,
+			.92
+		],
+		rotY: .24,
+		color: 3718648,
+		emHex: 3718648,
+		len: 1.95,
+		int: 10.5
+	}, {
+		name: "AmberStageTube",
+		pos: [
+			1.72,
+			.53,
+			.92
+		],
+		rotY: -.24,
+		color: 0xfbbf24,
+		emHex: 0xfbbf24,
+		len: 1.95,
+		int: 10.5
+	}];
+	for (const ts of tubeSpecs) {
+		const tEnt = scene.createRootEntity(ts.name);
+		tEnt.transform.setPosition(ts.pos[0], ts.pos[1], ts.pos[2]);
+		tEnt.transform.setRotationEuler(0, ts.rotY, 0);
+		tEnt.addComponent(TubeLight).configure({
+			color: ts.color,
+			intensity: ts.int,
+			length: ts.len,
+			radius: .065,
+			range: 14
+		});
+		// Physical emissive glass capsule housing aligned along `+X` (`rotationZ = PI/2` maps capsule `+Y` to local `+X`!)
+		const tubeBody = scene.createRootEntity(`${ts.name}_Mesh`);
+		tubeBody.transform.setPosition(ts.pos[0], ts.pos[1], ts.pos[2]);
+		tubeBody.transform.setRotationEuler(0, ts.rotY, Math.PI * .5);
+		const tmr = tubeBody.addComponent(MeshRenderer);
+		tmr.geometry = createCapsuleGeometry(.052, ts.len - .1, 8, 16);
+		tmr.material = new PhysicalMaterial3D({
+			color: 0xffffff,
+			emissive: ts.emHex,
+			emissiveIntensity: 3.6,
+			roughness: .15,
+			unlit: true
+		});
+		tmr.castShadow = false;
+	}
+	// 4. Depth- & Fresnel-Softened Volumetric 3D Spotlight Cones (`VolumetricSpotCone3D` + `SpotLight`)
+	const beamSpecs = [
+		{
+			name: "GoldCenterBeam",
+			from: [
+				0,
+				5.15,
+				1.35
+			],
+			to: [
+				0,
+				1.25,
+				.12
+			],
+			color: 0xffdfa0,
+			spotInt: 28,
+			coneInt: 2.15,
+			opacity: .44,
+			topR: .16,
+			botR: 1.65,
+			len: 4.95
+		},
+		{
+			name: "CyanLeftBeam",
+			from: [
+				-3.15,
+				4.85,
+				1.1
+			],
+			to: [
+				-.55,
+				.65,
+				.1
+			],
+			color: 6080767,
+			spotInt: 20,
+			coneInt: 1.85,
+			opacity: .38,
+			topR: .14,
+			botR: 1.45,
+			len: 5.2
+		},
+		{
+			name: "AmberRightBeam",
+			from: [
+				3.15,
+				4.85,
+				1.1
+			],
+			to: [
+				.55,
+				.65,
+				.1
+			],
+			color: 0xfcd37d,
+			spotInt: 20,
+			coneInt: 1.85,
+			opacity: .38,
+			topR: .14,
+			botR: 1.45,
+			len: 5.2
+		}
+	];
+	for (const bs of beamSpecs) {
+		const sEnt = scene.createRootEntity(bs.name);
+		sEnt.transform.setPosition(bs.from[0], bs.from[1], bs.from[2]);
+		sEnt.transform.lookAt(bs.to);
+		sEnt.addComponent(SpotLight).configure({
+			color: bs.color,
+			intensity: bs.spotInt,
+			range: 14,
+			innerConeAngle: 14 * Math.PI / 180,
+			outerConeAngle: 26 * Math.PI / 180
+		});
+		sEnt.addComponent(VolumetricSpotCone3D).configure({
+			topRadius: bs.topR,
+			bottomRadius: bs.botR,
+			length: bs.len,
+			radialSegments: 36,
+			heightSegments: 14,
+			color: bs.color,
+			intensity: bs.coneInt,
+			opacity: bs.opacity,
+			edgePower: 2.35,
+			axialFalloff: 1.35,
+			dustStrength: .22,
+			dustSpeed: .9,
+			floorY: .44,
+			floorSoftness: .65
+		});
+	}
+	engine.update(1 / 60);
+	const rgba = await engine.renderFrameAsync();
+	const canvas = document.getElementById("gpu");
+	const ctx = canvas.getContext("2d");
+	ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+	const clothVerts = royalCloth.simulation.vertexCount + sideCloths.reduce((acc, c) => acc + c.simulation.vertexCount, 0);
+	const clothCons = royalCloth.simulation.constraintCount + sideCloths.reduce((acc, c) => acc + c.simulation.constraintCount, 0);
+	const modeLabel = engine.isSoftwareFallback ? "Canvas2D 3D Fallback" : "GTAO Multi-Bounce · 4× MSAA";
+	document.getElementById("stats-pill").textContent = "Cloth: " + clothVerts.toLocaleString() + " verts (" + clothCons.toLocaleString() + " XPBD springs) · " + modeLabel;
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas
+	});
+	window.__RENDER_DONE__ = {
+		stats: engine.lastRenderStats,
+		clothVertices: clothVerts,
+		clothConstraints: clothCons,
+		softwareFallback: engine.isSoftwareFallback,
+		fallbackReason: engine.fallbackReason,
+		validationErrors
+	};
+}
+main().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>29 · Upper-Body Two-Bone HandReachIk3D, 1-VBO 3D Dungeon Mechanisms &amp; Cinema Lens Distortion — @holtjs/stage (v0.58.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="29-hand-reach-ik-mechanisms-lens-distortion" />
+  <meta name="holt-example-version" content="v0.58.0" />
+  <meta name="holt-example-title" content="29 · Upper-Body Two-Bone HandReachIk3D, 1-VBO 3D Dungeon Mechanisms &amp; Zero-Pass Brown-Conrady Lens Distortion" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #070b14;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.2px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.6px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.74);
+      color: #a7f3d0;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.72);
+      color: #fde68a;
+    }
+    .pill-cyan {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.74);
+      color: #bae6fd;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.4px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.cyan { color: #7dd3fc; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.58.0</span>
+      <span class="pill">Dual-Arm HandReachIk3D</span>
+      <span class="pill pill-amber">1-VBO Dungeon Mechanisms</span>
+      <span class="pill pill-cyan">Brown-Conrady Lens</span>
+    </div>
+    <div class="bar" id="stats">Initializing Clockwork Vault...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="emerald">HandReachIk3D:</b> L-hand lifts chest lid · R-hand pulls lever pommel</div>
+    <div class="tag"><b class="amber">Mechanisms:</b> chest · lever · cogwheels · portcullis · obelisk</div>
+    <div class="tag"><b class="cyan">Lens:</b> 0-pass Brown-Conrady k1=+0.15 auto-crop</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, HandReachIk3D, LookAtIk3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralMechanismRenderer3D, ProceduralPropRenderer3D, Script, createBoxGeometry, createCapsuleGeometry, createConeGeometry, createCylinderGeometry, createEngine, createSphereGeometry, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const _defineProperty = (obj, key, value) => (key in obj ? Object.defineProperty(obj, key, {
+	value,
+	enumerable: true,
+	configurable: true,
+	writable: true
+}) : obj[key] = value, obj);
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.ambientTopColor = 3892628;
+		scene.ambientBottomColor = 1775908;
+		scene.ambientIntensity = .9;
+		scene.exposure = 1.14;
+		scene.shadow = {
+			enabled: true,
+			resolution: 2048,
+			cascades: 2,
+			radius: 1.5,
+			intensity: .78
+		};
+		scene.sky = {
+			enabled: true,
+			sunDirection: [
+				.48,
+				.42,
+				-.77
+			],
+			turbidity: 2.6,
+			rayleigh: 1.35,
+			clouds: {
+				coverage: .34,
+				density: .76,
+				altitude: 165
+			}
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: 1.05,
+			intensity: .34,
+			anamorphic: .45,
+			tint: 0xffe2a8
+		};
+		scene.outline = { enabled: false };
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				radius: .65,
+				intensity: .72,
+				multiBounce: true
+			},
+			colorGrading: {
+				toneMapping: "agx",
+				lut: "teal-orange",
+				lutIntensity: .58
+			},
+			lensDistortion: {
+				enabled: true,
+				k1: .15,
+				k2: .03,
+				autoScale: true
+			},
+			vignette: {
+				intensity: .24,
+				smoothness: .5
+			}
+		};
+		// Wide-angle cinema camera framing the Clockwork Vault hero pulling the lever & opening the treasure chest!
+		const camEnt = scene.createRootEntity("MainCamera");
+		camEnt.transform.setPosition(.05, 2.48, 6.48);
+		camEnt.transform.lookAt([
+			0,
+			1.36,
+			-.35
+		]);
+		const cam = camEnt.addComponent(Camera);
+		// Key sunlight + cool fill + warm treasure/rune point lights
+		const sunEnt = scene.createRootEntity("SunKey");
+		sunEnt.transform.setPosition(7, 8, 6);
+		sunEnt.transform.lookAt([
+			0,
+			1,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = 0xffe6b8;
+		sun.intensity = 2.55;
+		const fillEnt = scene.createRootEntity("RimFill");
+		fillEnt.transform.setPosition(-6, 5, -5);
+		fillEnt.transform.lookAt([
+			0,
+			1.2,
+			0
+		]);
+		const fill = fillEnt.addComponent(DirectLight);
+		fill.color = 8246268;
+		fill.intensity = .95;
+		// Sanctuary stone floor dais
+		const floorMat = createTriplanarMaterial3D({
+			color: 4148318,
+			topColor: 5728381,
+			topBlend: .58,
+			scale: .48,
+			roughness: .78
+		});
+		const floorEnt = scene.createRootEntity("VaultFloor");
+		floorEnt.transform.setPosition(0, -.12, 0);
+		const fmr = floorEnt.addComponent(MeshRenderer);
+		fmr.geometry = createBoxGeometry(16, .24, 14);
+		fmr.material = floorMat;
+		fmr.receiveShadow = true;
+		// Flanking classical columns from Wave 24 for deep architectural framing
+		for (const sx of [-1, 1]) {
+			const col = scene.createRootEntity(sx < 0 ? "VaultColL" : "VaultColR");
+			col.transform.setPosition(sx * 3.85, 0, -2.05);
+			col.addComponent(ProceduralPropRenderer3D).configure({
+				preset: "fluted-column",
+				radius: .34,
+				height: 3.35
+			});
+		}
+		// ---- 1. Parameterized 1-VBO 2-Material Dungeon & Mechanical Interactive Prop Kit (`ProceduralMechanismRenderer3D`) ----
+		let totalMechTris = 0;
+		const addMech = (name, pos, yaw, cfg) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			if (yaw) ent.transform.setRotationEuler(0, yaw, 0);
+			const pmr = ent.addComponent(ProceduralMechanismRenderer3D).configure(cfg);
+			totalMechTris += Math.floor(pmr.getGeometry().indices.length / 3);
+			return {
+				ent,
+				pmr
+			};
+		};
+		// Background Centerpiece: Raised Spiked Portcullis Gateway (`preset: 'portcullis-gate'`)
+		const gate = addMech("VaultPortcullis", [
+			0,
+			0,
+			-2.25
+		], 0, {
+			preset: "portcullis-gate",
+			width: 2.95,
+			height: 3.2,
+			depth: .58,
+			openFraction: .48
+		});
+		// Interlocking Clockwork Cogwheel Gears (`preset: 'cogwheel-gear'`) driving the portcullis winch!
+		const bigGear = addMech("MainCogwheel", [
+			-2.28,
+			.36,
+			-1.62
+		], .18, {
+			preset: "cogwheel-gear",
+			radius: .86,
+			depth: .24,
+			teeth: 14,
+			phaseDeg: 8
+		});
+		const pinionGear = addMech("PinionCogwheel", [
+			-3.32,
+			.72,
+			-1.42
+		], .18, {
+			preset: "cogwheel-gear",
+			radius: .54,
+			depth: .26,
+			teeth: 9,
+			phaseDeg: 22
+		});
+		// Right Background: Glowing Runic Obelisk Totem (`preset: 'obelisk-totem'`) with levitating golden pyramidion!
+		const obelisk = addMech("RunicObelisk", [
+			2.52,
+			0,
+			-1.45
+		], -.28, {
+			preset: "obelisk-totem",
+			radius: .44,
+			height: 2.98,
+			phaseDeg: 24
+		});
+		const obeliskLight = scene.createRootEntity("ObeliskGlow");
+		obeliskLight.transform.setPosition(2.35, 2.55, -1.15);
+		const opl = obeliskLight.addComponent(PointLight);
+		opl.color = 0xfbbf24;
+		opl.intensity = 3.2;
+		opl.range = 6;
+		// Foreground Left of Hero (`x = +0.90` = Hero's anatomical Left side when facing `+Z`!):
+		// Hinged Treasure Chest (`preset: 'treasure-chest'`) angled toward Hero so Left Arm's two-bone elbow bend & clasp grip are 100% unobstructed!
+		const chestPedestal = scene.createRootEntity("ChestDais");
+		chestPedestal.transform.setPosition(.9, .19, .72);
+		chestPedestal.transform.setRotationEuler(0, -.68, 0);
+		const cdMr = chestPedestal.addComponent(MeshRenderer);
+		cdMr.geometry = createBoxGeometry(1.1, .38, .8);
+		cdMr.material = new PhysicalMaterial3D({
+			color: 4674921,
+			roughness: .76
+		});
+		const chest = addMech("TreasureChest", [
+			.9,
+			.38,
+			.72
+		], -.68, {
+			preset: "treasure-chest",
+			width: .88,
+			height: .68,
+			depth: .58,
+			openAngleDeg: 42
+		});
+		const chestGlow = scene.createRootEntity("TreasureHoardGlow");
+		chestGlow.transform.setPosition(.88, .96, .82);
+		const cpl = chestGlow.addComponent(PointLight);
+		cpl.color = 0xffb703;
+		cpl.intensity = 3.8;
+		cpl.range = 4.8;
+		// Foreground Right of Hero (`x = -0.64` = Hero's anatomical Right side when facing `+Z`!):
+		// Articulated Floor Lever Pedestal (`preset: 'lever-pedestal'`) within exact ergonomic arm reach!
+		const lever = addMech("GateLever", [
+			-.64,
+			0,
+			1.04
+		], .24, {
+			preset: "lever-pedestal",
+			radius: .4,
+			height: 1.18,
+			leverAngleDeg: -16
+		});
+		// ---- 2. Articulated Dual-Arm Humanoid Paladin (`HandReachIk3D` + `LookAtIk3D`) ----
+		// Facing `+Z` toward the viewer at `[0.04, 0, 0.72]`:
+		// - Anatomical Right Arm (`-X` side) reaches forward-right to grip `lever.pmr.getHandleWorldPosition()`!
+		// - Anatomical Left Arm (`+X` side) reaches forward-left to lift `chest.pmr.getHandleWorldPosition()`!
+		const armorSteel = new PhysicalMaterial3D({
+			color: 0xe2e8f0,
+			roughness: .3,
+			metalness: .48
+		});
+		const armorSlate = new PhysicalMaterial3D({
+			color: 2503236,
+			roughness: .46,
+			metalness: .45
+		});
+		const trimGold = new PhysicalMaterial3D({
+			color: 0xeab308,
+			roughness: .26,
+			metalness: .8
+		});
+		const emeraldVisor = new PhysicalMaterial3D({
+			color: 7268279,
+			emissive: 1096065,
+			emissiveIntensity: 4,
+			roughness: .12
+		});
+		const hero = scene.createRootEntity("ClockworkPaladin");
+		hero.transform.setPosition(.04, 0, .66);
+		for (const side of [-1, 1]) {
+			const leg = hero.createChild(side < 0 ? "LegR" : "LegL");
+			leg.transform.setPosition(side * .15, .45, 0);
+			const lmr = leg.addComponent(MeshRenderer);
+			lmr.geometry = createCapsuleGeometry(.09, .7, 8, 12);
+			lmr.material = armorSlate;
+			const boot = hero.createChild(side < 0 ? "BootR" : "BootL");
+			boot.transform.setPosition(side * .15, .08, .06);
+			const bmr = boot.addComponent(MeshRenderer);
+			bmr.geometry = createBoxGeometry(.17, .15, .28);
+			bmr.material = trimGold;
+		}
+		const hips = hero.createChild("hips");
+		hips.transform.setPosition(0, .86, 0);
+		const hmr = hips.addComponent(MeshRenderer);
+		hmr.geometry = createBoxGeometry(.42, .18, .27);
+		hmr.material = armorSlate;
+		const spine = hips.createChild("spine");
+		spine.transform.setPosition(0, .19, 0);
+		const spMr = spine.addComponent(MeshRenderer);
+		spMr.geometry = createBoxGeometry(.44, .24, .27);
+		spMr.material = armorSteel;
+		const chestBone = spine.createChild("chest");
+		chestBone.transform.setPosition(0, .25, 0);
+		const chMr = chestBone.addComponent(MeshRenderer);
+		chMr.geometry = createBoxGeometry(.54, .3, .3);
+		chMr.material = armorSteel;
+		const crestPlate = chestBone.createChild("ChestCrest");
+		crestPlate.transform.setPosition(0, .02, .165);
+		const cpMr = crestPlate.addComponent(MeshRenderer);
+		cpMr.geometry = createBoxGeometry(.24, .15, .04);
+		cpMr.material = trimGold;
+		const neck = chestBone.createChild("neck");
+		neck.transform.setPosition(0, .21, 0);
+		const nkMr = neck.addComponent(MeshRenderer);
+		nkMr.geometry = createCylinderGeometry(.085, .105, .13, 14);
+		nkMr.material = armorSlate;
+		const head = neck.createChild("head");
+		head.transform.setPosition(0, .16, 0);
+		const hdMr = head.addComponent(MeshRenderer);
+		hdMr.geometry = createSphereGeometry(.185, 18, 14);
+		hdMr.material = armorSteel;
+		const visor = head.createChild("Visor");
+		visor.transform.setPosition(0, .02, .158);
+		const vMr = visor.addComponent(MeshRenderer);
+		vMr.geometry = createBoxGeometry(.25, .075, .08);
+		vMr.material = emeraldVisor;
+		const plume = head.createChild("Plume");
+		plume.transform.setPosition(0, .2, -.02);
+		const plMr = plume.addComponent(MeshRenderer);
+		plMr.geometry = createConeGeometry(.068, .22, 10);
+		plMr.material = trimGold;
+		// Articulated Two-Bone Arms (`shoulder -> upper_arm -> lower_arm -> hand`) with aligned `-Y` bind segments!
+		const buildArm = (isLeft) => {
+			const sfx = isLeft ? "l" : "r";
+			const xSign = isLeft ? 1 : -1;
+			const upperLen = .42;
+			const lowerLen = .4;
+			const shoulder = chestBone.createChild(`shoulder_${sfx}`);
+			shoulder.transform.setPosition(xSign * .26, .11, 0);
+			const shPad = shoulder.createChild("Pauldron");
+			shPad.transform.setPosition(xSign * .08, .03, 0);
+			const spm = shPad.addComponent(MeshRenderer);
+			spm.geometry = createBoxGeometry(.2, .14, .26);
+			spm.material = trimGold;
+			const upper = shoulder.createChild(`upper_arm_${sfx}`);
+			upper.transform.setPosition(xSign * .1, -.02, 0);
+			const upperVis = upper.createChild("UpperMesh");
+			upperVis.transform.setPosition(0, -upperLen * .5, 0);
+			const umr = upperVis.addComponent(MeshRenderer);
+			umr.geometry = createCapsuleGeometry(.068, upperLen * .72, 8, 12);
+			umr.material = armorSteel;
+			const lower = upper.createChild(`lower_arm_${sfx}`);
+			lower.transform.setPosition(0, -upperLen, 0);
+			const elbowJoint = lower.createChild("ElbowCop");
+			const ejMr = elbowJoint.addComponent(MeshRenderer);
+			ejMr.geometry = createSphereGeometry(.078, 12, 10);
+			ejMr.material = trimGold;
+			const lowerVis = lower.createChild("ForearmMesh");
+			lowerVis.transform.setPosition(0, -lowerLen * .5, 0);
+			const lmr = lowerVis.addComponent(MeshRenderer);
+			lmr.geometry = createCapsuleGeometry(.062, lowerLen * .72, 8, 12);
+			lmr.material = armorSlate;
+			const hand = lower.createChild(`hand_${sfx}`);
+			hand.transform.setPosition(0, -lowerLen, 0);
+			const gauntlet = hand.createChild("Gauntlet");
+			const gmr = gauntlet.addComponent(MeshRenderer);
+			gmr.geometry = createBoxGeometry(.12, .13, .14);
+			gmr.material = trimGold;
+			return {
+				shoulder,
+				upper,
+				lower,
+				hand
+			};
+		};
+		const leftArmNodes = buildArm(true);
+		const rightArmNodes = buildArm(false);
+		// Grip Target Entities locked 1:1 to `lever.pmr.getHandleWorldPosition()` and `chest.pmr.getHandleWorldPosition()`!
+		const leverGripTarget = scene.createRootEntity("LeverGripTarget");
+		const chestGripTarget = scene.createRootEntity("ChestGripTarget");
+		const syncMechanismHandles = () => {
+			const lp = lever.pmr.getHandleWorldPosition();
+			leverGripTarget.transform.setPosition(lp[0], lp[1], lp[2]);
+			const cp = chest.pmr.getHandleWorldPosition();
+			chestGripTarget.transform.setPosition(cp[0], cp[1], cp[2]);
+		};
+		syncMechanismHandles();
+		// Add `LookAtIk3D` first so torso/chest rotation runs BEFORE `HandReachIk3D` solves exact world hand grips (`0.0mm` error)!
+		const lookIk = hero.addComponent(LookAtIk3D).configure({
+			targetEntity: chestGripTarget,
+			weight: .75,
+			trackSpeed: 10
+		});
+		const handIk = hero.addComponent(HandReachIk3D).configure({
+			leftTargetEntity: chestGripTarget,
+			rightTargetEntity: leverGripTarget,
+			weight: 1,
+			reachSpeed: 14,
+			clavicleAssistWeight: .18
+		});
+		// Live interactive mechanism animation during play (pulling lever raises portcullis, rotates gears & opens chest!)
+		class ClockworkMechanismDriver extends Script {
+			constructor(..._args) {
+				super(..._args);
+				_defineProperty(this, "elapsed", 0);
+			}
+			onUpdate(dt) {
+				this.elapsed += dt;
+				const wave = Math.sin(this.elapsed * 1.35);
+				lever.pmr.rebuild({ leverAngleDeg: -16 + wave * 14 });
+				chest.pmr.rebuild({ openAngleDeg: 42 + wave * 18 });
+				gate.pmr.rebuild({ openFraction: .48 + wave * .18 });
+				bigGear.pmr.rebuild({ phaseDeg: 8 + this.elapsed * 28 });
+				pinionGear.pmr.rebuild({ phaseDeg: 22 - this.elapsed * 43.5 });
+				obelisk.pmr.rebuild({ phaseDeg: 24 + this.elapsed * 35 });
+				syncMechanismHandles();
+			}
+		}
+		hero.addComponent(ClockworkMechanismDriver);
+		// Snap deterministic initial IK pose (`lookIk` torso first -> `handIk` exact world grips second!)
+		lookIk.stepLookAt(0, true);
+		handIk.stepHandIk(0, true);
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const computeGripErrCm = () => {
+			const lh = leftArmNodes.hand.transform.getWorldPosition();
+			const lt = chestGripTarget.transform.getWorldPosition();
+			const rh = rightArmNodes.hand.transform.getWorldPosition();
+			const rt = leverGripTarget.transform.getWorldPosition();
+			const errL = Math.hypot(lh[0] - lt[0], lh[1] - lt[1], lh[2] - lt[2]);
+			const errR = Math.hypot(rh[0] - rt[0], rh[1] - rt[1], rh[2] - rt[2]);
+			return {
+				errL,
+				errR
+			};
+		};
+		const updateHud = () => {
+			const { errL, errR } = computeGripErrCm();
+			const maxMm = Math.round(Math.max(errL, errR) * 1e3);
+			const backend = engine.backendLabel;
+			statsEl.textContent = `Grip Δ${maxMm}mm · ${totalMechTris.toLocaleString()} Mech-Tris · Lens k1=+0.15 · ${backend}`;
+		};
+		updateHud();
+		const { errL, errR } = computeGripErrCm();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			lensDistortionActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.lensDistortionActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			leftGripErrorM: Number(errL.toFixed(4)),
+			rightGripErrorM: Number(errR.toFixed(4)),
+			leftWeight: Number(handIk.leftEffectiveWeight.toFixed(3)),
+			rightWeight: Number(handIk.rightEffectiveWeight.toFixed(3)),
+			totalMechTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

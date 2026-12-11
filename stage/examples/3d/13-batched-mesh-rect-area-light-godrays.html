@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>13 · Single-Draw Multi-Geometry BatchedMesh3D, Studio RectAreaLight &amp; Volumetric God-Rays — @holtjs/stage (v0.43.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="13-batched-mesh-rect-area-light-godrays" />
+  <meta name="holt-example-version" content="v0.43.0" />
+  <meta name="holt-example-title" content="13 · Single-Draw Multi-Geometry BatchedMesh3D, Studio RectAreaLight &amp; Volumetric God-Rays" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #060b16; font-family: system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 15;
+    }
+    .badge-bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 9px;
+      background: rgba(7, 13, 27, 0.86);
+      border: 1px solid rgba(56, 189, 248, 0.40);
+      font-size: 9.8px; font-weight: 600;
+    }
+    .pill {
+      padding: 2px 7px; border-radius: 99px;
+      font-size: 8.8px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      color: #38bdf8;
+    }
+    .pill.emerald {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.44);
+      color: #34d399;
+    }
+    .pill.amber {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(251, 191, 36, 0.44);
+      color: #fde047;
+    }
+    .pill.pink {
+      background: rgba(236, 72, 153, 0.16);
+      border-color: rgba(244, 114, 182, 0.44);
+      color: #f472b6;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; bottom: 10px; right: 12px;
+      display: flex; justify-content: space-between; gap: 10px;
+      z-index: 15;
+    }
+    .card {
+      padding: 6px 10px; border-radius: 8px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(71, 85, 105, 0.52);
+      font-size: 9.0px; line-height: 1.42;
+    }
+    .card b { color: #38bdf8; }
+    .card code { color: #fde047; font-family: ui-monospace, monospace; font-size: 8.6px; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="badge-bar" id="title-left"></div>
+    <div class="badge-bar" id="title-right"></div>
+  </div>
+  <div id="hud-bottom">
+    <div class="card" id="card-left"></div>
+    <div class="card" id="card-right"></div>
+  </div>
+
+  <script type="module">import { BatchedMeshRenderer3D, Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, RectAreaLight, RectAreaLightHelper3D, TextRenderer3D, computeRectAreaLight3D, computeSunScreenProjection3D, createBoxGeometry, createConeGeometry, createCylinderGeometry, createEngine, createIcosphereGeometry, createProceduralStudioHdr3D, createSphereGeometry, createText3DGeometry, createTorusGeometry } from "@holtjs/stage/entity";
+function rotateGeometryX(geom, rad) {
+	const c = Math.cos(rad);
+	const s = Math.sin(rad);
+	const v = new Float32Array(geom.vertices.length);
+	for (let i = 0; i < v.length; i += 8) {
+		const y = geom.vertices[i + 1], z = geom.vertices[i + 2];
+		const ny = geom.vertices[i + 4], nz = geom.vertices[i + 5];
+		v[i + 0] = geom.vertices[i + 0];
+		v[i + 1] = y * c - z * s;
+		v[i + 2] = y * s + z * c;
+		v[i + 3] = geom.vertices[i + 3];
+		v[i + 4] = ny * c - nz * s;
+		v[i + 5] = ny * s + nz * c;
+		v[i + 6] = geom.vertices[i + 6];
+		v[i + 7] = geom.vertices[i + 7];
+	}
+	return {
+		vertices: v,
+		indices: new Uint32Array(geom.indices),
+		version: 1
+	};
+}
+async function boot() {
+	const engine = await createEngine({
+		width: 1600,
+		height: 900,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (ev) => validationErrors.push(String(ev.error && ev.error.message || ev.error)));
+	const scene = engine.activeScene;
+	scene.environmentMap = createProceduralStudioHdr3D(128, 64);
+	scene.environmentBackground = false;
+	scene.environmentIntensity = .44;
+	scene.background = 331295;
+	scene.horizonColor = 3876372;
+	scene.exposure = 1.1;
+	scene.floor.enabled = false;
+	scene.sky = {
+		sunGlow: 1.45,
+		sunCosineRadius: .9988
+	};
+	// Dual-Cascade CSM + Zero-MRT Screen-Space Contact Shadows!
+	scene.shadows = {
+		...scene.shadows,
+		enabled: true,
+		cascades: 2,
+		frustumSize: 9.5,
+		cascadeSplitRatio: 3.4,
+		near: .5,
+		far: 52,
+		darkness: .82,
+		bias: .0028,
+		snapToTexels: true,
+		focusTarget: [
+			0,
+			.8,
+			0
+		],
+		contactShadows: {
+			enabled: true,
+			intensity: .9,
+			maxDistance: .55,
+			thickness: .14,
+			steps: 22
+		}
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.15,
+		knee: .45,
+		intensity: .3,
+		radius: 1.5
+	};
+	scene.fog = {
+		enabled: true,
+		mode: "height-exp",
+		color: 1976635,
+		density: .015,
+		baseHeight: 0,
+		heightFalloff: .35,
+		maxOpacity: .48,
+		sunScatterIntensity: .34,
+		sunScatterExponent: 10
+	};
+	// Zero-MRT SSAO + Contact Shadows + Crepuscular Volumetric God-Rays + SSR + FXAA!
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			intensity: .84,
+			radius: .48,
+			bias: .024
+		},
+		godRays: {
+			enabled: true,
+			intensity: .92,
+			decay: .96,
+			color: 0xfde68a,
+			steps: 38,
+			skyThreshold: 72
+		},
+		ssr: {
+			enabled: true,
+			intensity: .45,
+			maxDistance: 16,
+			thickness: .42,
+			steps: 24,
+			fresnelExponent: 2.2,
+			roughnessBlur: .18,
+			maxSurfaceY: .08
+		},
+		colorGrading: {
+			contrast: 1.07,
+			saturation: 1.12,
+			temperature: .03,
+			gamma: 1
+		},
+		vignette: {
+			intensity: .24,
+			smoothness: .5
+		},
+		fxaa: { enabled: true }
+	};
+	// Low camera gazing through the sunlit colonnade toward the open golden horizon sky!
+	const camEnt = scene.createRootEntity("MainCam");
+	camEnt.transform.setPosition(0, 1.55, 10.2).lookAt([
+		0,
+		1.78,
+		-6
+	]);
+	const cam = camEnt.addComponent(Camera);
+	cam.fovDeg = 42;
+	cam.near = .2;
+	cam.far = 140;
+	// Golden sun positioned directly behind the central colonnade pillars so silhouetted pillars carve dramatic sunbeam shafts!
+	const sunEnt = scene.createRootEntity("GoldenSun");
+	sunEnt.transform.setPosition(0, 4.35, -24).lookAt([
+		0,
+		1.35,
+		4
+	]);
+	const sun = sunEnt.addComponent(DirectLight);
+	sun.color = 0xffe4a8;
+	sun.intensity = 3;
+	sun.castShadow = true;
+	// True Horizontal XZ Polished Dark-Obsidian Sanctuary Floor (top surface at y = 0.0, normal = +Y) catching wide RectAreaLight reflections!
+	const floorEnt = scene.createRootEntity("ObsidianFloor");
+	floorEnt.transform.setPosition(0, -.06, -2.5);
+	const floorMr = floorEnt.addComponent(MeshRenderer);
+	floorMr.geometry = createBoxGeometry(38, .12, 26);
+	floorMr.material = new PhysicalMaterial3D({
+		color: 725536,
+		roughness: .1,
+		metalness: .82,
+		clearcoat: .62,
+		clearcoatRoughness: .07
+	});
+	floorMr.castShadow = false;
+	floorMr.receiveShadow = true;
+	// 3 Studio RectAreaLight Softbox Portals + RectAreaLightHelper3D wireframes leaving the central sun colonnade unobstructed!
+	const areaSpecs = [
+		{
+			name: "CyanAreaLeft",
+			pos: [
+				-4.45,
+				1.65,
+				1.2
+			],
+			look: [
+				-.8,
+				.15,
+				2.8
+			],
+			w: 2.6,
+			h: 1.9,
+			color: 2282478,
+			emissive: 440020,
+			intensity: 11.5,
+			twoSided: true
+		},
+		{
+			name: "AmberAreaLowBar",
+			pos: [
+				0,
+				.56,
+				1.6
+			],
+			look: [
+				0,
+				.18,
+				4.6
+			],
+			w: 3.4,
+			h: .38,
+			color: 0xfbbf24,
+			emissive: 0xf59e0b,
+			intensity: 9,
+			twoSided: true
+		},
+		{
+			name: "PinkAreaRight",
+			pos: [
+				4.45,
+				1.65,
+				1.2
+			],
+			look: [
+				.8,
+				.15,
+				2.8
+			],
+			w: 2.6,
+			h: 1.9,
+			color: 0xf472b6,
+			emissive: 0xec4899,
+			intensity: 11.5,
+			twoSided: true
+		}
+	];
+	for (const sp of areaSpecs) {
+		const le = scene.createRootEntity(sp.name);
+		le.transform.setPosition(sp.pos[0], sp.pos[1], sp.pos[2]).lookAt(sp.look);
+		le.addComponent(RectAreaLight).configure({
+			color: sp.color,
+			intensity: sp.intensity,
+			width: sp.w,
+			height: sp.h,
+			range: 24,
+			twoSided: sp.twoSided
+		});
+		le.addComponent(RectAreaLightHelper3D).configure({
+			color: sp.color,
+			alpha: .96
+		});
+		const panelChild = scene.createRootEntity(sp.name + "_Diffuser");
+		le.addChild(panelChild);
+		const pmr = panelChild.addComponent(MeshRenderer);
+		pmr.geometry = createBoxGeometry(sp.w * .93, sp.h * .9, .04);
+		pmr.material = new PhysicalMaterial3D({
+			color: sp.color,
+			emissive: sp.emissive,
+			emissiveIntensity: 1.3,
+			roughness: .25,
+			metalness: .1,
+			opacity: .52,
+			alphaMode: "BLEND"
+		});
+		pmr.castShadow = false;
+		pmr.receiveShadow = false;
+	}
+	// Single-Draw Multi-Geometry BatchedMeshRenderer3D: 5 distinct geometries, 480 dynamic instances in 1 drawIndexed!
+	const batchEnt = scene.createRootEntity("HeterogeneousWorldBatch");
+	const bmr = batchEnt.addComponent(BatchedMeshRenderer3D).configure({
+		material: new PhysicalMaterial3D({
+			color: 0xffffff,
+			roughness: .28,
+			metalness: .5
+		}),
+		initialInstanceCapacity: 512
+	});
+	const gPillar = bmr.addGeometry(createCylinderGeometry(.24, .3, 4.6, 16));
+	const gPlinth = bmr.addGeometry(createBoxGeometry(.86, .34, .86, .04, 2));
+	const gCrystal = bmr.addGeometry(createIcosphereGeometry(.3, 1));
+	const gHalo = bmr.addGeometry(rotateGeometryX(createTorusGeometry(.44, .085, 12, 24), Math.PI * .5));
+	const gSpire = bmr.addGeometry(createConeGeometry(.24, 1.25, 12));
+	// 1) Backlit Sun-Gate Colonnade Pillars spaced right across the solar corona to carve unmistakable crepuscular God-Ray beams!
+	const gateXs = [
+		-4.8,
+		-3.15,
+		-1.78,
+		-.62,
+		.62,
+		1.78,
+		3.15,
+		4.8
+	];
+	for (let i = 0; i < gateXs.length; i++) {
+		const x = gateXs[i];
+		const z = i % 2 === 0 ? -7.2 : -9;
+		bmr.addInstance(gPlinth, {
+			position: [
+				x,
+				.17,
+				z
+			],
+			scale: [
+				1,
+				1,
+				1
+			],
+			color: 3359061
+		});
+		bmr.addInstance(gPillar, {
+			position: [
+				x,
+				2.45,
+				z
+			],
+			scale: [
+				.96,
+				1.05,
+				.96
+			],
+			color: 6583435
+		});
+		bmr.addInstance(gPlinth, {
+			position: [
+				x,
+				4.82,
+				z
+			],
+			scale: [
+				1.06,
+				.78,
+				1.06
+			],
+			color: 4674921
+		});
+		bmr.addInstance(gSpire, {
+			position: [
+				x,
+				5.55,
+				z
+			],
+			scale: .92,
+			color: 9741240
+		});
+	}
+	// Architrave lintel above the pillars framing the sunlit sanctuary portal!
+	bmr.addInstance(gPlinth, {
+		position: [
+			0,
+			4.86,
+			-8.1
+		],
+		scale: [
+			12,
+			.55,
+			.65
+		],
+		color: 3359061
+	});
+	// 2) Flanking heterogeneous plaza props (crystals, upright halo rings, stepped pedestals, modular obelisks) to reach 480 instances in 1 draw!
+	const palette = [
+		3718648,
+		0xfbbf24,
+		0xf472b6,
+		3462041,
+		0xa78bfa,
+		0xe2e8f0
+	];
+	let idxSeed = 0;
+	while (bmr.instanceCount < 480) {
+		const ringIdx = idxSeed++;
+		const row = Math.floor(ringIdx / 24) % 16;
+		const tier = Math.floor(ringIdx / (24 * 16));
+		const col = ringIdx % 24;
+		const side = col % 2 === 0 ? -1 : 1;
+		const lane = Math.floor(col / 2);
+		const x = side * (2.35 + lane % 6 * 1.38 + row % 2 * .35 + tier * .42);
+		const z = -13.5 + row * 1.05 + (lane >= 6 ? .5 : 0);
+		const kind = ringIdx % 5;
+		const color = palette[ringIdx % palette.length];
+		if (kind === 0) {
+			bmr.addInstance(gPlinth, {
+				position: [
+					x,
+					.16,
+					z
+				],
+				yawRad: ringIdx * .35,
+				scale: [
+					.6,
+					.82,
+					.6
+				],
+				color: 3359061
+			});
+		} else if (kind === 1) {
+			bmr.addInstance(gCrystal, {
+				position: [
+					x,
+					.68 + ringIdx % 3 * .22,
+					z
+				],
+				yawRad: ringIdx * .6,
+				scale: .65,
+				color
+			});
+		} else if (kind === 2) {
+			bmr.addInstance(gHalo, {
+				position: [
+					x,
+					.98 + ringIdx % 2 * .32,
+					z
+				],
+				yawRad: ringIdx * .42,
+				scale: .58,
+				color
+			});
+		} else if (kind === 3) {
+			bmr.addInstance(gSpire, {
+				position: [
+					x,
+					.48,
+					z
+				],
+				yawRad: ringIdx * .25,
+				scale: .65,
+				color
+			});
+		} else {
+			bmr.addInstance(gPillar, {
+				position: [
+					x,
+					.6,
+					z
+				],
+				scale: [
+					.46,
+					.27,
+					.46
+				],
+				color: 6583435
+			});
+		}
+	}
+	// 3) Foreground Contact-Shadow Precision Hero Dais (z = 4.5) demonstrating razor-sharp sub-texel Contact Shadows + Area-Light Specular!
+	const daisEnt = scene.createRootEntity("ForegroundDais");
+	daisEnt.transform.setPosition(0, .08, 4.5);
+	const daisMr = daisEnt.addComponent(MeshRenderer);
+	daisMr.geometry = createBoxGeometry(4.2, .16, 1.65, .03, 3);
+	daisMr.material = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .14,
+		metalness: .72
+	});
+	const heroItems = [
+		{
+			x: -1.3,
+			color: 3718648,
+			metal: .88,
+			rough: .1,
+			anisotropy: .75
+		},
+		{
+			x: 0,
+			color: 0xfbbf24,
+			metal: .92,
+			rough: .08,
+			anisotropy: 0
+		},
+		{
+			x: 1.3,
+			color: 0xf472b6,
+			metal: .85,
+			rough: .12,
+			iridescence: .85
+		}
+	];
+	for (let h = 0; h < heroItems.length; h++) {
+		const hi = heroItems[h];
+		const baseE = scene.createRootEntity("HeroBase_" + h);
+		baseE.transform.setPosition(hi.x, .24, 4.5);
+		const bMr = baseE.addComponent(MeshRenderer);
+		bMr.geometry = createCylinderGeometry(.34, .4, .15, 24);
+		bMr.material = new PhysicalMaterial3D({
+			color: 0xcbd5e1,
+			roughness: .22,
+			metalness: .75
+		});
+		const orbE = scene.createRootEntity("HeroOrb_" + h);
+		orbE.transform.setPosition(hi.x, .62, 4.5);
+		const oMr = orbE.addComponent(MeshRenderer);
+		oMr.geometry = createSphereGeometry(.31, 32, 20);
+		oMr.material = new PhysicalMaterial3D({
+			color: hi.color,
+			roughness: hi.rough,
+			metalness: hi.metal,
+			clearcoat: .7,
+			clearcoatRoughness: .06,
+			anisotropy: hi.anisotropy || 0,
+			iridescence: hi.iridescence || 0
+		});
+	}
+	// 3D Extruded Beveled Title + crisp world-space SDF feature callouts
+	const titleEnt = scene.createRootEntity("ExtrudedTitle3D");
+	titleEnt.transform.setPosition(0, 3.82, -5.2);
+	const titleMr = titleEnt.addComponent(MeshRenderer);
+	titleMr.geometry = createText3DGeometry("BATCHED + GOD RAYS", {
+		size: .42,
+		depth: .14,
+		bevelSize: .025
+	});
+	titleMr.material = new PhysicalMaterial3D({
+		color: 0xfef08a,
+		emissive: 0xf59e0b,
+		emissiveIntensity: .38,
+		roughness: .18,
+		metalness: .86
+	});
+	const tags = [
+		{
+			text: "Cyan RectAreaLight (2.6x1.9m)",
+			pos: [
+				-4.25,
+				2.86,
+				1.2
+			],
+			color: 6809849
+		},
+		{
+			text: "480 Heterogeneous Props · 1 Draw",
+			pos: [
+				0,
+				1.48,
+				-2.2
+			],
+			color: 0xfde047
+		},
+		{
+			text: "Magenta RectAreaLight (2.6x1.9m)",
+			pos: [
+				4.25,
+				2.86,
+				1.2
+			],
+			color: 0xf9a8d4
+		},
+		{
+			text: "Zero-MRT Contact Shadows",
+			pos: [
+				0,
+				1.12,
+				4.5
+			],
+			color: 7268279
+		}
+	];
+	for (const tg of tags) {
+		const te = scene.createRootEntity("Tag_" + tg.text);
+		te.transform.setPosition(tg.pos[0], tg.pos[1], tg.pos[2]);
+		te.addComponent(TextRenderer3D).configure({
+			text: tg.text,
+			mode: "sdf",
+			billboard: "y-axis",
+			fontSize: 28,
+			pixelsPerUnit: 370,
+			color: tg.color,
+			outlineWidth: 2.5,
+			outlineColor: 132631,
+			backgroundColor: 462366,
+			backgroundOpacity: .85,
+			backgroundRadius: 10,
+			padding: [
+				6,
+				12,
+				6,
+				12
+			],
+			lit: false
+		});
+	}
+	scene.update(1 / 60);
+	const rgba = await engine.renderFrameAsync();
+	const canvas = document.getElementById("gpu");
+	const ctx2d = canvas.getContext("2d");
+	const img = new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), 1600, 900);
+	ctx2d.putImageData(img, 0, 0);
+	const st = engine.lastRenderStats;
+	const cam3d = scene.getActiveCamera3D();
+	const sunProj = computeSunScreenProjection3D(sun.getSurfaceToLightDirection(), cam3d, 16 / 9);
+	const sampleAreaRgb = computeRectAreaLight3D([
+		-2.2,
+		0,
+		2.6
+	], [
+		0,
+		1,
+		0
+	], [
+		0,
+		.42,
+		.91
+	], {
+		position: [
+			-4.45,
+			1.65,
+			1.2
+		],
+		width: 2.6,
+		height: 1.9,
+		color: 2282478,
+		intensity: 11.5,
+		twoSided: true
+	}, {
+		albedo: 725536,
+		roughness: .1,
+		metalness: .82
+	});
+	document.getElementById("title-left").innerHTML = "<span>@holtjs/stage v0.43.0 · WebGPU Dawn 2×</span>" + "<span class=\"pill\">BatchedMesh3D (" + bmr.instanceCount + " Props / 1 Draw)</span>" + "<span class=\"pill pink\">3× Studio RectAreaLight</span>" + "<span class=\"pill amber\">Volumetric God-Rays</span>" + "<span class=\"pill emerald\">Zero-MRT Contact Shadows</span>";
+	document.getElementById("title-right").innerHTML = "<span class=\"pill emerald\">2D Root: 65.8 kB gz (+0.0 kB)</span>" + "<span class=\"pill\">0 VBOs Bound · " + bmr.poolVertexCount + " Pool Verts</span>";
+	document.getElementById("card-left").innerHTML = "<b>Heterogeneous Multi-Geometry Single-Draw Batching</b>: <code>BatchedMeshRenderer3D</code> packs <b>" + bmr.geometryCount + " distinct geometries</b> (" + bmr.poolVertexCount + " unique template vertices) &amp; draws <b>" + bmr.instanceCount + " props</b> (" + bmr.activeIndexCount.toLocaleString() + " indices) in <b>" + st.batchedMeshBatches + " single drawIndexed</b> via <code>(instId &lt;&lt; 18) | vertId</code> WGSL pulling.";
+	document.getElementById("card-right").innerHTML = "<b>RectAreaLight + Zero-MRT Contact Shadows &amp; God-Rays</b>: <b>" + st.activeRectAreaLights + "</b> active <code>RectAreaLight</code> softboxes + <code>ssaoTex.ba</code> Contact Shadows (<code>" + String(st.contactShadowsActive) + "</code>) &amp; Sun Shafts (<code>uv=" + sunProj.uv[0].toFixed(2) + "," + sunProj.uv[1].toFixed(2) + "</code>, <b>0 extra RTs</b>).";
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu")
+	});
+	window.__RENDER_DONE__ = {
+		validationErrors,
+		stats: st,
+		batchedGeometries: bmr.geometryCount,
+		batchedPoolVertices: bmr.poolVertexCount,
+		batchedInstances: bmr.instanceCount,
+		batchedActiveIndices: bmr.activeIndexCount,
+		sunProjection: sunProj,
+		sampleAreaRgb
+	};
+}
+boot().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

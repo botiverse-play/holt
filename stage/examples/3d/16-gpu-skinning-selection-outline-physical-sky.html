@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>16 · Hardware GPU Vertex Skinning, Per-Instance Selection Outline3D (X-Ray) &amp; Physical Sky + Clouds — @holtjs/stage (v0.45.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="16-gpu-skinning-selection-outline-physical-sky" />
+  <meta name="holt-example-version" content="v0.45.0" />
+  <meta name="holt-example-title" content="16 · Hardware GPU Vertex Skinning, Per-Instance Selection Outline3D (X-Ray) &amp; Physical Sky + Clouds" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #1e293b;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 99px;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 9.5px; font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .pill {
+      padding: 2px 7px; border-radius: 99px;
+      font-size: 8.5px; font-weight: 700;
+      background: rgba(253, 224, 71, 0.18);
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      color: #fde047;
+    }
+    .pill.cyan {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+    }
+    .pill.emerald {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #6ee7b7;
+    }
+    #legend {
+      position: fixed; left: 12px; bottom: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 4px 10px; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(248, 250, 252, 0.18);
+      color: #e2e8f0; font-size: 8.8px; font-weight: 600;
+    }
+    .sw-gold { color: #fde047; font-weight: 800; }
+    .sw-cyan { color: #38bdf8; font-weight: 800; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.45.0</span>
+      <span class="pill">GPU Skinning + Morphs (0 CPU Vert Loops)</span>
+      <span class="pill cyan">Outline3D + X-Ray + Batched Instance Pick</span>
+      <span class="pill emerald">Physical Rayleigh/Mie Sky + FBM Clouds</span>
+    </div>
+    <div class="bar" id="stats-pill">Initializing WebGPU...</div>
+  </div>
+  <div id="legend">
+    <div class="tag"><span class="sw-gold">● Primary Outline (Group 1)</span>: GPU-Skinned 19-Bone Villager + Morph</div>
+    <div class="tag"><span class="sw-cyan">◆ Single-Instance Batch Pick (Group 2)</span>: 1 of 16 Props in BatchedMesh3D</div>
+    <div class="tag"><span class="sw-cyan">▸ Occluded X-Ray Silhouette</span>: Villager Behind Stone Arch Pillar</div>
+  </div>
+  <script type="module">import { BatchedMeshRenderer3D, Camera, createBoxGeometry, createConeGeometry, createCylinderGeometry, createEngine, createSphereGeometry, createTorusGeometry, detectHumanoidBoneMap, detectQuadrupedBoneMap, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, SkinnedMeshRenderer } from "@holtjs/stage/entity";
+import { loadGltfIntoScene, normalizeCharacterEntity3D } from "@holtjs/stage/gltf";
+import { createCozyChibiVillagerGlb, createStylizedQuadrupedGlb } from "@holtjs/craft/ai3d";
+async function main() {
+	const W = 1600;
+	const H = 900;
+	const engine = await createEngine({
+		width: W,
+		height: H,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (e) => {
+		validationErrors.push(String(e.error && e.error.message || e.error || e));
+	});
+	const scene = engine.activeScene;
+	scene.exposure = 1.08;
+	scene.floor = {
+		enabled: false,
+		y: -5,
+		baseColor: 1976635,
+		gridColor: 3359061,
+		gridSpacing: 2,
+		gridOpacity: 0
+	};
+	// 1. Physical Rayleigh + Cornette-Shanks/Henyey-Greenstein Mie Sky & Volumetric FBM Cumulus Cloud Dome
+	const sunDir = [
+		.54,
+		.24,
+		-.806
+	];
+	scene.sky = {
+		mode: "physical",
+		sunDirection: sunDir,
+		rayleigh: 1.45,
+		turbidity: 2.35,
+		mieCoefficient: .014,
+		mieDirectionalG: .84,
+		sunGlow: 1.25,
+		sunCosineRadius: .9991,
+		groundColor: 2767660,
+		clouds: {
+			enabled: true,
+			coverage: .62,
+			density: .95,
+			altitude: 340,
+			speed: 1.2,
+			windDirection: [1, .35],
+			color: 0xffffff,
+			shadowColor: 5399936,
+			silverLining: .92
+		}
+	};
+	scene.fog = {
+		enabled: true,
+		mode: "height-exp",
+		density: .008,
+		baseHeight: 0,
+		heightFalloff: .35,
+		sunScatterIntensity: .22,
+		sunScatterExponent: 9,
+		maxOpacity: .42
+	};
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		frustumSize: 8.5,
+		bias: .002,
+		darkness: .68,
+		contactShadows: {
+			enabled: true,
+			intensity: .55,
+			maxDistance: .38,
+			steps: 16
+		}
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.2,
+		intensity: .24,
+		radius: 1.5
+	};
+	const camEnt = scene.createRootEntity("MainCam");
+	camEnt.transform.setPosition(0, 1.55, 7.25);
+	const cam = camEnt.addComponent(Camera);
+	cam.fovDeg = 37;
+	camEnt.transform.lookAt([
+		0,
+		1.62,
+		-.6
+	]);
+	const sunEnt = scene.createRootEntity("GoldenSun");
+	const sunLight = sunEnt.addComponent(DirectLight);
+	sunLight.direction = sunDir;
+	sunLight.color = 0xffedd5;
+	sunLight.intensity = 3.1;
+	const fillEnt = scene.createRootEntity("SkyFill");
+	const fillLight = fillEnt.addComponent(DirectLight);
+	fillLight.direction = [
+		-.55,
+		.72,
+		.42
+	];
+	fillLight.color = 0xbae6fd;
+	fillLight.intensity = 1.25;
+	const warmLanternLight = scene.createRootEntity("WarmPlazaGlow");
+	warmLanternLight.transform.setPosition(-.9, 1.4, 2.2);
+	const pl = warmLanternLight.addComponent(PointLight);
+	pl.color = 0xfbbf24;
+	pl.intensity = 2.4;
+	pl.range = 6.5;
+	// 2. Island Meadow Courtyard & Reflective Garden Pond
+	const turfEnt = scene.createRootEntity("IslandTurf");
+	turfEnt.transform.setPosition(0, -.18, -.4);
+	const turfMr = turfEnt.addComponent(MeshRenderer);
+	turfMr.geometry = createCylinderGeometry(7.2, 7.6, .36, 48, 1);
+	turfMr.material = new PhysicalMaterial3D({
+		color: 6136654,
+		roughness: .84,
+		metalness: .02
+	});
+	const plazaEnt = scene.createRootEntity("StonePlaza");
+	plazaEnt.transform.setPosition(0, -.02, .55);
+	const plazaMr = plazaEnt.addComponent(MeshRenderer);
+	plazaMr.geometry = createCylinderGeometry(3.85, 4, .08, 40, 1);
+	plazaMr.material = new PhysicalMaterial3D({
+		color: 0xd6cfc2,
+		roughness: .58,
+		metalness: .05
+	});
+	const pondRimEnt = scene.createRootEntity("PondRim");
+	pondRimEnt.transform.setPosition(-2.65, .05, -1.55);
+	const pondRimMr = pondRimEnt.addComponent(MeshRenderer);
+	pondRimMr.geometry = createTorusGeometry(1.35, .09, 14, 36);
+	pondRimMr.material = new PhysicalMaterial3D({
+		color: 9741240,
+		roughness: .65
+	});
+	const pondEnt = scene.createRootEntity("ReflectivePond");
+	pondEnt.transform.setPosition(-2.65, .03, -1.55);
+	const pondMr = pondEnt.addComponent(MeshRenderer);
+	pondMr.geometry = createCylinderGeometry(1.32, 1.32, .04, 36, 1);
+	pondMr.material = new PhysicalMaterial3D({
+		color: 3718648,
+		roughness: .06,
+		metalness: .85,
+		clearcoat: 1,
+		clearcoatRoughness: .04
+	});
+	// Foreground Sandstone Arch Pillar (occluding left half of Villager #2 to demonstrate X-ray occluded Outline3D!)
+	const pillarEnt = scene.createRootEntity("OccluderPillar");
+	pillarEnt.transform.setPosition(1.52, 1.15, 1.22);
+	const pillarMr = pillarEnt.addComponent(MeshRenderer);
+	pillarMr.geometry = createBoxGeometry(.68, 2.3, .62);
+	pillarMr.material = new PhysicalMaterial3D({
+		color: 0xc2b59b,
+		roughness: .72,
+		metalness: .04
+	});
+	const capEnt = scene.createRootEntity("PillarCap");
+	capEnt.transform.setPosition(1.52, 2.36, 1.22);
+	const capMr = capEnt.addComponent(MeshRenderer);
+	capMr.geometry = createBoxGeometry(.84, .16, .78);
+	capMr.material = new PhysicalMaterial3D({
+		color: 0xd6cbb5,
+		roughness: .68
+	});
+	// 3. Single-Draw BatchedMeshRenderer3D (16 heterogeneous props) + 3D Raycast Single-Instance Selection Outline!
+	const batchEnt = scene.createRootEntity("IslandPropsBatch");
+	const bmr = batchEnt.addComponent(BatchedMeshRenderer3D).configure({ material: new PhysicalMaterial3D({
+		color: 0xffffff,
+		roughness: .56,
+		metalness: .08
+	}) });
+	const gCrate = bmr.addGeometry(createBoxGeometry(.62, .56, .54));
+	const gPine = bmr.addGeometry(createConeGeometry(.68, 1.85, 14));
+	const gBoulder = bmr.addGeometry(createSphereGeometry(.42, 12, 10));
+	// Foreground supply chest (target for raycast3D + single-instance group=2 cyan outline!)
+	const chestTargetPos = [
+		-.88,
+		.3,
+		1.38
+	];
+	const chestId = bmr.addInstance(gCrate, {
+		position: chestTargetPos,
+		rotationEuler: [
+			0,
+			.38,
+			0
+		],
+		color: 0xd97706
+	});
+	// Additional crates, pines, and boulders in the exact same BatchedMesh3D (must remain UN-outlined!)
+	bmr.addInstance(gCrate, {
+		position: [
+			-3.05,
+			.28,
+			.72
+		],
+		rotationEuler: [
+			0,
+			-.28,
+			0
+		],
+		scale: .88,
+		color: 0xb45309
+	});
+	const pineCoords = [
+		[
+			-4.5,
+			.92,
+			-2.4,
+			1.15,
+			3112260
+		],
+		[
+			-3.6,
+			.82,
+			-3.3,
+			.98,
+			3902542
+		],
+		[
+			-1.3,
+			.96,
+			-3.6,
+			1.22,
+			2912831
+		],
+		[
+			.8,
+			.88,
+			-3.5,
+			1.08,
+			3835724
+		],
+		[
+			3.4,
+			.95,
+			-2.8,
+			1.18,
+			3112260
+		],
+		[
+			4.5,
+			.85,
+			-1.9,
+			1.02,
+			4034128
+		],
+		[
+			-4.8,
+			.78,
+			-.5,
+			.92,
+			3506760
+		],
+		[
+			4.7,
+			.82,
+			-.2,
+			.95,
+			3112260
+		]
+	];
+	for (const [px, py, pz, sc, col] of pineCoords) {
+		bmr.addInstance(gPine, {
+			position: [
+				px,
+				py,
+				pz
+			],
+			scale: sc,
+			color: col
+		});
+	}
+	const rockCoords = [
+		[
+			-3.8,
+			.22,
+			-.7,
+			[
+				1.1,
+				.7,
+				.9
+			],
+			9741240
+		],
+		[
+			-1.1,
+			.2,
+			-2.3,
+			[
+				.9,
+				.6,
+				.8
+			],
+			9149360
+		],
+		[
+			2.7,
+			.24,
+			1.7,
+			[
+				1.2,
+				.75,
+				1
+			],
+			0x9ca3af
+		],
+		[
+			3.3,
+			.18,
+			1.3,
+			[
+				.8,
+				.55,
+				.75
+			],
+			0xcbd5e1
+		],
+		[
+			-2.7,
+			.2,
+			1.6,
+			[
+				.95,
+				.6,
+				.85
+			],
+			9741240
+		],
+		[
+			.4,
+			.18,
+			-2.4,
+			[
+				1,
+				.6,
+				.9
+			],
+			9741240
+		]
+	];
+	for (const [rx, ry, rz, sc, col] of rockCoords) {
+		bmr.addInstance(gBoulder, {
+			position: [
+				rx,
+				ry,
+				rz
+			],
+			scale: sc,
+			color: col
+		});
+	}
+	// 4. Hero 1: 19-Bone GPU-Skinned Cozy-Chibi Villager + Morph Target + Primary Golden Selection Outline
+	const villager1Glb = createCozyChibiVillagerGlb({
+		name: "MapleExplorer",
+		palette: {
+			topHex: "#ef4444",
+			midHex: "#fef3c7",
+			lowerHex: "#2563eb",
+			skinHex: "#fed7aa",
+			accentHex: "#f59e0b"
+		}
+	});
+	const v1Loaded = await loadGltfIntoScene(scene, villager1Glb, { name: "VillagerHero" });
+	const villager1 = v1Loaded.root;
+	normalizeCharacterEntity3D(villager1, {
+		preset: "cozy-chibi",
+		targetHeight: 1.58
+	});
+	villager1.transform.setPosition(-2.05, .02, 1.05);
+	villager1.transform.setRotationEuler(0, .36, 0);
+	// Attach a subtle breathing/cheek BlendShape morph target onto Villager 1's SkinnedMeshRenderer to exercise GPU morph storage!
+	const v1Smrs = villager1.getComponentsInChildren(SkinnedMeshRenderer);
+	for (const smr of v1Smrs) {
+		if (smr.bindGeometry) {
+			const vc = smr.bindGeometry.vertices.length / 8 | 0;
+			const pDelta = new Float32Array(vc * 3);
+			for (let i = 0; i < vc; i++) {
+				pDelta[i * 3] = smr.bindGeometry.vertices[i * 8] * .06;
+				pDelta[i * 3 + 2] = smr.bindGeometry.vertices[i * 8 + 2] * .06;
+			}
+			smr.bindGeometry.morphTargets = [{
+				name: "cheer",
+				positionDeltas: pDelta
+			}];
+			smr.bindGeometry.morphTargetNames = ["cheer"];
+			smr.setMorphWeight("cheer", .65);
+		}
+	}
+	const v1Bones = detectHumanoidBoneMap(villager1);
+	if (v1Bones.bones.upperArmR) v1Bones.bones.upperArmR.transform.setRotationEuler(-.25, .15, -1.05);
+	if (v1Bones.bones.lowerArmR) v1Bones.bones.lowerArmR.transform.setRotationEuler(0, .25, -.55);
+	if (v1Bones.bones.upperArmL) v1Bones.bones.upperArmL.transform.setRotationEuler(.22, 0, .32);
+	if (v1Bones.bones.head) v1Bones.bones.head.transform.setRotationEuler(-.08, .18, .06);
+	if (v1Bones.bones.upperLegL) v1Bones.bones.upperLegL.transform.setRotationEuler(-.28, 0, 0);
+	if (v1Bones.bones.upperLegR) v1Bones.bones.upperLegR.transform.setRotationEuler(.24, 0, 0);
+	// 5. Hero 2: 16-Bone GPU-Skinned Quadruped Wolf Companion
+	const wolfGlb = createStylizedQuadrupedGlb({
+		name: "TimberWolf",
+		bodyColorHex: "#64748b",
+		bellyColorHex: "#e2e8f0",
+		accentColorHex: "#334155"
+	});
+	const wolfLoaded = await loadGltfIntoScene(scene, wolfGlb, { name: "WolfCompanion" });
+	const wolf = wolfLoaded.root;
+	normalizeCharacterEntity3D(wolf, { targetHeight: .94 });
+	wolf.transform.setPosition(.12, .02, 1.15);
+	wolf.transform.setRotationEuler(0, -.45, 0);
+	const wBones = detectQuadrupedBoneMap(wolf);
+	if (wBones.bones.neck) wBones.bones.neck.transform.setRotationEuler(-.18, .12, 0);
+	if (wBones.bones.head) wBones.bones.head.transform.setRotationEuler(.08, .18, 0);
+	if (wBones.bones.tail1) wBones.bones.tail1.transform.setRotationEuler(.35, .28, 0);
+	if (wBones.bones.tail2) wBones.bones.tail2.transform.setRotationEuler(.22, .24, 0);
+	if (wBones.bones.frontUpperL) wBones.bones.frontUpperL.transform.setRotationEuler(-.32, 0, 0);
+	if (wBones.bones.frontUpperR) wBones.bones.frontUpperR.transform.setRotationEuler(.26, 0, 0);
+	// 6. Hero 3: Partially Behind Sandstone Pillar -> Visible Gold Outline + Cyan X-Ray Occluded Silhouette!
+	const villager2Glb = createCozyChibiVillagerGlb({
+		name: "TealScout",
+		palette: {
+			topHex: "#0d9488",
+			midHex: "#ccfbf1",
+			lowerHex: "#334155",
+			skinHex: "#fde68a",
+			accentHex: "#38bdf8"
+		}
+	});
+	const v2Loaded = await loadGltfIntoScene(scene, villager2Glb, { name: "BehindPillarScout" });
+	const villager2 = v2Loaded.root;
+	normalizeCharacterEntity3D(villager2, {
+		preset: "cozy-chibi",
+		targetHeight: 1.56
+	});
+	villager2.transform.setPosition(1.88, .02, .22);
+	villager2.transform.setRotationEuler(0, -.38, 0);
+	const v2Bones = detectHumanoidBoneMap(villager2);
+	if (v2Bones.bones.upperArmR) v2Bones.bones.upperArmR.transform.setRotationEuler(-.15, 0, -.95);
+	if (v2Bones.bones.head) v2Bones.bones.head.transform.setRotationEuler(0, -.18, .05);
+	scene.updateWorldMatrices();
+	// Raycast-pick the single foreground chest inside BatchedMeshRenderer3D and outline ONLY that instance!
+	const camPos = [
+		0,
+		1.55,
+		7.25
+	];
+	const dx = chestTargetPos[0] - camPos[0];
+	const dy = chestTargetPos[1] - camPos[1];
+	const dz = chestTargetPos[2] - camPos[2];
+	const dl = Math.hypot(dx, dy, dz);
+	const pickHit = scene.raycast3D({
+		origin: camPos,
+		direction: [
+			dx / dl,
+			dy / dl,
+			dz / dl
+		]
+	});
+	if (!pickHit || pickHit.instanceId !== chestId) {
+		throw new Error("Expected raycast3D to pick foreground chest instanceId=" + chestId + ", got " + JSON.stringify(pickHit === null || pickHit === void 0 ? void 0 : pickHit.instanceId));
+	}
+	// Activate Primary Outline (Group 1) on Villager 1 & Behind-Pillar Villager 2, and Secondary Outline (Group 2) on picked chest!
+	scene.setEntityOutline(villager1, 1);
+	scene.setEntityOutline(villager2, 1);
+	bmr.setOutlineInstance(pickHit.instanceId, 2);
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			intensity: .72,
+			radius: .42
+		},
+		ssr: {
+			enabled: true,
+			intensity: .58,
+			maxDistance: 12,
+			maxSurfaceY: .12
+		},
+		outline: {
+			enabled: true,
+			color: 0xfde047,
+			secondaryColor: 3718648,
+			thickness: 3.2,
+			intensity: 1,
+			hiddenColor: 3718648,
+			hiddenOpacity: .62,
+			inkStrength: .28,
+			inkColor: 1841431,
+			inkThickness: 1.25,
+			inkThreshold: .06
+		},
+		colorGrading: {
+			contrast: 1.04,
+			saturation: 1.08,
+			temperature: .06
+		},
+		vignette: {
+			intensity: .18,
+			smoothness: .5
+		},
+		fxaa: { enabled: true }
+	};
+	// Clear any load-time CPU normalization cache on Wolf & Scout, then animate bones & render on GPU!
+	const allSmrs = [
+		...villager1.getComponentsInChildren(SkinnedMeshRenderer),
+		...wolf.getComponentsInChildren(SkinnedMeshRenderer),
+		...villager2.getComponentsInChildren(SkinnedMeshRenderer)
+	];
+	for (const s of allSmrs) s._deformedGeometry = null;
+	engine.update(6.5);
+	const rgba = await engine.renderFrameAsync();
+	const canvas = document.getElementById("gpu");
+	const ctx = canvas.getContext("2d");
+	ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+	// Verify ZERO CPU vertex deformation ran during engine.renderFrameAsync()!
+	const anyCpuSkin = allSmrs.some((s) => s.hasCpuDeformedCache);
+	if (anyCpuSkin) {
+		throw new Error("Expected 0 CPU vertex deformation caches during GPU-skinned renderFrameAsync!");
+	}
+	const st = engine.lastRenderStats;
+	document.getElementById("stats-pill").textContent = "GPU Skinned: " + st.gpuSkinnedMeshes + " meshes (" + st.gpuSkinnedJoints + " joints) · " + "Outline Draws: " + st.outlineMaskDraws + " · Batched Props: " + bmr.instanceCount + " in 1 draw · 1600x900 4x MSAA";
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu")
+	});
+	window.__RENDER_DONE__ = {
+		stats: st,
+		pickedBatchInstanceId: pickHit.instanceId,
+		anyCpuSkin,
+		validationErrors
+	};
+}
+main().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

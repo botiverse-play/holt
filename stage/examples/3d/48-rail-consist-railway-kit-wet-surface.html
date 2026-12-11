@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="holt-example-slug" content="48-rail-consist-railway-kit-wet-surface" />
+    <meta name="holt-example-version" content="v0.77.0" />
+    <meta
+      name="holt-example-title"
+      content="48 · Zero-GC 3D RailConsist3D (Two-Bogie Chord Tracking &amp; Station Stops), 1-VBO Railway Kit &amp; Wet-Surface Rain-Ripples"
+    />
+    <title>48 · RailConsist3D Two-Bogie Train, 1-VBO Railway Kit &amp; Wet-Surface Rain-Ripples — @holtjs/stage (v0.77.0)</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+          "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+          "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js"
+        }
+      }
+    </script>
+    <script type="module" src="./example-shell.js?v=0.89.32"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 800px;
+        height: 450px;
+        background: #0b111e;
+        color: #f8fafc;
+        font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+        overflow: hidden;
+      }
+      #app {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 800px;
+        height: 450px;
+      }
+      #stage3d {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 800px;
+        height: 450px;
+        display: block;
+        cursor: pointer;
+      }
+      .hud {
+        position: fixed;
+        top: 8px;
+        left: 10px;
+        right: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        pointer-events: none;
+        font-size: 6.4px;
+        font-weight: 700;
+        z-index: 20;
+      }
+      .pill {
+        background: rgba(12, 18, 32, 0.88);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        border-radius: 999px;
+        padding: 3.5px 8.5px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+      .tag {
+        background: rgba(245, 158, 11, 0.24);
+        border: 1px solid rgba(251, 191, 36, 0.68);
+        color: #fde68a;
+        border-radius: 999px;
+        padding: 1.5px 6px;
+        font-weight: 700;
+        font-size: 5.9px;
+      }
+      .status-pill {
+        background: rgba(12, 18, 32, 0.88);
+        border: 1px solid rgba(56, 189, 248, 0.52);
+        color: #bae6fd;
+        border-radius: 999px;
+        padding: 3.5px 8.5px;
+        font-weight: 700;
+        font-size: 6.1px;
+        white-space: nowrap;
+      }
+      .legend {
+        position: fixed;
+        bottom: 8px;
+        left: 10px;
+        right: 10px;
+        display: flex;
+        justify-content: space-between;
+        gap: 5px;
+        pointer-events: none;
+        font-size: 5.8px;
+        font-weight: 600;
+        color: #cbd5e1;
+        z-index: 20;
+      }
+    </style>
+    <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+  <body>
+    <div id="app" data-holt-canvas-ui><canvas id="stage3d"></canvas></div>
+    <div class="hud">
+      <div class="pill">
+        <span class="tag">v0.77.0 · Wave 44</span>
+        <strong>Two-Bogie RailConsist3D, 1-VBO Railway Kit &amp; Wet-Surface Ripples</strong>
+      </div>
+      <div style="display: flex; gap: 6px; align-items: center">
+        <div class="status-pill" id="train-pill">EXPRESS 9.6 m/s · CANT 0.0°</div>
+        <div class="pill" id="stats" style="color: #7dd3fc">Initializing WebGPU…</div>
+      </div>
+    </div>
+    <div class="legend">
+      <div class="pill">
+        <strong style="color: #fde68a">RailConsist3D:</strong> Two-Bogie 3D Chord · Cant Banking · Station Stops
+      </div>
+      <div class="pill">
+        <strong style="color: #f472b6">Railway Kit:</strong> Steam Loco + 2 Coaches · Station Clock · Gantry · Roundhouse
+      </div>
+      <div class="pill">
+        <strong style="color: #7dd3fc">Wet-Surface:</strong> Perspective Puddle Ripples · Lamp Reflection Streaks
+      </div>
+    </div>
+
+    <script type="module">import { Camera, DirectLight, MeshRenderer, ParticleSystem3D, PhysicalMaterial3D, PointLight, ProceduralRailwayKitRenderer3D, ProceduralTreeRenderer3D, RailCarriage3D, RailConsist3D, SplineTrackRenderer3D, WeatherRenderer3D, createEngine, createPlaneGeometry } from "@holtjs/stage/entity";
+const params = new URLSearchParams(location.search);
+const isCapture = params.has("capture");
+const W = isCapture ? 1600 : 1280;
+const H = isCapture ? 900 : 720;
+const canvas = document.getElementById("stage3d");
+canvas.width = W;
+canvas.height = H;
+const statsEl = document.getElementById("stats");
+const trainPillEl = document.getElementById("train-pill");
+try {
+	var _engine$lastRenderSta;
+	const engine = await createEngine({
+		width: W,
+		height: H,
+		msaaSamples: 4,
+		allowSoftwareFallback: true
+	});
+	const scene = engine.activeScene;
+	scene.background = 1055020;
+	scene.horizonColor = 2504793;
+	scene.exposure = 1.18;
+	scene.sky = {
+		mode: "physical",
+		sunDirection: [
+			-.42,
+			.24,
+			-.78
+		],
+		rayleigh: 1.65,
+		turbidity: 4.2,
+		mieCoefficient: .008,
+		mieDirectionalG: .82,
+		clouds: {
+			enabled: true,
+			coverage: .62,
+			density: .85,
+			altitude: 680,
+			shadowColor: 3359061
+		}
+	};
+	scene.fog = {
+		mode: "height-exp",
+		color: 1977414,
+		density: .011,
+		baseHeight: 0,
+		heightFalloff: .14,
+		maxOpacity: .58,
+		sunScatterIntensity: .36,
+		sunScatterExponent: 7
+	};
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		frustumSize: 38,
+		cascadeSplitRatio: 3,
+		snapToTexels: true,
+		contactShadows: {
+			enabled: true,
+			intensity: .52,
+			maxDistance: .55,
+			steps: 14
+		}
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: .88,
+		intensity: .36,
+		radius: 1.7
+	};
+	scene.postProcessing = {
+		toneMapping: "agx",
+		ssao: {
+			enabled: true,
+			mode: "gtao",
+			intensity: .65,
+			radius: .55,
+			multiBounce: .45
+		},
+		wetSurface: {
+			enabled: true,
+			intensity: .72,
+			rippleDensity: 1.15,
+			streakStrength: .72,
+			rippleSpeed: 1.15,
+			tintPreset: "neon-amber",
+			horizonCutoff: .44
+		},
+		vignette: {
+			intensity: .18,
+			smoothness: .55
+		},
+		fxaa: { enabled: true }
+	};
+	// Wet cobblestone station plaza ground
+	const ground = scene.createRootEntity("StationPlazaGround");
+	const groundMr = ground.addComponent(MeshRenderer);
+	groundMr.geometry = createPlaneGeometry(120, 120, 2, 2);
+	groundMr.material = new PhysicalMaterial3D({
+		color: 1844534,
+		roughness: .26,
+		metalness: .14
+	});
+	const camEnt = scene.createRootEntity("JunctionCamera");
+	camEnt.transform.setPosition(1.8, 7.6, 22.4);
+	const cam = camEnt.addComponent(Camera);
+	cam.fovDeg = 42;
+	cam.lookAtTarget = [
+		0,
+		1.35,
+		1.8
+	];
+	const sun = scene.createRootEntity("TwilightSun");
+	sun.transform.setPosition(-18, 16, -24).lookAt([
+		0,
+		0,
+		0
+	]);
+	const dl = sun.addComponent(DirectLight);
+	dl.color = 0xfed7aa;
+	dl.intensity = 2.15;
+	dl.castShadow = true;
+	dl.shadowCascades = 2;
+	const addPlatformLamp = (name, pos, color, intensity, range) => {
+		const e = scene.createRootEntity(name);
+		e.transform.setPosition(pos[0], pos[1], pos[2]);
+		const pl = e.addComponent(PointLight);
+		pl.color = color;
+		pl.intensity = intensity;
+		pl.range = range;
+		return pl;
+	};
+	addPlatformLamp("StationGlowCenter", [
+		0,
+		3.2,
+		6.2
+	], 0xfbbf24, 5.2, 14);
+	addPlatformLamp("StationGlowWest", [
+		-5.5,
+		3,
+		5.8
+	], 0xfde68a, 3.8, 12);
+	addPlatformLamp("GantrySignalGlow", [
+		8.4,
+		4.2,
+		5.4
+	], 3718648, 3.4, 11);
+	addPlatformLamp("RoundhouseGlow", [
+		-7.2,
+		2.8,
+		-3.5
+	], 0xfb923c, 4, 13);
+	// 1. Closed Oval 3D Railway Ballast & Steel Rail Track (`SplineTrackRenderer3D`)
+	const railLoopPoints = [];
+	const loopSegs = 24;
+	for (let i = 0; i < loopSegs; i++) {
+		const a = i / loopSegs * Math.PI * 2;
+		// Clockwise oval (`z = +8.2` front station straight, `z = -8.2` rear freight straight)
+		const rx = 13.8;
+		const rz = 7.6;
+		const x = Math.sin(a) * rx;
+		const z = Math.cos(a) * rz;
+		railLoopPoints.push([
+			x,
+			.14,
+			z
+		]);
+	}
+	const trackEnt = scene.createRootEntity("RailwayBallastTrack");
+	trackEnt.addComponent(SplineTrackRenderer3D).configure({
+		mode: "road",
+		points: railLoopPoints,
+		closed: true,
+		roadWidth: 2.15,
+		curbWidth: .22,
+		curbHeight: .1,
+		bedThickness: .16,
+		segments: 128,
+		surfaceMaterial: new PhysicalMaterial3D({
+			color: 3359061,
+			roughness: .72,
+			metalness: .18
+		}),
+		curbMaterial: new PhysicalMaterial3D({
+			color: 9741240,
+			roughness: .3,
+			metalness: .82
+		}),
+		sideMaterial: new PhysicalMaterial3D({
+			color: 4674921,
+			roughness: .85,
+			metalness: .05
+		})
+	});
+	// 2. Grand Junction Station Canopy + Overhanging Clock, Signal Gantry & Turntable Roundhouse (`ProceduralRailwayKitRenderer3D`)
+	const ironMat = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .46,
+		metalness: .56
+	});
+	const stoneMat = new PhysicalMaterial3D({
+		color: 4674921,
+		roughness: .68,
+		metalness: .08
+	});
+	const brickMat = new PhysicalMaterial3D({
+		color: 8138002,
+		roughness: .7,
+		metalness: .06
+	});
+	const brassLampMat = new PhysicalMaterial3D({
+		color: 0xfbbf24,
+		roughness: .26,
+		metalness: .68,
+		emissive: 0xf59e0b,
+		emissiveIntensity: .78
+	});
+	const signalEmeraldMat = new PhysicalMaterial3D({
+		color: 3462041,
+		roughness: .24,
+		metalness: .35,
+		emissive: 1096065,
+		emissiveIntensity: .95
+	});
+	const stationEnt = scene.createRootEntity("GrandJunctionStation");
+	stationEnt.transform.setPosition(-1, 0, 4.15);
+	// Face `+Z` toward the foreground railway track (`z = +7.6`) so the train glides completely unobstructed in front of the canopy & clock!
+	const stationKit = stationEnt.addComponent(ProceduralRailwayKitRenderer3D).configure({
+		preset: "station-canopy-clock",
+		radius: 4.4,
+		height: 3.7,
+		phaseDeg: 35,
+		primaryMaterial: stoneMat,
+		accentMaterial: brassLampMat,
+		buildBvh: true
+	});
+	const gantryEnt = scene.createRootEntity("SignalGantryEast");
+	gantryEnt.transform.setPosition(8.8, 0, 5.8);
+	gantryEnt.transform.setRotationEuler(0, 1.05, 0);
+	const gantryKit = gantryEnt.addComponent(ProceduralRailwayKitRenderer3D).configure({
+		preset: "lattice-signal-gantry",
+		radius: 2.6,
+		height: 4.6,
+		phaseDeg: 18,
+		primaryMaterial: ironMat,
+		accentMaterial: signalEmeraldMat,
+		buildBvh: true
+	});
+	const roundhouseEnt = scene.createRootEntity("EngineRoundhouse");
+	roundhouseEnt.transform.setPosition(-5.2, 0, -3.4);
+	const roundhouseKit = roundhouseEnt.addComponent(ProceduralRailwayKitRenderer3D).configure({
+		preset: "turntable-roundhouse",
+		radius: 3.6,
+		height: 3.1,
+		phaseDeg: 24,
+		primaryMaterial: brickMat,
+		accentMaterial: brassLampMat,
+		buildBvh: true
+	});
+	// Stylized low-poly cypress/pine trees framing the station courtyard
+	for (const [tx, tz, preset] of [
+		[
+			-9.5,
+			11.2,
+			"pine"
+		],
+		[
+			10.8,
+			10.6,
+			"oak"
+		],
+		[
+			7.2,
+			-2.2,
+			"pine"
+		]
+	]) {
+		const tree = scene.createRootEntity(`StationTree_${tx}`);
+		tree.transform.setPosition(tx, 0, tz);
+		tree.addComponent(ProceduralTreeRenderer3D).configure({
+			preset,
+			height: 3.6,
+			seed: Math.round(Math.abs(tx * 17 + tz * 31))
+		});
+	}
+	// 3. Three-Car Articulated Steam Express (`1` Steam Locomotive + `2` Pullman Passenger Coaches)
+	const locoSteelMat = new PhysicalMaterial3D({
+		color: 988970,
+		roughness: .36,
+		metalness: .68
+	});
+	const locoBrassMat = new PhysicalMaterial3D({
+		color: 0xf59e0b,
+		roughness: .25,
+		metalness: .78,
+		emissive: 0xd97706,
+		emissiveIntensity: .55
+	});
+	const coachCrimsonMat = new PhysicalMaterial3D({
+		color: 8330525,
+		roughness: .42,
+		metalness: .32
+	});
+	const coachWindowMat = new PhysicalMaterial3D({
+		color: 0xfef3c7,
+		roughness: .2,
+		metalness: .15,
+		emissive: 0xfbbf24,
+		emissiveIntensity: .92
+	});
+	const locoEnt = scene.createRootEntity("SteamLocomotive");
+	const locoKit = locoEnt.addComponent(ProceduralRailwayKitRenderer3D).configure({
+		preset: "steam-locomotive",
+		radius: 2.25,
+		height: 2.55,
+		primaryMaterial: locoSteelMat,
+		accentMaterial: locoBrassMat,
+		buildBvh: true
+	});
+	const locoCar = locoEnt.addComponent(RailCarriage3D).configure({
+		carLength: 4.5,
+		bogieWheelbase: 2.8,
+		couplerGap: .38,
+		rideHeight: .16,
+		driveWheelRenderer: locoKit,
+		wheelRadius: .46
+	});
+	const coaches = [0, 1].map((idx) => {
+		const ent = scene.createRootEntity(`PullmanCoach_${idx + 1}`);
+		ent.addComponent(ProceduralRailwayKitRenderer3D).configure({
+			preset: "passenger-coach",
+			radius: 2.35,
+			height: 2.48,
+			primaryMaterial: coachCrimsonMat,
+			accentMaterial: coachWindowMat,
+			buildBvh: true
+		});
+		return ent.addComponent(RailCarriage3D).configure({
+			carLength: 4.7,
+			bogieWheelbase: 3,
+			couplerGap: .38,
+			rideHeight: .16
+		});
+	});
+	const consistEnt = scene.createRootEntity("GrandJunctionExpress");
+	const consist = consistEnt.addComponent(RailConsist3D).configure({
+		waypoints: railLoopPoints,
+		closed: true,
+		sampleCount: 360,
+		cruiseSpeed: 8.8,
+		acceleration: 3.8,
+		brakingDecel: 4.8,
+		cantFactor: .55,
+		maxBankRad: .24,
+		startArcMeters: 64.5,
+		carriages: [
+			locoCar,
+			coaches[0],
+			coaches[1]
+		],
+		stationStops: [{
+			arcMeters: 16,
+			dwellSec: 2.2
+		}]
+	});
+	// Steam plume emitter rising from the locomotive smokestack focal point!
+	const steamEnt = scene.createRootEntity("LocomotiveSteamPlume");
+	const steamPs = steamEnt.addComponent(ParticleSystem3D).configure({
+		maxParticles: 96,
+		emissionRate: 22,
+		lifetime: [.9, 1.8],
+		speed: [.8, 1.6],
+		startSize: [.28, .45],
+		endSize: [.85, 1.35],
+		startColor: 0xe2e8f0,
+		endColor: 9741240,
+		startOpacity: .55,
+		endOpacity: 0,
+		gravity: -.9,
+		shape: "cone",
+		coneAngleRad: .32
+	});
+	// Evening rain streaks (`WeatherRenderer3D`)
+	const rainEnt = scene.createRootEntity("EveningRain");
+	rainEnt.addComponent(WeatherRenderer3D).configure({
+		mode: "rain",
+		count: 1400,
+		boxSize: [
+			34,
+			18,
+			34
+		],
+		fallSpeed: 13.5,
+		wind: [
+			1.4,
+			0,
+			.6
+		],
+		opacity: .32
+	});
+	const stepWorld = (dt) => {
+		const t = scene.effectiveTimeSec;
+		roundhouseKit.rebuild({ phaseDeg: Math.sin(t * .45) * 38 });
+		stationKit.rebuild({ phaseDeg: t * 24 % 360 });
+		gantryKit.rebuild({ phaseDeg: consist.isDwellingAtStation ? -28 : 18 });
+		const stackWorld = locoKit.getFocalWorldPosition();
+		steamEnt.transform.setPosition(stackWorld[0], stackWorld[1] + .08, stackWorld[2]);
+		scene.update(dt);
+	};
+	// Pre-warm 42 frames (`0.7s`) so the 3-car consist rounds the front curve toward Grand Junction Station with active steam!
+	for (let i = 0; i < 42; i++) {
+		stepWorld(1 / 60);
+	}
+	const rgba = await engine.renderFrameAsync();
+	const ctx = canvas.getContext("2d");
+	ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+	const updateHud = () => {
+		const backend = engine.backendLabel;
+		const pp = scene.postProcessing || {};
+		const wetOn = Boolean(pp.wetSurface && pp.wetSurface.enabled !== false);
+		const bankDeg = (locoCar.lastSample.bankAngleRad * 180 / Math.PI).toFixed(1);
+		trainPillEl.textContent = consist.isDwellingAtStation ? `STATION BOARDING · DWELL ${consist.dwellRemainingSec.toFixed(1)}s` : `EXPRESS ${consist.currentSpeed.toFixed(1)} m/s · CANT ${bankDeg}°`;
+		statsEl.textContent = `3-Car Consist (${consist.trackLength.toFixed(0)}m Loop) · ${wetOn ? "Wet-Surface On" : "Dry PBR"} · ${backend}`;
+	};
+	updateHud();
+	window.__STAGE_EXAMPLE_STATS__ = {
+		carriageCount: consist.carriages.length,
+		trackLengthMeters: +consist.trackLength.toFixed(2),
+		leadSpeedMps: +consist.currentSpeed.toFixed(2),
+		wetSurfaceActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.wetSurfaceActive)),
+		softwareFallback: engine.isSoftwareFallback
+	};
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas,
+		onBeforeRender: (dt) => stepWorld(Math.min(.05, dt)),
+		onAfterRender: updateHud
+	});
+	window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+} catch (err) {
+	console.error(err);
+	statsEl.textContent = "Error: " + (err && err.message ? err.message : String(err));
+	window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+}
+</script>
+  </body>
+</html>

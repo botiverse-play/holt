@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="holt-example-slug" content="51-matcap-sculpt-gallery-webgl2-pcf-shadows" />
+    <meta name="holt-example-version" content="v0.81.0" />
+    <meta
+      name="holt-example-title"
+      content="51 · 3-Tier Studio MatCap Sculpting Gallery, Hardware WebGL2 1024x1024 PCF Shadows &amp; Principled PBR Normal/Clearcoat/Sheen/SSS Parity"
+    />
+    <title>51 · Studio MatCap Sculpting Gallery &amp; WebGL2 PCF Shadows — @holtjs/stage (v0.81.0)</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+          "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+          "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js"
+        }
+      }
+    </script>
+    <script type="module" src="./example-shell.js?v=0.89.32"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 800px;
+        height: 450px;
+        overflow: hidden;
+        background: #0b111e;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      #gpu {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 800px;
+        height: 450px;
+        display: block;
+      }
+      #hud-top {
+        position: fixed;
+        left: 10px;
+        top: 8px;
+        right: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        z-index: 20;
+        pointer-events: none;
+      }
+      .pill-bar {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(11, 17, 30, 0.86);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        font: 600 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #e2e8f0;
+      }
+      .badge-accent {
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(56, 189, 248, 0.18);
+        border: 1px solid rgba(56, 189, 248, 0.5);
+        color: #bae6fd;
+        font-weight: 700;
+      }
+      #hud-bottom {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        bottom: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        z-index: 20;
+        pointer-events: none;
+      }
+      .ctrl-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        pointer-events: auto;
+      }
+      .ctrl-btn {
+        height: 27px;
+        padding: 0 10px;
+        border-radius: 7px;
+        border: 1px solid rgba(148, 163, 184, 0.32);
+        background: rgba(15, 23, 42, 0.9);
+        color: #f1f5f9;
+        font: 600 11px/1 system-ui, -apple-system, sans-serif;
+        cursor: pointer;
+      }
+      .ctrl-btn:hover {
+        border-color: rgba(182, 239, 72, 0.65);
+        background: rgba(24, 35, 58, 0.95);
+      }
+      .matcap-card {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 10px 4px 5px;
+        border-radius: 999px;
+        background: rgba(11, 17, 30, 0.88);
+        border: 1px solid rgba(182, 239, 72, 0.38);
+        pointer-events: auto;
+      }
+      #mc-preview {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 1px solid rgba(248, 250, 252, 0.25);
+        display: block;
+      }
+      .mc-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        font: 700 10.5px/1.15 ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .mc-sub {
+        font-weight: 500;
+        font-size: 9.5px;
+        color: #94a3b8;
+      }
+    </style>
+    <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+  <body>
+    <canvas id="gpu" width="800" height="450"></canvas>
+
+    <div id="hud-top">
+      <div class="pill-bar">
+        <span class="badge-accent" id="backend-tag">BOOTING</span>
+        <span>51 · Studio MatCap Atelier &amp; 1024² PCF Shadows</span>
+      </div>
+      <div class="pill-bar" id="stats-pill">Compiling shaders…</div>
+    </div>
+
+    <div id="hud-bottom">
+      <div class="matcap-card">
+        <canvas id="mc-preview" width="64" height="64"></canvas>
+        <div class="mc-meta">
+          <span id="hero-preset-label">HERO · PRINCIPLED PBR + CLEARCOAT</span>
+          <span class="mc-sub" id="hero-preset-sub">6 MatCap Spheres + Normal/Clearcoat/Sheen/SSS</span>
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <button type="button" class="ctrl-btn" id="btn-cycle">🎨 Cycle Hero Coat</button>
+        <button type="button" class="ctrl-btn" id="btn-relief">🪨 Relief Normal: ON</button>
+        <button type="button" class="ctrl-btn" id="btn-sun">☀ Orbit Sun: ON</button>
+      </div>
+    </div>
+
+    <script type="module">import { Camera, DirectLight, InstancedMeshRenderer, MATCAP_PRESETS_3D, MeshRenderer, PhysicalMaterial3D, PointLight, bakeNormalMapFromHeight3D, createBoxGeometry, createCylinderGeometry, createEngine, createProceduralMatcapTexture3D, createSphereGeometry, createTorusGeometry, createTorusKnotGeometry } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const backendTagEl = document.getElementById("backend-tag");
+const statsPillEl = document.getElementById("stats-pill");
+const previewCanvas = document.getElementById("mc-preview");
+const heroLabelEl = document.getElementById("hero-preset-label");
+const heroSubEl = document.getElementById("hero-preset-sub");
+const btnCycle = document.getElementById("btn-cycle");
+const btnRelief = document.getElementById("btn-relief");
+const btnSun = document.getElementById("btn-sun");
+function buildFiligreeNormalMap(size) {
+	const heights = new Float32Array(size * size);
+	for (let y = 0; y < size; y++) {
+		const v = y / size * Math.PI * 2;
+		for (let x = 0; x < size; x++) {
+			const u = x / size * Math.PI * 2;
+			const flutes = Math.sin(u * 8) * Math.cos(v * 6) * .55;
+			const medallions = Math.cos((u + v) * 10) * .28 + Math.sin((u - v) * 10) * .22;
+			heights[y * size + x] = .5 + .35 * (flutes + medallions);
+		}
+	}
+	return bakeNormalMapFromHeight3D(size, size, heights, .85);
+}
+function paintMatcapPreview(tex) {
+	if (!previewCanvas || !tex) return;
+	const pctx = previewCanvas.getContext("2d");
+	if (!pctx) return;
+	const tmp = document.createElement("canvas");
+	tmp.width = tex.width;
+	tmp.height = tex.height;
+	const tctx = tmp.getContext("2d");
+	tctx.putImageData(new ImageData(new Uint8ClampedArray(tex.data.buffer, tex.data.byteOffset, tex.data.byteLength), tex.width, tex.height), 0, 0);
+	pctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+	pctx.drawImage(tmp, 0, 0, previewCanvas.width, previewCanvas.height);
+}
+(async () => {
+	try {
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4
+		});
+		const scene = engine.activeScene;
+		scene.background = 725536;
+		scene.horizonColor = 1780552;
+		scene.exposure = 1.16;
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.54,
+				.72,
+				.43
+			],
+			turbidity: 2.3,
+			rayleigh: 1.55,
+			clouds: {
+				enabled: true,
+				coverage: .28,
+				density: .55,
+				speed: .012
+			}
+		};
+		scene.floor = {
+			enabled: true,
+			y: 0,
+			baseColor: 1450552,
+			gridColor: 3892904,
+			gridSpacing: 1.15,
+			gridOpacity: .42
+		};
+		scene.shadows = {
+			enabled: true,
+			frustumSize: 7.4,
+			near: .5,
+			far: 28,
+			bias: .0028,
+			darkness: .76,
+			snapToTexels: true,
+			focusTarget: [
+				0,
+				.85,
+				-.2
+			],
+			cascades: 1,
+			cascadeSplitRatio: 3.5
+		};
+		scene.postProcessing = {
+			toneMapping: "neutral",
+			vignette: {
+				intensity: .18,
+				smoothness: .55
+			}
+		};
+		const camEnt = scene.createRootEntity("AtelierCamera");
+		camEnt.transform.setPosition(0, 2.55, 5.85);
+		const cam = camEnt.addComponent(Camera);
+		cam.fovDeg = 38;
+		cam.lookAtTarget = [
+			0,
+			1.02,
+			-.25
+		];
+		const sunEnt = scene.createRootEntity("KeySun");
+		let sunAzimuth = -.72;
+		const updateSunPose = (az) => {
+			const sx = Math.cos(az) * 5.8;
+			const sz = Math.sin(az) * 5.8;
+			sunEnt.transform.setPosition(sx, 5.4, sz).lookAt([
+				0,
+				.7,
+				-.1
+			]);
+			scene.sky.sunDirection = [
+				sx / 8.2,
+				5.4 / 8.2,
+				sz / 8.2
+			];
+		};
+		updateSunPose(sunAzimuth);
+		const sunLight = sunEnt.addComponent(DirectLight);
+		sunLight.color = 0xfff5e4;
+		sunLight.intensity = 2.85;
+		sunLight.castShadow = true;
+		const fillEnt = scene.createRootEntity("CoolRimLight");
+		fillEnt.transform.setPosition(-4.2, 3.6, -3.5).lookAt([
+			0,
+			1,
+			0
+		]);
+		const fillLight = fillEnt.addComponent(DirectLight);
+		fillLight.color = 9684477;
+		fillLight.intensity = 1.05;
+		fillLight.castShadow = false;
+		const warmOrb = scene.createRootEntity("WarmGalleryLamp");
+		warmOrb.transform.setPosition(0, 2.85, 1.4);
+		const pt = warmOrb.addComponent(PointLight);
+		pt.color = 0xfde68a;
+		pt.intensity = 2.4;
+		pt.range = 9;
+		// Shared procedural micro-relief normal map & 6 spherical MatCap studio presets
+		const filigreeNormal = buildFiligreeNormalMap(96);
+		const matcapTextures = {};
+		for (let i = 0; i < MATCAP_PRESETS_3D.length; i++) {
+			const pid = MATCAP_PRESETS_3D[i];
+			matcapTextures[pid] = createProceduralMatcapTexture3D({
+				preset: pid,
+				size: 128
+			});
+		}
+		// Central Rotunda Travertine Marble Dais & Pedestal Stone
+		const daisMat = new PhysicalMaterial3D({
+			color: 6583435,
+			roughness: .46,
+			metalness: .08,
+			clearcoat: .25,
+			clearcoatRoughness: .18
+		});
+		const pedestalMat = new PhysicalMaterial3D({
+			color: 2635080,
+			roughness: .42,
+			metalness: .16
+		});
+		const brassMat = new PhysicalMaterial3D({
+			color: 0xd97706,
+			roughness: .24,
+			metalness: .88
+		});
+		const mainDais = scene.createRootEntity("RotundaDais");
+		mainDais.transform.setPosition(0, .08, -.35);
+		const daisMr = mainDais.addComponent(MeshRenderer);
+		daisMr.geometry = createCylinderGeometry(4.35, 4.55, .16, 48);
+		daisMr.material = daisMat;
+		const brassRing = scene.createRootEntity("RotundaBrassTrim");
+		brassRing.transform.setPosition(0, .165, -.35);
+		const ringMr = brassRing.addComponent(MeshRenderer);
+		ringMr.geometry = createTorusGeometry(4.32, .035, 14, 64);
+		ringMr.material = brassMat;
+		// Hardware-Instanced Backdrop Gallery Colonnade (casts real instanced PCF shadow stripes!)
+		const colCount = 7;
+		const colEnt = scene.createRootEntity("AtelierColonnade");
+		const colInst = colEnt.addComponent(InstancedMeshRenderer);
+		colInst.castShadow = true;
+		colInst.configure(createCylinderGeometry(.16, .19, 2.85, 20), new PhysicalMaterial3D({
+			color: 3359061,
+			roughness: .52,
+			metalness: .14
+		}), colCount, colCount);
+		for (let i = 0; i < colCount; i++) {
+			const ang = Math.PI + (i / (colCount - 1) - .5) * 1.95;
+			const cx = Math.sin(ang) * 4.05;
+			const cz = -.35 + Math.cos(ang) * 3.45;
+			const off = i * 16;
+			colInst.instanceMatrices[off + 0] = 1;
+			colInst.instanceMatrices[off + 5] = 1;
+			colInst.instanceMatrices[off + 10] = 1;
+			colInst.instanceMatrices[off + 12] = cx;
+			colInst.instanceMatrices[off + 13] = 1.58;
+			colInst.instanceMatrices[off + 14] = cz;
+			colInst.instanceMatrices[off + 15] = 1;
+			colInst.instanceColors[i * 4 + 0] = .92;
+			colInst.instanceColors[i * 4 + 1] = .95;
+			colInst.instanceColors[i * 4 + 2] = 1;
+			colInst.instanceColors[i * 4 + 3] = 1;
+		}
+		// 6 Radial Studio MatCap Sculptures in a grand crescent arc
+		const knotGeomA = createTorusKnotGeometry(.34, .115, 132, 24, 2, 3);
+		const knotGeomB = createTorusKnotGeometry(.33, .105, 132, 24, 3, 2);
+		const sphereGeom = createSphereGeometry(.42, 36, 26);
+		const pedestalGeom = createCylinderGeometry(.36, .42, .68, 28);
+		const plinthCapGeom = createBoxGeometry(.76, .08, .76);
+		const sculptEntries = [];
+		const reliefMaterials = [];
+		for (let i = 0; i < MATCAP_PRESETS_3D.length; i++) {
+			const preset = MATCAP_PRESETS_3D[i];
+			const t = i / (MATCAP_PRESETS_3D.length - 1);
+			const arcAng = (t - .5) * 1.92;
+			const px = Math.sin(arcAng) * 3.15;
+			const pz = .55 - Math.cos(arcAng) * 1.75;
+			const ped = scene.createRootEntity("Pedestal_" + preset);
+			ped.transform.setPosition(px, .5, pz);
+			const pedMr = ped.addComponent(MeshRenderer);
+			pedMr.geometry = pedestalGeom;
+			pedMr.material = pedestalMat;
+			const cap = scene.createRootEntity("PlinthCap_" + preset);
+			cap.transform.setPosition(px, .86, pz);
+			const capMr = cap.addComponent(MeshRenderer);
+			capMr.geometry = plinthCapGeom;
+			capMr.material = brassMat;
+			const mat = new PhysicalMaterial3D({
+				color: 0xffffff,
+				matcap: matcapTextures[preset],
+				matcapMix: 1,
+				unlit: false,
+				normalMap: filigreeNormal,
+				normalScale: .55,
+				uvScale: [2, 2],
+				clearcoat: preset === "obsidian-pearl" || preset === "jade-celadon" ? .65 : .2,
+				clearcoatRoughness: .08
+			});
+			reliefMaterials.push(mat);
+			const sculpt = scene.createRootEntity("Sculpt_" + preset);
+			sculpt.transform.setPosition(px, 1.42, pz);
+			const mr = sculpt.addComponent(MeshRenderer);
+			mr.geometry = i % 3 === 1 ? sphereGeom : i % 2 === 0 ? knotGeomA : knotGeomB;
+			mr.material = mat;
+			sculptEntries.push({
+				entity: sculpt,
+				phase: i * .95,
+				baseY: 1.42
+			});
+		}
+		// Centerpiece Hero Sculpture: Dual-Lobe Principled PBR (Clearcoat + Velvet Sheen + Subsurface + NormalMap)
+		// or interactive 1-click cycle through all 6 MatCap studio presets!
+		const heroPed = scene.createRootEntity("HeroPedestal");
+		heroPed.transform.setPosition(0, .44, .45);
+		const heroPedMr = heroPed.addComponent(MeshRenderer);
+		heroPedMr.geometry = createCylinderGeometry(.56, .66, .56, 36);
+		heroPedMr.material = pedestalMat;
+		const heroKnotGeom = createTorusKnotGeometry(.52, .165, 168, 30, 2, 3);
+		const heroMat = new PhysicalMaterial3D({
+			color: 0x991b1b,
+			roughness: .24,
+			metalness: .06,
+			clearcoat: 1,
+			clearcoatRoughness: .06,
+			sheen: .45,
+			sheenColor: 0xfda4af,
+			subsurface: .32,
+			normalMap: filigreeNormal,
+			normalScale: .65,
+			uvScale: [3, 2]
+		});
+		reliefMaterials.push(heroMat);
+		const heroEnt = scene.createRootEntity("HeroSculpture");
+		heroEnt.transform.setPosition(0, 1.46, .45);
+		const heroMr = heroEnt.addComponent(MeshRenderer);
+		heroMr.geometry = heroKnotGeom;
+		heroMr.material = heroMat;
+		// Off-screen frustum-culling probe mesh placed strictly behind the camera (`z = +18`)
+		// to verify live 6-plane hardware frustum culling in WebGL2 & WebGPU (`culledMeshes >= 1`)!
+		const culledProbe = scene.createRootEntity("BehindCameraFrustumProbe");
+		culledProbe.transform.setPosition(0, 2, 18);
+		const probeMr = culledProbe.addComponent(MeshRenderer);
+		probeMr.geometry = sphereGeom;
+		probeMr.material = daisMat;
+		let heroCoatIndex = -1;
+		let reliefOn = true;
+		let sunOrbitOn = true;
+		let elapsed = .85;
+		function applyHeroCoatMode(idx) {
+			heroCoatIndex = idx;
+			if (idx < 0) {
+				heroMat.matcap = null;
+				heroMat.color = 0x991b1b;
+				heroMat.clearcoat = 1;
+				heroMat.sheen = .45;
+				heroMat.subsurface = .32;
+				heroLabelEl.textContent = "HERO · RUBY URUSHI PBR LACQUER";
+				heroSubEl.textContent = "Clearcoat 1.0 · Sheen 0.45 · SSS 0.32 · Cotangent NormalMap";
+				paintMatcapPreview(matcapTextures["burnished-gold"]);
+			} else {
+				const pid = MATCAP_PRESETS_3D[idx];
+				heroMat.matcap = matcapTextures[pid];
+				heroMat.matcapMix = 1;
+				heroMat.color = 0xffffff;
+				heroLabelEl.textContent = "HERO MATCAP · " + pid.toUpperCase();
+				heroSubEl.textContent = "evaluateMatcapUv3D + 9-Tap PCF Shadow Coat";
+				paintMatcapPreview(matcapTextures[pid]);
+			}
+		}
+		applyHeroCoatMode(-1);
+		btnCycle.addEventListener("click", (ev) => {
+			ev.stopPropagation();
+			const next = heroCoatIndex + 1 >= MATCAP_PRESETS_3D.length ? -1 : heroCoatIndex + 1;
+			applyHeroCoatMode(next);
+		});
+		btnRelief.addEventListener("click", (ev) => {
+			ev.stopPropagation();
+			reliefOn = !reliefOn;
+			for (let i = 0; i < reliefMaterials.length; i++) {
+				reliefMaterials[i].normalScale = reliefOn ? i === reliefMaterials.length - 1 ? .65 : .55 : 0;
+			}
+			btnRelief.textContent = "🪨 Relief Normal: " + (reliefOn ? "ON" : "OFF");
+		});
+		btnSun.addEventListener("click", (ev) => {
+			ev.stopPropagation();
+			sunOrbitOn = !sunOrbitOn;
+			btnSun.textContent = "☀ Orbit Sun: " + (sunOrbitOn ? "ON" : "OFF");
+		});
+		const stepAtelier = (dt) => {
+			elapsed += dt;
+			if (sunOrbitOn) {
+				sunAzimuth = -.68 + Math.sin(elapsed * .55) * .55;
+				updateSunPose(sunAzimuth);
+			}
+			heroEnt.transform.setPosition(0, 1.46 + Math.sin(elapsed * 1.5) * .04, .45);
+			heroEnt.transform.setRotationEuler(elapsed * .35, elapsed * .72, .18);
+			for (let i = 0; i < sculptEntries.length; i++) {
+				const s = sculptEntries[i];
+				const p = s.entity.transform.position;
+				s.entity.transform.setPosition(p[0], s.baseY + Math.sin(elapsed * 1.7 + s.phase) * .035, p[2]);
+				s.entity.transform.setRotationEuler(.25 * Math.sin(elapsed + s.phase), elapsed * .6 + s.phase, 0);
+			}
+			scene.update(dt);
+		};
+		stepAtelier(1 / 60);
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const st = engine.lastRenderStats || {};
+			const label = engine.backendLabel || engine.backend;
+			backendTagEl.textContent = String(label).toUpperCase();
+			const shDraws = st.shadowDraws !== undefined ? st.shadowDraws : 0;
+			const culled = st.culledMeshes !== undefined ? st.culledMeshes : 0;
+			const vis = st.visibleMeshes !== undefined ? st.visibleMeshes : 0;
+			statsPillEl.textContent = "6 MatCaps · ShadowDraws: " + shDraws + " · Visible: " + vis + " (Culled: " + culled + ")";
+		};
+		updateHud();
+		const st0 = engine.lastRenderStats || {};
+		window.__STAGE_EXAMPLE_STATS__ = {
+			backend: engine.backend,
+			webGl2: engine.isWebGl2,
+			softwareFallback: engine.isSoftwareFallback,
+			matcapPresets: MATCAP_PRESETS_3D.length,
+			shadowDraws: st0.shadowDraws !== undefined ? st0.shadowDraws : 0,
+			visibleMeshes: st0.visibleMeshes !== undefined ? st0.visibleMeshes : 0,
+			culledMeshes: st0.culledMeshes !== undefined ? st0.culledMeshes : 0
+		};
+		if (window.__HOLT_MOUNT_INTERACTIVE__) {
+			window.__HOLT_MOUNT_INTERACTIVE__({
+				engine,
+				canvas,
+				onBeforeRender: (dt) => stepAtelier(Math.min(.05, dt)),
+				onAfterRender: updateHud
+			});
+		}
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		statsPillEl.textContent = "Error: " + (err && err.message || String(err));
+		window.__RENDER_ERROR__ = String(err && err.stack || err);
+	}
+})();
+</script>
+  </body>
+</html>

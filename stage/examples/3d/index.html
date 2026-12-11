@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>@holtjs/stage — 3D WebGPU Runnable Examples Gallery (19 Demos)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #0b101b;
+      color: #f8fafc;
+      font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+    }
+    header {
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid rgba(248, 250, 252, 0.12);
+    }
+    .eyebrow {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(182, 239, 72, 0.14);
+      border: 1px solid rgba(182, 239, 72, 0.42);
+      color: #b6ef48;
+      font: 800 11.5px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 0;
+      color: #cbd5e1;
+      max-width: 820px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      padding: 18px;
+      border-radius: 14px;
+      background: #121929;
+      border: 1px solid rgba(248, 250, 252, 0.12);
+    }
+    .card:hover {
+      border-color: rgba(182, 239, 72, 0.5);
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .num {
+      font: 800 12px/1 ui-monospace, monospace;
+      color: #38bdf8;
+    }
+    .ver {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(182, 239, 72, 0.14);
+      border: 1px solid rgba(182, 239, 72, 0.38);
+      color: #b6ef48;
+      font: 700 11px/1.2 ui-monospace, monospace;
+    }
+    .cat {
+      font-size: 11.5px;
+      color: #94a3b8;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 16.5px;
+      line-height: 1.35;
+    }
+    .card h2 a {
+      color: #f8fafc;
+      text-decoration: none;
+    }
+    .card h2 a:hover {
+      color: #b6ef48;
+    }
+    .card p {
+      margin: 0 0 12px;
+      color: #cbd5e1;
+      font-size: 13px;
+      flex: 1 1 auto;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .tags code {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #bae6fd;
+      font-size: 11px;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 12px;
+      border-radius: 9px;
+      background: rgba(24, 33, 52, 0.95);
+      border: 1px solid rgba(248, 250, 252, 0.16);
+      color: #f8fafc;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+    .btn.primary {
+      background: rgba(182, 239, 72, 0.16);
+      border-color: rgba(182, 239, 72, 0.5);
+      color: #d9f99d;
+    }
+    .btn:hover {
+      border-color: #b6ef48;
+      color: #ffffff;
+    }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="eyebrow">@holtjs/stage · 3D WebGPU Gallery</span>
+      <h1>Runnable 3D WebGPU Feature Examples (17 Scenes)</h1>
+      <p>Self-contained HTML + ESM scenes using standard <code>@holtjs/stage/*</code> import maps. Open any scene in a WebGPU browser to orbit, pan, and zoom interactively (with 0% idle GPU drain), or run <code>node examples/3d/run-example.mjs --verify-all</code> for headless 2× verification.</p>
+      <p><a class="btn primary" href="../device-check.html">设备自检 · Device check →</a> One page that tells what works on the device it is opened on: both 3D backends against reference pictures, speed, sound, input.</p>
+    </header>
+    <section class="grid">
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#01</span>
+          <span class="ver">v0.31.0</span>
+          <span class="cat">Physics, Vehicles &amp; Open-World Streaming</span>
+        </div>
+        <h2><a href="./01-open-world-vehicles-mods.html">3D Open-World Physics, 4-Wheel Vehicle &amp; Sandboxed Mod Prefabs</a></h2>
+        <p>4-wheel RaycastVehicle3D suspension &amp; rear drift, CharacterMotor3D capsule controller, glTF 2.0 humanoid skinning, and capability-sandboxed ModHost3D .dl prefabs.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/pbr3d</code><code>@holtjs/stage/gltf</code><code>@holtjs/stage/physics3d</code><code>@holtjs/stage/mod3d</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./01-open-world-vehicles-mods.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/01-open-world-vehicles-mods.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#02</span>
+          <span class="ver">v0.32.0</span>
+          <span class="cat">Physics, Vehicles &amp; Open-World Streaming</span>
+        </div>
+        <h2><a href="./02-dual-cascade-shadows-ragdoll-hlod.html">Dual-Cascade Shadows, 64 Punctual Lights, Live HLOD &amp; 11-Body Ragdoll3D</a></h2>
+        <p>Texel-snapped Dual-Cascade CSM shadows, 64 dynamic PointLight/SpotLights + half-res HDR Bloom, live-invalidatable ChunkStreamer3D HLOD, analytical solveTwoBoneIk3D, and 11-body Ragdoll3D + chassis impact denting.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/pbr3d</code><code>@holtjs/stage/physics3d</code><code>@holtjs/stage/mod3d</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./02-dual-cascade-shadows-ragdoll-hlod.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/02-dual-cascade-shadows-ragdoll-hlod.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#03</span>
+          <span class="ver">v0.33.0</span>
+          <span class="cat">GPU Compute, Batching &amp; Custom WGSL</span>
+        </div>
+        <h2><a href="./03-custom-wgsl-shaders-compute.html">Custom WGSL ShaderMaterial3D, PBR shaderHook &amp; WebGPU @compute</a></h2>
+        <p>Custom WGSL ShaderMaterial3D, PhysicalMaterial3D.shaderHook inheriting CSM + 64 lights + IBL, zero-copy WebGPU @compute StorageBuffer3D particle simulation, and procedural tangent-space normalMap.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/pbr3d</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./03-custom-wgsl-shaders-compute.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/03-custom-wgsl-shaders-compute.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#04</span>
+          <span class="ver">v0.34.0</span>
+          <span class="cat">Animation, AI Agents &amp; Narrative</span>
+        </div>
+        <h2><a href="./04-camera-director-story-raycaster.html">Cinematic CameraDirector3D, .dl Branching StoryRunner &amp; 3D Raycaster3D</a></h2>
+        <p>Over-the-shoulder CameraDirector3D dialogue framing &amp; spline dollies, .dl DataSheet branching StoryRunner + QuestJournal + deterministic StoryCheckpointManager, and exact 3D Raycaster3D.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/pbr3d</code><code>@holtjs/stage/story</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./04-camera-director-story-raycaster.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/04-camera-director-story-raycaster.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#05</span>
+          <span class="ver">v0.35.0</span>
+          <span class="cat">Desktop UI, Typography &amp; Editor Tools</span>
+        </div>
+        <h2><a href="./05-isomorphic-sdl3-gpui-studio.html">LÖVE-Style @holtjs/stage/sdl3 StageAppHost &amp; 0% Idle GPUI Studio</a></h2>
+        <p>Isomorphic Web + native SDL3 + wgpu-native StageAppHost with on-demand 0% idle desktop UI sleep, CJK IME candidate positioning, native file drop, and embedded 3D PBR viewport.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/pbr3d</code><code>@holtjs/stage/sdl3</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./05-isomorphic-sdl3-gpui-studio.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/05-isomorphic-sdl3-gpui-studio.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#06</span>
+          <span class="ver">v0.36.0</span>
+          <span class="cat">Geometry, Terrain &amp; Materials</span>
+        </div>
+        <h2><a href="./06-procedural-geometries-lod-morph.html">Procedural Geometries, Spline Extrusion, LODGroup &amp; 16-Bit Quantized Morphs</a></h2>
+        <p>Three.js-parity Lathe/ExtrudeSpline/Icosphere/Cylinder/Cone/Ring geometries, hysteresis LODGroup switching, BlendShape morph targets, and 50%-smaller KHR_mesh_quantization .glb round-trip.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/gltf</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./06-procedural-geometries-lod-morph.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/06-procedural-geometries-lod-morph.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#07</span>
+          <span class="ver">v0.37.0</span>
+          <span class="cat">Lighting, Sky, Water &amp; Post-Processing</span>
+        </div>
+        <h2><a href="./07-render-target-portals-postfx-decals.html">Offscreen RenderTarget3D Portals, .hdr IBL, SSAO/FXAA, Particles &amp; Decals</a></h2>
+        <p>Zero-copy offscreen RenderTarget3D portal camera, Radiance .hdr 5-mip GGX IBL, world-space SSAO + ColorGrading + Vignette + FXAA, frosted rough-glass pyramid, ParticleSystem3D, and 6-plane OBB DecalProjector3D.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./07-render-target-portals-postfx-decals.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/07-render-target-portals-postfx-decals.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#08</span>
+          <span class="ver">v0.38.0</span>
+          <span class="cat">Desktop UI, Typography &amp; Editor Tools</span>
+        </div>
+        <h2><a href="./08-orthographic-flipbook-spatial-audio.html">OrthographicCamera3D Diorama, Flipbook Particles &amp; 3D Binaural Spatial Audio</a></h2>
+        <p>Isometric OrthographicCamera3D diorama, sprite-sheet flipbook sub-UV ParticleSystem3D fire/smoke, and Woodworth binaural ITD/ILD + radial Doppler + raycast wall-occluded stereo spatial audio.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./08-orthographic-flipbook-spatial-audio.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/08-orthographic-flipbook-spatial-audio.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#09</span>
+          <span class="ver">v0.39.0</span>
+          <span class="cat">Physics, Vehicles &amp; Open-World Streaming</span>
+        </div>
+        <h2><a href="./09-planar-reflectors-navmesh-light-culling.html">PlanarReflector3D Mirrors, Multi-Floor 3D NavMesh3D &amp; 256-Light Frustum Culling</a></h2>
+        <p>Inverse-ACES HDR PlanarReflector3D mirrors &amp; wet marble floors, zero-WASM multi-story 3D triangle NavMesh3D funnel string-pulling + NavAgent3D steering, and 6-plane frustum punctual light culling.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/physics3d</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./09-planar-reflectors-navmesh-light-culling.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/09-planar-reflectors-navmesh-light-culling.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#10</span>
+          <span class="ver">v0.40.0</span>
+          <span class="cat">GPU Compute, Batching &amp; Custom WGSL</span>
+        </div>
+        <h2><a href="./10-gpu-indirect-culling-principled-pbr.html">GPU @compute + drawIndexedIndirect (12,288 Instances) &amp; Principled PBR</a></h2>
+        <p>12,288 GPU-resident instances frustum-culled and compacted via WGSL @compute + drawIndexedIndirect (0 CPU readbacks), Anisotropy / Charlie velvet Sheen / Airy thin-film Iridescence, and live 3D debug helpers.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/pbr3d</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./10-gpu-indirect-culling-principled-pbr.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/10-gpu-indirect-culling-principled-pbr.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#11</span>
+          <span class="ver">v0.41.0</span>
+          <span class="cat">Desktop UI, Typography &amp; Editor Tools</span>
+        </div>
+        <h2><a href="./11-gltf-gpu-instancing-dof-text3d.html">glTF EXT_mesh_gpu_instancing, Thin-Lens Bokeh DoF &amp; 3D Beveled Typography</a></h2>
+        <p>Zero-Entity glTF 2.0 EXT_mesh_gpu_instancing loader &amp; 16-bit .glb encoder, physical thin-lens Vogel-disk Bokeh Depth-of-Field, and zero-DOM 45°-beveled createText3DGeometry + Vector-SDF TextRenderer3D.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/gltf</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./11-gltf-gpu-instancing-dof-text3d.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/11-gltf-gpu-instancing-dof-text3d.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#12</span>
+          <span class="ver">v0.42.0</span>
+          <span class="cat">GPU Compute, Batching &amp; Custom WGSL</span>
+        </div>
+        <h2><a href="./12-animated-crowd-ssr-height-fog-gizmos.html">GPU Animated Skeletal Crowd (600 Agents in 1 Draw), Zero-MRT SSR &amp; TransformControls3D</a></h2>
+        <p>600 independently phased skeletal characters rendered in 1 drawIndexedIndirect call (InstancedCrowdRenderer3D, 0 CPU bone loops), linear-HDR zero-MRT Screen-Space Reflections, height-exp Mie fog, and interactive TransformControls3D.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./12-animated-crowd-ssr-height-fog-gizmos.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/12-animated-crowd-ssr-height-fog-gizmos.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#13</span>
+          <span class="ver">v0.43.0</span>
+          <span class="cat">Lighting, Sky, Water &amp; Post-Processing</span>
+        </div>
+        <h2><a href="./13-batched-mesh-rect-area-light-godrays.html">Single-Draw Multi-Geometry BatchedMesh3D, Studio RectAreaLight &amp; Volumetric God-Rays</a></h2>
+        <p>480 heterogeneous props across 5 distinct geometries rendered in 1 drawIndexed call (0 VBOs bound), analytical studio RectAreaLight softboxes, zero-MRT Contact Shadows, and Crepuscular Volumetric Sun God-Rays.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./13-batched-mesh-rect-area-light-godrays.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/13-batched-mesh-rect-area-light-godrays.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#14</span>
+          <span class="ver">v0.44.0</span>
+          <span class="cat">Lighting, Sky, Water &amp; Post-Processing</span>
+        </div>
+        <h2><a href="./14-instance-raycasting-reflection-probe-sss.html">Zero-Entity BatchedMesh Raycasting, Live Box-Parallax ReflectionProbe3D &amp; Subsurface PBR</a></h2>
+        <p>Exact instanceId &amp; geometryId 3D raycasting directly against BatchedMesh3D template pools (0 child Entities), live 6-face indoor AABB Box-Parallax ReflectionProbe3D, and backlit jade/wax subsurface translucency.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./14-instance-raycasting-reflection-probe-sss.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/14-instance-raycasting-reflection-probe-sss.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#15</span>
+          <span class="ver">v0.44.1</span>
+          <span class="cat">Animation, AI Agents &amp; Narrative</span>
+        </div>
+        <h2><a href="./15-stylized-chibi-autorig-ai-agent-npcs.html">Cozy-Chibi &amp; Quadruped Auto-Rig Retargeting + Live AI Agent NPCs (@holtjs/stage/agent)</a></h2>
+        <p>19-bone stylized cozy-chibi humanoid &amp; 16-bone quadruped .glb synthesis and leg-length Auto-Rig retargeting, bound live to streaming AI Agent NPC dialogue bubbles, lip-sync, and MCP world tools.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/gltf</code><code>@holtjs/stage/agent</code><code>@holtjs/craft/ai3d</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./15-stylized-chibi-autorig-ai-agent-npcs.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/15-stylized-chibi-autorig-ai-agent-npcs.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#16</span>
+          <span class="ver">v0.45.0</span>
+          <span class="cat">Animation, AI Agents &amp; Narrative</span>
+        </div>
+        <h2><a href="./16-gpu-skinning-selection-outline-physical-sky.html">Hardware GPU Vertex Skinning, Per-Instance Selection Outline3D (X-Ray) &amp; Physical Sky + Clouds</a></h2>
+        <p>Zero-CPU-loop hardware GPU vertex skinning &amp; Morph-before-Skin storage, FP16-safe per-entity &amp; single-instance BatchedMesh Outline3D (visible rings + behind-pillar X-ray + depth ink), and Rayleigh/Mie sky + volumetric FBM cumulus clouds.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/gltf</code><code>@holtjs/craft/ai3d</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./16-gpu-skinning-selection-outline-physical-sky.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/16-gpu-skinning-selection-outline-physical-sky.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#17</span>
+          <span class="ver">v0.46.0</span>
+          <span class="cat">Geometry, Terrain &amp; Materials</span>
+        </div>
+        <h2><a href="./17-splat-terrain-submeshes-occluder-water.html">4-Biome Splat TerrainRenderer3D, Multi-Material SubMeshes + Occluder3D &amp; Depth-Foam Water3D</a></h2>
+        <p>4-layer altitude/slope splat-blended TerrainRenderer3D (live brush sculpting, crack-free LOD skirts &amp; zero-copy PhysicsWorld3D heightfield sync), 1-VBO/IBO Geometry3D.groups multi-material lighthouse + Occluder3D wall culling, and depth-refracted Gerstner WaterRenderer3D with surf foam.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/physics3d</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./17-splat-terrain-submeshes-occluder-water.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/17-splat-terrain-submeshes-occluder-water.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#18</span>
+          <span class="ver">v0.47.0</span>
+          <span class="cat">Geometry, Terrain &amp; Materials</span>
+        </div>
+        <h2><a href="./18-foliage-scatter-ribbon-trails-sh-gi.html">Biome-Aware GPU Foliage + MeshSurfaceSampler, 3D Ribbon Trails &amp; Spherical Harmonics GI</a></h2>
+        <p>3,500+ GPU wind-animated &amp; orb-trampled meadow blades (FoliageRenderer3D + MeshSurfaceSampler3D rooftop moss, 0 CPU blade loops), Catmull-Rom smoothed HDR TrailRenderer3D motion ribbons, and L2 9-band LightProbe3D + 3D trilinear LightProbeVolume3D sanctuary GI.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/pbr3d</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./18-foliage-scatter-ribbon-trails-sh-gi.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/18-foliage-scatter-ribbon-trails-sh-gi.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-top">
+          <span class="num">#19</span>
+          <span class="ver">v0.48.0</span>
+          <span class="cat">Lighting, Sky, Water &amp; Post-Processing</span>
+        </div>
+        <h2><a href="./19-mesh-bvh-gpu-weather-lens-flares.html">Flat-TypedArray SAH MeshBVH3D, Zero-CPU 3D Weather &amp; Occluded Lens Flares</a></h2>
+        <p>Zero-dependency flat-TypedArray 8-bin SAH MeshBVH3D (19,300+ triangle picking &amp; wall occlusion with &lt;0.25% triangles tested), zero-CPU camera-wrapped toroidal 3D rain/snow + harbor splash rings (WeatherRenderer3D), and 5-ray aperture-occluded cinematic LensFlare3D.</p>
+        <div class="tags">
+          <code>@holtjs/stage/entity</code><code>@holtjs/stage/pbr3d</code>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./19-mesh-bvh-gpu-weather-lens-flares.html">Launch WebGPU Demo →</a>
+          <a class="btn" href="https://github.com/botiverse-play/stage/blob/main/examples/3d/19-mesh-bvh-gpu-weather-lens-flares.html" target="_blank" rel="noopener">View Source ↗</a>
+        </div>
+      </article>
+    </section>
+  </div>
+</body>
+</html>

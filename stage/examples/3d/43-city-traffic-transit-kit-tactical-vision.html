@@ -1,0 +1,1402 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>43 · Zero-GC 3D City TrafficNetwork3D (IDM), 1-VBO Metro Transit Kit &amp; Tactical LiDAR/NVG/FLIR Vision — @holtjs/stage (v0.72.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="43-city-traffic-transit-kit-tactical-vision" />
+  <meta name="holt-example-version" content="v0.72.0" />
+  <meta name="holt-example-title" content="43 · Zero-GC 3D City TrafficNetwork3D (IDM), 1-VBO Metro Transit Kit &amp; Tactical LiDAR/NVG/FLIR Vision" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0c131d;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+      cursor: pointer;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 4.5px;
+      padding: 3.5px 8px; border-radius: 99px;
+      background: rgba(10, 18, 28, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      color: #f0f9ff; font-size: 6.5px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 5.5px; border-radius: 99px;
+      font-size: 6.1px; font-weight: 700;
+      background: rgba(6, 182, 212, 0.26);
+      border: 1px solid rgba(34, 211, 238, 0.88);
+      color: #cffafe;
+    }
+    .pill-emerald {
+      background: rgba(16, 185, 129, 0.26);
+      border-color: rgba(52, 211, 153, 0.88);
+      color: #d1fae5;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.26);
+      border-color: rgba(251, 191, 36, 0.88);
+      color: #fef3c7;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 6px; border-radius: 99px;
+      background: rgba(10, 18, 28, 0.90);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #e2e8f0; font-size: 5.4px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.cyan { color: #67e8f9; }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+
+  <div id="hud-top">
+    <div class="bar">
+      <span class="pill">v0.72.0 · Wave 39</span>
+      <span>Zero-GC 3D TrafficNetwork3D (IDM) · 1-VBO Metro Transit Kit · Tactical LiDAR/NVG/FLIR</span>
+    </div>
+    <div class="bar">
+      <span id="sig-pill" class="pill pill-emerald">NS GREEN · EW RED</span>
+      <span id="stats" class="pill pill-amber">Booting WebGPU…</span>
+    </div>
+  </div>
+
+  <div id="hud-bottom">
+    <div class="tag"><b class="cyan">TrafficNetwork3D (IDM):</b> 10 Vehicles · 6-Phase Signal Stop-Lines · Brake-Light &amp; Pitch Squat</div>
+    <div class="tag"><b class="emerald">1-VBO Transit Kit:</b> Gantry · Bus Shelter · Toll Boom · Overpass · Subway</div>
+    <div class="tag"><b class="amber">Click Sensor:</b> 3D Depth LiDAR / Gen-3 P43 NVG / Ironbow FLIR / AgX PBR</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralTransitRenderer3D, TrafficAgent3D, TrafficNetwork3D, createBoxGeometry, createCylinderGeometry, createEngine } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const sigPillEl = document.getElementById("sig-pill");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+const SENSOR_MODES = [
+	"lidar-pulse",
+	"nvg-green",
+	"thermal-flir",
+	"pbr-clean"
+];
+const queryMode = params.get("mode");
+let sensorIdx = queryMode === "nvg" || queryMode === "nvg-green" ? 1 : queryMode === "thermal" || queryMode === "thermal-flir" ? 2 : queryMode === "pbr" || queryMode === "clean" ? 3 : 0;
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.floor.enabled = false;
+		scene.background = 528154;
+		scene.horizonColor = 1188408;
+		scene.ambientTopColor = 4942740;
+		scene.ambientBottomColor = 1054756;
+		scene.ambientIntensity = .56;
+		scene.exposure = 1.16;
+		scene.fog = {
+			enabled: true,
+			color: [
+				.05,
+				.09,
+				.16
+			],
+			density: .0045,
+			heightFalloff: .08
+		};
+		scene.shadows = {
+			enabled: true,
+			cascades: 2
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .72,
+			intensity: .46,
+			radius: 1.25
+		};
+		let currentPulseR = 18;
+		const applySensorPostFx = () => {
+			const modeName = SENSOR_MODES[sensorIdx];
+			if (modeName === "pbr-clean") {
+				scene.postProcessing = {
+					toneMapping: "agx",
+					vignette: {
+						intensity: .22,
+						smoothness: .48
+					}
+				};
+			} else if (modeName === "lidar-pulse") {
+				scene.postProcessing = {
+					toneMapping: "agx",
+					tacticalVision: {
+						enabled: true,
+						mode: "lidar-pulse",
+						intensity: 1.88,
+						contourSpacingMeters: 2,
+						pulseRadiusMeters: currentPulseR,
+						blend: .74
+					},
+					vignette: {
+						intensity: .22,
+						smoothness: .5
+					}
+				};
+			} else if (modeName === "nvg-green") {
+				scene.postProcessing = {
+					toneMapping: "agx",
+					tacticalVision: {
+						enabled: true,
+						mode: "nvg-green",
+						intensity: 1.15,
+						scanlineStrength: .3,
+						blend: .92
+					}
+				};
+			} else {
+				scene.postProcessing = {
+					toneMapping: "agx",
+					tacticalVision: {
+						enabled: true,
+						mode: "thermal-flir",
+						intensity: 1.25,
+						scanlineStrength: .22,
+						blend: .94
+					}
+				};
+			}
+		};
+		applySensorPostFx();
+		canvas.addEventListener("click", () => {
+			sensorIdx = (sensorIdx + 1) % SENSOR_MODES.length;
+			applySensorPostFx();
+		});
+		// Elevated isometric metropolitan intersection camera (`~18.6m` to intersection center — full unoccluded view of all 5 transit kits!)
+		const camEnt = scene.createRootEntity("IntersectionCamera");
+		camEnt.transform.setPosition(11.2, 8.2, 12.6);
+		camEnt.transform.lookAt([
+			-.3,
+			1.05,
+			-.9
+		]);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .25;
+		cam.far = 110;
+		// Cool moonlight directional key + warm urban avenue fill lights
+		const moonEnt = scene.createRootEntity("MoonKeyLight");
+		moonEnt.transform.setPosition(12, 18, 10);
+		moonEnt.transform.lookAt([
+			0,
+			0,
+			0
+		]);
+		const moon = moonEnt.addComponent(DirectLight);
+		moon.color = [
+			.74,
+			.86,
+			1
+		];
+		moon.intensity = 1.95;
+		const addStreetPointLight = (name, pos, color, intensity, range) => {
+			const e = scene.createRootEntity(name);
+			e.transform.setPosition(pos[0], pos[1], pos[2]);
+			const pl = e.addComponent(PointLight);
+			pl.color = color;
+			pl.intensity = intensity;
+			pl.range = range;
+			return pl;
+		};
+		addStreetPointLight("CenterHubGlow", [
+			0,
+			4.6,
+			0
+		], [
+			.72,
+			.88,
+			1
+		], 6.8, 16);
+		addStreetPointLight("BusShelterGlow", [
+			-6,
+			2.3,
+			-4.8
+		], [
+			1,
+			.78,
+			.42
+		], 7.2, 11);
+		addStreetPointLight("SubwayPortalGlow", [
+			5.9,
+			2.5,
+			-5.2
+		], [
+			.22,
+			.96,
+			.78
+		], 7.4, 11);
+		addStreetPointLight("TollPlazaGlow", [
+			-6.4,
+			2.4,
+			4.8
+		], [
+			1,
+			.6,
+			.24
+		], 6.5, 10);
+		// =====================================================================
+		// 1. 4-Way Metropolitan Asphalt Intersection, Sidewalks & Zebra Markings
+		// =====================================================================
+		const asphaltMat = new PhysicalMaterial3D({
+			color: [
+				.08,
+				.1,
+				.14
+			],
+			roughness: .42,
+			metalness: .1
+		});
+		const sidewalkMat = new PhysicalMaterial3D({
+			color: [
+				.23,
+				.26,
+				.31
+			],
+			roughness: .68,
+			metalness: .06
+		});
+		const whitePaintMat = new PhysicalMaterial3D({
+			color: [
+				.88,
+				.92,
+				.96
+			],
+			emissive: [
+				.1,
+				.12,
+				.15
+			],
+			roughness: .48,
+			metalness: .04
+		});
+		const yellowLineMat = new PhysicalMaterial3D({
+			color: [
+				.96,
+				.76,
+				.18
+			],
+			emissive: [
+				.22,
+				.15,
+				.02
+			],
+			roughness: .44,
+			metalness: .05
+		});
+		const addStaticBox = (name, size, pos, mat, castShadow = false) => {
+			const e = scene.createRootEntity(name);
+			e.transform.setPosition(pos[0], pos[1], pos[2]);
+			const mr = e.addComponent(MeshRenderer);
+			mr.geometry = createBoxGeometry(size[0], size[1], size[2]);
+			mr.material = mat;
+			mr.castShadow = castShadow;
+			mr.receiveShadow = true;
+			return e;
+		};
+		addStaticBox("AsphaltBase", [
+			38,
+			.12,
+			38
+		], [
+			0,
+			-.06,
+			0
+		], asphaltMat, false);
+		// 4 Raised corner pedestrian sidewalk plazas (`|x| > 3.6, |z| > 3.6`, top `y = 0.10`)
+		for (const sx of [-1, 1]) {
+			for (const sz of [-1, 1]) {
+				addStaticBox(`Sidewalk_${sx}_${sz}`, [
+					14,
+					.1,
+					14
+				], [
+					sx * 10.6,
+					.05,
+					sz * 10.6
+				], sidewalkMat, true);
+			}
+		}
+		// 4 Zebra crosswalks (`|x| = 4.25` and `|z| = 4.25`) + solid stop-bars (`|x| = 5.05`, `|z| = 5.05`)
+		for (let k = -3; k <= 3; k++) {
+			const offset = k * .92;
+			addStaticBox(`ZebraN_${k}`, [
+				.46,
+				.016,
+				1.25
+			], [
+				offset,
+				.008,
+				-4.25
+			], whitePaintMat);
+			addStaticBox(`ZebraS_${k}`, [
+				.46,
+				.016,
+				1.25
+			], [
+				offset,
+				.008,
+				4.25
+			], whitePaintMat);
+			addStaticBox(`ZebraW_${k}`, [
+				1.25,
+				.016,
+				.46
+			], [
+				-4.25,
+				.008,
+				offset
+			], whitePaintMat);
+			addStaticBox(`ZebraE_${k}`, [
+				1.25,
+				.016,
+				.46
+			], [
+				4.25,
+				.008,
+				offset
+			], whitePaintMat);
+		}
+		// Stop lines for approaching lanes (`NS` northbound `x=+1.7, z=+5.15`; southbound `x=-1.7, z=-5.15`; `EW` eastbound `z=+1.7, x=-5.15`; westbound `z=-1.7, x=+5.15`)
+		addStaticBox("StopBar_NB", [
+			3.1,
+			.018,
+			.24
+		], [
+			1.75,
+			.009,
+			5.18
+		], whitePaintMat);
+		addStaticBox("StopBar_SB", [
+			3.1,
+			.018,
+			.24
+		], [
+			-1.75,
+			.009,
+			-5.18
+		], whitePaintMat);
+		addStaticBox("StopBar_EB", [
+			.24,
+			.018,
+			3.1
+		], [
+			-5.18,
+			.009,
+			1.75
+		], whitePaintMat);
+		addStaticBox("StopBar_WB", [
+			.24,
+			.018,
+			3.1
+		], [
+			5.18,
+			.009,
+			-1.75
+		], whitePaintMat);
+		// Center double-yellow avenue medians
+		for (let d = 5.8; d <= 15.8; d += 2.2) {
+			addStaticBox(`MedianN_${d}`, [
+				.16,
+				.016,
+				1.25
+			], [
+				0,
+				.008,
+				-d
+			], yellowLineMat);
+			addStaticBox(`MedianS_${d}`, [
+				.16,
+				.016,
+				1.25
+			], [
+				0,
+				.008,
+				d
+			], yellowLineMat);
+			addStaticBox(`MedianW_${d}`, [
+				1.25,
+				.016,
+				.16
+			], [
+				-d,
+				.008,
+				0
+			], yellowLineMat);
+			addStaticBox(`MedianE_${d}`, [
+				1.25,
+				.016,
+				.16
+			], [
+				d,
+				.008,
+				0
+			], yellowLineMat);
+		}
+		// =====================================================================
+		// 2. All 5 `ProceduralTransitRenderer3D` 1-VBO 2-Material City Kits
+		// =====================================================================
+		const steelMat = new PhysicalMaterial3D({
+			color: [
+				.36,
+				.4,
+				.46
+			],
+			roughness: .46,
+			metalness: .62
+		});
+		const concretePierMat = new PhysicalMaterial3D({
+			color: [
+				.46,
+				.48,
+				.52
+			],
+			roughness: .68,
+			metalness: .1
+		});
+		const darkCanopyMat = new PhysicalMaterial3D({
+			color: [
+				.2,
+				.24,
+				.3
+			],
+			roughness: .38,
+			metalness: .58
+		});
+		const nsSignalAccentMat = new PhysicalMaterial3D({
+			color: [
+				.18,
+				.96,
+				.56
+			],
+			emissive: [
+				.12,
+				.88,
+				.44
+			],
+			roughness: .26,
+			metalness: .12
+		});
+		const ewSignalAccentMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.22,
+				.18
+			],
+			emissive: [
+				.95,
+				.14,
+				.1
+			],
+			roughness: .26,
+			metalness: .12
+		});
+		const shelterAccentMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.78,
+				.38
+			],
+			emissive: [
+				.72,
+				.48,
+				.16
+			],
+			roughness: .32,
+			metalness: .14
+		});
+		const tollAccentMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.42,
+				.14
+			],
+			emissive: [
+				.82,
+				.26,
+				.06
+			],
+			roughness: .28,
+			metalness: .16
+		});
+		const viaductAccentMat = new PhysicalMaterial3D({
+			color: [
+				.98,
+				.74,
+				.2
+			],
+			emissive: [
+				.64,
+				.42,
+				.06
+			],
+			roughness: .34,
+			metalness: .2
+		});
+		const metroAccentMat = new PhysicalMaterial3D({
+			color: [
+				.18,
+				.94,
+				.82
+			],
+			emissive: [
+				.14,
+				.78,
+				.68
+			],
+			roughness: .26,
+			metalness: .16
+		});
+		let totalTransitTris = 0;
+		const spawnTransitKit = (name, opts, pos, yawRad, pMat, aMat) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, yawRad, 0);
+			const comp = ent.addComponent(ProceduralTransitRenderer3D).configure({
+				...opts,
+				primaryMaterial: pMat,
+				accentMaterial: aMat,
+				buildBvh: true
+			});
+			totalTransitTris += comp.getGeometry().indices.length / 3;
+			return {
+				ent,
+				comp
+			};
+		};
+		// (1) NS Cantilevered Traffic-Signal & Highway Sign Gantry (SW corner spanning Northbound/Southbound avenue)
+		spawnTransitKit("Gantry_NS", {
+			preset: "traffic-gantry",
+			radius: 2.15,
+			height: 3.55
+		}, [
+			-2.35,
+			.1,
+			4.35
+		], 0, steelMat, nsSignalAccentMat);
+		// EW Cantilevered Traffic-Signal Gantry (NW corner spanning Eastbound/Westbound avenue)
+		spawnTransitKit("Gantry_EW", {
+			preset: "traffic-gantry",
+			radius: 2.05,
+			height: 3.45
+		}, [
+			-4.35,
+			.1,
+			-2.15
+		], Math.PI * .5, steelMat, ewSignalAccentMat);
+		// (2) Illuminated City Bus Shelter & Route-Map Lightbox (NW plaza facing camera so bench & route-map lightbox shine clearly!)
+		spawnTransitKit("BusShelter_NW", {
+			preset: "bus-shelter",
+			radius: 1.72,
+			height: 2.48
+		}, [
+			-6.15,
+			.1,
+			-4.95
+		], .26, darkCanopyMat, shelterAccentMat);
+		// (3) Express-Lane Toll Booth & Animated Pivoting Barrier Boom (SW plaza beside Eastbound approach)
+		const tollKit = spawnTransitKit("TollBooth_West", {
+			preset: "toll-booth-barrier",
+			radius: 1.82,
+			height: 2.42,
+			phaseDeg: 22
+		}, [
+			-6.45,
+			.1,
+			4.75
+		], .22, darkCanopyMat, tollAccentMat);
+		// (4) Elevated Metro Highway Overpass Viaduct Piers (North horizon backdrop)
+		spawnTransitKit("OverpassPier_NW", {
+			preset: "overpass-pier",
+			radius: 2.45,
+			height: 3.75
+		}, [
+			-4.8,
+			0,
+			-9.8
+		], 0, concretePierMat, viaductAccentMat);
+		spawnTransitKit("OverpassPier_NE", {
+			preset: "overpass-pier",
+			radius: 2.45,
+			height: 3.75
+		}, [
+			4.8,
+			0,
+			-9.8
+		], 0, concretePierMat, viaductAccentMat);
+		// Connecting elevated viaduct box-girder span across the central North avenue
+		addStaticBox("ViaductCenterSpan", [
+			5.2,
+			.28,
+			2.35
+		], [
+			0,
+			3.3,
+			-9.8
+		], concretePierMat, true);
+		// (5) Tiled Metropolitan Subway Stairwell Canopy & Glowing Portal Totem (NE plaza angled toward camera so descending steps + glowing portal marquee + globe beacon are visible!)
+		spawnTransitKit("SubwayEntrance_NE", {
+			preset: "subway-entrance",
+			radius: 1.75,
+			height: 2.55
+		}, [
+			5.95,
+			.1,
+			-5.15
+		], -Math.PI * .28, darkCanopyMat, metroAccentMat);
+		// =====================================================================
+		// 3. Closed 4-Way City Intersection `TrafficNetwork3D` & 10 IDM Vehicles
+		// =====================================================================
+		const trafficRoot = scene.createRootEntity("MetroTrafficNetwork");
+		const network = trafficRoot.addComponent(TrafficNetwork3D).configure({
+			greenDurationSec: 5.5,
+			amberDurationSec: 1.4,
+			allRedClearanceSec: .6,
+			initialPhaseTimeSec: .4,
+			lanes: [
+				(
+				// Northbound approach (`x = +1.75`, `z: +16 -> +0`, stop-line at `s = 10.8` => `z = +5.2`)
+				{
+					id: "nb_in",
+					points: [[
+						1.75,
+						0,
+						16
+					], [
+						1.75,
+						0,
+						0
+					]],
+					speedLimit: 8.6,
+					signalGroup: "NS",
+					stopLineDistance: 10.8,
+					nextLaneIds: ["nb_through", "nb_turn_east"]
+				}),
+				{
+					id: "nb_through",
+					points: [
+						[
+							1.75,
+							0,
+							0
+						],
+						[
+							1.75,
+							0,
+							-15.5
+						],
+						[
+							-1.75,
+							0,
+							-15.5
+						]
+					],
+					speedLimit: 9.2,
+					nextLaneIds: ["sb_in"]
+				},
+				{
+					id: "nb_turn_east",
+					points: [
+						[
+							1.75,
+							0,
+							0
+						],
+						[
+							2.4,
+							0,
+							1.5
+						],
+						[
+							15.5,
+							0,
+							1.75
+						],
+						[
+							15.5,
+							0,
+							-1.75
+						]
+					],
+					speedLimit: 7.4,
+					nextLaneIds: ["wb_in"]
+				},
+				(
+				// Southbound approach (`x = -1.75`, `z: -15.5 -> 0`, stop-line at `s = 10.3` => `z = -5.2`)
+				{
+					id: "sb_in",
+					points: [[
+						-1.75,
+						0,
+						-15.5
+					], [
+						-1.75,
+						0,
+						0
+					]],
+					speedLimit: 8.6,
+					signalGroup: "NS",
+					stopLineDistance: 10.3,
+					nextLaneIds: ["sb_through", "sb_turn_west"]
+				}),
+				{
+					id: "sb_through",
+					points: [
+						[
+							-1.75,
+							0,
+							0
+						],
+						[
+							-1.75,
+							0,
+							16
+						],
+						[
+							1.75,
+							0,
+							16
+						]
+					],
+					speedLimit: 9.2,
+					nextLaneIds: ["nb_in"]
+				},
+				{
+					id: "sb_turn_west",
+					points: [
+						[
+							-1.75,
+							0,
+							0
+						],
+						[
+							-2.4,
+							0,
+							-1.5
+						],
+						[
+							-15.5,
+							0,
+							-1.75
+						],
+						[
+							-15.5,
+							0,
+							1.75
+						]
+					],
+					speedLimit: 7.4,
+					nextLaneIds: ["eb_in"]
+				},
+				(
+				// Eastbound approach (`z = +1.75`, `x: -15.5 -> 0`, stop-line at `s = 10.3` => `x = -5.2`)
+				{
+					id: "eb_in",
+					points: [[
+						-15.5,
+						0,
+						1.75
+					], [
+						0,
+						0,
+						1.75
+					]],
+					speedLimit: 8.4,
+					signalGroup: "EW",
+					stopLineDistance: 10.3,
+					nextLaneIds: ["eb_through", "eb_turn_south"]
+				}),
+				{
+					id: "eb_through",
+					points: [
+						[
+							0,
+							0,
+							1.75
+						],
+						[
+							15.5,
+							0,
+							1.75
+						],
+						[
+							15.5,
+							0,
+							-1.75
+						]
+					],
+					speedLimit: 9,
+					nextLaneIds: ["wb_in"]
+				},
+				{
+					id: "eb_turn_south",
+					points: [
+						[
+							0,
+							0,
+							1.75
+						],
+						[
+							-1.5,
+							0,
+							2.4
+						],
+						[
+							-1.75,
+							0,
+							16
+						],
+						[
+							1.75,
+							0,
+							16
+						]
+					],
+					speedLimit: 7.2,
+					nextLaneIds: ["nb_in"]
+				},
+				(
+				// Westbound approach (`z = -1.75`, `x: +15.5 -> 0`, stop-line at `s = 10.3` => `x = +5.2`)
+				{
+					id: "wb_in",
+					points: [[
+						15.5,
+						0,
+						-1.75
+					], [
+						0,
+						0,
+						-1.75
+					]],
+					speedLimit: 8.4,
+					signalGroup: "EW",
+					stopLineDistance: 10.3,
+					nextLaneIds: ["wb_through", "wb_turn_north"]
+				}),
+				{
+					id: "wb_through",
+					points: [
+						[
+							0,
+							0,
+							-1.75
+						],
+						[
+							-15.5,
+							0,
+							-1.75
+						],
+						[
+							-15.5,
+							0,
+							1.75
+						]
+					],
+					speedLimit: 9,
+					nextLaneIds: ["eb_in"]
+				},
+				{
+					id: "wb_turn_north",
+					points: [
+						[
+							0,
+							0,
+							-1.75
+						],
+						[
+							1.5,
+							0,
+							-2.4
+						],
+						[
+							1.75,
+							0,
+							-15.5
+						],
+						[
+							-1.75,
+							0,
+							-15.5
+						]
+					],
+					speedLimit: 7.2,
+					nextLaneIds: ["sb_in"]
+				}
+			]
+		});
+		const wheelGeom = createCylinderGeometry(.24, .24, .16, 12);
+		const wheelMat = new PhysicalMaterial3D({
+			color: [
+				.1,
+				.11,
+				.13
+			],
+			roughness: .72,
+			metalness: .15
+		});
+		const glassCabinMat = new PhysicalMaterial3D({
+			color: [
+				.14,
+				.22,
+				.32
+			],
+			roughness: .18,
+			metalness: .85
+		});
+		const headlightMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.96,
+				.86
+			],
+			emissive: [
+				1.45,
+				1.32,
+				.98
+			],
+			roughness: .2
+		});
+		const vehicleVisuals = [];
+		const CAR_SPECS = [
+			(
+			// Halted / queuing Eastbound platoon (`EW = red`) -> glowing ruby brake lights right in foreground-left!
+			{
+				name: "Taxi_EB0",
+				laneId: "eb_in",
+				dist: 8.2,
+				speed: 4.5,
+				color: [
+					.96,
+					.74,
+					.12
+				],
+				len: 2.05,
+				h: .56,
+				roof: .42,
+				seed: 0
+			}),
+			{
+				name: "SUV_EB1",
+				laneId: "eb_in",
+				dist: 4.4,
+				speed: 5.5,
+				color: [
+					.22,
+					.52,
+					.88
+				],
+				len: 2.2,
+				h: .64,
+				roof: .48,
+				seed: 1
+			},
+			{
+				name: "Coupe_EB2",
+				laneId: "eb_in",
+				dist: .6,
+				speed: 6,
+				color: [
+					.86,
+					.2,
+					.22
+				],
+				len: 1.98,
+				h: .52,
+				roof: .38,
+				seed: 0
+			},
+			(
+			// Halted / queuing Westbound platoon (`EW = red`) -> foreground-right!
+			{
+				name: "CityVan_WB0",
+				laneId: "wb_in",
+				dist: 8,
+				speed: 4.8,
+				color: [
+					.88,
+					.9,
+					.94
+				],
+				len: 2.35,
+				h: .76,
+				roof: .54,
+				seed: 1
+			}),
+			{
+				name: "Sedan_WB1",
+				laneId: "wb_in",
+				dist: 3.8,
+				speed: 5.8,
+				color: [
+					.2,
+					.76,
+					.62
+				],
+				len: 2.05,
+				h: .54,
+				roof: .4,
+				seed: 0
+			},
+			(
+			// Active green-wave Northbound & Southbound vehicles cruising & turning right through the center crosswalks!
+			{
+				name: "MetroBus_NB0",
+				laneId: "nb_in",
+				dist: 10.2,
+				speed: 7.6,
+				color: [
+					.16,
+					.68,
+					.92
+				],
+				len: 2.85,
+				h: .92,
+				roof: .62,
+				seed: 0,
+				isBus: true
+			}),
+			{
+				name: "Sport_NB1",
+				laneId: "nb_in",
+				dist: 4.8,
+				speed: 8,
+				color: [
+					.95,
+					.38,
+					.12
+				],
+				len: 2,
+				h: .5,
+				roof: .36,
+				seed: 1
+			},
+			{
+				name: "Taxi_NB2",
+				laneId: "nb_in",
+				dist: .5,
+				speed: 7.4,
+				color: [
+					.96,
+					.74,
+					.12
+				],
+				len: 2.05,
+				h: .56,
+				roof: .42,
+				seed: 0
+			},
+			{
+				name: "Patrol_SB0",
+				laneId: "sb_in",
+				dist: 9.8,
+				speed: 7.8,
+				color: [
+					.28,
+					.34,
+					.44
+				],
+				len: 2.12,
+				h: .56,
+				roof: .42,
+				seed: 0
+			},
+			{
+				name: "Delivery_SB1",
+				laneId: "sb_in",
+				dist: 3.9,
+				speed: 7.5,
+				color: [
+					.76,
+					.52,
+					.92
+				],
+				len: 2.28,
+				h: .72,
+				roof: .52,
+				seed: 1
+			}
+		];
+		for (const spec of CAR_SPECS) {
+			const carRoot = scene.createRootEntity(spec.name);
+			trafficRoot.addChild(carRoot);
+			const bodyMat = new PhysicalMaterial3D({
+				color: spec.color,
+				emissive: [
+					spec.color[0] * .08,
+					spec.color[1] * .08,
+					spec.color[2] * .08
+				],
+				roughness: .28,
+				metalness: .42
+			});
+			const brakeMat = new PhysicalMaterial3D({
+				color: [
+					.95,
+					.12,
+					.1
+				],
+				emissive: [
+					.35,
+					.03,
+					.02
+				],
+				roughness: .24
+			});
+			const width = spec.isBus ? 1.24 : 1.06;
+			// Lower chassis (`+Z` is vehicle forward)
+			const chassis = scene.createRootEntity(`${spec.name}_Body`);
+			carRoot.addChild(chassis);
+			chassis.transform.setPosition(0, .22 + spec.h * .5, 0);
+			const cmr = chassis.addComponent(MeshRenderer);
+			cmr.geometry = createBoxGeometry(width, spec.h, spec.len);
+			cmr.material = bodyMat;
+			// Cabin greenhouse
+			const cabin = scene.createRootEntity(`${spec.name}_Cabin`);
+			carRoot.addChild(cabin);
+			cabin.transform.setPosition(0, .22 + spec.h + spec.roof * .46, spec.isBus ? .02 : -.1);
+			const gmr = cabin.addComponent(MeshRenderer);
+			gmr.geometry = createBoxGeometry(width * .86, spec.roof, spec.len * (spec.isBus ? .88 : .54));
+			gmr.material = spec.isBus ? bodyMat : glassCabinMat;
+			// Twin front headlights (`+z`) & twin rear brake lights (`-z`)
+			for (const sx of [-1, 1]) {
+				const hl = scene.createRootEntity(`${spec.name}_HL_${sx}`);
+				carRoot.addChild(hl);
+				hl.transform.setPosition(sx * width * .34, .26 + spec.h * .48, spec.len * .5 + .02);
+				const hmr = hl.addComponent(MeshRenderer);
+				hmr.geometry = createBoxGeometry(.2, .11, .05);
+				hmr.material = headlightMat;
+				const bl = scene.createRootEntity(`${spec.name}_BL_${sx}`);
+				carRoot.addChild(bl);
+				bl.transform.setPosition(sx * width * .34, .28 + spec.h * .5, -spec.len * .5 - .02);
+				const bmr = bl.addComponent(MeshRenderer);
+				bmr.geometry = createBoxGeometry(.24, .11, .05);
+				bmr.material = brakeMat;
+			}
+			// 4 Wheels
+			const wheelZ = spec.len * .32;
+			for (const sx of [-1, 1]) {
+				for (const sz of [-1, 1]) {
+					const wh = scene.createRootEntity(`${spec.name}_W_${sx}_${sz}`);
+					carRoot.addChild(wh);
+					wh.transform.setPosition(sx * (width * .48), .24, sz * wheelZ);
+					wh.transform.setRotationEuler(0, 0, Math.PI * .5);
+					const wmr = wh.addComponent(MeshRenderer);
+					wmr.geometry = wheelGeom;
+					wmr.material = wheelMat;
+				}
+			}
+			const agent = carRoot.addComponent(TrafficAgent3D).configure({
+				laneId: spec.laneId,
+				distanceOnLane: spec.dist,
+				speed: spec.speed,
+				desiredSpeed: spec.isBus ? 7.8 : 8.8,
+				halfLength: spec.len * .52,
+				minJamGap: 1.35,
+				pitchTiltGain: .016,
+				forwardAxis: "+z",
+				routeSeed: spec.seed
+			});
+			vehicleVisuals.push({
+				agent,
+				brakeMat
+			});
+		}
+		let boomAngleDeg = 14;
+		const setSignalMaterialColor = (mat, sigState) => {
+			if (sigState === "green") {
+				mat.color = [
+					.16,
+					.96,
+					.56
+				];
+				mat.emissive = [
+					.12,
+					.92,
+					.46
+				];
+			} else if (sigState === "amber") {
+				mat.color = [
+					1,
+					.74,
+					.14
+				];
+				mat.emissive = [
+					.95,
+					.62,
+					.06
+				];
+			} else {
+				mat.color = [
+					1,
+					.2,
+					.16
+				];
+				mat.emissive = [
+					.98,
+					.12,
+					.08
+				];
+			}
+		};
+		const stepCityTraffic = (dt) => {
+			scene.update(dt);
+			const nsSig = network.getSignalState("NS");
+			const ewSig = network.getSignalState("EW");
+			setSignalMaterialColor(nsSignalAccentMat, nsSig);
+			setSignalMaterialColor(ewSignalAccentMat, ewSig);
+			// Lift express toll-booth boom arm smoothly when EW avenue signal turns green
+			tollKit.comp.buildBvh = false;
+			const targetBoom = ewSig === "green" ? 68 : 14;
+			boomAngleDeg += (targetBoom - boomAngleDeg) * Math.min(1, dt * 4.2);
+			if (Math.abs(boomAngleDeg - tollKit.comp.phaseDeg) > 1.2) {
+				tollKit.comp.rebuild({ phaseDeg: boomAngleDeg });
+			}
+			// Flare rear ruby brake lights on decelerating or red-light stopped vehicles
+			for (let i = 0; i < vehicleVisuals.length; i++) {
+				const v = vehicleVisuals[i];
+				if (v.agent.isBraking) {
+					v.brakeMat.emissive = [
+						1.65,
+						.14,
+						.1
+					];
+				} else {
+					v.brakeMat.emissive = [
+						.28,
+						.03,
+						.02
+					];
+				}
+			}
+			if (SENSOR_MODES[sensorIdx] === "lidar-pulse") {
+				currentPulseR = 8.5 + scene.timeSec * 6 % 21;
+				applySensorPostFx();
+			}
+		};
+		// Pre-warm `1.55s` (`93` frames): EW platoons brake & halt cleanly behind red stop-lines with ruby brake lights while NS green-wave vehicles cross & turn through the intersection, and LiDAR rangefinder wave hits `~14.5m` right across the center crosswalk!
+		for (let f = 0; f < 93; f++) {
+			stepCityTraffic(1 / 60);
+		}
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			const nsSig = network.getSignalState("NS").toUpperCase();
+			const ewSig = network.getSignalState("EW").toUpperCase();
+			sigPillEl.textContent = `NS ${nsSig} · EW ${ewSig}`;
+			const brakingCount = vehicleVisuals.filter((v) => v.agent.isBraking).length;
+			const modeLabel = SENSOR_MODES[sensorIdx] === "lidar-pulse" ? "3D LiDAR Scanner" : SENSOR_MODES[sensorIdx] === "nvg-green" ? "Gen-3 P43 NVG" : SENSOR_MODES[sensorIdx] === "thermal-flir" ? "Ironbow FLIR" : "AgX Night PBR";
+			statsEl.textContent = `${modeLabel} · 10 IDM Cars (${brakingCount} Braking) · 7 Transit Kits (${Math.round(totalTransitTris).toLocaleString()} Tris) · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			tacticalVisionActive: Boolean(SENSOR_MODES[sensorIdx] !== "pbr-clean" && (engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.tacticalVisionActive))),
+			sensorMode: SENSOR_MODES[sensorIdx],
+			softwareFallback: engine.isSoftwareFallback,
+			transitPresets: 5,
+			totalTransitTris,
+			vehicleCount: network.agents.length,
+			signalPhase: network.signalSample.phase
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onBeforeRender: (dt) => stepCityTraffic(Math.min(.05, dt)),
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		statsEl.textContent = "Error: " + (err && err.message ? err.message : String(err));
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

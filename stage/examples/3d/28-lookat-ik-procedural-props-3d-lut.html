@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>28 · Constrained Multi-Bone LookAtIk3D, 1-VBO 3D Sanctuary Props &amp; 3D Color-Grading LUT — @holtjs/stage (v0.57.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="28-lookat-ik-procedural-props-3d-lut" />
+  <meta name="holt-example-version" content="v0.57.0" />
+  <meta name="holt-example-title" content="28 · Constrained Multi-Bone LookAtIk3D, 1-VBO 3D Sanctuary Props &amp; Ruins + Zero-Pass 3D Color-Grading .cube LUT" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #070b14;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.2px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.6px; font-weight: 700;
+      background: rgba(56, 189, 248, 0.22);
+      border: 1px solid rgba(56, 189, 248, 0.74);
+      color: #bae6fd;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.72);
+      color: #fde68a;
+    }
+    .pill-rose {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: rgba(251, 113, 133, 0.74);
+      color: #fecdd3;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.4px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.cyan { color: #7dd3fc; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.rose { color: #fda4af; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.57.0</span>
+      <span class="pill">4-Bone LookAtIk3D</span>
+      <span class="pill pill-amber">1-VBO Sanctuary Props</span>
+      <span class="pill pill-rose">Kodak-2383 3D LUT</span>
+    </div>
+    <div class="bar" id="stats">Initializing Sanctuary Bridge...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="cyan">LookAtIk3D:</b> spine→chest→neck→head twist-free 2-DOF gaze tracking</div>
+    <div class="tag"><b class="amber">Props:</b> stone-bridge · fluted-column · ruined-pillar · brazier · crate</div>
+    <div class="tag"><b class="rose">3D LUT:</b> 0-pass 256×16 Hald .cube grade</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, FatLineRenderer3D, LookAtIk3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralPropRenderer3D, ProceduralRockRenderer3D, Script, createBoxGeometry, createCapsuleGeometry, createCinemaLut3D, createConeGeometry, createCylinderGeometry, createEngine, createPlaneGeometry, createSphereGeometry, createTriplanarMaterial3D, encodeCubeLut3D, parseCubeLut3D } from "@holtjs/stage/entity";
+const _defineProperty = (obj, key, value) => (key in obj ? Object.defineProperty(obj, key, {
+	value,
+	enumerable: true,
+	configurable: true,
+	writable: true
+}) : obj[key] = value, obj);
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		// Round-trip a real Kodak-2383 16^3 .cube 3D Color-Grading LUT to exercise parseCubeLut3D -> GPU Hald strip!
+		const kodakCubeText = encodeCubeLut3D(createCinemaLut3D("kodak-2383", 16));
+		const kodakLut = parseCubeLut3D(kodakCubeText);
+		scene.ambientTopColor = 3893656;
+		scene.ambientBottomColor = 1973030;
+		scene.ambientIntensity = .88;
+		scene.exposure = 1.12;
+		scene.shadow = {
+			enabled: true,
+			resolution: 2048,
+			cascades: 2,
+			radius: 1.5,
+			intensity: .78
+		};
+		scene.sky = {
+			enabled: true,
+			sunDirection: [
+				.54,
+				.36,
+				-.76
+			],
+			turbidity: 2.8,
+			rayleigh: 1.35,
+			clouds: {
+				coverage: .36,
+				density: .78,
+				altitude: 165
+			}
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: 1.05,
+			intensity: .36,
+			anamorphic: .52,
+			tint: 0xffdfa8
+		};
+		scene.outline = {
+			enabled: true,
+			thickness: 1.8,
+			primaryColor: 3718648,
+			secondaryColor: 0xfbbf24
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				radius: .65,
+				intensity: .72,
+				multiBounce: true
+			},
+			colorGrading: {
+				toneMapping: "agx",
+				contrast: 1.04,
+				saturation: 1.05,
+				lut: kodakLut,
+				lutIntensity: .86
+			},
+			vignette: {
+				intensity: .24,
+				smoothness: .52
+			}
+		};
+		// Camera framing the arched stone bridge, colonnade props, both 4-bone LookAtIk3D sentinels & floating Astral Sun-Relic
+		const camEnt = scene.createRootEntity("MainCamera");
+		camEnt.transform.setPosition(.12, 2.72, 7.18);
+		camEnt.transform.lookAt([
+			0,
+			1.42,
+			-.1
+		]);
+		const cam = camEnt.addComponent(Camera);
+		// Golden-hour key sun + cool sanctuary fill + warm brazier fire lights
+		const sunEnt = scene.createRootEntity("GoldenSun");
+		sunEnt.transform.setPosition(8, 7, -9);
+		sunEnt.transform.lookAt([
+			0,
+			1,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = 0xffe0a8;
+		sun.intensity = 2.65;
+		const fillEnt = scene.createRootEntity("CoolSkyFill");
+		fillEnt.transform.setPosition(-6, 5, 7);
+		fillEnt.transform.lookAt([
+			0,
+			1.2,
+			0
+		]);
+		const fill = fillEnt.addComponent(DirectLight);
+		fill.color = 8246268;
+		fill.intensity = .85;
+		// Courtyard flagstones & central reflective canal under the stone bridge
+		const flagstoneMat = createTriplanarMaterial3D({
+			color: 4674921,
+			topColor: 6583435,
+			topBlend: .58,
+			scale: .45,
+			roughness: .8
+		});
+		const leftBank = scene.createRootEntity("LeftCourtyard");
+		leftBank.transform.setPosition(-6.2, 0, .6);
+		const lbmr = leftBank.addComponent(MeshRenderer);
+		lbmr.geometry = createBoxGeometry(7.6, .28, 15);
+		lbmr.material = flagstoneMat;
+		lbmr.receiveShadow = true;
+		const rightBank = scene.createRootEntity("RightCourtyard");
+		rightBank.transform.setPosition(6.2, 0, .6);
+		const rbmr = rightBank.addComponent(MeshRenderer);
+		rbmr.geometry = createBoxGeometry(7.6, .28, 15);
+		rbmr.material = flagstoneMat;
+		rbmr.receiveShadow = true;
+		const forePlaza = scene.createRootEntity("ForegroundPlaza");
+		forePlaza.transform.setPosition(0, -.02, 4.15);
+		const fpmr = forePlaza.addComponent(MeshRenderer);
+		fpmr.geometry = createBoxGeometry(6, .24, 5.2);
+		fpmr.material = flagstoneMat;
+		fpmr.receiveShadow = true;
+		const canalEnt = scene.createRootEntity("SanctuaryCanal");
+		canalEnt.transform.setPosition(0, -.06, -.95);
+		canalEnt.transform.setRotationEuler(-Math.PI / 2, 0, 0);
+		const cmr = canalEnt.addComponent(MeshRenderer);
+		cmr.geometry = createPlaneGeometry(6.2, 9.5, 1, 1);
+		cmr.material = new PhysicalMaterial3D({
+			color: 932435,
+			roughness: .14,
+			metalness: .35,
+			clearcoat: .85,
+			clearcoatRoughness: .08
+		});
+		// ---- 1. Procedural 1-VBO 2-Material Sanctuary Prop & Ruin Kit (`ProceduralPropRenderer3D`) ----
+		const travertineMat = new PhysicalMaterial3D({
+			color: 0xd9d2c5,
+			roughness: .7,
+			metalness: .05
+		});
+		const weatheredAshlarMat = new PhysicalMaterial3D({
+			color: 0x9aa3af,
+			roughness: .82,
+			metalness: .04
+		});
+		const gildedBronzeMat = new PhysicalMaterial3D({
+			color: 0xd4a146,
+			roughness: .32,
+			metalness: .78
+		});
+		const keystoneIvoryMat = new PhysicalMaterial3D({
+			color: 0xf1ebd9,
+			roughness: .56,
+			metalness: .12
+		});
+		let totalPropTris = 0;
+		const addProp = (name, pos, yaw, cfg) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			if (yaw) ent.transform.setRotationEuler(0, yaw, 0);
+			const ppr = ent.addComponent(ProceduralPropRenderer3D).configure(cfg);
+			totalPropTris += Math.floor(ppr.getGeometry().indices.length / 3);
+			return {
+				ent,
+				ppr
+			};
+		};
+		// Hero Centerpiece: Arched Masonry Stone Bridge spanning the canal (`preset: 'stone-bridge'`)
+		const bridge = addProp("SanctuaryBridge", [
+			0,
+			0,
+			-.35
+		], 0, {
+			preset: "stone-bridge",
+			span: 5.6,
+			width: 2.05,
+			height: 1.52,
+			primaryMaterial: weatheredAshlarMat,
+			trimMaterial: keystoneIvoryMat,
+			buildBvh: true
+		});
+		// Pair of Fluted Classical Temple Columns flanking the crossing (`preset: 'fluted-column'`)
+		addProp("WestFlutedColumn", [
+			-3.55,
+			.14,
+			-1.65
+		], .15, {
+			preset: "fluted-column",
+			radius: .36,
+			height: 3.35,
+			flutes: 16,
+			primaryMaterial: travertineMat,
+			trimMaterial: gildedBronzeMat
+		});
+		addProp("EastFlutedColumn", [
+			3.55,
+			.14,
+			-1.65
+		], -.15, {
+			preset: "fluted-column",
+			radius: .36,
+			height: 3.35,
+			flutes: 16,
+			primaryMaterial: travertineMat,
+			trimMaterial: gildedBronzeMat
+		});
+		// Fractured Ancient Pillar + Fallen Fluted Drum (`preset: 'ruined-pillar'`)
+		addProp("EastRuinedPillar", [
+			2.92,
+			.14,
+			1.38
+		], .65, {
+			preset: "ruined-pillar",
+			seed: 707,
+			radius: .35,
+			height: 2.38,
+			flutes: 16,
+			primaryMaterial: travertineMat,
+			trimMaterial: gildedBronzeMat
+		});
+		// Coopered Oak Barrel + Iron-Bound Cargo Crate Supply Cache (`preset: 'barrel-crate'`)
+		addProp("WestSupplyCache", [
+			-2.65,
+			.14,
+			1.72
+		], .32, {
+			preset: "barrel-crate",
+			seed: 404,
+			radius: .35,
+			height: .9
+		});
+		// Twin Sanctuary Fire Braziers (`preset: 'brazier-pedestal'`) + warm amber point lights
+		const brazierPositions = [[
+			-1.78,
+			.1,
+			2.05
+		], [
+			2.05,
+			.14,
+			-.25
+		]];
+		for (let b = 0; b < brazierPositions.length; b++) {
+			const bp = brazierPositions[b];
+			addProp(`Brazier_${b}`, bp, b * .4, {
+				preset: "brazier-pedestal",
+				seed: 900 + b,
+				radius: .4,
+				height: 1.18
+			});
+			const fireLightEnt = scene.createRootEntity(`BrazierLight_${b}`);
+			fireLightEnt.transform.setPosition(bp[0], bp[1] + 1.42, bp[2]);
+			const pl = fireLightEnt.addComponent(PointLight);
+			pl.color = 0xff8c2b;
+			pl.intensity = 4.2;
+			pl.range = 6.5;
+		}
+		// Subtle rocky shore boulders along canal bank (`ProceduralRockRenderer3D` from v0.56.0)
+		const bankRock = scene.createRootEntity("CanalBoulder");
+		bankRock.transform.setPosition(-2.25, .02, -1.95);
+		bankRock.addComponent(ProceduralRockRenderer3D).configure({
+			preset: "boulder",
+			seed: 312,
+			radius: .62
+		});
+		// ---- 2. Floating Astral Sun-Relic Target Entity (tracked by BOTH 4-bone `LookAtIk3D` Sentinels!) ----
+		const relicEnt = scene.createRootEntity("AstralSunRelic");
+		const relicBasePos = [
+			.22,
+			2.96,
+			.72
+		];
+		relicEnt.transform.setPosition(relicBasePos[0], relicBasePos[1], relicBasePos[2]);
+		const relicCoreMat = new PhysicalMaterial3D({
+			color: 0xfef3c7,
+			emissive: 3718648,
+			emissiveIntensity: 4.2,
+			roughness: .1,
+			metalness: .15
+		});
+		const relicRingMat = new PhysicalMaterial3D({
+			color: 0xfbbf24,
+			emissive: 0xf59e0b,
+			emissiveIntensity: 1.9,
+			roughness: .24,
+			metalness: .85
+		});
+		const coreMr = relicEnt.addComponent(MeshRenderer);
+		coreMr.geometry = createSphereGeometry(.2, 20, 16);
+		coreMr.material = relicCoreMat;
+		const haloA = relicEnt.createChild("HaloRingA");
+		haloA.transform.setRotationEuler(.55, .35, 0);
+		const haMr = haloA.addComponent(MeshRenderer);
+		haMr.geometry = createCylinderGeometry(.34, .34, .045, 24);
+		haMr.material = relicRingMat;
+		const relicLight = relicEnt.addComponent(PointLight);
+		relicLight.color = 8246268;
+		relicLight.intensity = 3.6;
+		relicLight.range = 7;
+		scene.setEntityOutline(relicEnt, 1);
+		// ---- 3. Build Two Articulated 4-Bone (`spine -> chest -> neck -> head`) Humanoid Sentinels ----
+		const buildSentinel = (name, worldPos, bodyYawRad, palette) => {
+			const armorMain = new PhysicalMaterial3D({
+				color: palette.armor,
+				roughness: .34,
+				metalness: .42
+			});
+			const armorDark = new PhysicalMaterial3D({
+				color: 2568772,
+				roughness: .48,
+				metalness: .45
+			});
+			const trimGold = new PhysicalMaterial3D({
+				color: palette.trim,
+				roughness: .28,
+				metalness: .78
+			});
+			const visorGlow = new PhysicalMaterial3D({
+				color: palette.visor,
+				emissive: palette.visor,
+				emissiveIntensity: 4,
+				roughness: .12
+			});
+			const root = scene.createRootEntity(name);
+			root.transform.setPosition(worldPos[0], worldPos[1], worldPos[2]);
+			root.transform.setRotationEuler(0, bodyYawRad, 0);
+			// Grounded legs + hips
+			for (const side of [-1, 1]) {
+				const leg = root.createChild(side < 0 ? "LegL" : "LegR");
+				leg.transform.setPosition(side * .14, .44, 0);
+				const lmr = leg.addComponent(MeshRenderer);
+				lmr.geometry = createCapsuleGeometry(.085, .68, 8, 12);
+				lmr.material = armorDark;
+				const boot = root.createChild(side < 0 ? "BootL" : "BootR");
+				boot.transform.setPosition(side * .14, .08, .05);
+				const bmr = boot.addComponent(MeshRenderer);
+				bmr.geometry = createBoxGeometry(.16, .14, .26);
+				bmr.material = trimGold;
+			}
+			const hips = root.createChild("hips");
+			hips.transform.setPosition(0, .84, 0);
+			const hmr = hips.addComponent(MeshRenderer);
+			hmr.geometry = createBoxGeometry(.4, .18, .26);
+			hmr.material = armorDark;
+			// Bone 1: `spine`
+			const spine = hips.createChild("spine");
+			spine.transform.setPosition(0, .18, 0);
+			const spMr = spine.addComponent(MeshRenderer);
+			spMr.geometry = createBoxGeometry(.42, .24, .26);
+			spMr.material = armorMain;
+			// Bone 2: `chest` + pauldrons + chestplate emblem + arms
+			const chest = spine.createChild("chest");
+			chest.transform.setPosition(0, .24, 0);
+			const chMr = chest.addComponent(MeshRenderer);
+			chMr.geometry = createBoxGeometry(.52, .3, .3);
+			chMr.material = armorMain;
+			const emblem = chest.createChild("ChestEmblem");
+			emblem.transform.setPosition(0, .02, .165);
+			const emMr = emblem.addComponent(MeshRenderer);
+			emMr.geometry = createBoxGeometry(.24, .14, .04);
+			emMr.material = trimGold;
+			for (const side of [-1, 1]) {
+				const pauldron = chest.createChild(side < 0 ? "PauldronL" : "PauldronR");
+				pauldron.transform.setPosition(side * .34, .09, 0);
+				pauldron.transform.setRotationEuler(0, 0, -side * .24);
+				const pMr = pauldron.addComponent(MeshRenderer);
+				pMr.geometry = createBoxGeometry(.2, .15, .3);
+				pMr.material = trimGold;
+				const arm = chest.createChild(side < 0 ? "ArmL" : "ArmR");
+				arm.transform.setPosition(side * .35, -.18, .04);
+				arm.transform.setRotationEuler(-.18, 0, side * .12);
+				const aMr = arm.addComponent(MeshRenderer);
+				aMr.geometry = createCapsuleGeometry(.068, .42, 8, 12);
+				aMr.material = armorDark;
+			}
+			// Bone 3: `neck`
+			const neck = chest.createChild("neck");
+			neck.transform.setPosition(0, .22, 0);
+			const nkMr = neck.addComponent(MeshRenderer);
+			nkMr.geometry = createCylinderGeometry(.085, .105, .14, 14);
+			nkMr.material = armorDark;
+			// Bone 4: `head` + wide glowing visor bar + directional crest fin so yaw/pitch gaze orientation is unmistakable!
+			const head = neck.createChild("head");
+			head.transform.setPosition(0, .16, 0);
+			const hdMr = head.addComponent(MeshRenderer);
+			hdMr.geometry = createSphereGeometry(.18, 18, 14);
+			hdMr.material = armorMain;
+			const visor = head.createChild("Visor");
+			visor.transform.setPosition(0, .02, .155);
+			const vMr = visor.addComponent(MeshRenderer);
+			vMr.geometry = createBoxGeometry(.25, .075, .08);
+			vMr.material = visorGlow;
+			const crest = head.createChild("HelmCrest");
+			crest.transform.setPosition(0, .2, -.02);
+			crest.transform.setRotationEuler(.18, 0, 0);
+			const crMr = crest.addComponent(MeshRenderer);
+			crMr.geometry = createConeGeometry(.065, .22, 10);
+			crMr.material = trimGold;
+			// Auto-discover `spine -> chest -> neck -> head` via `LookAtIk3D`!
+			const lookIk = root.addComponent(LookAtIk3D).configure({
+				targetEntity: relicEnt,
+				weight: 1,
+				trackSpeed: 10,
+				deadzoneBackCos: -.65
+			});
+			// Snap initial pose deterministically for crisp first-frame visual inspection
+			lookIk.stepLookAt(0, true);
+			return {
+				root,
+				head,
+				visor,
+				lookIk
+			};
+		};
+		// Raycast downward onto the stone bridge deck at x = -0.95 so the Bridge Guardian stands flush on the arch roadway!
+		const bridgeHit = scene.raycast3D({
+			origin: [
+				-.95,
+				4,
+				-.35
+			],
+			direction: [
+				0,
+				-1,
+				0
+			]
+		});
+		const bridgeDeckY = bridgeHit ? bridgeHit.point[1] : 1.32;
+		// Sentinel A: Bridge Guardian atop the stone bridge (`x = -0.95`), body facing mostly `+Z` toward viewer, turning upper body + head right & upward toward the floating Astral Sun-Relic!
+		const bridgeGuardian = buildSentinel("BridgeGuardian", [
+			-.95,
+			bridgeDeckY,
+			-.35
+		], .18, {
+			armor: 0xe2e8f0,
+			trim: 0xd99b38,
+			visor: 3718648
+		});
+		// Sentinel B: Courtyard Warden on the foreground right plaza (`x = 1.38`), body angled toward `-X/+Z`, pitching & yawing spine->chest->neck->head left & upward toward the same Astral Sun-Relic!
+		const courtyardWarden = buildSentinel("CourtyardWarden", [
+			1.38,
+			.1,
+			1.55
+		], -.42, {
+			armor: 0xcbd5e1,
+			trim: 0xf59e0b,
+			visor: 0xfbbf24
+		});
+		// Dashed anti-aliased 3D gaze sightlines (`FatLineRenderer3D`) linking each sentinel's visor ray directly to the Sun-Relic!
+		const gazeLineA = scene.createRootEntity("GazeRayA").addComponent(FatLineRenderer3D);
+		gazeLineA.lineWidth = 2.2;
+		gazeLineA.opacity = .62;
+		gazeLineA.dashSize = .18;
+		gazeLineA.gapSize = .12;
+		const gazeLineB = scene.createRootEntity("GazeRayB").addComponent(FatLineRenderer3D);
+		gazeLineB.lineWidth = 2.2;
+		gazeLineB.opacity = .62;
+		gazeLineB.dashSize = .18;
+		gazeLineB.gapSize = .12;
+		const syncGazeSightlines = () => {
+			const targetP = relicEnt.transform.getWorldPosition();
+			const rayA = bridgeGuardian.lookIk.getTipGazeRayWorld();
+			if (rayA) {
+				const startA = [
+					rayA.origin[0] + rayA.direction[0] * .22,
+					rayA.origin[1] + rayA.direction[1] * .22,
+					rayA.origin[2] + rayA.direction[2] * .22
+				];
+				gazeLineA.setPoints([startA, targetP], [3718648, 0xbae6fd]);
+			}
+			const rayB = courtyardWarden.lookIk.getTipGazeRayWorld();
+			if (rayB) {
+				const startB = [
+					rayB.origin[0] + rayB.direction[0] * .22,
+					rayB.origin[1] + rayB.direction[1] * .22,
+					rayB.origin[2] + rayB.direction[2] * .22
+				];
+				gazeLineB.setPoints([startB, targetP], [0xfbbf24, 0xfef3c7]);
+			}
+		};
+		// Live orbital motion script for the Astral Sun-Relic during interactive play
+		class RelicOrbitDriver extends Script {
+			constructor(..._args) {
+				super(..._args);
+				_defineProperty(this, "elapsed", 0);
+			}
+			onUpdate(dt) {
+				this.elapsed += dt;
+				const t = this.elapsed;
+				relicEnt.transform.setPosition(relicBasePos[0] + Math.sin(t * 1.15) * 1.25, relicBasePos[1] + Math.sin(t * 2.1) * .26, relicBasePos[2] + Math.cos(t * .9) * .65 - .55);
+				haloA.transform.setRotationEuler(.55 + t * 1.2, .35 + t * 1.7, 0);
+			}
+			onLateUpdate() {
+				syncGazeSightlines();
+			}
+		}
+		relicEnt.addComponent(RelicOrbitDriver);
+		// Keep initial frame at deterministic `relicBasePos`, step LookAtIk3D cleanly & sync gaze sightlines
+		bridgeGuardian.lookIk.stepLookAt(0, true);
+		courtyardWarden.lookIk.stepLookAt(0, true);
+		syncGazeSightlines();
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const radToDeg = 180 / Math.PI;
+		const updateHud = () => {
+			const yawDeg = Math.round(bridgeGuardian.lookIk.lastTotalYawRad * radToDeg);
+			const pitchDeg = Math.round(bridgeGuardian.lookIk.lastTotalPitchRad * radToDeg);
+			const yawStr = `${yawDeg >= 0 ? "+" : ""}${yawDeg}°`;
+			const pitchStr = `${pitchDeg >= 0 ? "+" : ""}${pitchDeg}°`;
+			const backend = engine.backendLabel;
+			statsEl.textContent = `Yaw ${yawStr} / Pitch ${pitchStr} · ${totalPropTris.toLocaleString()} Prop-Tris · Kodak-2383 LUT · ${backend}`;
+		};
+		updateHud();
+		const rayCheck = bridgeGuardian.lookIk.getTipGazeRayWorld();
+		const tp = relicEnt.transform.getWorldPosition();
+		let gazeAlignmentDot = 0;
+		if (rayCheck) {
+			const dx = tp[0] - rayCheck.origin[0];
+			const dy = tp[1] - rayCheck.origin[1];
+			const dz = tp[2] - rayCheck.origin[2];
+			const dl = Math.hypot(dx, dy, dz) || 1;
+			gazeAlignmentDot = Number(((dx * rayCheck.direction[0] + dy * rayCheck.direction[1] + dz * rayCheck.direction[2]) / dl).toFixed(4));
+		}
+		window.__STAGE_EXAMPLE_STATS__ = {
+			lutActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.lutActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			guardianBoneCount: bridgeGuardian.lookIk.bones.length,
+			gazeAlignmentDot,
+			bridgeDeckY: Number(bridgeDeckY.toFixed(3)),
+			totalPropTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

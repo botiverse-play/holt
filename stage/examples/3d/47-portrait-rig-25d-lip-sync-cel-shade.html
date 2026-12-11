@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>47 · Zero-GC 17-Layer 2.5D Auto-Rig Portraits (3D Skull Projection, Hair Inertia &amp; A/I/U/E/O Lip-Sync) &amp; Cel-Shade — @holtjs/stage (v0.76.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="47-portrait-rig-25d-lip-sync-cel-shade" />
+  <meta name="holt-example-version" content="v0.76.0" />
+  <meta name="holt-example-title" content="47 · Zero-GC 17-Layer 2.5D Auto-Rig Portraits (3D Skull Projection, Hair Inertia &amp; A/I/U/E/O Lip-Sync) &amp; Cel-Shade" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js",
+      "@holtjs/craft/portrait25d": "/craft/assets/v0.12.2/portrait25d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0f1324;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block; cursor: pointer;
+    }
+    #hud-top {
+      position: fixed; left: 10px; top: 8px; right: 10px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 3.5px 8.5px; border-radius: 99px;
+      background: rgba(13, 17, 33, 0.88);
+      border: 1px solid rgba(196, 181, 253, 0.34);
+      color: #f8fafc; font-size: 6.4px; font-weight: 700;
+      letter-spacing: 0.015em; white-space: nowrap;
+    }
+    .pill {
+      padding: 1.8px 5.5px; border-radius: 99px;
+      font-size: 6.0px; font-weight: 700;
+      background: rgba(139, 92, 246, 0.26);
+      border: 1px solid rgba(196, 181, 253, 0.80);
+      color: #ede9fe;
+    }
+    .pill-rose {
+      background: rgba(244, 114, 182, 0.22);
+      border-color: rgba(249, 168, 212, 0.80);
+      color: #fce7f3;
+    }
+    .pill-cyan {
+      background: rgba(14, 165, 233, 0.22);
+      border-color: rgba(125, 211, 252, 0.80);
+      color: #e0f2fe;
+    }
+    #dialogue-box {
+      position: fixed; left: 50%; bottom: 29px; transform: translateX(-50%);
+      padding: 4.5px 14px; border-radius: 99px;
+      background: rgba(15, 20, 38, 0.90);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fef3c7; font-size: 6.8px; font-weight: 700;
+      z-index: 20; pointer-events: none; white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.38);
+    }
+    #hud-bottom {
+      position: fixed; left: 10px; right: 10px; bottom: 8px;
+      display: flex; justify-content: space-between; gap: 5px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(13, 17, 33, 0.88);
+      border: 1px solid rgba(226, 232, 240, 0.18);
+      color: #e2e8f0; font-size: 5.7px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.violet { color: #c4b5fd; }
+    .tag b.rose { color: #f9a8d4; }
+    .tag b.cyan { color: #7dd3fc; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span class="pill">v0.76.0 · Wave 43</span>
+      <span>17-Layer 2.5D Auto-Rig Portraits (3D Skull Projection, Hair Inertia &amp; A/I/U/E/O Lip-Sync) · Cel-Shade</span>
+    </div>
+    <div class="bar">
+      <span class="pill pill-rose" id="viseme-pill">VISEME A · GAZE LIVE</span>
+      <span class="pill pill-cyan" id="stats">Booting 2.5D Portrait Stage...</span>
+    </div>
+  </div>
+  <div id="dialogue-box">Lyra: "Move your cursor to steer our 3D head parallax, hair inertia, and A/I/U/E/O lip-sync!"</div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="violet">PortraitRigRenderer25D:</b> 17 Layers (9 Body + 8 2× Head) · 1-VBO In-Place Deform</div>
+    <div class="tag"><b class="rose">3D Cranial Projection:</b> Sclera-Clamped Gaze · 6-Strand Hair Inertia · 21-Vert Vowels</div>
+    <div class="tag"><b class="cyan">Move Pointer / Click:</b> Steer 3D Head &amp; Gaze · Click Character to Speak &amp; Whip Hair</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, ModularBuildingRenderer3D, PhysicalMaterial3D, PointLight, PortraitRigRenderer25D, ProceduralArchiveRenderer3D, createCylinderGeometry, createEngine } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const visemePillEl = document.getElementById("viseme-pill");
+const dialogueEl = document.getElementById("dialogue-box");
+const statsEl = document.getElementById("stats");
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4
+		});
+		const scene = engine.activeScene;
+		scene.background = [
+			.06,
+			.08,
+			.16
+		];
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.38,
+				.42,
+				-.82
+			],
+			turbidity: 2.8,
+			rayleigh: 1.9,
+			mieCoefficient: .005,
+			mieDirectionalG: .82,
+			clouds: {
+				enabled: true,
+				coverage: .34,
+				density: .65,
+				altitude: 1100,
+				speed: .015
+			}
+		};
+		scene.floor = {
+			enabled: true,
+			y: 0,
+			baseColor: 1448750,
+			gridColor: 3359061,
+			gridSpacing: 1.25,
+			gridOpacity: .32
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .92,
+			knee: .35,
+			intensity: .32,
+			radius: 1.1
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			celShade: {
+				enabled: true,
+				bands: 4,
+				softness: .24,
+				rimIntensity: .45,
+				rimTintPreset: "warm-sun",
+				inkStrength: .55,
+				blend: .75
+			},
+			vignette: {
+				intensity: .22,
+				smoothness: .55
+			}
+		};
+		const camEnt = scene.createRootEntity("StageCamera");
+		camEnt.transform.setPosition(0, 1.52, 4.35);
+		const cam = camEnt.addComponent(Camera);
+		cam.fovDeg = 32;
+		cam.lookAtTarget = [
+			0,
+			1.18,
+			0
+		];
+		const keySun = scene.createRootEntity("KeyLight");
+		keySun.transform.setPosition(3.8, 5.6, 4.2).lookAt([
+			0,
+			1.1,
+			0
+		]);
+		const dl = keySun.addComponent(DirectLight);
+		dl.color = 0xfff4e0;
+		dl.intensity = 2.45;
+		dl.castShadow = true;
+		dl.shadowCascades = 2;
+		const addWarmLamp = (name, pos, color, intensity, range) => {
+			const e = scene.createRootEntity(name);
+			e.transform.setPosition(pos[0], pos[1], pos[2]);
+			const pl = e.addComponent(PointLight);
+			pl.color = color;
+			pl.intensity = intensity;
+			pl.range = range;
+			return pl;
+		};
+		addWarmLamp("LampCenter", [
+			0,
+			2.35,
+			1.8
+		], 0xfde68a, 3.2, 7.5);
+		addWarmLamp("LampLeft", [
+			-2.6,
+			2,
+			1.2
+		], 0xc4b5fd, 2.4, 6.5);
+		addWarmLamp("LampRight", [
+			2.6,
+			2,
+			1.2
+		], 8246268, 2.4, 6.5);
+		// 1. 3D Architectural Sanctuary Backdrop (Colonnade Archways, Stage Dais & Scriptorium Lecterns)
+		const stoneMat = new PhysicalMaterial3D({
+			color: 3359061,
+			roughness: .68,
+			metalness: .08
+		});
+		const trimMat = new PhysicalMaterial3D({
+			color: 0xd97706,
+			roughness: .36,
+			metalness: .62
+		});
+		const woodMat = new PhysicalMaterial3D({
+			color: 4528643,
+			roughness: .64,
+			metalness: .08
+		});
+		const dais = scene.createRootEntity("StageDais");
+		dais.transform.setPosition(0, .07, -.15);
+		const daisMr = dais.addComponent(MeshRenderer);
+		daisMr.geometry = createCylinderGeometry(3.15, 3.32, .14, 36);
+		daisMr.material = new PhysicalMaterial3D({
+			color: 1976635,
+			roughness: .42,
+			metalness: .24
+		});
+		const backdropArch = scene.createRootEntity("BackdropColonnade");
+		backdropArch.transform.setPosition(0, 0, -2.55);
+		backdropArch.addComponent(ModularBuildingRenderer3D).configure({
+			preset: "archway",
+			width: 6.4,
+			depth: 1.8,
+			wallHeight: 3.1,
+			foundationHeight: .24,
+			southWall: "colonnade",
+			northWall: "archway",
+			eastWall: "open",
+			westWall: "open",
+			roofStyle: "gable",
+			roofHeight: .95,
+			entryStairs: false,
+			wallMaterial: stoneMat,
+			trimMaterial: trimMat,
+			roofMaterial: woodMat
+		});
+		for (const [lx, rotY, preset] of [[
+			-2.35,
+			.42,
+			"celestial-globe"
+		], [
+			2.35,
+			-.42,
+			"lectern-codex"
+		]]) {
+			const prop = scene.createRootEntity(`StageProp_${preset}`);
+			prop.transform.setPosition(lx, .14, -.65);
+			prop.transform.setRotationEuler(0, rotY, 0);
+			prop.addComponent(ProceduralArchiveRenderer3D).configure({
+				preset,
+				radius: .46,
+				height: 1.05,
+				primaryMaterial: woodMat,
+				accentMaterial: trimMat
+			});
+		}
+		// 2. Three 17-Layer 2.5D Auto-Rig Deformable Character Portraits
+		const scriptLines = [
+			{
+				who: 0,
+				speaker: "Lyra (Astral Scholar)",
+				line: "Two API passes split 9 body + 8 zoomed head layers with zero cross-bleed!"
+			},
+			{
+				who: 1,
+				speaker: "Rowan (Island Ranger)",
+				line: "Our 3D cranial dome, sclera-clamped gaze, and 6-strand hair inertia run in 1 VBO!"
+			},
+			{
+				who: 2,
+				speaker: "Mika (Stage Idol)",
+				line: "Move your pointer or click any of us to test live A-I-U-E-O vowel lip-sync!"
+			}
+		];
+		const castSpecs = [
+			{
+				name: "Lyra",
+				preset: "scholar-mage",
+				x: 0,
+				z: .32,
+				scale: 1.82
+			},
+			{
+				name: "Rowan",
+				preset: "island-ranger",
+				x: -1.58,
+				z: -.18,
+				scale: 1.68
+			},
+			{
+				name: "Mika",
+				preset: "cyber-idol",
+				x: 1.58,
+				z: -.18,
+				scale: 1.68
+			}
+		];
+		const cast = castSpecs.map((sp) => {
+			const ent = scene.createRootEntity(sp.name);
+			ent.transform.setPosition(sp.x, .14, sp.z);
+			const rig = ent.addComponent(PortraitRigRenderer25D).configure({
+				name: sp.name,
+				preset: sp.preset,
+				cellSize: 120,
+				width: sp.scale,
+				height: sp.scale,
+				billboard: "y-axis",
+				lit: false
+			});
+			return {
+				ent,
+				rig,
+				spec: sp
+			};
+		});
+		let turnIndex = 0;
+		let lineTimer = 0;
+		let pointerAim = [
+			.65,
+			1.42,
+			3.6
+		];
+		let userPointerActive = false;
+		const triggerNextLine = (idx) => {
+			turnIndex = idx % scriptLines.length;
+			const entry = scriptLines[turnIndex];
+			cast[entry.who].rig.speakLine(entry.line, 3.4);
+			dialogueEl.textContent = `${entry.speaker}: "${entry.line}"`;
+			lineTimer = 0;
+		};
+		triggerNextLine(0);
+		window.addEventListener("pointermove", (ev) => {
+			const nx = ev.clientX / Math.max(1, window.innerWidth) * 2 - 1;
+			const ny = 1 - ev.clientY / Math.max(1, window.innerHeight) * 2;
+			pointerAim = [
+				nx * 2.4,
+				1.25 + ny * .85,
+				3.4
+			];
+			userPointerActive = true;
+		});
+		window.addEventListener("click", (ev) => {
+			if (ev.target && ev.target.closest && ev.target.closest(".holt-studio-bar, .holt-studio-side, .holt-studio-src")) {
+				return;
+			}
+			triggerNextLine((turnIndex + 1) % scriptLines.length);
+			const activeRig = cast[scriptLines[turnIndex].who].rig;
+			activeRig.windX = activeRig.windX > 0 ? -.95 : .95;
+		});
+		let totalPortraitVerts = 0;
+		let totalPortraitTris = 0;
+		for (const c of cast) {
+			const g = c.rig.getGeometry();
+			totalPortraitVerts += g.vertices.length / 8;
+			totalPortraitTris += g.indices.length / 3;
+		}
+		const stepStage = (dt) => {
+			lineTimer += dt;
+			if (lineTimer > 3.7) {
+				triggerNextLine((turnIndex + 1) % scriptLines.length);
+			}
+			const t = scene.effectiveTimeSec;
+			const autoTarget = [
+				Math.sin(t * 1.15) * 1.65,
+				1.32 + Math.sin(t * 1.9) * .28,
+				3.5
+			];
+			const aim = userPointerActive ? pointerAim : autoTarget;
+			const camPos = camEnt.transform.getWorldPosition();
+			for (let i = 0; i < cast.length; i++) {
+				const c = cast[i];
+				c.rig.lookAtWorldPoint(aim, camPos);
+				c.rig.rollDeg = Math.sin(t * 1.4 + i * 1.7) * 5.5;
+				c.rig.windX *= Math.pow(.25, dt);
+				c.rig.windX += Math.sin(t * 1.8 + i) * .18 * dt;
+			}
+			scene.update(dt);
+		};
+		// Pre-warm 28 frames (`~0.47s`) so Lyra turns her 3D-projected head with an open vowel mouth & hair sway on Frame 0!
+		for (let i = 0; i < 28; i++) {
+			stepStage(1 / 60);
+		}
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const dominantVowelOf = (v) => {
+			let best = "REST";
+			let maxV = .08;
+			for (const k of [
+				"A",
+				"I",
+				"U",
+				"E",
+				"O"
+			]) {
+				if ((v[k] || 0) > maxV) {
+					maxV = v[k];
+					best = `VOWEL ${k} ${(v[k] * 100).toFixed(0)}%`;
+				}
+			}
+			return best;
+		};
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			const pp = scene.postProcessing || {};
+			const celOn = Boolean(pp.celShade && pp.celShade.enabled !== false);
+			const heroRig = cast[scriptLines[turnIndex].who].rig;
+			visemePillEl.textContent = `${dominantVowelOf(heroRig.vowels)} · YAW ${heroRig.yawDeg.toFixed(0)}°`;
+			statsEl.textContent = `3×17 Layers (${totalPortraitTris.toLocaleString()} Tris in 3 Draws) · ${celOn ? "Cel-Shade On" : "Clean PBR"} · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			portraitCount: cast.length,
+			layersPerPortrait: 17,
+			totalPortraitVerts,
+			totalPortraitTris,
+			heroYawDeg: +cast[0].rig.yawDeg.toFixed(2),
+			celShadeActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.celShadeActive)),
+			softwareFallback: engine.isSoftwareFallback
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onBeforeRender: (dt) => stepStage(Math.min(.05, dt)),
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		statsEl.textContent = "Error: " + (err && err.message ? err.message : String(err));
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

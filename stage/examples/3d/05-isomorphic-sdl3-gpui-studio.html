@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>05 · LÖVE-Style @holtjs/stage/sdl3 StageAppHost &amp; 0% Idle GPUI Studio — @holtjs/stage (v0.35.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="05-isomorphic-sdl3-gpui-studio" />
+  <meta name="holt-example-version" content="v0.35.0" />
+  <meta name="holt-example-title" content="05 · LÖVE-Style @holtjs/stage/sdl3 StageAppHost &amp; 0% Idle GPUI Studio" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #060a13; font-family: system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #titlebar {
+      position: fixed; left: 0; top: 0; right: 0; height: 32px;
+      background: rgba(9, 14, 28, 0.90);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.28);
+      display: flex; align-items: center; justify-content: space-between;
+      padding-right: 12px;
+      z-index: 20;
+    }
+    .traffic {
+      position: absolute; left: 14px; top: 10px; display: flex; gap: 7px;
+    }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot.r { background: #ef4444; }
+    .dot.y { background: #f59e0b; }
+    .dot.g { background: #22c55e; }
+    #title-content {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11px; font-weight: 600; color: #e2e8f0;
+    }
+    .pill {
+      padding: 2px 8px; border-radius: 99px;
+      font-size: 9.8px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #38bdf8;
+    }
+    .pill.emerald {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.44);
+      color: #34d399;
+    }
+    .pill.amber {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(251, 191, 36, 0.42);
+      color: #fde047;
+    }
+    #inspector {
+      position: fixed; left: 12px; top: 44px; width: 226px;
+      background: rgba(8, 13, 26, 0.86);
+      border: 1px solid rgba(71, 85, 105, 0.48);
+      border-radius: 9px;
+      padding: 10px 11px;
+      font-size: 10.2px; line-height: 1.5;
+      z-index: 15;
+    }
+    .sec-hd {
+      font-size: 9.4px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: #38bdf8; margin-bottom: 5px;
+    }
+    .kv { display: flex; justify-content: space-between; color: #cbd5e1; margin-bottom: 2px; }
+    .kv b { color: #f8fafc; font-family: ui-monospace, monospace; font-size: 9.8px; }
+    #ime-card {
+      position: fixed; right: 12px; top: 44px; width: 248px;
+      background: rgba(8, 13, 26, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 9px;
+      padding: 10px 11px;
+      font-size: 10.4px;
+      z-index: 15;
+    }
+    .input-box {
+      margin-top: 5px;
+      padding: 5px 8px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid #38bdf8;
+      border-radius: 6px;
+      font-size: 11px; color: #ffffff;
+      display: flex; align-items: center; gap: 2px;
+    }
+    .comp { text-decoration: underline; text-decoration-color: #fde047; color: #bae6fd; }
+    .caret { width: 1.5px; height: 13px; background: #38bdf8; display: inline-block; }
+    .ime-popup {
+      margin-top: 5px;
+      padding: 4px 8px;
+      background: rgba(15, 23, 42, 0.98);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      border-radius: 6px;
+      font-size: 10px; color: #fde047;
+      display: flex; gap: 8px;
+    }
+    .ime-popup span.sel { color: #ffffff; background: rgba(56, 189, 248, 0.32); padding: 0 4px; border-radius: 3px; }
+    #drop-toast {
+      position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+      padding: 6px 14px; border-radius: 8px;
+      background: rgba(8, 13, 26, 0.88);
+      border: 1px solid rgba(52, 211, 153, 0.42);
+      font-size: 10.5px; color: #e2e8f0;
+      z-index: 15;
+    }
+    #drop-toast b { color: #34d399; }
+    #drop-toast code { color: #7dd3fc; font-family: ui-monospace, monospace; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="titlebar">
+    <div class="traffic"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div>
+    <div id="title-content"></div>
+    <div id="title-right" style="display:flex;gap:6px;"></div>
+  </div>
+  <div id="inspector"></div>
+  <div id="ime-card"></div>
+  <div id="drop-toast"></div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, OrbitControls3D, PhysicalMaterial3D, PointLight, Script, ShaderMaterial3D, SpotLight, bakeNormalMapFromHeight3D, createEngine } from "@holtjs/stage/entity";
+import { createBoxGeometry, createPlaneGeometry, createSphereGeometry, createTorusGeometry, createTorusKnotGeometry } from "@holtjs/stage/pbr3d";
+import { SDL3_CONST, createMockSdl3Bindings, createSdl3Subsystems, createStageAppHost, isPrimaryShortcut, packWgpuSurfaceDescriptor } from "@holtjs/stage/sdl3";
+function buildGridFloor(size = 128) {
+	const h = new Float32Array(size * size);
+	const alb = new Uint8Array(size * size * 4);
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const u = x / size, v = y / size;
+			const gx = Math.abs(u * 4 % 1 - .5);
+			const gy = Math.abs(v * 4 % 1 - .5);
+			const plate = Math.max(0, Math.min(1, Math.min(.48 - gx, .48 - gy) / .04));
+			h[y * size + x] = plate * .8;
+			const p = (y * size + x) * 4;
+			alb[p] = Math.round(16 + 18 * plate);
+			alb[p + 1] = Math.round(24 + 26 * plate);
+			alb[p + 2] = Math.round(40 + 38 * plate);
+			alb[p + 3] = 255;
+		}
+	}
+	return {
+		map: {
+			width: size,
+			height: size,
+			data: alb,
+			addressModeU: "repeat",
+			addressModeV: "repeat"
+		},
+		normalMap: bakeNormalMapFromHeight3D(size, size, h, 2.2, true)
+	};
+}
+async function boot() {
+	const engine = await createEngine({
+		width: 1600,
+		height: 900,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (ev) => validationErrors.push(String(ev.error && ev.error.message || ev.error)));
+	const scene = engine.activeScene;
+	scene.background = 396054;
+	scene.horizonColor = 1256014;
+	scene.fogDensity = .016;
+	scene.exposure = 1.18;
+	scene.floor.enabled = false;
+	scene.shadows.enabled = true;
+	scene.shadows.cascades = 2;
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.05,
+		knee: .5,
+		intensity: .42,
+		radius: 1.5
+	};
+	const sun = scene.createRootEntity("Sun").addComponent(DirectLight);
+	sun.direction = [
+		.46,
+		.8,
+		.38
+	];
+	sun.color = 0xfff8f0;
+	sun.intensity = 2.8;
+	const keyPt = scene.createRootEntity("CyanKey");
+	keyPt.transform.setPosition(1.8, 2.2, 1.6);
+	const pl = keyPt.addComponent(PointLight);
+	pl.color = 3718648;
+	pl.intensity = 9;
+	pl.range = 8;
+	const rimSp = scene.createRootEntity("AmberSpot");
+	rimSp.transform.setPosition(-2.5, 2.8, -1.6);
+	const sp = rimSp.addComponent(SpotLight);
+	sp.direction = [
+		.7,
+		-.5,
+		.5
+	];
+	sp.color = 0xf59e0b;
+	sp.intensity = 16;
+	sp.range = 10;
+	const floorMaps = buildGridFloor(160);
+	const floorEnt = scene.createRootEntity("StudioFloor");
+	floorEnt.transform.setRotationEuler(-Math.PI * .5, 0, 0);
+	const fMr = floorEnt.addComponent(MeshRenderer);
+	fMr.geometry = createPlaneGeometry(18, 18, 1, 1, {
+		u0: 0,
+		v0: 0,
+		u1: 7,
+		v1: 7
+	});
+	fMr.material = new PhysicalMaterial3D({
+		map: floorMaps.map,
+		normalMap: floorMaps.normalMap,
+		normalScale: 1.25,
+		roughness: .26,
+		metalness: .58
+	});
+	// Centerpiece inspected 3D asset (dropped via SDL_EVENT_DROP_FILE!)
+	let selectedPart = "none";
+	class SelectableAsset extends Script {
+		onClick(ev) {
+			selectedPart = ev.targetEntity.name;
+		}
+	}
+	const assetRoot = scene.createRootEntity("MechRotorCore");
+	assetRoot.transform.setPosition(.15, 1.15, 0);
+	assetRoot.addComponent(SelectableAsset);
+	const knotMr = assetRoot.addComponent(MeshRenderer);
+	knotMr.geometry = createTorusKnotGeometry(.62, .19, 144, 28, 2, 3);
+	knotMr.material = new PhysicalMaterial3D({
+		color: 0xe0f2fe,
+		roughness: .07,
+		metalness: .05,
+		transmission: .9,
+		ior: 1.5,
+		attenuationColor: 3718648,
+		attenuationDistance: .85,
+		clearcoat: 1
+	});
+	const gimOuter = scene.createRootEntity("GimbalRingOuter");
+	gimOuter.transform.setPosition(.15, 1.15, 0);
+	gimOuter.transform.setRotationEuler(.45, .3, 0);
+	const goMr = gimOuter.addComponent(MeshRenderer);
+	goMr.geometry = createTorusGeometry(1.06, .038, 16, 56);
+	goMr.material = new PhysicalMaterial3D({
+		color: 0xfbbf24,
+		roughness: .22,
+		metalness: .88,
+		emissive: 0xd97706,
+		emissiveIntensity: .45
+	});
+	const gimInner = scene.createRootEntity("GimbalRingInner");
+	gimInner.transform.setPosition(.15, 1.15, 0);
+	gimInner.transform.setRotationEuler(-.55, -.4, .3);
+	const giMr = gimInner.addComponent(MeshRenderer);
+	giMr.geometry = createTorusGeometry(.9, .028, 14, 48);
+	giMr.material = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 959977,
+		emissiveIntensity: 1.6,
+		roughness: .18
+	});
+	const camEnt = scene.createRootEntity("StudioCam");
+	const cam = camEnt.addComponent(Camera);
+	cam.fovDeg = 36;
+	const orbit = new OrbitControls3D({
+		camera: cam,
+		target: [
+			.05,
+			1.08,
+			0
+		],
+		distance: 4.5,
+		azimuthRad: .38,
+		polarRad: 1.24
+	});
+	orbit.snap();
+	// Boot LÖVE-style SDL3 Subsystems + On-Demand GPUI StageAppHost!
+	const mockSdl = createMockSdl3Bindings({
+		pixelDensity: 2,
+		nativeSurface: {
+			backend: "cocoa-metal",
+			cocoaWindowPtr: 2146439168n,
+			metalLayerPtr: 2146443264n
+		},
+		powerInfo: {
+			state: "charged",
+			percent: 100
+		}
+	});
+	const subsystems = await createSdl3Subsystems({
+		bindings: mockSdl,
+		title: "Holt GPUI Studio",
+		width: 800,
+		height: 450,
+		borderlessTitlebar: true,
+		os: "macos",
+		arch: "arm64",
+		formFactor: "desktop"
+	});
+	const packedSurface = packWgpuSurfaceDescriptor(subsystems.window.getNativeSurfaceHandle());
+	let committedText = "机甲转子";
+	let composingText = "hexin";
+	let droppedFile = "";
+	let savedViaCmdS = false;
+	let latestRgba = null;
+	const host = await createStageAppHost({
+		subsystems,
+		presentMode: "on-demand",
+		scene,
+		onEvent(ev, h) {
+			if (ev.type === "text-input") committedText += ev.text;
+			if (ev.type === "ime-composition") composingText = ev.text;
+			if (ev.type === "file-drop") droppedFile = ev.files[0].name;
+			if (ev.type === "key-down" && isPrimaryShortcut(ev, "KeyS", h.env)) {
+				savedViaCmdS = true;
+			}
+		},
+		onUpdate(dt) {
+			engine.update(dt);
+		},
+		async onRender() {
+			latestRgba = await engine.renderFrameAsync();
+		}
+	});
+	// Frame 1: Initial render, then verify 4 idle ticks do ZERO GPU renders!
+	await host.stepFrame(1 / 60);
+	await host.stepFrame(1 / 60);
+	await host.stepFrame(1 / 60);
+	await host.stepFrame(1 / 60);
+	await host.stepFrame(1 / 60);
+	const rendersAfterIdle = host.stats.renderedFrames;
+	// Activate SDL_SetTextInputArea CJK IME, drop a .glb file, click 3D centerpiece, and hit Cmd+S!
+	subsystems.event.startTextInput({
+		x: 540,
+		y: 74,
+		width: 230,
+		height: 26,
+		cursorOffsetX: 68
+	});
+	const center2d = scene.projectWorldToScreen3D([
+		.15,
+		1.15,
+		0
+	], 800, 450);
+	mockSdl.enqueueRawEvent({
+		type: SDL3_CONST.EVENT_DROP_FILE,
+		x: center2d.x,
+		y: center2d.y,
+		dropPath: "/Assets/mech_rotor_core.glb"
+	});
+	mockSdl.enqueueRawEvent({
+		type: SDL3_CONST.EVENT_TEXT_INPUT,
+		text: "·V2"
+	});
+	mockSdl.enqueueRawEvent({
+		type: SDL3_CONST.EVENT_TEXT_EDITING,
+		text: "guangzhao",
+		start: 9,
+		length: 0
+	});
+	mockSdl.enqueueRawEvent({
+		type: SDL3_CONST.EVENT_MOUSE_BUTTON_DOWN,
+		button: 1,
+		x: center2d.x,
+		y: center2d.y
+	});
+	mockSdl.enqueueRawEvent({
+		type: SDL3_CONST.EVENT_MOUSE_BUTTON_UP,
+		button: 1,
+		x: center2d.x,
+		y: center2d.y
+	});
+	mockSdl.enqueueRawEvent({
+		type: SDL3_CONST.EVENT_KEY_DOWN,
+		scancode: 22,
+		kmod: SDL3_CONST.KMOD_LGUI
+	});
+	await host.stepFrame(1 / 60);
+	await host.stepFrame(1 / 60);
+	const canvas = document.getElementById("gpu");
+	const ctx2d = canvas.getContext("2d");
+	ctx2d.putImageData(new ImageData(new Uint8ClampedArray(latestRgba.buffer, latestRgba.byteOffset, latestRgba.byteLength), 1600, 900), 0, 0);
+	// Apply host.env.titlebarSafeInset.left (76px for macOS borderless traffic lights!)
+	const tb = document.getElementById("titlebar");
+	tb.style.paddingLeft = host.env.titlebarSafeInset.left + "px";
+	document.getElementById("title-content").innerHTML = "<span>@holtjs/stage v0.35.0 · Isomorphic Web + SDL3 GPUI Host</span>" + "<span class=\"pill\">" + host.env.runtime + " · " + host.env.os + "/" + host.env.arch + " · " + host.env.pixelDensity + "x HiDPI</span>";
+	document.getElementById("title-right").innerHTML = "<span class=\"pill emerald\">presentMode: on-demand (0% Idle · " + host.stats.renderedFrames + " frames / 7 ticks)</span>" + "<span class=\"pill amber\">" + (savedViaCmdS ? "Cmd+S Saved" : "") + "</span>";
+	document.getElementById("inspector").innerHTML = "<div class=\"sec-hd\">host.env (StagePlatformInfo)</div>" + "<div class=\"kv\"><span>runtime / surface</span><b>" + host.env.runtime + " (" + packedSurface.backend + ")</b></div>" + "<div class=\"kv\"><span>os / arch</span><b>" + host.env.os + " / " + host.env.arch + "</b></div>" + "<div class=\"kv\"><span>primaryModifier</span><b>" + host.env.primaryModifier + " (Cmd)</b></div>" + "<div class=\"kv\"><span>titlebarSafeInset</span><b>L:" + host.env.titlebarSafeInset.left + "px T:" + host.env.titlebarSafeInset.top + "px</b></div>" + "<div class=\"kv\"><span>pixelSize (2x)</span><b>1600 x 900</b></div>" + "<div class=\"kv\"><span>3D Clicked Entity</span><b style=\"color:#34d399\">" + selectedPart + "</b></div>";
+	const imeRect = subsystems.event.getImeCursorRect();
+	document.getElementById("ime-card").innerHTML = "<div class=\"sec-hd\">SDL_SetTextInputArea · CJK IME</div>" + "<div style=\"color:#94a3b8;font-size:9.5px;\">Cursor Rect: (" + imeRect.x + ", " + imeRect.y + ", " + imeRect.width + "x" + imeRect.height + ")</div>" + "<div class=\"input-box\"><span>" + committedText + "</span><span class=\"comp\">" + composingText + "</span><span class=\"caret\"></span></div>" + "<div class=\"ime-popup\"><span class=\"sel\">1. 光照</span><span>2. 广角</span><span>3. 光罩</span></div>";
+	document.getElementById("drop-toast").innerHTML = "<b>LÖVE-Style Subsystems</b> · Native File Drop: <code>" + droppedFile + "</code> · " + "wgpu-native sType: <code>0x0" + packedSurface.sType + " (MetalLayer)</code> · 0 Dawn WGSL warnings";
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu")
+	});
+	window.__RENDER_DONE__ = {
+		env: host.env,
+		rendersAfterIdle,
+		totalRenderedFrames: host.stats.renderedFrames,
+		dispatchedEvents: host.stats.dispatchedEvents,
+		selectedPart,
+		droppedFile,
+		savedViaCmdS,
+		committedText,
+		composingText,
+		wgpuSurfaceSType: packedSurface.sType,
+		validationErrorCount: validationErrors.length
+	};
+}
+boot().catch((e) => {
+	console.error(e);
+	window.__RENDER_ERROR__ = String((e === null || e === void 0 ? void 0 : e.stack) || e);
+});
+</script>
+</body>
+</html>

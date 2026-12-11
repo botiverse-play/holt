@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>25 · Zero-MRT Halton Subpixel TAA, Golden-Angle 3D Botanical Trees &amp; Zero-DOM Spatial HUD — @holtjs/stage (v0.54.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="25-temporal-aa-procedural-trees-spatial-hud" />
+  <meta name="holt-example-version" content="v0.54.0" />
+  <meta name="holt-example-title" content="25 · Zero-MRT Halton Subpixel TAA (YCoCg Clamping), Golden-Angle 3D Botanical Trees &amp; Zero-DOM Spatial HUD" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #070d18;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.3px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.7px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.72);
+      color: #a7f3d0;
+    }
+    .pill-cyan {
+      background: rgba(56, 189, 248, 0.20);
+      border-color: rgba(56, 189, 248, 0.68);
+      color: #bae6fd;
+    }
+    .pill-pink {
+      background: rgba(244, 114, 182, 0.22);
+      border-color: rgba(244, 114, 182, 0.70);
+      color: #fbcfe8;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.6px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.green { color: #34d399; }
+    .tag b.pink { color: #f472b6; }
+    .tag b.cyan { color: #7dd3fc; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.54.0</span>
+      <span class="pill-cyan pill">8× Halton Subpixel TAA (YCoCg)</span>
+      <span class="pill-pink pill">137.5° Botanical Trees</span>
+      <span class="pill">Zero-DOM 3D Spatial HUD</span>
+    </div>
+    <div class="bar" id="stats-pill">Initializing Botanical Sanctuary…</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="cyan">◆ Zero-MRT TAA:</b> 8-Phase Halton · YCoCg 3×3 Clamp + CAS</div>
+    <div class="tag"><b class="pink">✿ ProceduralTree3D:</b> 5 Presets · 1-VBO Bark+Canopy · GPU Wind</div>
+    <div class="tag"><b class="green">◎ SpatialHudAnchor3D:</b> BVH Wall-Occlusion + Offscreen Compass</div>
+  </div>
+
+  <script type="module">import { buildMeshBvh3D, Camera, createBoxGeometry, createCylinderGeometry, createEngine, createProceduralStudioHdr3D, createProceduralTriplanarTextures3D, createSphereGeometry, createTorusGeometry, createTriplanarMaterial3D, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralTreeRenderer3D, SpatialHudAnchor3D } from "@holtjs/stage/entity";
+const W = 1600;
+const H = 900;
+function hexToCss(hex, alpha = 1) {
+	const n = typeof hex === "number" ? hex : 6220500;
+	const r = n >> 16 & 255;
+	const g = n >> 8 & 255;
+	const b = n & 255;
+	return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+function drawRoundedPill(ctx, x, y, w, h, r) {
+	const rr = Math.min(r, w * .5, h * .5);
+	ctx.beginPath();
+	ctx.moveTo(x + rr, y);
+	ctx.arcTo(x + w, y, x + w, y + h, rr);
+	ctx.arcTo(x + w, y + h, x, y + h, rr);
+	ctx.arcTo(x, y + h, x, y, rr);
+	ctx.arcTo(x, y, x + w, y, rr);
+	ctx.closePath();
+}
+async function main() {
+	var _engine$lastRenderSta;
+	const validationErrors = [];
+	const engine = await createEngine({
+		width: W,
+		height: H,
+		msaaSamples: 4,
+		allowSoftwareFallback: true
+	});
+	const scene = engine.activeScene;
+	scene.background = 1452098;
+	scene.horizonColor = 5797526;
+	scene.exposure = 1.12;
+	scene.environmentMap = createProceduralStudioHdr3D(64, 32);
+	scene.environmentIntensity = .85;
+	scene.timeSec = 2.4;
+	scene.sky = {
+		mode: "physical",
+		turbidity: 2.3,
+		rayleigh: 1.15,
+		mieCoefficient: .005,
+		mieDirectionalG: .8,
+		clouds: {
+			enabled: true,
+			coverage: .42,
+			altitude: .3,
+			speed: .02,
+			density: .82
+		}
+	};
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		frustumSize: 12,
+		cascadeSplitRatio: 2.6,
+		near: .5,
+		far: 44,
+		bias: .0018,
+		contactShadows: {
+			enabled: true,
+			maxDistance: .55,
+			thickness: .16,
+			intensity: .52
+		}
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.25,
+		knee: .45,
+		intensity: .24,
+		radius: 1.35
+	};
+	// Enable Wave 21 Zero-MRT 8-Phase Halton Subpixel TAA + GTAO + AgX Tone-Mapping + Selection Outline!
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			mode: "gtao",
+			multiBounce: true,
+			radius: .68,
+			intensity: .82,
+			bias: .025
+		},
+		taa: {
+			enabled: true,
+			samplePhases: 8,
+			blendAlpha: .14,
+			jitterScale: 1,
+			varianceGamma: 1.25,
+			sharpness: .22
+		},
+		outline: {
+			enabled: true,
+			thickness: 2.2,
+			secondaryColor: 3718648,
+			hiddenColor: 0xfbcfe8,
+			hiddenOpacity: .35,
+			intensity: .95
+		},
+		toneMapping: "agx",
+		vignette: {
+			intensity: .22,
+			smoothness: .55
+		}
+	};
+	// Camera framing the botanical sanctuary terrace, golden astrolabe & occlusion monolith
+	const camEnt = scene.createRootEntity("MainCamera");
+	camEnt.transform.setPosition(.2, 4.35, 11.4);
+	const cam = camEnt.addComponent(Camera);
+	cam.fovDeg = 43;
+	cam.near = .2;
+	cam.far = 160;
+	cam.lookAtTarget = [
+		0,
+		2.15,
+		-.4
+	];
+	const sunEnt = scene.createRootEntity("SunKeyLight");
+	sunEnt.addComponent(DirectLight).configure({
+		direction: [
+			.6,
+			.44,
+			.66
+		],
+		color: 0xfff3dc,
+		intensity: 3.1
+	});
+	const fillEnt = scene.createRootEntity("SkyFillLight");
+	fillEnt.addComponent(DirectLight).configure({
+		direction: [
+			-.52,
+			.72,
+			-.46
+		],
+		color: 9684477,
+		intensity: .85
+	});
+	// Triplanar mossy stone sanctuary courtyard
+	const triTex = createProceduralTriplanarTextures3D(96, 17);
+	const courtyardMat = createTriplanarMaterial3D({
+		baseColorTexture: triTex.albedo,
+		normalTexture: triTex.normal,
+		scale: .42,
+		sharpness: 4.5,
+		topColor: [
+			.22,
+			.36,
+			.24
+		],
+		topBlend: .48,
+		roughness: .84,
+		metalness: .04
+	});
+	const floorEnt = scene.createRootEntity("SanctuaryTerrace");
+	floorEnt.transform.setPosition(0, -.22, -1);
+	const floorMr = floorEnt.addComponent(MeshRenderer);
+	floorMr.geometry = createBoxGeometry(26, .44, 24);
+	floorMr.material = courtyardMat;
+	floorMr.castShadow = false;
+	floorMr.receiveShadow = true;
+	// ======================================================================
+	// 1. GOLDEN-ANGLE (`137.5°`) 3D BOTANICAL GROVE (`ProceduralTreeRenderer3D`)
+	//    5 Distinct Botanical Species: Sakura, Oak, Pine, Birch & Deadwood!
+	// ======================================================================
+	const treeSpecs = [
+		{
+			name: "SakuraShrineTree",
+			preset: "sakura",
+			seed: 2027,
+			pos: [
+				-3.85,
+				0,
+				1.35
+			],
+			h: 4.55,
+			outline: 1
+		},
+		{
+			name: "AncientOakTree",
+			preset: "oak",
+			seed: 4109,
+			pos: [
+				.05,
+				0,
+				-2.95
+			],
+			h: 5.35,
+			outline: 0
+		},
+		{
+			name: "AlpinePineTree",
+			preset: "pine",
+			seed: 7711,
+			pos: [
+				4.2,
+				0,
+				-2.1
+			],
+			h: 5.25,
+			outline: 0
+		},
+		{
+			name: "SilverBirchTree",
+			preset: "birch",
+			seed: 5503,
+			pos: [
+				-2.15,
+				0,
+				-3.1
+			],
+			h: 5.2,
+			outline: 0
+		},
+		{
+			name: "GnarledDeadwood",
+			preset: "deadwood",
+			seed: 9013,
+			pos: [
+				4.85,
+				0,
+				2.15
+			],
+			h: 4.15,
+			outline: 0
+		}
+	];
+	let totalTreeTris = 0;
+	const trees = [];
+	for (const sp of treeSpecs) {
+		const tEnt = scene.createRootEntity(sp.name);
+		tEnt.transform.setPosition(sp.pos[0], sp.pos[1], sp.pos[2]);
+		const ptr = tEnt.addComponent(ProceduralTreeRenderer3D).configure({
+			preset: sp.preset,
+			seed: sp.seed,
+			height: sp.h,
+			windSwayAmplitude: .07,
+			buildBvh: true,
+			outlineGroup: sp.outline
+		});
+		const g = ptr.getGeometry();
+		totalTreeTris += g.indices.length / 3 | 0;
+		trees.push({
+			entity: tEnt,
+			renderer: ptr
+		});
+	}
+	// ======================================================================
+	// 2. HIGH-FREQUENCY SPECULAR ASTROLABE & BVH OCCLUSION MONOLITH WALL
+	//    Showcases 8-Phase Halton Subpixel TAA Specular Stability + Wall Occlusion!
+	// ======================================================================
+	const stoneMat = new PhysicalMaterial3D({
+		color: 6583435,
+		roughness: .62,
+		metalness: .08
+	});
+	const brassMat = new PhysicalMaterial3D({
+		color: 0xf5c451,
+		roughness: .16,
+		metalness: .94,
+		clearcoat: .45,
+		clearcoatRoughness: .12
+	});
+	const jadeCoreMat = new PhysicalMaterial3D({
+		color: 1096065,
+		emissive: 3462041,
+		emissiveIntensity: 3.4,
+		roughness: .18,
+		metalness: .12
+	});
+	// Center-left Astrolabe Pedestal + Nested Specular Brass Gimbal Rings (classic subpixel aliasing stress test -> silky smooth under 8x TAA!)
+	const pedEnt = scene.createRootEntity("AstrolabePedestal");
+	pedEnt.transform.setPosition(-.55, .55, 2.35);
+	const pedMr = pedEnt.addComponent(MeshRenderer);
+	pedMr.geometry = createCylinderGeometry(.46, .58, 1.1, 28, 1);
+	pedMr.material = stoneMat;
+	const ringAngles = [
+		{
+			r: .84,
+			tube: .042,
+			rx: .38,
+			ry: .42,
+			rz: .12
+		},
+		{
+			r: .66,
+			tube: .036,
+			rx: -.62,
+			ry: .85,
+			rz: .34
+		},
+		{
+			r: .48,
+			tube: .03,
+			rx: .95,
+			ry: -.35,
+			rz: .68
+		}
+	];
+	for (let i = 0; i < ringAngles.length; i++) {
+		const ra = ringAngles[i];
+		const rEnt = scene.createRootEntity("AstrolabeRing_" + i);
+		rEnt.transform.setPosition(-.55, 1.98, 2.35);
+		rEnt.transform.setRotationEuler(ra.rx, ra.ry, ra.rz);
+		const rmr = rEnt.addComponent(MeshRenderer);
+		rmr.geometry = createTorusGeometry(ra.r, ra.tube, 44, 18);
+		rmr.material = brassMat;
+		rmr.outlineGroup = i === 0 ? 2 : 0;
+	}
+	const coreEnt = scene.createRootEntity("AstrolabeCore");
+	coreEnt.transform.setPosition(-.55, 1.98, 2.35);
+	const coreMr = coreEnt.addComponent(MeshRenderer);
+	coreMr.geometry = createSphereGeometry(.2, 24, 18);
+	coreMr.material = jadeCoreMat;
+	const coreLight = scene.createRootEntity("AstrolabeGlow");
+	coreLight.transform.setPosition(-.55, 2.15, 2.55);
+	coreLight.addComponent(PointLight).configure({
+		color: 3462041,
+		intensity: 4.5,
+		range: 6
+	});
+	// Right-center Tall Ruin Monolith Wall (with SAH `MeshBVH3D`) deliberately occluding the Relic Vault behind it!
+	const wallGeom = createBoxGeometry(1.75, 2.95, .56);
+	buildMeshBvh3D(wallGeom);
+	const wallEnt = scene.createRootEntity("RuinOccluderWall");
+	wallEnt.transform.setPosition(2.05, 1.475, 1.55);
+	wallEnt.transform.setRotationEuler(0, -.2, 0);
+	const wallMr = wallEnt.addComponent(MeshRenderer);
+	wallMr.geometry = wallGeom;
+	wallMr.material = stoneMat;
+	// Relic Vault Crystal positioned directly BEHIND `RuinOccluderWall` along the camera line of sight!
+	const relicEnt = scene.createRootEntity("HiddenRelicVault");
+	relicEnt.transform.setPosition(2.38, 1.45, -.35);
+	const relicMr = relicEnt.addComponent(MeshRenderer);
+	relicMr.geometry = createSphereGeometry(.32, 20, 14);
+	relicMr.material = new PhysicalMaterial3D({
+		color: 0xf59e0b,
+		emissive: 0xfbbf24,
+		emissiveIntensity: 2.8,
+		roughness: .2
+	});
+	// ======================================================================
+	// 3. ZERO-DOM 3D SPATIAL HUD ANCHORS (`SpatialHudAnchor3D`)
+	//    - On-screen visible markers (Sakura Shrine + Astrolabe)
+	//    - Behind-wall BVH-occluded marker (`isOccluded === true` -> dimmed!)
+	//    - Off-right & Behind-camera C^inf compass edge waypoints!
+	// ======================================================================
+	trees[0].entity.addComponent(SpatialHudAnchor3D).configure({
+		label: "SAKURA SHRINE",
+		category: "sanctuary",
+		color: 0xf472b6,
+		worldOffset: [
+			0,
+			3.85,
+			0
+		],
+		checkOcclusion: true,
+		edgeMarginPx: 84,
+		priority: 2
+	});
+	coreEnt.addComponent(SpatialHudAnchor3D).configure({
+		label: "TAA ASTROLABE · 8×",
+		category: "objective",
+		color: 3718648,
+		worldOffset: [
+			0,
+			1.12,
+			0
+		],
+		checkOcclusion: true,
+		edgeMarginPx: 84,
+		priority: 3
+	});
+	relicEnt.addComponent(SpatialHudAnchor3D).configure({
+		label: "RELIC VAULT",
+		category: "occluded-quest",
+		color: 0xfbbf24,
+		worldOffset: [
+			0,
+			.35,
+			0
+		],
+		checkOcclusion: true,
+		occludedOpacity: .44,
+		edgeMarginPx: 84,
+		priority: 1
+	});
+	// Off-screen far-right beacon (`x = +18m`) -> clamps onto right viewport compass edge!
+	const eastBeacon = scene.createRootEntity("EasternBeacon");
+	eastBeacon.transform.setPosition(18.5, 2.6, -2.5);
+	eastBeacon.addComponent(SpatialHudAnchor3D).configure({
+		label: "EAST BEACON",
+		category: "waypoint",
+		color: 3462041,
+		clampToViewport: true,
+		clampShape: "rect",
+		edgeMarginPx: 92,
+		maxDistance: 80
+	});
+	// Behind-camera watchtower (`z = +25m`, behind camera at `z = 11.4m`!) -> C^inf continuous compass arrow without center flip!
+	const behindTower = scene.createRootEntity("NorthernWatchtower");
+	behindTower.transform.setPosition(-6.2, 3.2, 24);
+	behindTower.addComponent(SpatialHudAnchor3D).configure({
+		label: "WATCHTOWER",
+		category: "waypoint",
+		color: 0xa78bfa,
+		clampToViewport: true,
+		clampShape: "rect",
+		edgeMarginPx: 92,
+		maxDistance: 80
+	});
+	// Zero-DOM 2D Canvas Spatial HUD Renderer (works identically in WebGPU, ?fallback=1, Headless & SDL3!)
+	function drawZeroDomSpatialHud(ctx) {
+		const anchors = scene.evaluateSpatialHudAnchors3D(W, H);
+		ctx.save();
+		for (const item of anchors) {
+			const p = item.projection;
+			if (!p.visible) continue;
+			// Keep safe vertical clearance from top/bottom studio chrome bars (`[82 .. H - 82]`)
+			const ax = Math.max(76, Math.min(W - 76, p.x));
+			const ay = Math.max(88, Math.min(H - 88, p.y));
+			const alpha = Math.max(.22, Math.min(1, p.opacity));
+			const accent = hexToCss(item.color, alpha);
+			const distText = `${p.distance.toFixed(0)}m`;
+			const statusSuffix = p.isClamped ? ` · ${distText}` : p.isOccluded ? ` · OCCLUDED` : ` · ${distText}`;
+			const fullText = `${item.label}${statusSuffix}`;
+			ctx.font = "700 18px system-ui, -apple-system, \"Segoe UI\", sans-serif";
+			const textW = ctx.measureText(fullText).width;
+			const pillW = textW + 34;
+			const pillH = 34;
+			if (p.isClamped) {
+				// Offscreen / Behind-Camera Directional Compass Arrow + Clamped Pill
+				const chevDist = 26;
+				const tipX = ax + Math.cos(p.compassAngleRad) * chevDist;
+				const tipY = ay + Math.sin(p.compassAngleRad) * chevDist;
+				ctx.save();
+				ctx.translate(tipX, tipY);
+				ctx.rotate(p.compassAngleRad);
+				ctx.beginPath();
+				ctx.moveTo(11, 0);
+				ctx.lineTo(-8, -8);
+				ctx.lineTo(-4, 0);
+				ctx.lineTo(-8, 8);
+				ctx.closePath();
+				ctx.fillStyle = accent;
+				ctx.fill();
+				ctx.restore();
+				// Place label pill slightly inward from the compass arrow toward screen center
+				const inX = ax - Math.cos(p.compassAngleRad) * (pillW * .52 + 8) - pillW * .5;
+				const inY = ay - Math.sin(p.compassAngleRad) * 20 - pillH * .5;
+				const bx = Math.max(24, Math.min(W - pillW - 24, inX));
+				const by = Math.max(72, Math.min(H - pillH - 72, inY));
+				drawRoundedPill(ctx, bx, by, pillW, pillH, 17);
+				ctx.fillStyle = `rgba(8, 14, 28, ${.86 * alpha})`;
+				ctx.fill();
+				ctx.lineWidth = 2;
+				ctx.strokeStyle = accent;
+				ctx.stroke();
+				ctx.fillStyle = `rgba(248, 250, 252, ${alpha})`;
+				ctx.textBaseline = "middle";
+				ctx.fillText(fullText, bx + 17, by + pillH * .5 + .5);
+			} else {
+				// In-Viewport 3D Anchor Diamond Reticle + Leader Stem + Nameplate Pill (dashed when occluded!)
+				const stemH = 26;
+				ctx.save();
+				if (p.isOccluded) ctx.setLineDash([4, 4]);
+				ctx.beginPath();
+				ctx.moveTo(ax, ay - 7);
+				ctx.lineTo(ax, ay - 7 - stemH);
+				ctx.lineWidth = 2;
+				ctx.strokeStyle = accent;
+				ctx.stroke();
+				ctx.restore();
+				// Diamond anchor reticle at exact 3D projected point
+				ctx.save();
+				ctx.translate(ax, ay);
+				ctx.rotate(Math.PI * .25);
+				ctx.fillStyle = p.isOccluded ? `rgba(15, 23, 42, ${.75 * alpha})` : accent;
+				ctx.strokeStyle = accent;
+				ctx.lineWidth = 2;
+				ctx.beginPath();
+				ctx.rect(-5.5, -5.5, 11, 11);
+				ctx.fill();
+				ctx.stroke();
+				ctx.restore();
+				const bx = Math.max(24, Math.min(W - pillW - 24, ax - pillW * .5));
+				const by = Math.max(66, ay - 7 - stemH - pillH);
+				drawRoundedPill(ctx, bx, by, pillW, pillH, 17);
+				ctx.fillStyle = `rgba(8, 14, 28, ${.86 * alpha})`;
+				ctx.fill();
+				ctx.save();
+				if (p.isOccluded) ctx.setLineDash([5, 4]);
+				ctx.lineWidth = 2;
+				ctx.strokeStyle = accent;
+				ctx.stroke();
+				ctx.restore();
+				// Small status dot inside left side of pill
+				ctx.beginPath();
+				ctx.arc(bx + 14, by + pillH * .5, 4.5, 0, Math.PI * 2);
+				ctx.fillStyle = accent;
+				ctx.fill();
+				ctx.fillStyle = `rgba(248, 250, 252, ${alpha})`;
+				ctx.textBaseline = "middle";
+				ctx.fillText(fullText, bx + 25, by + pillH * .5 + .5);
+			}
+		}
+		ctx.restore();
+		return anchors;
+	}
+	// Accumulate Halton `(2, 3)` subpixel TAA phases (`8` in live WebGPU, `3` in headless `?capture=1` exercising ping-pong A->B->A history, `1` in 2D software fallback!)
+	const isHeadlessCapture = new URLSearchParams(window.location.search).get("capture") === "1";
+	const accumFrames = engine.isSoftwareFallback ? 1 : isHeadlessCapture ? 3 : 8;
+	let rgba = null;
+	for (let f = 0; f < accumFrames; f++) {
+		rgba = await engine.renderFrameAsync();
+	}
+	const canvas = document.getElementById("gpu");
+	const ctx = canvas.getContext("2d");
+	ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+	const evaluatedHud = drawZeroDomSpatialHud(ctx);
+	const occludedCount = evaluatedHud.filter((a) => a.projection.isOccluded).length;
+	const clampedCount = evaluatedHud.filter((a) => a.projection.isClamped).length;
+	const modeLabel = engine.isSoftwareFallback ? "2D Fallback" : `8× TAA · ${engine.backendLabel}`;
+	document.getElementById("stats-pill").textContent = trees.length + " Trees (" + totalTreeTris.toLocaleString() + " Tris) · " + evaluatedHud.length + " HUD (" + occludedCount + " Occl, " + clampedCount + " Compass) · " + modeLabel;
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas,
+		onAfterRender: (c2d) => drawZeroDomSpatialHud(c2d)
+	});
+	window.__RENDER_DONE__ = {
+		stats: engine.lastRenderStats,
+		treeCount: trees.length,
+		totalTreeTris,
+		hudCount: evaluatedHud.length,
+		occludedCount,
+		clampedCount,
+		taaActive: Boolean((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.taaActive),
+		softwareFallback: engine.isSoftwareFallback,
+		fallbackReason: engine.fallbackReason,
+		validationErrors
+	};
+}
+main().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

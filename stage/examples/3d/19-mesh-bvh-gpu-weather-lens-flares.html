@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>19 · Flat-TypedArray SAH MeshBVH3D, Zero-CPU 3D Weather &amp; Occluded Lens Flares — @holtjs/stage (v0.48.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="19-mesh-bvh-gpu-weather-lens-flares" />
+  <meta name="holt-example-version" content="v0.48.0" />
+  <meta name="holt-example-title" content="19 · Flat-TypedArray SAH MeshBVH3D, Zero-CPU 3D Weather &amp; Occluded Lens Flares" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #060b16;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.7px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 7.1px; font-weight: 700;
+      background: rgba(132, 204, 22, 0.22);
+      border: 1px solid rgba(163, 230, 53, 0.6);
+      color: #bef264;
+    }
+    .pill.cyan {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+    }
+    .pill.amber {
+      background: rgba(251, 191, 36, 0.22);
+      border-color: rgba(251, 191, 36, 0.62);
+      color: #fde68a;
+    }
+    #legend {
+      position: fixed; left: 12px; bottom: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 4px 8px; border-radius: 7px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(248, 250, 252, 0.18);
+      color: #e2e8f0; font-size: 7.2px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .sw-em { color: #a3e635; font-weight: 800; }
+    .sw-cy { color: #38bdf8; font-weight: 800; }
+    .sw-am { color: #fbbf24; font-weight: 800; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.48.0</span>
+      <span class="pill">SAH MeshBVH3D</span>
+      <span class="pill cyan">Zero-CPU Weather3D</span>
+      <span class="pill amber">Occluded LensFlare3D</span>
+    </div>
+    <div class="bar" id="stats-pill">Initializing WebGPU...</div>
+  </div>
+  <div id="legend">
+    <div class="tag"><span class="sw-em">◈ 19,328-Tri MeshBVH</span>: 6 Tris Tested (3,221× Pruning)</div>
+    <div class="tag"><span class="sw-cy">≋ 4,500 GPU Storm Quads</span>: Toroidal Rain + Splash Rings (0 CPU)</div>
+    <div class="tag"><span class="sw-am">✦ 5-Ray LensFlare3D</span>: Starburst + Anamorphic + Hex Ghosts</div>
+  </div>
+  <script type="module">import { Camera, createBoxGeometry, createConeGeometry, createCylinderGeometry, createEngine, createIcosphereGeometry, createProceduralStudioHdr3D, createRingGeometry, createSphereGeometry, createTorusGeometry, createTorusKnotGeometry, DirectLight, LensFlare3D, LightProbe3D, LineBuilder3D, LineRenderer, mat4Identity, mergeSubMeshGeometries3D, MeshRenderer, PhysicalMaterial3D, PointLight, quatNormalize, TerrainRenderer3D, WaterRenderer3D, WeatherRenderer3D } from "@holtjs/stage/entity";
+function makeTranslation(x, y, z) {
+	const m = mat4Identity();
+	m[12] = x;
+	m[13] = y;
+	m[14] = z;
+	return m;
+}
+function makeScaleTranslation(sx, sy, sz, x, y, z) {
+	const m = mat4Identity();
+	m[0] = sx;
+	m[5] = sy;
+	m[10] = sz;
+	m[12] = x;
+	m[13] = y;
+	m[14] = z;
+	return m;
+}
+async function main() {
+	var _bvhHit$bvhTrianglesT;
+	const W = 1600;
+	const H = 900;
+	const engine = await createEngine({
+		width: W,
+		height: H,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (e) => {
+		var _e$error;
+		validationErrors.push(String((e === null || e === void 0 || (_e$error = e.error) === null || _e$error === void 0 ? void 0 : _e$error.message) || e));
+	});
+	const scene = engine.activeScene;
+	scene.floor.enabled = false;
+	scene.exposure = 1.16;
+	scene.environmentMap = createProceduralStudioHdr3D(128, 64);
+	scene.environmentIntensity = .78;
+	scene.timeSec = 3.45;
+	scene.background = 396314;
+	scene.horizonColor = 1254981;
+	// Moody maritime twilight Rayleigh/Mie sky + storm clouds so HDR rain streaks, splashes & chromatic lens ghosts pop!
+	const sunDir = [
+		.58,
+		.16,
+		-.8
+	];
+	scene.sky = {
+		mode: "physical",
+		rayleigh: 1.55,
+		turbidity: 4.2,
+		mieCoefficient: .018,
+		mieDirectionalG: .86,
+		sunDirection: sunDir,
+		sunGlow: .85,
+		clouds: {
+			enabled: true,
+			coverage: .68,
+			density: .94,
+			altitude: 380,
+			speed: 1.35,
+			silverLining: .62
+		}
+	};
+	scene.fog = {
+		mode: "height-exp",
+		color: 1056826,
+		density: .014,
+		baseHeight: -.5,
+		heightFalloff: .16
+	};
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		frustumSize: 16,
+		cascadeSplitRatio: 2.8,
+		near: .5,
+		far: 85,
+		bias: .0024,
+		darkness: .78,
+		snapToTexels: true,
+		focusTarget: [
+			-.4,
+			2.2,
+			-1.2
+		],
+		contactShadows: {
+			enabled: true,
+			intensity: .45,
+			maxDistance: .55,
+			thickness: .16,
+			steps: 12
+		}
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.02,
+		knee: .48,
+		intensity: .46,
+		radius: 1.65
+	};
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			radius: .65,
+			intensity: .55,
+			bias: .03
+		},
+		colorGrading: {
+			contrast: 1.08,
+			saturation: 1.12
+		},
+		vignette: {
+			intensity: .26,
+			smoothness: .65
+		},
+		fxaa: { enabled: true }
+	};
+	// Camera overlooking the harbor splash cove, the 19,200-tri Gilded Astrolabe, and the Lighthouse Beacon Archway
+	const camEnt = scene.createRootEntity("MainCamera");
+	const cam = camEnt.addComponent(Camera);
+	cam.fovDeg = 42;
+	cam.near = .25;
+	cam.far = 220;
+	camEnt.transform.setPosition(.15, 3.85, 12.8);
+	camEnt.transform.lookAt([
+		.15,
+		2.55,
+		-1.5
+	]);
+	// Cool storm-moonlight directional key + L2 Spherical Harmonics twilight sky GI
+	const keyEnt = scene.createRootEntity("StormKeyLight");
+	keyEnt.transform.setPosition(-12, 18, 14);
+	keyEnt.transform.lookAt([
+		0,
+		1.5,
+		0
+	]);
+	const keyLight = keyEnt.addComponent(DirectLight);
+	keyLight.color = 0xbfd9ff;
+	keyLight.intensity = 1.85;
+	keyLight.castShadow = true;
+	const skyProbeEnt = scene.createRootEntity("TwilightSkyProbe");
+	const skyProbe = skyProbeEnt.addComponent(LightProbe3D);
+	skyProbe.fromSky(scene.sky, {
+		sunDirection: sunDir,
+		intensity: .58
+	});
+	skyProbe.addDirectionalLight([
+		0,
+		-1,
+		0
+	], 1981023, .22);
+	// 1. Coastal Headland Terrain + Reflective Storm Harbor Water (`y = 0.0` catches rain splash rings!)
+	const rows = 81;
+	const cols = 81;
+	const cellSize = .68;
+	const halfW = (cols - 1) * cellSize * .5;
+	const halfD = (rows - 1) * cellSize * .5;
+	const heights = new Float32Array(rows * cols);
+	for (let r = 0; r < rows; r++) {
+		const wz = r * cellSize - halfD;
+		for (let c = 0; c < cols; c++) {
+			const wx = c * cellSize - halfW;
+			// Twin rocky headlands (`x ~ -3.0, z ~ 0.6` & `x ~ +3.4, z ~ -2.8`) separated by a dark reflective harbor inlet (`z ~ 1.5..8`)
+			const dWest = Math.hypot((wx + 3.05) / 3.4, (wz - .55) / 3.1);
+			const dEast = Math.hypot((wx - 3.35) / 4.2, (wz + 2.75) / 3.9);
+			const dLaserPad = Math.hypot((wx - .25) / 1.45, (wz - 3.85) / 1.45);
+			const westMound = Math.max(0, 1.52 - dWest * dWest * .98);
+			const eastCliff = Math.max(0, 2.15 - dEast * dEast * .86);
+			const laserIsle = Math.max(0, 1.18 - dLaserPad * dLaserPad * 1.05);
+			const ridgeBack = wz < -8 ? Math.min(3.8, (-8 - wz) * .38) * (.6 + .4 * Math.cos(wx * .25)) : 0;
+			heights[r * cols + c] = -.82 + Math.max(westMound, eastCliff, laserIsle) + ridgeBack;
+		}
+	}
+	const terrainEnt = scene.createRootEntity("HeadlandCliff");
+	const terrain = terrainEnt.addComponent(TerrainRenderer3D).configure({
+		rows,
+		cols,
+		cellSize,
+		heights,
+		minHeight: 0,
+		maxHeight: 5.5,
+		skirtDepth: 2.5
+	});
+	const waterEnt = scene.createRootEntity("StormHarborWater");
+	waterEnt.addComponent(WaterRenderer3D).configure({
+		width: 110,
+		depth: 110,
+		segmentsX: 96,
+		segmentsZ: 96,
+		shallowColor: 937838,
+		deepColor: 333097,
+		foamColor: 0xdbeafe,
+		opacity: .94,
+		foamWidth: 1.05,
+		foamIntensity: .82,
+		waveAmplitude: .055,
+		waveFrequency: .65,
+		waveSpeed: 1.25,
+		sunGlitterIntensity: 1.35
+	});
+	// Shared architectural materials
+	const basaltMat = new PhysicalMaterial3D({
+		color: 2634308,
+		roughness: .56,
+		metalness: .14
+	});
+	const brassMat = new PhysicalMaterial3D({
+		color: 0xfbbf24,
+		roughness: .22,
+		metalness: .84,
+		clearcoat: .38,
+		clearcoatRoughness: .14
+	});
+	const silverRingMat = new PhysicalMaterial3D({
+		color: 0xcbd5e1,
+		roughness: .24,
+		metalness: .88
+	});
+	const sapphireCoreMat = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 959977,
+		emissiveIntensity: 1.85,
+		roughness: .12,
+		metalness: .2
+	});
+	// 2. High-Poly 19,328-Triangle Celestial Astrolabe (`MeshBVH3D` 8-Bin SAH Target on West Dais)
+	const westY = Math.max(.55, terrain.sampleHeight(-3.05, .55));
+	const daisEnt = scene.createRootEntity("ObservatoryDais");
+	daisEnt.transform.setPosition(-3.05, westY, .55);
+	const daisMr = daisEnt.addComponent(MeshRenderer);
+	daisMr.geometry = mergeSubMeshGeometries3D([
+		{
+			geometry: createCylinderGeometry(2.05, 2.35, .44, 36),
+			transform: makeTranslation(0, .22, 0),
+			materialIndex: 0
+		},
+		{
+			geometry: createCylinderGeometry(1.55, 1.78, .36, 36),
+			transform: makeTranslation(0, .6, 0),
+			materialIndex: 0
+		},
+		{
+			geometry: createCylinderGeometry(.42, .58, .75, 24),
+			transform: makeTranslation(0, 1.12, 0),
+			materialIndex: 1
+		}
+	]);
+	daisMr.setMaterials([basaltMat, brassMat]);
+	// Merge 3 high-density sub-meshes into a single 19,328-triangle `Geometry3D` (`knot` + `gimbal` + `icosphere` core)
+	const knotGeo = createTorusKnotGeometry(1.16, .26, 240, 28, 3, 5);
+	const gimbalOuter = createTorusGeometry(1.74, .085, 24, 96);
+	const coreIco = createIcosphereGeometry(.5, 3);
+	const astrolabeGeo = mergeSubMeshGeometries3D([
+		{
+			geometry: knotGeo,
+			materialIndex: 0
+		},
+		{
+			geometry: gimbalOuter,
+			materialIndex: 1
+		},
+		{
+			geometry: coreIco,
+			materialIndex: 2
+		}
+	]);
+	const astrolabeEnt = scene.createRootEntity("CelestialAstrolabe");
+	const astroCenter = [
+		-3.05,
+		westY + 2.58,
+		.55
+	];
+	astrolabeEnt.transform.setPosition(astroCenter[0], astroCenter[1], astroCenter[2]);
+	const qAstro = quatNormalize([
+		0,
+		0,
+		0,
+		1
+	], [
+		.14,
+		.28,
+		-.09,
+		.945
+	]);
+	astrolabeEnt.transform.setRotationQuaternion(qAstro[0], qAstro[1], qAstro[2], qAstro[3]);
+	const astroMr = astrolabeEnt.addComponent(MeshRenderer);
+	astroMr.geometry = astrolabeGeo;
+	astroMr.setMaterials([
+		brassMat,
+		silverRingMat,
+		sapphireCoreMat
+	]);
+	// Build flat-TypedArray 8-bin SAH `MeshBVH3D` (`0` per-node JS heap objects!)
+	const tBvh0 = performance.now();
+	const bvh = astroMr.buildBvh({
+		maxLeafTris: 6,
+		strategy: "sah"
+	});
+	const bvhBuildMs = performance.now() - tBvh0;
+	// Warm lantern light under the astrolabe so gilded brass knot ridges gleam against the dark storm!
+	const astroLightEnt = scene.createRootEntity("AstrolabeLantern");
+	astroLightEnt.transform.setPosition(astroCenter[0] + 1.4, astroCenter[1] + .6, astroCenter[2] + 2.1);
+	const astroLight = astroLightEnt.addComponent(PointLight);
+	astroLight.color = 0xffb347;
+	astroLight.intensity = 6.2;
+	astroLight.range = 10.5;
+	// Cast live analytical 3D picking probe ray from an Observatory Survey Laser Tripod onto the 19,328-tri Astrolabe!
+	const emitterOrigin = [
+		.25,
+		westY + 1.15,
+		3.85
+	];
+	const emitterEnt = scene.createRootEntity("SurveyLaserEmitter");
+	emitterEnt.transform.setPosition(emitterOrigin[0], emitterOrigin[1], emitterOrigin[2]);
+	const emitterMr = emitterEnt.addComponent(MeshRenderer);
+	emitterMr.geometry = mergeSubMeshGeometries3D([{
+		geometry: createCylinderGeometry(.18, .34, .72, 18),
+		transform: makeTranslation(0, -.36, 0),
+		materialIndex: 0
+	}, {
+		geometry: createSphereGeometry(.16, 18, 14),
+		materialIndex: 1
+	}]);
+	emitterMr.setMaterials([basaltMat, sapphireCoreMat]);
+	const rdx = astroCenter[0] + .32 - emitterOrigin[0];
+	const rdy = astroCenter[1] - .12 - emitterOrigin[1];
+	const rdz = astroCenter[2] + .45 - emitterOrigin[2];
+	const rLen = Math.hypot(rdx, rdy, rdz);
+	const pickRay = {
+		origin: emitterOrigin,
+		direction: [
+			rdx / rLen,
+			rdy / rLen,
+			rdz / rLen
+		]
+	};
+	const bvhHit = scene.raycast3D(pickRay, {
+		useBvh: true,
+		filter: (e) => e === astrolabeEnt
+	});
+	const bruteT0 = performance.now();
+	for (let k = 0; k < 24; k++) {
+		scene.raycast3D(pickRay, {
+			useBvh: false,
+			filter: (e) => e === astrolabeEnt
+		});
+	}
+	const bruteAvgMs = (performance.now() - bruteT0) / 24;
+	const bvhT0 = performance.now();
+	for (let k = 0; k < 240; k++) {
+		scene.raycast3D(pickRay, {
+			useBvh: true,
+			filter: (e) => e === astrolabeEnt
+		});
+	}
+	const bvhAvgMs = (performance.now() - bvhT0) / 240;
+	if (!bvhHit) throw new Error("Expected SAH MeshBVH3D raycast hit on CelestialAstrolabe");
+	// Visualize the exact BVH raycast hit point + surface normal vector with crisp glowing 3D lines & hit marker!
+	const laserBuilder = new LineBuilder3D();
+	laserBuilder.addSegment(emitterOrigin, bvhHit.point, 3718648);
+	const normTip = [
+		bvhHit.point[0] + bvhHit.normal[0] * .95,
+		bvhHit.point[1] + bvhHit.normal[1] * .95,
+		bvhHit.point[2] + bvhHit.normal[2] * .95
+	];
+	laserBuilder.addSegment(bvhHit.point, normTip, 0xa3e635);
+	// Tangential crosshair circle around exact BVH hit point
+	const upRef = Math.abs(bvhHit.normal[1]) < .9 ? [
+		0,
+		1,
+		0
+	] : [
+		1,
+		0,
+		0
+	];
+	let tx = upRef[1] * bvhHit.normal[2] - upRef[2] * bvhHit.normal[1];
+	let ty = upRef[2] * bvhHit.normal[0] - upRef[0] * bvhHit.normal[2];
+	let tz = upRef[0] * bvhHit.normal[1] - upRef[1] * bvhHit.normal[0];
+	const tl = Math.hypot(tx, ty, tz) || 1;
+	tx /= tl;
+	ty /= tl;
+	tz /= tl;
+	const bx = bvhHit.normal[1] * tz - bvhHit.normal[2] * ty;
+	const by = bvhHit.normal[2] * tx - bvhHit.normal[0] * tz;
+	const bz = bvhHit.normal[0] * ty - bvhHit.normal[1] * tx;
+	const ringCenter = [
+		bvhHit.point[0] + bvhHit.normal[0] * .02,
+		bvhHit.point[1] + bvhHit.normal[1] * .02,
+		bvhHit.point[2] + bvhHit.normal[2] * .02
+	];
+	laserBuilder.addCircle(ringCenter, [
+		tx,
+		ty,
+		tz
+	], [
+		bx,
+		by,
+		bz
+	], .25, 24, 0xa3e635);
+	const laserEnt = scene.createRootEntity("BvhLaserOverlay");
+	const laserLr = laserEnt.addComponent(LineRenderer);
+	laserLr.geometry = laserBuilder.toLineGeometry();
+	laserLr.opacity = .95;
+	const hitSparkEnt = scene.createRootEntity("BvhHitMarker");
+	hitSparkEnt.transform.setPosition(bvhHit.point[0], bvhHit.point[1], bvhHit.point[2]);
+	const hitSparkMr = hitSparkEnt.addComponent(MeshRenderer);
+	hitSparkMr.geometry = createSphereGeometry(.075, 16, 12);
+	hitSparkMr.material = new PhysicalMaterial3D({
+		color: 0xbef264,
+		emissive: 0xa3e635,
+		emissiveIntensity: 3.2,
+		unlit: true
+	});
+	// 3. East Promontory Stone Archway & Lighthouse Fresnel Beacon (`LensFlare3D` with 5-Ray Aperture Penumbra!)
+	const eastY = Math.max(.85, terrain.sampleHeight(3.4, -2.8));
+	const archEnt = scene.createRootEntity("StoneLighthouseArch");
+	archEnt.transform.setPosition(3.35, eastY, -2.55);
+	const archMr = archEnt.addComponent(MeshRenderer);
+	archMr.geometry = mergeSubMeshGeometries3D([
+		(
+		// Foundation plinth
+		{
+			geometry: createBoxGeometry(4.8, .48, 2.2),
+			transform: makeTranslation(0, .24, 0),
+			materialIndex: 0
+		}),
+		(
+		// Left & Right carved stone pillars framing the beacon
+		{
+			geometry: createBoxGeometry(.82, 4.15, .92),
+			transform: makeTranslation(-1.58, 2.3, 0),
+			materialIndex: 0
+		}),
+		{
+			geometry: createBoxGeometry(.82, 4.15, .92),
+			transform: makeTranslation(1.58, 2.3, 0),
+			materialIndex: 0
+		},
+		(
+		// Upper lintel beam & pediment cap
+		{
+			geometry: createBoxGeometry(4.45, .62, 1.12),
+			transform: makeTranslation(0, 4.62, 0),
+			materialIndex: 0
+		}),
+		{
+			geometry: createConeGeometry(2.55, .85, 4),
+			transform: makeTranslation(0, 5.34, 0),
+			materialIndex: 1
+		}
+	]);
+	archMr.setMaterials([basaltMat, brassMat]);
+	archMr.buildBvh();
+	// Lighthouse Tower & Glowing Fresnel Beacon positioned just past the inner-left stone pillar edge (`5-ray` penumbra!)
+	const towerEnt = scene.createRootEntity("BeaconTower");
+	towerEnt.transform.setPosition(2.85, eastY, -4.65);
+	const towerMr = towerEnt.addComponent(MeshRenderer);
+	towerMr.geometry = mergeSubMeshGeometries3D([{
+		geometry: createCylinderGeometry(.68, .98, 3.7, 24),
+		transform: makeTranslation(0, 1.85, 0),
+		materialIndex: 0
+	}, {
+		geometry: createCylinderGeometry(.86, .86, .22, 24),
+		transform: makeTranslation(0, 3.75, 0),
+		materialIndex: 1
+	}]);
+	towerMr.setMaterials([basaltMat, brassMat]);
+	const beaconPos = [
+		2.82,
+		eastY + 4.22,
+		-4.65
+	];
+	const beaconEnt = scene.createRootEntity("FresnelBeacon");
+	beaconEnt.transform.setPosition(beaconPos[0], beaconPos[1], beaconPos[2]);
+	const bulbMr = beaconEnt.addComponent(MeshRenderer);
+	bulbMr.geometry = createSphereGeometry(.32, 24, 18);
+	bulbMr.material = new PhysicalMaterial3D({
+		color: 0xfffbeb,
+		emissive: 0xfef08a,
+		emissiveIntensity: 4.5,
+		unlit: true
+	});
+	const beaconPoint = beaconEnt.addComponent(PointLight);
+	beaconPoint.color = 0xffd27d;
+	beaconPoint.intensity = 16;
+	beaconPoint.range = 24;
+	// Multi-ray aperture-occluded cinematic `LensFlare3D` (12-ray starburst + cyan cinema anamorphic streak + 7 hex ghosts!)
+	const lensFlare = beaconEnt.addComponent(LensFlare3D).configure({
+		sourceMode: "point",
+		intensity: 1.52,
+		color: 0xfff7ed,
+		streakColor: 3718648,
+		coronaScale: .26,
+		anamorphicIntensity: 1.12,
+		ghostIntensity: 1.18,
+		haloIntensity: .68,
+		occludeByScene: true,
+		apertureRadius: .38,
+		maxDistance: 160
+	});
+	// 4. Zero-CPU Camera-Wrapped 3D Storm `WeatherRenderer3D` (`3,500` Rain Streaks + `1,000` Harbor Water Splash Ripples in 1 Draw!)
+	const weatherEnt = scene.createRootEntity("TwilightStormWeather");
+	const weather = weatherEnt.addComponent(WeatherRenderer3D).configure({
+		mode: "rain",
+		count: 3500,
+		splashCount: 1e3,
+		boxSize: [
+			26,
+			17,
+			26
+		],
+		fallSpeed: 15.5,
+		wind: [3.4, 1.15],
+		particleSize: .036,
+		streakLength: 1.12,
+		turbulence: .09,
+		groundY: .05,
+		splashes: true,
+		splashRadius: .44,
+		color: 0xe0f2fe,
+		opacity: .78,
+		emissiveIntensity: 1.85,
+		seed: 48019
+	});
+	engine.update(1 / 60);
+	const rgba = await engine.renderFrameAsync();
+	const canvas = document.getElementById("gpu");
+	const ctx = canvas.getContext("2d");
+	ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+	const st = engine.lastRenderStats;
+	const totalTris = bvh ? bvh.triangleCount : 0;
+	const testedTris = (_bvhHit$bvhTrianglesT = bvhHit.bvhTrianglesTested) !== null && _bvhHit$bvhTrianglesT !== void 0 ? _bvhHit$bvhTrianglesT : totalTris;
+	const pruneFactor = Math.round(totalTris / Math.max(1, testedTris));
+	const flareVis = lensFlare.lastVisibility;
+	if (!bvh || totalTris < 15e3 || testedTris > totalTris * .03 || flareVis <= 0) {
+		throw new Error("v0.48.0 verification failed: " + JSON.stringify({
+			totalTris,
+			testedTris,
+			flareVis,
+			validationErrors
+		}));
+	}
+	document.getElementById("stats-pill").textContent = "BVH: " + testedTris + "/" + totalTris.toLocaleString() + " tris (" + pruneFactor.toLocaleString() + "×) · " + "4,500 Quads · Flare " + Math.round(flareVis * 100) + "% · 4× MSAA";
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas
+	});
+	window.__RENDER_DONE__ = {
+		stats: st,
+		bvhBuildMs: Number(bvhBuildMs.toFixed(2)),
+		bvhNodeCount: bvh.nodeCount,
+		totalTriangles: totalTris,
+		bvhTrianglesTested: testedTris,
+		bvhNodesVisited: bvhHit.bvhNodesVisited,
+		pruneFactor,
+		bruteAvgMs: Number(bruteAvgMs.toFixed(4)),
+		bvhAvgMs: Number(bvhAvgMs.toFixed(4)),
+		weatherParticles: weather.count + weather.splashCount,
+		flareVisibility: flareVis,
+		flareScreenUv: lensFlare.lastScreenUv,
+		validationErrors
+	};
+}
+main().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

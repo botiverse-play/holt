@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="holt-example-slug" content="52-mtoon-outlines-webgl2-refractive-glass" />
+    <meta name="holt-example-version" content="v0.83.0" />
+    <meta
+      name="holt-example-title"
+      content="52 · Storybook Alchemist Courtyard: 3-Tier MToon Ink Outlines &amp; Hardware WebGL2 Two-Pass Refractive Crystal Glass"
+    />
+    <title>52 · Storybook Alchemist Courtyard (MToon Outlines &amp; Refractive Glass) — @holtjs/stage (v0.83.0)</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+          "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+          "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js"
+        }
+      }
+    </script>
+    <script type="module" src="./example-shell.js?v=0.89.32"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 800px;
+        height: 450px;
+        overflow: hidden;
+        background: #1b2d48;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      #gpu {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 800px;
+        height: 450px;
+        display: block;
+      }
+      #hud-bottom {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        z-index: 20;
+      }
+      .ctrl-btn {
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 7px;
+        border: 1px solid rgba(248, 250, 252, 0.25);
+        background: rgba(15, 23, 42, 0.88);
+        color: #f8fafc;
+        font: 600 11px/1 system-ui, -apple-system, sans-serif;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .ctrl-btn:hover {
+        border-color: rgba(251, 191, 36, 0.75);
+      }
+    </style>
+    <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+  <body>
+    <canvas id="gpu" width="800" height="450"></canvas>
+
+    <div id="hud-bottom">
+      <span id="hero-ramp-label" style="display:none">MTOON · ANIME-SKIN-WARM</span>
+      <button type="button" class="ctrl-btn" id="btn-ramp">🎨 Cycle MToon Ramp</button>
+      <button type="button" class="ctrl-btn" id="btn-outline">✒️ Outlines: ON</button>
+      <button type="button" class="ctrl-btn" id="btn-dispersion">💎 Dispersion: 2.8</button>
+      <button type="button" class="ctrl-btn" id="btn-fog">🌫 Fog: OFF</button>
+    </div>
+
+    <script type="module">import { Camera, DirectLight, FacialDecalComposer3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralMarketRenderer3D, ProceduralTreeRenderer3D, SkinnedMeshRenderer, TOON_RAMP_PRESETS_3D, createBoxGeometry, createCapsuleGeometry, createConeGeometry, createCylinderGeometry, createEngine, createProceduralStudioHdr3D, createProceduralToonRampTexture3D, createSphereGeometry, createTorusGeometry, createTorusKnotGeometry, projectHdrToSh3D, quatFromEulerXYZ } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const heroRampLabelEl = document.getElementById("hero-ramp-label");
+const btnRamp = document.getElementById("btn-ramp");
+const btnOutline = document.getElementById("btn-outline");
+const btnDispersion = document.getElementById("btn-dispersion");
+const btnFog = document.getElementById("btn-fog");
+function invTransMat4(x, y, z) {
+	return [
+		1,
+		0,
+		0,
+		0,
+		0,
+		1,
+		0,
+		0,
+		0,
+		0,
+		1,
+		0,
+		-x,
+		-y,
+		-z,
+		1
+	];
+}
+// Smooth-normal GPU-skinned chibi body (robe + sleeves + boots) so inverted-hull comic ink outlines are 100% gapless
+function buildSkinnedRobeBodyGeometry() {
+	const parts = [
+		{
+			geom: createCapsuleGeometry(.24, .38, 10, 18),
+			off: [
+				0,
+				.78,
+				0
+			],
+			joint: 0
+		},
+		{
+			geom: createCapsuleGeometry(.082, .28, 8, 14),
+			off: [
+				-.31,
+				.88,
+				0
+			],
+			joint: 1
+		},
+		{
+			geom: createCapsuleGeometry(.082, .28, 8, 14),
+			off: [
+				.31,
+				.88,
+				0
+			],
+			joint: 2
+		},
+		{
+			geom: createCapsuleGeometry(.095, .28, 8, 14),
+			off: [
+				-.12,
+				.28,
+				0
+			],
+			joint: 3
+		},
+		{
+			geom: createCapsuleGeometry(.095, .28, 8, 14),
+			off: [
+				.12,
+				.28,
+				0
+			],
+			joint: 4
+		}
+	];
+	let totalV = 0;
+	let totalI = 0;
+	for (let i = 0; i < parts.length; i++) {
+		totalV += parts[i].geom.vertices.length / 8 | 0;
+		totalI += parts[i].geom.indices.length;
+	}
+	const vertices = new Float32Array(totalV * 8);
+	const indices = new Uint32Array(totalI);
+	const jointIndices = new Uint16Array(totalV * 4);
+	const jointWeights = new Float32Array(totalV * 4);
+	let vCursor = 0;
+	let iCursor = 0;
+	for (let pIdx = 0; pIdx < parts.length; pIdx++) {
+		const p = parts[pIdx];
+		const vc = p.geom.vertices.length / 8 | 0;
+		for (let v = 0; v < vc; v++) {
+			const s = v * 8;
+			const d = (vCursor + v) * 8;
+			vertices[d + 0] = p.geom.vertices[s + 0] + p.off[0];
+			vertices[d + 1] = p.geom.vertices[s + 1] + p.off[1];
+			vertices[d + 2] = p.geom.vertices[s + 2] + p.off[2];
+			vertices[d + 3] = p.geom.vertices[s + 3];
+			vertices[d + 4] = p.geom.vertices[s + 4];
+			vertices[d + 5] = p.geom.vertices[s + 5];
+			vertices[d + 6] = p.geom.vertices[s + 6];
+			vertices[d + 7] = p.geom.vertices[s + 7];
+			const j4 = (vCursor + v) * 4;
+			jointIndices[j4 + 0] = p.joint;
+			jointWeights[j4 + 0] = 1;
+		}
+		for (let k = 0; k < p.geom.indices.length; k++) {
+			indices[iCursor + k] = p.geom.indices[k] + vCursor;
+		}
+		vCursor += vc;
+		iCursor += p.geom.indices.length;
+	}
+	return {
+		bindGeometry: {
+			vertices,
+			indices
+		},
+		jointIndices,
+		jointWeights
+	};
+}
+(async () => {
+	try {
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4
+		});
+		const scene = engine.activeScene;
+		const studioHdr = createProceduralStudioHdr3D(128, 64, "sunset");
+		scene.environmentMap = studioHdr;
+		scene.environmentIntensity = .82;
+		scene.ambientSh = projectHdrToSh3D(studioHdr);
+		scene.ambientShIntensity = .58;
+		scene.background = 3894952;
+		scene.horizonColor = 0xf4c98e;
+		scene.exposure = 1.08;
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.54,
+				.52,
+				.66
+			],
+			turbidity: 2.6,
+			rayleigh: 1.55,
+			clouds: {
+				enabled: true,
+				coverage: .34,
+				density: .58,
+				speed: .012
+			}
+		};
+		// Disable CAD grid floor: build a true storybook meadow & cobblestone village courtyard!
+		scene.floor = { enabled: false };
+		scene.shadows = {
+			enabled: true,
+			frustumSize: 8.6,
+			near: .5,
+			far: 28,
+			bias: .0028,
+			darkness: .68,
+			snapToTexels: true,
+			focusTarget: [
+				.05,
+				.9,
+				-.35
+			],
+			cascades: 1,
+			cascadeSplitRatio: 3.5
+		};
+		scene.fog = {
+			enabled: false,
+			mode: "height-exp",
+			color: 0xe2b887,
+			density: .065,
+			baseHeight: 1.4,
+			heightFalloff: .55,
+			maxOpacity: .72,
+			sunScatterIntensity: .48,
+			sunScatterExponent: 7
+		};
+		scene.postProcessing = {
+			toneMapping: "neutral",
+			vignette: {
+				intensity: .12,
+				smoothness: .6
+			}
+		};
+		const camEnt = scene.createRootEntity("CourtyardCamera");
+		camEnt.transform.setPosition(-.08, 2.04, 5.18);
+		const cam = camEnt.addComponent(Camera);
+		cam.fovDeg = 37;
+		cam.lookAtTarget = [
+			.06,
+			1.12,
+			-.25
+		];
+		const sunEnt = scene.createRootEntity("GoldenSun");
+		sunEnt.transform.setPosition(4.8, 5.4, 4.2).lookAt([
+			0,
+			.7,
+			-.2
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = 0xfff3db;
+		sun.intensity = 2.15;
+		sun.castShadow = true;
+		const skyFillEnt = scene.createRootEntity("SkyBounce");
+		skyFillEnt.transform.setPosition(-4.4, 3.6, -3.2).lookAt([
+			0,
+			1,
+			0
+		]);
+		const skyFill = skyFillEnt.addComponent(DirectLight);
+		skyFill.color = 9684477;
+		skyFill.intensity = .78;
+		const lanternPtEnt = scene.createRootEntity("StallWarmLantern");
+		lanternPtEnt.transform.setPosition(.55, 2.35, .95);
+		const lanternPt = lanternPtEnt.addComponent(PointLight);
+		lanternPt.color = 0xfde68a;
+		lanternPt.intensity = 1.65;
+		lanternPt.range = 7.5;
+		const rampTextures = {};
+		for (let i = 0; i < TOON_RAMP_PRESETS_3D.length; i++) {
+			const pid = TOON_RAMP_PRESETS_3D[i];
+			rampTextures[pid] = createProceduralToonRampTexture3D({
+				preset: pid,
+				width: 128
+			});
+		}
+		const outlinedMaterials = [];
+		const registerOutlined = function(mat, baseWidth) {
+			outlinedMaterials.push({
+				mat,
+				width: baseWidth
+			});
+			return mat;
+		};
+		// 1. Lush Rolling Meadow Ground, Warm Cobblestone Courtyard Terrace & Stepping Stones
+		const meadowEnt = scene.createRootEntity("MeadowGround");
+		meadowEnt.transform.setPosition(0, -.32, -1.2);
+		const meadowMr = meadowEnt.addComponent(MeshRenderer);
+		meadowMr.geometry = createCylinderGeometry(18, 18, .64, 48);
+		meadowMr.material = new PhysicalMaterial3D({
+			color: 5081941,
+			roughness: .86,
+			metalness: .02
+		});
+		const courtyardStoneMat = new PhysicalMaterial3D({
+			color: 0xd6c3a5,
+			roughness: .74,
+			metalness: .04
+		});
+		const stoneTrimMat = new PhysicalMaterial3D({
+			color: 0xa89276,
+			roughness: .68,
+			metalness: .06
+		});
+		const terraceEnt = scene.createRootEntity("CobbleTerrace");
+		terraceEnt.transform.setPosition(.1, .04, -.35);
+		const terraceMr = terraceEnt.addComponent(MeshRenderer);
+		terraceMr.geometry = createCylinderGeometry(3.85, 4.05, .1, 40);
+		terraceMr.material = courtyardStoneMat;
+		const stoneStepPositions = [
+			[
+				-1.55,
+				.095,
+				1.35,
+				.46
+			],
+			[
+				-.75,
+				.095,
+				1.72,
+				.42
+			],
+			[
+				.18,
+				.095,
+				1.82,
+				.48
+			],
+			[
+				1.08,
+				.095,
+				1.62,
+				.4
+			]
+		];
+		for (let i = 0; i < stoneStepPositions.length; i++) {
+			const sp = stoneStepPositions[i];
+			const stEnt = scene.createRootEntity("Flagstone_" + i);
+			stEnt.transform.setPosition(sp[0], sp[1], sp[2]);
+			const stMr = stEnt.addComponent(MeshRenderer);
+			stMr.geometry = createCylinderGeometry(sp[3], sp[3] * 1.05, .05, 14);
+			stMr.material = stoneTrimMat;
+		}
+		// 2. Framing Sakura & Oak Courtyard Trees (`ProceduralTreeRenderer3D`)
+		const sakuraEnt = scene.createRootEntity("CourtyardSakuraTree");
+		sakuraEnt.transform.setPosition(-3.35, 0, -1.85);
+		const sakuraTree = sakuraEnt.addComponent(ProceduralTreeRenderer3D);
+		sakuraTree.preset = "sakura";
+		sakuraTree.seed = 402;
+		sakuraTree.height = 3.6;
+		sakuraTree.barkMaterial = new PhysicalMaterial3D({
+			color: 6044974,
+			roughness: .82
+		});
+		sakuraTree.canopyMaterial = registerOutlined(new PhysicalMaterial3D({
+			color: 0xf9a8d4,
+			toon: true,
+			toonGradientMap: rampTextures["pastel-peach"],
+			toonShadowColor: 0x9d174d,
+			toonRimColor: 0xfff1f2,
+			toonRimIntensity: .38,
+			outlineWidth: .022,
+			outlineColor: 3871529
+		}), .022);
+		const oakEnt = scene.createRootEntity("CourtyardOakTree");
+		oakEnt.transform.setPosition(3.45, 0, -2.05);
+		const oakTree = oakEnt.addComponent(ProceduralTreeRenderer3D);
+		oakTree.preset = "oak";
+		oakTree.seed = 719;
+		oakTree.height = 3.85;
+		oakTree.barkMaterial = new PhysicalMaterial3D({
+			color: 5716774,
+			roughness: .84
+		});
+		oakTree.canopyMaterial = registerOutlined(new PhysicalMaterial3D({
+			color: 6660877,
+			toon: true,
+			toonGradientMap: rampTextures["ghibli-soft-3band"],
+			toonShadowColor: 1980975,
+			toonRimColor: 0xd9f99d,
+			toonRimIntensity: .35,
+			outlineWidth: .022,
+			outlineColor: 1518366
+		}), .022);
+		// 3. Colorful Painted Apothecary Market Stall Behind the Crystal Workbench (`ProceduralMarketRenderer3D`)
+		// Replaces abstract test bars with a real striped crimson-and-gold village shop stall that refracts clearly through the glass!
+		const stallEnt = scene.createRootEntity("ApothecaryAwningStall");
+		stallEnt.transform.setPosition(.78, .08, -1.55);
+		const stall = stallEnt.addComponent(ProceduralMarketRenderer3D);
+		stall.preset = "awning-stall";
+		stall.radius = 1.65;
+		stall.height = 2.45;
+		stall.primaryMaterial = new PhysicalMaterial3D({
+			color: 8145447,
+			roughness: .68,
+			metalness: .05
+		});
+		stall.accentMaterial = registerOutlined(new PhysicalMaterial3D({
+			color: 0xe11d48,
+			toon: true,
+			toonSteps: 3,
+			toonShadowColor: 8330525,
+			toonRimColor: 0xfef08a,
+			toonRimIntensity: .36,
+			outlineWidth: .02,
+			outlineColor: 2756376
+		}), .02);
+		// Colorful Stained-Enamel Apothecary Herb Rack along the back of the workbench (`z = 0.08`) so Snell refraction & Cauchy dispersion bend crisp rainbow plaques across all 3 crystal vessels!
+		const rackFrame = scene.createRootEntity("BenchBackHerbFrame");
+		rackFrame.transform.setPosition(.76, 1.14, .04);
+		const rfFrameMr = rackFrame.addComponent(MeshRenderer);
+		rfFrameMr.geometry = createBoxGeometry(2.34, .98, .06);
+		rfFrameMr.material = new PhysicalMaterial3D({
+			color: 4860952,
+			roughness: .72
+		});
+		const bannerColors = [
+			0xfef08a,
+			3718648,
+			0xf43f5e,
+			0xa855f7,
+			1096065,
+			0xf97316,
+			0xec4899
+		];
+		for (let i = 0; i < bannerColors.length; i++) {
+			const bx = -.22 + i * .325;
+			const bEnt = scene.createRootEntity("ShopEnamelPlaque_" + i);
+			bEnt.transform.setPosition(bx, 1.14, .09);
+			const bMr = bEnt.addComponent(MeshRenderer);
+			bMr.geometry = createBoxGeometry(.25, .84, .045);
+			bMr.material = registerOutlined(new PhysicalMaterial3D({
+				color: bannerColors[i],
+				emissive: bannerColors[i],
+				emissiveIntensity: .18,
+				toon: true,
+				toonSteps: 3,
+				toonShadowColor: 1973067,
+				toonRimColor: 0xffffff,
+				toonRimIntensity: .32,
+				outlineWidth: .016,
+				outlineColor: 1577510
+			}), .016);
+		}
+		// 4. Left Stage: Costumed Expressive Chibi Alchemist Apprentice (`FacialDecalComposer3D` + GPU-Skinned Robe + Witch Hat!)
+		const apprenticeRoot = scene.createRootEntity("ChibiAlchemistApprentice");
+		apprenticeRoot.transform.setPosition(-1.38, .09, .42);
+		apprenticeRoot.transform.setRotationEuler(0, .34, 0);
+		const bTorso = apprenticeRoot.createChild("Torso");
+		bTorso.transform.setPosition(0, .78, 0);
+		const bLArm = bTorso.createChild("LArm");
+		bLArm.transform.setPosition(-.31, .18, 0);
+		const bRArm = bTorso.createChild("RArm");
+		bRArm.transform.setPosition(.31, .18, 0);
+		const bLLeg = bTorso.createChild("LLeg");
+		bLLeg.transform.setPosition(-.12, -.36, 0);
+		const bRLeg = bTorso.createChild("RLeg");
+		bRLeg.transform.setPosition(.12, -.36, 0);
+		const robeRig = buildSkinnedRobeBodyGeometry();
+		const ibm = new Float32Array(5 * 16);
+		ibm.set(invTransMat4(0, .78, 0), 0);
+		ibm.set(invTransMat4(-.31, .96, 0), 16);
+		ibm.set(invTransMat4(.31, .96, 0), 32);
+		ibm.set(invTransMat4(-.12, .42, 0), 48);
+		ibm.set(invTransMat4(.12, .42, 0), 64);
+		const heroToonMat = registerOutlined(new PhysicalMaterial3D({
+			color: 3718648,
+			toon: true,
+			toonGradientMap: rampTextures["anime-skin-warm"],
+			toonSteps: 3,
+			toonSmoothness: .08,
+			toonShadowColor: 1981066,
+			toonRimColor: 0xfef08a,
+			toonRimIntensity: .55,
+			toonRimPower: 2.8,
+			toonSpecularSize: .22,
+			outlineWidth: .028,
+			outlineColor: 1314852
+		}), .028);
+		const robeMeshEnt = apprenticeRoot.createChild("ApprenticeRobeSkin");
+		const robeSmr = robeMeshEnt.addComponent(SkinnedMeshRenderer);
+		robeSmr.bindGeometry = robeRig.bindGeometry;
+		robeSmr.jointIndices = robeRig.jointIndices;
+		robeSmr.jointWeights = robeRig.jointWeights;
+		robeSmr.skin = {
+			name: "ApprenticeRobe5",
+			joints: [
+				bTorso,
+				bLArm,
+				bRArm,
+				bLLeg,
+				bRLeg
+			],
+			inverseBindMatrices: ibm
+		};
+		robeSmr.material = heroToonMat;
+		// Expressive Chibi Head with Real Anime Eyes, Brows, Cat-Smile & Rosy Blush (`FacialDecalComposer3D`)
+		const headNode = bTorso.createChild("ApprenticeHead");
+		headNode.transform.setPosition(0, .56, 0);
+		const faceMat = registerOutlined(new PhysicalMaterial3D({
+			color: 0xffffff,
+			toon: true,
+			toonSteps: 3,
+			toonShadowColor: 0xc08497,
+			toonRimColor: 0xfff1f2,
+			toonRimIntensity: .35,
+			outlineWidth: .026,
+			outlineColor: 1839654
+		}), .026);
+		const headMr = headNode.addComponent(MeshRenderer);
+		headMr.geometry = createSphereGeometry(.285, 28, 22);
+		headMr.material = faceMat;
+		const faceDecal = headNode.addComponent(FacialDecalComposer3D);
+		faceDecal.configure({
+			eyes: "starry-eyed",
+			brows: "relaxed",
+			mouth: "cat-omega",
+			blush: "peach-oval",
+			skinRgb: [
+				255,
+				228,
+				206
+			],
+			eyeRgb: [
+				67,
+				97,
+				238
+			],
+			targetMaterial: faceMat
+		});
+		// Cozy Scarf Collar & Pointed Indigo Alchemist Witch Hat with Golden Ring
+		const scarfEnt = bTorso.createChild("GoldScarfCollar");
+		scarfEnt.transform.setPosition(0, .31, 0);
+		scarfEnt.transform.setRotationEuler(Math.PI * .5, 0, 0);
+		const scarfMr = scarfEnt.addComponent(MeshRenderer);
+		scarfMr.geometry = createTorusGeometry(.19, .055, 12, 26);
+		scarfMr.material = registerOutlined(new PhysicalMaterial3D({
+			color: 0xfbbf24,
+			toon: true,
+			toonSteps: 3,
+			toonShadowColor: 9584654,
+			outlineWidth: .022,
+			outlineColor: 1839654
+		}), .022);
+		const hatMat = registerOutlined(new PhysicalMaterial3D({
+			color: 4405450,
+			toon: true,
+			toonGradientMap: rampTextures["comic-ink-4band"],
+			toonShadowColor: 1973067,
+			toonRimColor: 0xc4b5fd,
+			toonRimIntensity: .48,
+			outlineWidth: .026,
+			outlineColor: 1183012
+		}), .026);
+		const hatBrim = headNode.createChild("WitchHatBrim");
+		hatBrim.transform.setPosition(0, .21, 0);
+		const hbMr = hatBrim.addComponent(MeshRenderer);
+		hbMr.geometry = createCylinderGeometry(.46, .48, .045, 28);
+		hbMr.material = hatMat;
+		const hatCone = headNode.createChild("WitchHatCone");
+		hatCone.transform.setPosition(0, .48, -.02);
+		hatCone.transform.setRotationEuler(-.14, 0, .08);
+		const hcMr = hatCone.addComponent(MeshRenderer);
+		hcMr.geometry = createConeGeometry(.26, .56, 24);
+		hcMr.material = hatMat;
+		// Floating MToon Runic Knot Charm beside the apprentice
+		const charmEnt = scene.createRootEntity("RunicToonCharm");
+		charmEnt.transform.setPosition(-2.22, 1.24, .15);
+		const charmMr = charmEnt.addComponent(MeshRenderer);
+		charmMr.geometry = createTorusKnotGeometry(.22, .064, 96, 18, 2, 3);
+		charmMr.material = registerOutlined(new PhysicalMaterial3D({
+			color: 0xf472b6,
+			toon: true,
+			toonGradientMap: rampTextures["cyber-neon-cel"],
+			toonShadowColor: 5774471,
+			toonRimColor: 0xfef08a,
+			toonRimIntensity: .55,
+			outlineWidth: .024,
+			outlineColor: 1839142
+		}), .024);
+		// 5. Oak Alchemist Workbench + 3 Two-Pass Snell Refractive & Dispersive Crystal Vessels!
+		const woodTableMat = new PhysicalMaterial3D({
+			color: 7029286,
+			roughness: .62,
+			metalness: .05
+		});
+		const brassTrimMat = new PhysicalMaterial3D({
+			color: 0xeab308,
+			roughness: .22,
+			metalness: .88
+		});
+		const tableTop = scene.createRootEntity("OakAlchemyBench");
+		tableTop.transform.setPosition(.76, .62, .68);
+		const ttMr = tableTop.addComponent(MeshRenderer);
+		ttMr.geometry = createBoxGeometry(2.38, .11, .86);
+		ttMr.material = woodTableMat;
+		const legOffsets = [[-1.02, -.82], [1.02, -.82]];
+		for (let i = 0; i < legOffsets.length; i++) {
+			const leg = scene.createRootEntity("BenchTrestle_" + i);
+			leg.transform.setPosition(.76 + legOffsets[i][0], .34, .68);
+			const lMr = leg.addComponent(MeshRenderer);
+			lMr.geometry = createBoxGeometry(.16, .52, .68);
+			lMr.material = woodTableMat;
+		}
+		const glassMaterials = [];
+		// 5A. Crown-Diamond Magnifying Crystal Sphere in Brass Astrolabe Ring
+		const diamondGlassMat = new PhysicalMaterial3D({
+			color: 0xffffff,
+			roughness: .025,
+			metalness: 0,
+			transmission: .97,
+			ior: 1.56,
+			thickness: 1.35,
+			dispersion: 2.8,
+			attenuationColor: 0xe0f2fe,
+			attenuationDistance: 4.8,
+			clearcoat: 1,
+			clearcoatRoughness: .04
+		});
+		glassMaterials.push({
+			mat: diamondGlassMat,
+			baseDispersion: 2.8
+		});
+		const diamondGimbal = scene.createRootEntity("AstrolabeBrassRing");
+		diamondGimbal.transform.setPosition(.78, 1.22, .68);
+		const dgMr = diamondGimbal.addComponent(MeshRenderer);
+		dgMr.geometry = createTorusGeometry(.49, .03, 14, 48);
+		dgMr.material = brassTrimMat;
+		const diamondLensEnt = scene.createRootEntity("CrownDiamondCrystal");
+		diamondLensEnt.transform.setPosition(.78, 1.22, .68);
+		const dlMr = diamondLensEnt.addComponent(MeshRenderer);
+		dlMr.geometry = createSphereGeometry(.44, 42, 32);
+		dlMr.material = diamondGlassMat;
+		// 5B. Ruby Alchemist Elixir Bottle with MToon Ink-Outlined Golden Cork
+		const rubyGlassMat = new PhysicalMaterial3D({
+			color: 0xffe4e6,
+			roughness: .045,
+			metalness: 0,
+			transmission: .95,
+			ior: 1.54,
+			thickness: 1.4,
+			dispersion: 2.2,
+			attenuationColor: 0xe11d48,
+			attenuationDistance: .52,
+			iridescence: .55,
+			iridescenceIor: 1.35
+		});
+		glassMaterials.push({
+			mat: rubyGlassMat,
+			baseDispersion: 2.2
+		});
+		const rubyFlaskEnt = scene.createRootEntity("RubyElixirFlask");
+		rubyFlaskEnt.transform.setPosition(-.08, .98, .74);
+		const rfMr = rubyFlaskEnt.addComponent(MeshRenderer);
+		rfMr.geometry = createSphereGeometry(.3, 36, 26);
+		rfMr.material = rubyGlassMat;
+		const corkEnt = scene.createRootEntity("OutlinedGoldenCork");
+		corkEnt.transform.setPosition(-.08, 1.31, .74);
+		const ckMr = corkEnt.addComponent(MeshRenderer);
+		ckMr.geometry = createCapsuleGeometry(.088, .1, 8, 16);
+		ckMr.material = registerOutlined(new PhysicalMaterial3D({
+			color: 0xfbbf24,
+			toon: true,
+			toonSteps: 3,
+			toonShadowColor: 9584654,
+			toonRimColor: 0xfef3c7,
+			toonRimIntensity: .48,
+			outlineWidth: .022,
+			outlineColor: 1445668
+		}), .022);
+		// 5C. Frosted Emerald Sea-Glass Vessel (`roughness: 0.22` -> hardware mipmap `textureLod` blur + emerald Beer-Lambert volume!)
+		const frostedGlassMat = new PhysicalMaterial3D({
+			color: 0xd1fae5,
+			roughness: .22,
+			metalness: 0,
+			transmission: .95,
+			ior: 1.51,
+			thickness: 1.4,
+			dispersion: 1.4,
+			attenuationColor: 366185,
+			attenuationDistance: .62,
+			clearcoat: .72,
+			clearcoatRoughness: .1
+		});
+		glassMaterials.push({
+			mat: frostedGlassMat,
+			baseDispersion: 1.4
+		});
+		const frostedEnt = scene.createRootEntity("FrostedEmeraldVessel");
+		frostedEnt.transform.setPosition(1.62, 1.02, .66);
+		const frMr = frostedEnt.addComponent(MeshRenderer);
+		frMr.geometry = createSphereGeometry(.34, 36, 26);
+		frMr.material = frostedGlassMat;
+		let rampIdx = 1;
+		let outlinesOn = true;
+		const dispersionModes = [
+			{
+				mult: 1,
+				label: "2.8"
+			},
+			{
+				mult: 1.65,
+				label: "4.6"
+			},
+			{
+				mult: 0,
+				label: "OFF"
+			}
+		];
+		let dispModeIdx = 0;
+		let fogOn = false;
+		let elapsed = .65;
+		function applyHeroRamp(idx) {
+			rampIdx = idx;
+			const pid = TOON_RAMP_PRESETS_3D[idx];
+			heroToonMat.toonGradientMap = rampTextures[pid];
+			if (heroRampLabelEl) {
+				heroRampLabelEl.textContent = "MTOON · " + pid.toUpperCase();
+			}
+		}
+		applyHeroRamp(1);
+		btnRamp.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			applyHeroRamp((rampIdx + 1) % TOON_RAMP_PRESETS_3D.length);
+		});
+		btnOutline.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			outlinesOn = !outlinesOn;
+			for (let i = 0; i < outlinedMaterials.length; i++) {
+				outlinedMaterials[i].mat.outlineWidth = outlinesOn ? outlinedMaterials[i].width : 0;
+			}
+			btnOutline.textContent = "✒️ Outlines: " + (outlinesOn ? "ON" : "OFF");
+		});
+		btnDispersion.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			dispModeIdx = (dispModeIdx + 1) % dispersionModes.length;
+			const m = dispersionModes[dispModeIdx].mult;
+			for (let i = 0; i < glassMaterials.length; i++) {
+				glassMaterials[i].mat.dispersion = glassMaterials[i].baseDispersion * m;
+			}
+			btnDispersion.textContent = "💎 Dispersion: " + dispersionModes[dispModeIdx].label;
+		});
+		btnFog.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			fogOn = !fogOn;
+			scene.fog.enabled = fogOn;
+			btnFog.textContent = "🌫 Fog: " + (fogOn ? "ON" : "OFF");
+		});
+		const qTmp = [
+			0,
+			0,
+			0,
+			1
+		];
+		const setEulerQuat = function(ent, rx, ry, rz) {
+			quatFromEulerXYZ(qTmp, rx, ry, rz);
+			ent.transform.setRotationQuaternion(qTmp[0], qTmp[1], qTmp[2], qTmp[3]);
+		};
+		const stepScene = function(dt) {
+			elapsed += dt;
+			bTorso.transform.setPosition(0, .78 + Math.sin(elapsed * 2.4) * .025, 0);
+			setEulerQuat(headNode, Math.sin(elapsed * 1.5) * .06, Math.sin(elapsed * 1.1) * .18, Math.cos(elapsed * 1.4) * .05);
+			setEulerQuat(bRArm, -.22, 0, -2.15 + Math.sin(elapsed * 3.6) * .32);
+			setEulerQuat(bLArm, Math.sin(elapsed * 2) * .18, 0, .25);
+			setEulerQuat(bLLeg, Math.sin(elapsed * 2.4) * .08, 0, 0);
+			setEulerQuat(bRLeg, -Math.sin(elapsed * 2.4) * .08, 0, 0);
+			const lensBob = Math.sin(elapsed * 1.5) * .045;
+			diamondLensEnt.transform.setPosition(.78 + Math.sin(elapsed * .85) * .07, 1.22 + lensBob, .68);
+			diamondGimbal.transform.setPosition(.78 + Math.sin(elapsed * .85) * .07, 1.22 + lensBob, .68);
+			diamondGimbal.transform.setRotationEuler(.2 * Math.sin(elapsed * .8), elapsed * .45, 0);
+			charmEnt.transform.setPosition(-2.22, 1.24 + Math.sin(elapsed * 2.1) * .05, .15);
+			charmEnt.transform.setRotationEuler(elapsed * .6, elapsed * .9, 0);
+			scene.update(dt);
+		};
+		stepScene(1 / 60);
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const syncStats = function() {
+			const st = engine.lastRenderStats || {};
+			window.__STAGE_EXAMPLE_STATS__ = {
+				backend: engine.backend,
+				webGl2: engine.isWebGl2,
+				softwareFallback: engine.isSoftwareFallback,
+				toonPresets: TOON_RAMP_PRESETS_3D.length,
+				outlineDraws: st.outlineDraws !== undefined ? st.outlineDraws : 0,
+				transmissiveDraws: st.transmissiveDraws !== undefined ? st.transmissiveDraws : 0,
+				shadowDraws: st.shadowDraws !== undefined ? st.shadowDraws : 0,
+				environmentMapActive: Boolean(st.environmentMapActive),
+				ambientShActive: Boolean(st.ambientShActive)
+			};
+		};
+		syncStats();
+		if (window.__HOLT_MOUNT_INTERACTIVE__) {
+			window.__HOLT_MOUNT_INTERACTIVE__({
+				engine,
+				canvas,
+				onBeforeRender: function(dt) {
+					stepScene(Math.min(.05, dt));
+				},
+				onAfterRender: syncStats
+			});
+		}
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack || err);
+	}
+})();
+</script>
+  </body>
+</html>

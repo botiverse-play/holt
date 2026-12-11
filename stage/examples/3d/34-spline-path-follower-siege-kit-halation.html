@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>34 · Zero-GC 3D SplinePathFollower3D, 1-VBO 3D Medieval Siege Kit &amp; Zero-Pass Cinema Film Halation — @holtjs/stage (v0.63.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="34-spline-path-follower-siege-kit-halation" />
+  <meta name="holt-example-version" content="v0.63.0" />
+  <meta name="holt-example-title" content="34 · Zero-GC 3D SplinePathFollower3D, 1-VBO 3D Medieval Siege Kit &amp; Zero-Pass Cinema Film Halation" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0a0c14;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(12, 14, 24, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.2px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.6px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.74);
+      color: #a7f3d0;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(251, 191, 36, 0.76);
+      color: #fde68a;
+    }
+    .pill-rose {
+      background: rgba(244, 63, 94, 0.24);
+      border-color: rgba(251, 113, 133, 0.76);
+      color: #fecdd3;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(12, 14, 24, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.3px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.rose { color: #fda4af; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.63.0</span>
+      <span class="pill">SplinePathFollower3D</span>
+      <span class="pill pill-amber">1-VBO Medieval Siege Kit</span>
+      <span class="pill pill-rose">0-Pass Film Halation</span>
+    </div>
+    <div class="bar" id="stats">Initializing Citadel Siege Yard...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="emerald">Spline Convoy:</b> constant-speed arc-length V-formation &amp; patrol</div>
+    <div class="tag"><b class="amber">Siege Kit:</b> watchtower · trebuchet · ram · ballista · palisade</div>
+    <div class="tag"><b class="rose">Halation:</b> 0-pass 8-tap ruby-phosphor cinema emulsion glow</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralSiegeRenderer3D, SplinePathFollower3D, SplineTrackRenderer3D, createArcLengthSplineTable3D, createBoxGeometry, createConeGeometry, createCylinderGeometry, createEngine, createIcosphereGeometry, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta, _engine$lastRenderSta2;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.ambientTopColor = 3889284;
+		scene.ambientBottomColor = 1512220;
+		scene.ambientIntensity = .94;
+		scene.exposure = 1.15;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2
+		};
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.52,
+				.25,
+				-.82
+			],
+			turbidity: 2.7,
+			rayleigh: 1.65,
+			clouds: {
+				enabled: true,
+				coverage: .3,
+				density: .72,
+				altitude: 175
+			}
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: 1.08,
+			knee: .5,
+			intensity: .3,
+			anamorphic: .24,
+			tint: 0xffd6a0
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				radius: .6,
+				intensity: .66,
+				multiBounce: true
+			},
+			halation: {
+				enabled: true,
+				intensity: .78,
+				radiusPx: 7,
+				threshold: .8,
+				warmth: .34
+			},
+			colorGrading: {
+				toneMapping: "agx",
+				contrast: 1.05,
+				saturation: 1.08
+			},
+			sharpen: {
+				enabled: true,
+				intensity: .48,
+				clampLimit: .14
+			},
+			vignette: {
+				intensity: .22,
+				smoothness: .5
+			}
+		};
+		// Citadel Overlook Camera framing all 5 Siege Presets, the S-curve Patrol Track & the V-Formation Airship/Glider Squadron
+		const camEnt = scene.createRootEntity("CitadelCamera");
+		camEnt.transform.setPosition(0, 3.85, 8.55);
+		camEnt.transform.lookAt([
+			0,
+			1.42,
+			-.35
+		]);
+		const cam = camEnt.addComponent(Camera);
+		// Dusk battleground sun + cool twilight fill
+		const sunEnt = scene.createRootEntity("SunKey");
+		sunEnt.transform.setPosition(7.2, 8.6, 5.2);
+		sunEnt.transform.lookAt([
+			0,
+			1.2,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = 0xffe0b2;
+		sun.intensity = 2.95;
+		sun.castShadow = true;
+		const fillEnt = scene.createRootEntity("MoonFill");
+		fillEnt.transform.setPosition(-6.4, 5.4, 4.8);
+		fillEnt.transform.lookAt([
+			0,
+			1.2,
+			0
+		]);
+		const fill = fillEnt.addComponent(DirectLight);
+		fill.color = 8173823;
+		fill.intensity = 1.12;
+		fill.castShadow = false;
+		// Shared Citadel & Siege PBR Materials
+		const courtyardStoneMat = createTriplanarMaterial3D({
+			color: 3554637,
+			topColor: 4673638,
+			roughness: .82,
+			metalness: .08,
+			scale: .52
+		});
+		const fortressStoneMat = new PhysicalMaterial3D({
+			color: [
+				.34,
+				.36,
+				.43
+			],
+			roughness: .68,
+			metalness: .12
+		});
+		const seasonedOakMat = new PhysicalMaterial3D({
+			color: [
+				.44,
+				.28,
+				.16
+			],
+			roughness: .62,
+			metalness: .08
+		});
+		const wroughtIronMat = new PhysicalMaterial3D({
+			color: [
+				.66,
+				.72,
+				.8
+			],
+			roughness: .28,
+			metalness: .9
+		});
+		const burnishedBronzeMat = new PhysicalMaterial3D({
+			color: [
+				.92,
+				.7,
+				.32
+			],
+			roughness: .26,
+			metalness: .86
+		});
+		const beaconFlameMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.74,
+				.26
+			],
+			roughness: .2,
+			metalness: .3,
+			emissive: [
+				1,
+				.52,
+				.1
+			],
+			emissiveIntensity: 2.15
+		});
+		const lanternCoreMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.86,
+				.44
+			],
+			roughness: .18,
+			metalness: .35,
+			emissive: [
+				1,
+				.72,
+				.22
+			],
+			emissiveIntensity: 2.25
+		});
+		const royalBannerCyanMat = new PhysicalMaterial3D({
+			color: [
+				.36,
+				.86,
+				.98
+			],
+			roughness: .24,
+			metalness: .58,
+			emissive: [
+				.16,
+				.68,
+				.96
+			],
+			emissiveIntensity: 1.15
+		});
+		// Circular Citadel Courtyard Bastion
+		const floorEnt = scene.createRootEntity("CitadelBastion");
+		floorEnt.transform.setPosition(0, -.18, -.35);
+		const floorMr = floorEnt.addComponent(MeshRenderer);
+		floorMr.geometry = createCylinderGeometry(5.8, 6.15, .36, 36);
+		floorMr.material = courtyardStoneMat;
+		// Closed Inner Courtyard Patrol Causeway Ring (`SplineTrackRenderer3D` — completely clear of all outer siege stations!)
+		const groundLoopPts = [
+			[
+				0,
+				.03,
+				1.55
+			],
+			[
+				1.82,
+				.03,
+				.78
+			],
+			[
+				1.92,
+				.03,
+				-1.18
+			],
+			[
+				0,
+				.03,
+				-2.02
+			],
+			[
+				-1.92,
+				.03,
+				-1.18
+			],
+			[
+				-1.82,
+				.03,
+				.78
+			]
+		];
+		const trackEnt = scene.createRootEntity("PatrolCauseway");
+		trackEnt.addComponent(SplineTrackRenderer3D).configure({
+			mode: "road",
+			points: groundLoopPts,
+			closed: true,
+			segments: 72,
+			roadWidth: .46,
+			curbWidth: .07,
+			curbHeight: .04,
+			deckThickness: .04,
+			materials: [
+				fortressStoneMat,
+				burnishedBronzeMat,
+				wroughtIronMat
+			]
+		});
+		let totalSiegeTris = 0;
+		const spawnSiege = (name, pos, yaw, opts) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			if (yaw) ent.transform.setRotationEuler(0, yaw, 0);
+			const comp = ent.addComponent(ProceduralSiegeRenderer3D).configure({
+				...opts,
+				buildBvh: true
+			});
+			totalSiegeTris += comp.getGeometry().indices.length / 3 | 0;
+			return {
+				ent,
+				comp
+			};
+		};
+		// 1. Center-Bastion: Fortified Watchtower with Blazing Signal Brazier (`[0.0, 0.0, -0.32]`, encircled by the patrol causeway!)
+		const watchtower = spawnSiege("WatchtowerBrazier", [
+			0,
+			0,
+			-.32
+		], .18, {
+			preset: "watchtower-brazier",
+			radius: .84,
+			height: 2.88,
+			primaryMaterial: fortressStoneMat,
+			accentMaterial: beaconFlameMat
+		});
+		const beaconPos = watchtower.comp.getMuzzleWorldPosition();
+		const beaconLightEnt = scene.createRootEntity("WatchtowerBeaconLight");
+		beaconLightEnt.transform.setPosition(beaconPos[0], beaconPos[1] + .15, beaconPos[2] + .2);
+		const beaconLight = beaconLightEnt.addComponent(PointLight);
+		beaconLight.color = 0xff8c2e;
+		beaconLight.intensity = 4.6;
+		beaconLight.range = 7.8;
+		// 2. Left-Midground: Counterweight Siege Trebuchet (`[-3.68, 0.0, -0.68]`, 3/4 broadside profile with wrought-iron ballast!)
+		const trebuchet = spawnSiege("TrebuchetArm", [
+			-3.68,
+			0,
+			-.68
+		], .92, {
+			preset: "trebuchet-arm",
+			radius: 1.02,
+			height: 2.62,
+			tiltDeg: 36,
+			primaryMaterial: seasonedOakMat,
+			accentMaterial: wroughtIronMat
+		});
+		const slingPos = trebuchet.comp.getMuzzleWorldPosition();
+		const firepotOrb = scene.createRootEntity("TrebuchetFirepotOrb");
+		firepotOrb.transform.setPosition(slingPos[0], slingPos[1], slingPos[2]);
+		const fpMr = firepotOrb.addComponent(MeshRenderer);
+		fpMr.geometry = createIcosphereGeometry(.16, 1);
+		fpMr.material = beaconFlameMat;
+		const slingLightEnt = scene.createRootEntity("TrebuchetFirepotLight");
+		slingLightEnt.transform.setPosition(slingPos[0], slingPos[1], slingPos[2]);
+		const slingLight = slingLightEnt.addComponent(PointLight);
+		slingLight.color = 0xff7a22;
+		slingLight.intensity = 2.6;
+		slingLight.range = 4.6;
+		// 3. Right-Midground: Wheeled Roofed Battering Ram (`[3.58, 0.0, -0.62]`, 3/4 oblique assault angle!)
+		const batteringRam = spawnSiege("BatteringRam", [
+			3.58,
+			0,
+			-.62
+		], -.64, {
+			preset: "battering-ram",
+			radius: .98,
+			height: 1.84,
+			primaryMaterial: seasonedOakMat,
+			accentMaterial: wroughtIronMat
+		});
+		// 4. Left-Foreground: Twin-Limb Torsion Ballista Turret (`[-2.42, 0.0, 1.88]`, outside causeway!)
+		const ballista = spawnSiege("BallistaTurret", [
+			-2.42,
+			0,
+			1.88
+		], 0, {
+			preset: "ballista-turret",
+			radius: .8,
+			height: 1.44,
+			tiltDeg: 18,
+			phaseDeg: 120,
+			primaryMaterial: seasonedOakMat,
+			accentMaterial: burnishedBronzeMat
+		});
+		// 5. Right-Foreground: Iron-Shod Palisade Barricade (`[2.44, 0.0, 1.86]`, outside causeway!)
+		const palisade = spawnSiege("PalisadeBarricade", [
+			2.44,
+			0,
+			1.86
+		], -.48, {
+			preset: "palisade-barricade",
+			radius: .98,
+			height: 1.36,
+			stakeCount: 7,
+			tiltDeg: 28,
+			primaryMaterial: seasonedOakMat,
+			accentMaterial: wroughtIronMat
+		});
+		// 6. Shared Zero-GC Centripetal Arc-Length 3D Spline Table driving:
+		//    (a) 3-Craft Banked V-Formation Sky-Skiff Squadron sweeping clearly in open sky to the right of the Watchtower, and
+		//    (b) 3-Cart Ground Supply Convoy evenly spaced along the unobstructed inner courtyard causeway!
+		const skySplinePts = [
+			[
+				-2.65,
+				2.55,
+				.85
+			],
+			[
+				-.55,
+				2.88,
+				1.68
+			],
+			[
+				1.95,
+				2.62,
+				.95
+			],
+			[
+				2.85,
+				2.38,
+				-.65
+			],
+			[
+				1.25,
+				2.68,
+				-1.85
+			],
+			[
+				-1.65,
+				2.68,
+				-1.55
+			]
+		];
+		const skySplineTable = createArcLengthSplineTable3D(skySplinePts, {
+			closed: true,
+			sampleCount: 256
+		});
+		const groundSplineTable = createArcLengthSplineTable3D(groundLoopPts, {
+			closed: true,
+			sampleCount: 256
+		});
+		const buildSkySkiff = (name, isLeader, slotOffset) => {
+			const ent = scene.createRootEntity(name);
+			const hull = scene.createRootEntity(`${name}_hull`);
+			hull.parent = ent;
+			const hullMr = hull.addComponent(MeshRenderer);
+			hullMr.geometry = createBoxGeometry(.24, .12, .56);
+			hullMr.material = isLeader ? burnishedBronzeMat : wroughtIronMat;
+			const wing = scene.createRootEntity(`${name}_wings`);
+			wing.parent = ent;
+			wing.transform.setPosition(0, .04, -.02);
+			const wingMr = wing.addComponent(MeshRenderer);
+			wingMr.geometry = createBoxGeometry(.92, .038, .24);
+			wingMr.material = burnishedBronzeMat;
+			const prow = scene.createRootEntity(`${name}_prow`);
+			prow.parent = ent;
+			prow.transform.setPosition(0, 0, .36);
+			prow.transform.setRotationEuler(Math.PI * .5, 0, 0);
+			const prowMr = prow.addComponent(MeshRenderer);
+			prowMr.geometry = createConeGeometry(.09, .22, 8);
+			prowMr.material = wroughtIronMat;
+			const lantern = scene.createRootEntity(`${name}_lantern`);
+			lantern.parent = ent;
+			lantern.transform.setPosition(0, .12, .1);
+			const lanternMr = lantern.addComponent(MeshRenderer);
+			lanternMr.geometry = createIcosphereGeometry(.1, 1);
+			lanternMr.material = isLeader ? lanternCoreMat : royalBannerCyanMat;
+			const follower = ent.addComponent(SplinePathFollower3D).configure({
+				table: skySplineTable,
+				speed: 3.15,
+				distance: 4.85,
+				formationOffset: slotOffset,
+				bankFactor: .28,
+				maxBankRad: .58
+			});
+			return {
+				ent,
+				follower
+			};
+		};
+		const vLead = buildSkySkiff("SkySkiff_Lead", true, [
+			0,
+			0,
+			0
+		]);
+		const vPort = buildSkySkiff("SkySkiff_Port", false, [
+			-.68,
+			.1,
+			.62
+		]);
+		const vStarboard = buildSkySkiff("SkySkiff_Starboard", false, [
+			.68,
+			.1,
+			.62
+		]);
+		const convoyFollowers = [
+			vLead.follower,
+			vPort.follower,
+			vStarboard.follower
+		];
+		for (let c = 0; c < 3; c++) {
+			const cart = scene.createRootEntity(`SupplyCart_${c}`);
+			const body = scene.createRootEntity(`SupplyCart_body_${c}`);
+			body.parent = cart;
+			body.transform.setPosition(0, .16, 0);
+			const bodyMr = body.addComponent(MeshRenderer);
+			bodyMr.geometry = createBoxGeometry(.32, .2, .5);
+			bodyMr.material = seasonedOakMat;
+			const lamp = scene.createRootEntity(`SupplyCart_lamp_${c}`);
+			lamp.parent = cart;
+			lamp.transform.setPosition(0, .32, .16);
+			const lampMr = lamp.addComponent(MeshRenderer);
+			lampMr.geometry = createIcosphereGeometry(.085, 1);
+			lampMr.material = lanternCoreMat;
+			const cf = cart.addComponent(SplinePathFollower3D).configure({
+				table: groundSplineTable,
+				speed: 1.85,
+				distance: .65 + c * (groundSplineTable.totalLength / 3),
+				bankFactor: .08
+			});
+			convoyFollowers.push(cf);
+		}
+		void batteringRam;
+		void ballista;
+		void palisade;
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			const bankDeg = Math.round(Math.abs(vLead.follower.lastSample.bankAngleRad) * 180 / Math.PI);
+			statsEl.textContent = `6 Spline Units (Bank ${bankDeg}°) · ${totalSiegeTris.toLocaleString()} Siege-Tris · Film Halation · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			halationActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.halationActive)),
+			sharpenActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta2 = engine.lastRenderStats) === null || _engine$lastRenderSta2 === void 0 ? void 0 : _engine$lastRenderSta2.sharpenActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			convoyUnits: convoyFollowers.length,
+			skySplineLength: Number(skySplineTable.totalLength.toFixed(3)),
+			groundSplineLength: Number(groundSplineTable.totalLength.toFixed(3)),
+			totalSiegeTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

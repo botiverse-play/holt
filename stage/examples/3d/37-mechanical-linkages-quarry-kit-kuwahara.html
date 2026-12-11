@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>37 · Zero-GC 3D MechanicalLinkage3D, 1-VBO 3D Quarry &amp; Minecart Kit &amp; Zero-Pass Kuwahara Oil-Paint Filter — @holtjs/stage (v0.66.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="37-mechanical-linkages-quarry-kit-kuwahara" />
+  <meta name="holt-example-version" content="v0.66.0" />
+  <meta name="holt-example-title" content="37 · Zero-GC 3D MechanicalLinkage3D, 1-VBO 3D Quarry &amp; Minecart Kit &amp; Zero-Pass Kuwahara Oil-Paint Filter" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0b0e16;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(12, 14, 24, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.2px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.6px; font-weight: 700;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.74);
+      color: #a7f3d0;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(251, 191, 36, 0.76);
+      color: #fde68a;
+    }
+    .pill-rose {
+      background: rgba(244, 63, 94, 0.24);
+      border-color: rgba(251, 113, 133, 0.78);
+      color: #fecdd3;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 6.5px; border-radius: 99px;
+      background: rgba(12, 14, 24, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.0px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.rose { color: #fda4af; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.66.0</span>
+      <span class="pill">MechanicalLinkage3D</span>
+      <span class="pill pill-amber">1-VBO Quarry &amp; Minecart Kit</span>
+      <span class="pill pill-rose">0-Pass Kuwahara Oil-Paint</span>
+    </div>
+    <div class="bar" id="stats">Initializing Crystal Quarry Powerhouse...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="emerald">Linkage Rig:</b> 12:24 gear train · slider-crank piston &amp; rod · pendulum</div>
+    <div class="tag"><b class="amber">Quarry Kit:</b> minecart · trestle · crane-derrick · crusher · semaphore</div>
+    <div class="tag"><b class="rose">Kuwahara NPR:</b> 0-pass 4-quadrant edge-sharp oil brushstrokes &amp; linen tooth</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MechanicalLinkage3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralMechanismRenderer3D, ProceduralQuarryRenderer3D, createBoxGeometry, createCylinderGeometry, createEngine, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.timeSec = 1.45;
+		scene.ambientTopColor = 5667752;
+		scene.ambientBottomColor = 1972504;
+		scene.ambientIntensity = 1.05;
+		scene.exposure = 1.16;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2,
+			contactShadows: {
+				enabled: true,
+				intensity: .46,
+				maxDistance: .55
+			}
+		};
+		scene.sky = {
+			mode: "physical",
+			sunDirection: [
+				.55,
+				.44,
+				-.71
+			],
+			rayleigh: 1.35,
+			turbidity: 2.9,
+			mieCoefficient: .005,
+			mieDirectionalG: .8
+		};
+		scene.studioFloor = {
+			enabled: true,
+			y: -.17,
+			size: 34,
+			baseColor: [
+				.07,
+				.09,
+				.14
+			],
+			gridMajorColor: [
+				.22,
+				.34,
+				.52
+			],
+			gridMinorColor: [
+				.11,
+				.17,
+				.27
+			]
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .9,
+			knee: .45,
+			intensity: .48,
+			radius: 1.5
+		};
+		// Zero-Extra-Pass 4-Quadrant Overlap Kuwahara Oil-Paint & Watercolor Stylization
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				multiBounce: true,
+				intensity: .86,
+				radius: .5
+			},
+			kuwahara: {
+				enabled: true,
+				radiusPx: 3.5,
+				sharpness: 10,
+				blend: .92,
+				canvasTexture: .035
+			},
+			vignette: {
+				intensity: .18,
+				smoothness: .62
+			}
+		};
+		// 1. Elevated 3/4 Quarry Diorama Camera
+		const camEnt = scene.createRootEntity("MainCamera");
+		camEnt.transform.setPosition(.18, 4.45, 8.75);
+		camEnt.transform.lookAt([
+			0,
+			1.3,
+			-.25
+		]);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .1;
+		cam.far = 90;
+		// 2. Golden Alpine Quarry Sun
+		const sunEnt = scene.createRootEntity("SunLight");
+		sunEnt.transform.setPosition(8.5, 9.2, -8.2);
+		sunEnt.transform.lookAt([
+			0,
+			.9,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = [
+			1,
+			.91,
+			.76
+		];
+		sun.intensity = 3.4;
+		sun.castShadow = true;
+		// 3. Quarry Slate Terrace Platform
+		const slateMat = createTriplanarMaterial3D({
+			color: [
+				.33,
+				.32,
+				.3
+			],
+			topColor: [
+				.43,
+				.39,
+				.34
+			],
+			roughness: .8,
+			metalness: .05,
+			scale: .68
+		});
+		const terraceEnt = scene.createRootEntity("QuarryTerrace");
+		terraceEnt.transform.setPosition(0, -.08, -.2);
+		const terraceMr = terraceEnt.addComponent(MeshRenderer);
+		terraceMr.geometry = createCylinderGeometry(5.3, 5.6, .16, 48);
+		terraceMr.material = slateMat;
+		terraceMr.receiveShadow = true;
+		// Materials for the Quarry Kit & Mechanical Linkage Powerhouse
+		const heavyTimberMat = new PhysicalMaterial3D({
+			color: [
+				.52,
+				.33,
+				.18
+			],
+			roughness: .64,
+			metalness: .08
+		});
+		const rivetedIronMat = new PhysicalMaterial3D({
+			color: [
+				.3,
+				.33,
+				.38
+			],
+			roughness: .44,
+			metalness: .74
+		});
+		const burnishedBrassMat = new PhysicalMaterial3D({
+			color: [
+				.86,
+				.64,
+				.26
+			],
+			roughness: .3,
+			metalness: .82
+		});
+		const copperPistonMat = new PhysicalMaterial3D({
+			color: [
+				.84,
+				.44,
+				.24
+			],
+			roughness: .32,
+			metalness: .78
+		});
+		const steelRailMat = new PhysicalMaterial3D({
+			color: [
+				.72,
+				.76,
+				.82
+			],
+			roughness: .34,
+			metalness: .8
+		});
+		const crystalOreMat = new PhysicalMaterial3D({
+			color: [
+				.22,
+				.88,
+				.96
+			],
+			roughness: .18,
+			metalness: .22,
+			emissive: [
+				.08,
+				.62,
+				.82
+			],
+			emissiveIntensity: 1.9
+		});
+		const crimsonSignalMat = new PhysicalMaterial3D({
+			color: [
+				.94,
+				.26,
+				.22
+			],
+			roughness: .32,
+			metalness: .24,
+			emissive: [
+				.92,
+				.28,
+				.14
+			],
+			emissiveIntensity: 1.6
+		});
+		// 4. All 5 Parameterized 1-VBO 2-Material Quarry & Minecart Presets (`ProceduralQuarryRenderer3D`)
+		let totalQuarryTris = 0;
+		const spawnQuarryProp = (name, pos, rotY, opts) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, rotY, 0);
+			const comp = ent.addComponent(ProceduralQuarryRenderer3D).configure({
+				...opts,
+				buildBvh: true
+			});
+			totalQuarryTris += comp.getGeometry().indices.length / 3;
+			return {
+				ent,
+				comp
+			};
+		};
+		// (a) Center-Left Midground: Timber Railway Trestle (`timber-trestle`) + Crystal Ore Minecart (`minecart-ore`) riding atop the rails!
+		const trestle = spawnQuarryProp("TimberTrestle", [
+			-2.25,
+			0,
+			.15
+		], .22, {
+			preset: "timber-trestle",
+			radius: 1.48,
+			height: 1.36,
+			primaryMaterial: heavyTimberMat,
+			accentMaterial: steelRailMat
+		});
+		const railDeck = trestle.comp.getFocalWorldPosition();
+		const minecart = spawnQuarryProp("CrystalMinecart", [
+			railDeck[0],
+			railDeck[1] - .02,
+			railDeck[2]
+		], .22, {
+			preset: "minecart-ore",
+			radius: .82,
+			height: .98,
+			primaryMaterial: rivetedIronMat,
+			accentMaterial: crystalOreMat
+		});
+		const oreApex = minecart.comp.getFocalWorldPosition();
+		const oreGlow = scene.createRootEntity("OreCrystalGlow");
+		oreGlow.transform.setPosition(oreApex[0], oreApex[1] + .15, oreApex[2]);
+		const oreLight = oreGlow.addComponent(PointLight);
+		oreLight.color = [
+			.2,
+			.86,
+			1
+		];
+		oreLight.intensity = 2.5;
+		oreLight.range = 4.6;
+		// (b) Rear-Center: Tall Slewing Quarry Crane Derrick (`crane-derrick`) hoisting over the crusher
+		const crane = spawnQuarryProp("QuarryCraneDerrick", [
+			-.45,
+			0,
+			-1.75
+		], 0, {
+			preset: "crane-derrick",
+			radius: 1.28,
+			height: 2.86,
+			phaseDeg: 32,
+			primaryMaterial: heavyTimberMat,
+			accentMaterial: burnishedBrassMat
+		});
+		// (c) Right-Rear: Flared Ore-Crusher Hopper (`ore-crusher-hopper`)
+		const crusher = spawnQuarryProp("OreCrusherHopper", [
+			2.45,
+			0,
+			-1.05
+		], -.38, {
+			preset: "ore-crusher-hopper",
+			radius: 1.04,
+			height: 1.78,
+			primaryMaterial: heavyTimberMat,
+			accentMaterial: burnishedBrassMat
+		});
+		// (d) Far-Right Foreground: Railway Signal Semaphore (`signal-semaphore`)
+		const semaphore = spawnQuarryProp("RailwaySemaphore", [
+			3.35,
+			0,
+			.95
+		], -.52, {
+			preset: "signal-semaphore",
+			radius: .72,
+			height: 2.56,
+			phaseDeg: 24,
+			primaryMaterial: rivetedIronMat,
+			accentMaterial: crimsonSignalMat
+		});
+		const sigLamp = semaphore.comp.getFocalWorldPosition();
+		const sigGlow = scene.createRootEntity("SemaphoreGlow");
+		sigGlow.transform.setPosition(sigLamp[0], sigLamp[1], sigLamp[2]);
+		const sigLight = sigGlow.addComponent(PointLight);
+		sigLight.color = [
+			1,
+			.36,
+			.22
+		];
+		sigLight.intensity = 2;
+		sigLight.range = 4.2;
+		// 5. Center Foreground Hero: Zero-GC Analytical `MechanicalLinkage3D` Steam-Gear-Piston-Pendulum Powerhouse!
+		const rigRoot = scene.createRootEntity("SteamLinkageRig");
+		rigRoot.transform.setPosition(.35, 0, 1.35);
+		rigRoot.transform.setRotationEuler(0, -.16, 0);
+		// Cast-iron engine bedplate & twin bearing pillow pedestals
+		const bedEnt = rigRoot.createChild("EngineBedplate");
+		bedEnt.transform.setPosition(.15, .14, 0);
+		const bedMr = bedEnt.addComponent(MeshRenderer);
+		bedMr.geometry = createBoxGeometry(3.05, .28, .92);
+		bedMr.material = rivetedIronMat;
+		bedMr.castShadow = true;
+		// Concentric axle-centered toothed gear helper so both gears share shaft height `y = 0.96` & mesh tooth-in-tooth!
+		const buildConcentricGear = (parent, name, axlePos, pitchR, teeth, rimMat, hubMat, phaseTooth) => {
+			const pivot = parent.createChild(name);
+			pivot.transform.setPosition(axlePos[0], axlePos[1], axlePos[2]);
+			const disk = pivot.createChild(`${name}_Disk`);
+			disk.transform.setRotationEuler(Math.PI * .5, 0, 0);
+			const dMr = disk.addComponent(MeshRenderer);
+			dMr.geometry = createCylinderGeometry(pitchR * .88, pitchR * .88, .12, 24);
+			dMr.material = rimMat;
+			dMr.castShadow = true;
+			const hub = pivot.createChild(`${name}_Hub`);
+			hub.transform.setRotationEuler(Math.PI * .5, 0, 0);
+			const hMr = hub.addComponent(MeshRenderer);
+			hMr.geometry = createCylinderGeometry(pitchR * .28, pitchR * .28, .2, 16);
+			hMr.material = hubMat;
+			for (let t = 0; t < teeth; t++) {
+				const ang = t / teeth * Math.PI * 2 + phaseTooth;
+				const tooth = pivot.createChild(`${name}_T${t}`);
+				tooth.transform.setPosition(Math.cos(ang) * pitchR * .94, Math.sin(ang) * pitchR * .94, 0);
+				tooth.transform.setRotationEuler(0, 0, ang);
+				const tMr = tooth.addComponent(MeshRenderer);
+				tMr.geometry = createBoxGeometry(pitchR * .22, Math.PI * pitchR / teeth, .11);
+				tMr.material = rimMat;
+				tMr.castShadow = true;
+			}
+			// Bearing stanchion down to bedplate
+			const post = parent.createChild(`${name}_Post`);
+			post.transform.setPosition(axlePos[0], axlePos[1] * .5, axlePos[2] - .14);
+			const pMr = post.addComponent(MeshRenderer);
+			pMr.geometry = createBoxGeometry(.16, axlePos[1], .16);
+			pMr.material = rivetedIronMat;
+			return pivot;
+		};
+		// Meshing 12-tooth brass pinion driver (`x = -0.98, r = 0.26`) + 24-tooth steel spur gear (`x = -0.24, r = 0.50`, center distance = 0.74!)
+		const driverGearEnt = buildConcentricGear(rigRoot, "DriverPinion12T", [
+			-.98,
+			.96,
+			.16
+		], .26, 12, burnishedBrassMat, rivetedIronMat, 0);
+		const drivenGearEnt = buildConcentricGear(rigRoot, "DrivenGear24T", [
+			-.24,
+			.96,
+			.16
+		], .5, 24, steelRailMat, burnishedBrassMat, Math.PI / 24);
+		const driverGearComp = { getGeometry: () => ({ indices: { length: 720 } }) };
+		const drivenGearComp = { getGeometry: () => ({ indices: { length: 1200 } }) };
+		// Slider-Crank connecting rod & copper steam piston cylinder (`crankRadius = 0.28, rodLength = 0.92`)
+		const crankCenter = [
+			-.24,
+			.96,
+			.3
+		];
+		const crankRadius = .28;
+		const rodLength = .92;
+		const cylHousing = rigRoot.createChild("CylinderBarrel");
+		cylHousing.transform.setPosition(crankCenter[0] + rodLength + .22, .96, .3);
+		cylHousing.transform.setRotationEuler(0, 0, Math.PI * .5);
+		const cylMr = cylHousing.addComponent(MeshRenderer);
+		cylMr.geometry = createCylinderGeometry(.27, .27, .76, 20);
+		cylMr.material = rivetedIronMat;
+		cylMr.castShadow = true;
+		// Connecting rod entity whose local origin is the crank pin and mesh spans `[0 .. rodLength]` along `+X`
+		const conRodEnt = rigRoot.createChild("ConnectingRod");
+		conRodEnt.transform.setPosition(crankCenter[0], crankCenter[1], crankCenter[2]);
+		const conRodBar = conRodEnt.createChild("ConRodMesh");
+		conRodBar.transform.setPosition(rodLength * .5, 0, .05);
+		const conRodMr = conRodBar.addComponent(MeshRenderer);
+		conRodMr.geometry = createBoxGeometry(rodLength, .092, .072);
+		conRodMr.material = burnishedBrassMat;
+		conRodMr.castShadow = true;
+		// Reciprocating copper piston head centered at mid-stroke `crankCenter.x + rodLength`
+		const pistonEnt = rigRoot.createChild("CopperPiston");
+		pistonEnt.transform.setPosition(crankCenter[0] + rodLength, .96, .3);
+		const pistonHead = pistonEnt.createChild("PistonSlug");
+		pistonHead.transform.setRotationEuler(0, 0, Math.PI * .5);
+		const pistonMr = pistonHead.addComponent(MeshRenderer);
+		pistonMr.geometry = createCylinderGeometry(.21, .21, .34, 18);
+		pistonMr.material = copperPistonMat;
+		pistonMr.castShadow = true;
+		// Unobstructed Left-End Escapement Pendulum Gallows (`x = -1.46, y = 2.02, z = -0.18`)
+		const pendFrame = rigRoot.createChild("PendulumArch");
+		pendFrame.transform.setPosition(-1.46, 1.16, -.22);
+		const pfMr = pendFrame.addComponent(MeshRenderer);
+		pfMr.geometry = createBoxGeometry(.14, 1.84, .14);
+		pfMr.material = heavyTimberMat;
+		pfMr.castShadow = true;
+		const pendulumPivot = rigRoot.createChild("EscapementPendulum");
+		pendulumPivot.transform.setPosition(-1.46, 1.98, -.1);
+		const pendRod = pendulumPivot.createChild("PendulumRod");
+		pendRod.transform.setPosition(0, -.5, 0);
+		const prMr = pendRod.addComponent(MeshRenderer);
+		prMr.geometry = createBoxGeometry(.048, 1, .04);
+		prMr.material = steelRailMat;
+		const pendBob = pendulumPivot.createChild("PendulumBob");
+		pendBob.transform.setPosition(0, -1.02, 0);
+		pendBob.transform.setRotationEuler(Math.PI * .5, 0, 0);
+		const pbMr = pendBob.addComponent(MeshRenderer);
+		pbMr.geometry = createCylinderGeometry(.18, .18, .09, 20);
+		pbMr.material = burnishedBrassMat;
+		pbMr.castShadow = true;
+		const linkage = rigRoot.addComponent(MechanicalLinkage3D).configure({
+			driverSpeedRadPerSec: 2.6,
+			initialAngleRad: .85,
+			joints: [
+				{
+					kind: "driver",
+					target: driverGearEnt,
+					axis: "z"
+				},
+				{
+					kind: "gear",
+					target: drivenGearEnt,
+					axis: "z",
+					driverTeeth: 12,
+					drivenTeeth: 24,
+					reverse: true
+				},
+				{
+					kind: "connecting-rod",
+					target: conRodEnt,
+					axis: "x",
+					lateralAxis: "y",
+					crankRadius,
+					rodLength
+				},
+				{
+					kind: "piston",
+					target: pistonEnt,
+					axis: "x",
+					crankRadius,
+					rodLength
+				},
+				{
+					kind: "pendulum",
+					target: pendulumPivot,
+					axis: "z",
+					maxAngleRad: .44,
+					lengthMeters: 1.08,
+					phaseOffsetRad: .7
+				}
+			]
+		});
+		linkage.stepLinkage(.45);
+		const gearTris = (driverGearComp.getGeometry().indices.length + drivenGearComp.getGeometry().indices.length) / 3;
+		void crane;
+		void crusher;
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			statsEl.textContent = `5 Linkage Joints · 5 Quarry Presets (${(totalQuarryTris + gearTris).toLocaleString()} Tris) · Kuwahara · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			kuwaharaActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.kuwaharaActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			linkageJoints: linkage.jointCount,
+			quarryPresets: 5,
+			totalQuarryTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

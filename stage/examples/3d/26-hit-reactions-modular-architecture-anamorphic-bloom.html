@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>26 · 3D Skeletal Hit-Reaction Impulse Blending, Modular Architecture Kit &amp; Anamorphic Cinema Bloom — @holtjs/stage (v0.55.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="26-hit-reactions-modular-architecture-anamorphic-bloom" />
+  <meta name="holt-example-version" content="v0.55.0" />
+  <meta name="holt-example-title" content="26 · 3D Skeletal Hit-Reaction Impulse Blending, 1-VBO Modular Architecture Kit &amp; Anamorphic Cinema Bloom" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #060b16;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.3px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.7px; font-weight: 700;
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(251, 191, 36, 0.72);
+      color: #fde68a;
+    }
+    .pill-cyan {
+      background: rgba(56, 189, 248, 0.20);
+      border-color: rgba(56, 189, 248, 0.70);
+      color: #bae6fd;
+    }
+    .pill-rose {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: rgba(251, 113, 133, 0.72);
+      color: #fecdd3;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.6px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.rose { color: #fb7185; }
+    .tag b.gold { color: #fcd34d; }
+    .tag b.cyan { color: #7dd3fc; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.55.0</span>
+      <span class="pill-rose pill">HitReaction3D Skeletal Recoil</span>
+      <span class="pill">1-VBO 3-Material Modular Architecture</span>
+      <span class="pill-cyan pill">Anamorphic Cinema HDR Bloom</span>
+    </div>
+    <div class="bar" id="stats-pill">Building Sanctuary Temple…</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="rose">⚡ HitReaction3D:</b> r×F Shoulder Twist + Spine/Head Whip</div>
+    <div class="tag"><b class="gold">🏛 ModularBuilding3D:</b> Vaulted Archway · Doric Colonnade · Stairs</div>
+    <div class="tag"><b class="cyan">✦ Anamorphic Bloom:</b> 0.90× Horizontal Cinema Flares · 0 Extra Passes</div>
+  </div>
+
+  <script type="module">import { Camera, createBoxGeometry, createCapsuleGeometry, createConeGeometry, createCylinderGeometry, createEngine, createProceduralStudioHdr3D, createProceduralTriplanarTextures3D, createSphereGeometry, createTorusGeometry, createTriplanarMaterial3D, DirectLight, FatLineRenderer3D, HitReaction3D, MeshRenderer, ModularBuildingRenderer3D, PhysicalMaterial3D, PointLight } from "@holtjs/stage/entity";
+const W = 1600;
+const H = 900;
+async function main() {
+	var _engine$lastRenderSta;
+	const validationErrors = [];
+	const engine = await createEngine({
+		width: W,
+		height: H,
+		msaaSamples: 4,
+		allowSoftwareFallback: true
+	});
+	const scene = engine.activeScene;
+	scene.background = 792105;
+	scene.horizonColor = 2506076;
+	scene.exposure = 1.08;
+	scene.environmentMap = createProceduralStudioHdr3D(64, 32);
+	scene.environmentIntensity = .72;
+	scene.timeSec = 1.8;
+	// Twilight dusk sky so Panavision anamorphic horizontal cyan/amber bloom streaks pop dramatically!
+	scene.sky = {
+		mode: "physical",
+		turbidity: 2.9,
+		rayleigh: 1.45,
+		mieCoefficient: .006,
+		mieDirectionalG: .82,
+		clouds: {
+			enabled: true,
+			coverage: .36,
+			altitude: .32,
+			speed: .015,
+			density: .75
+		}
+	};
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		frustumSize: 13.5,
+		cascadeSplitRatio: 2.6,
+		near: .5,
+		far: 48,
+		bias: .0018,
+		contactShadows: {
+			enabled: true,
+			maxDistance: .55,
+			thickness: .16,
+			intensity: .5
+		}
+	};
+	// Wave 22 Zero-Extra-Pass Anamorphic Cinema Streak & Cyan-Tinted HDR Bloom (`0` bytes added to ExtFrameUniforms!)
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.05,
+		knee: .45,
+		intensity: .68,
+		radius: 1.45,
+		anamorphic: .9,
+		tint: 0xbae6fd
+	};
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			mode: "gtao",
+			multiBounce: true,
+			radius: .65,
+			intensity: .8,
+			bias: .025
+		},
+		outline: {
+			enabled: true,
+			thickness: 2.2,
+			secondaryColor: 3718648,
+			hiddenColor: 0xfda4af,
+			hiddenOpacity: .35,
+			intensity: .95
+		},
+		toneMapping: "agx",
+		vignette: {
+			intensity: .25,
+			smoothness: .55
+		}
+	};
+	const camEnt = scene.createRootEntity("MainCamera");
+	camEnt.transform.setPosition(.45, 4.15, 11.8);
+	const cam = camEnt.addComponent(Camera);
+	cam.fovDeg = 44;
+	cam.near = .2;
+	cam.far = 160;
+	cam.lookAtTarget = [
+		-.15,
+		2.3,
+		-.4
+	];
+	const sunEnt = scene.createRootEntity("TwilightKeyLight");
+	sunEnt.addComponent(DirectLight).configure({
+		direction: [
+			.64,
+			.34,
+			.68
+		],
+		color: 0xffd7a8,
+		intensity: 2.55
+	});
+	const fillEnt = scene.createRootEntity("DuskSkyFill");
+	fillEnt.addComponent(DirectLight).configure({
+		direction: [
+			-.55,
+			.72,
+			-.42
+		],
+		color: 6333946,
+		intensity: .85
+	});
+	// Triplanar stone courtyard plaza
+	const triTex = createProceduralTriplanarTextures3D(96, 29);
+	const plazaMat = createTriplanarMaterial3D({
+		baseColorTexture: triTex.albedo,
+		normalTexture: triTex.normal,
+		scale: .38,
+		sharpness: 4.5,
+		topColor: [
+			.18,
+			.24,
+			.32
+		],
+		topBlend: .42,
+		roughness: .78,
+		metalness: .06
+	});
+	const plazaEnt = scene.createRootEntity("CourtyardPlaza");
+	plazaEnt.transform.setPosition(0, -.22, -1);
+	const plazaMr = plazaEnt.addComponent(MeshRenderer);
+	plazaMr.geometry = createBoxGeometry(28, .44, 26);
+	plazaMr.material = plazaMat;
+	plazaMr.castShadow = false;
+	plazaMr.receiveShadow = true;
+	// ======================================================================
+	// 1. PROCEDURAL 1-VBO 3-MATERIAL MODULAR ARCHITECTURE KIT
+	//    - Center-Back Grand Sanctuary Temple (`preset: 'sanctuary'` — Vaulted Voussoir
+	//      Archway, Doric Side Colonnades, Classical Gable Pediment & Entry Stairs!)
+	//    - Right Flanking Monumental Staircase & Triumphal Archway (`mode: 'staircase'` + `'archway'`)
+	// ======================================================================
+	const marbleWallMat = new PhysicalMaterial3D({
+		color: 0xdad4c8,
+		roughness: .68,
+		metalness: .05
+	});
+	const gildedBronzeTrimMat = new PhysicalMaterial3D({
+		color: 0xd4a459,
+		roughness: .34,
+		metalness: .62
+	});
+	const slateTileRoofMat = new PhysicalMaterial3D({
+		color: 2837605,
+		roughness: .52,
+		metalness: .16
+	});
+	const templeEnt = scene.createRootEntity("GrandSanctuaryTemple");
+	templeEnt.transform.setPosition(.35, 0, -2.55);
+	templeEnt.transform.setRotationEuler(0, -.14, 0);
+	const templeMbr = templeEnt.addComponent(ModularBuildingRenderer3D).configure({
+		preset: "sanctuary",
+		width: 6.3,
+		depth: 4.9,
+		wallHeight: 3.35,
+		foundationHeight: .64,
+		openingWidth: 2.35,
+		openingHeight: 2.72,
+		archSegments: 12,
+		roofStyle: "gable",
+		roofHeight: 1.25,
+		entryStairs: true,
+		wallMaterial: marbleWallMat,
+		trimMaterial: gildedBronzeTrimMat,
+		roofMaterial: slateTileRoofMat,
+		buildBvh: true
+	});
+	// Right foreground standalone Monumental Stone Staircase ascending toward a glowing Brazier Altar!
+	const sideStairEnt = scene.createRootEntity("EastAltarStaircase");
+	sideStairEnt.transform.setPosition(4.55, 0, 1.85);
+	sideStairEnt.transform.setRotationEuler(0, -.45, 0);
+	const sideStairMbr = sideStairEnt.addComponent(ModularBuildingRenderer3D).configure({
+		mode: "staircase",
+		width: 2.15,
+		stairHeight: 1.35,
+		stairLength: 2.75,
+		stairSteps: 7,
+		railingHeight: .44,
+		wallMaterial: marbleWallMat,
+		trimMaterial: gildedBronzeTrimMat,
+		roofMaterial: slateTileRoofMat,
+		buildBvh: true
+	});
+	const archTris = (templeMbr.getGeometry().indices.length + sideStairMbr.getGeometry().indices.length) / 3 | 0;
+	// Verify raycast straight THROUGH the temple's vaulted archway hits the interior shrine orb (not blocked by a solid box!)
+	const shrineOrb = scene.createRootEntity("InteriorSanctuaryRelic");
+	shrineOrb.transform.setPosition(.35, 2.05, -2.55);
+	const shrineMr = shrineOrb.addComponent(MeshRenderer);
+	shrineMr.geometry = createSphereGeometry(.36, 24, 18);
+	shrineMr.material = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 3718648,
+		emissiveIntensity: 11.5,
+		roughness: .12
+	});
+	// ======================================================================
+	// 2. ANAMORPHIC CINEMA HDR BLOOM BEACONS (`Scene.bloom.anamorphic = 0.90`)
+	//    High-intensity HDR plasma torches flanking the temple steps -> wide horizontal Panavision lens streaks!
+	// ======================================================================
+	const beaconSpecs = [
+		{
+			name: "WestAnamorphicTorch",
+			pos: [
+				-1.65,
+				1.62,
+				1.35
+			],
+			col: 3718648,
+			lightCol: 3718648,
+			emInt: 14.5
+		},
+		{
+			name: "EastAnamorphicTorch",
+			pos: [
+				2.25,
+				1.62,
+				1.05
+			],
+			col: 0xfbbf24,
+			lightCol: 0xf59e0b,
+			emInt: 13.5
+		},
+		{
+			name: "StairTopBeacon",
+			pos: [
+				5.05,
+				1.95,
+				.65
+			],
+			col: 0xf43f5e,
+			lightCol: 0xfb7185,
+			emInt: 13
+		}
+	];
+	const pedestalGeom = createCylinderGeometry(.16, .24, 1.42, 18, 1);
+	const emitterGeom = createSphereGeometry(.19, 20, 14);
+	for (const bs of beaconSpecs) {
+		const pEnt = scene.createRootEntity(bs.name + "_Pillar");
+		pEnt.transform.setPosition(bs.pos[0], bs.pos[1] - .85, bs.pos[2]);
+		const pmr = pEnt.addComponent(MeshRenderer);
+		pmr.geometry = pedestalGeom;
+		pmr.material = gildedBronzeTrimMat;
+		const eEnt = scene.createRootEntity(bs.name);
+		eEnt.transform.setPosition(bs.pos[0], bs.pos[1], bs.pos[2]);
+		const emr = eEnt.addComponent(MeshRenderer);
+		emr.geometry = emitterGeom;
+		emr.material = new PhysicalMaterial3D({
+			color: bs.col,
+			emissive: bs.col,
+			emissiveIntensity: bs.emInt,
+			roughness: .1
+		});
+		const lEnt = scene.createRootEntity(bs.name + "_Light");
+		lEnt.transform.setPosition(bs.pos[0], bs.pos[1] + .15, bs.pos[2] + .25);
+		lEnt.addComponent(PointLight).configure({
+			color: bs.lightCol,
+			intensity: 5.5,
+			range: 6.5
+		});
+	}
+	// ======================================================================
+	// 3. LEFT FOREGROUND: ARTICULATED TEMPLE KNIGHT + `HitReaction3D`
+	//    Struck on the Right Shield-Shoulder by a high-energy Bolt -> localized `r x F`
+	//    Torso Twist + Spine Backward Recoil + Secondary Head/Arm Whip!
+	// ======================================================================
+	const armorMat = new PhysicalMaterial3D({
+		color: 0xe2e8f0,
+		roughness: .26,
+		metalness: .82,
+		clearcoat: .45
+	});
+	const crimsonCapeTrimMat = new PhysicalMaterial3D({
+		color: 0xe11d48,
+		roughness: .42,
+		metalness: .22
+	});
+	const visorGlowMat = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 3718648,
+		emissiveIntensity: 12,
+		roughness: .1
+	});
+	const knightRoot = scene.createRootEntity("TempleGuardianKnight");
+	knightRoot.transform.setPosition(-2.95, 0, 2.85);
+	knightRoot.transform.setRotationEuler(0, .32, 0);
+	// Stone dueling dais
+	const dais = knightRoot.createChild("Dais");
+	dais.transform.setPosition(0, .14, 0);
+	const daisMr = dais.addComponent(MeshRenderer);
+	daisMr.geometry = createCylinderGeometry(1.12, 1.28, .28, 28, 1);
+	daisMr.material = marbleWallMat;
+	// Pelvis / Legs base (planted firmly on the ground while upper skeleton recoils!)
+	const pelvis = knightRoot.createChild("Pelvis");
+	pelvis.transform.setPosition(0, .95, 0);
+	const pelMr = pelvis.addComponent(MeshRenderer);
+	pelMr.geometry = createCapsuleGeometry(.28, .62, 10, 18);
+	pelMr.material = armorMat;
+	// Spine -> Chest -> NeckHead + LeftShoulder / RightShieldShoulder articulated bone hierarchy
+	const spineBone = pelvis.createChild("SpineBone");
+	spineBone.transform.setPosition(0, .34, 0);
+	const chestBone = spineBone.createChild("ChestBone");
+	chestBone.transform.setPosition(0, .36, 0);
+	const chestVisual = chestBone.createChild("ChestArmor");
+	chestVisual.transform.setPosition(0, .2, 0);
+	const chestMr = chestVisual.addComponent(MeshRenderer);
+	chestMr.geometry = createBoxGeometry(.82, .68, .48);
+	chestMr.material = armorMat;
+	chestMr.outlineGroup = 1;
+	// Gold chest crest
+	const crest = chestVisual.createChild("ChestCrest");
+	crest.transform.setPosition(0, .05, .26);
+	const crestMr = crest.addComponent(MeshRenderer);
+	crestMr.geometry = createTorusGeometry(.16, .035, 20, 12);
+	crestMr.material = gildedBronzeTrimMat;
+	// Head + Anamorphic Glowing Visor Slit
+	const headBone = chestBone.createChild("HeadBone");
+	headBone.transform.setPosition(0, .62, 0);
+	const helm = headBone.createChild("Helm");
+	helm.transform.setPosition(0, .22, 0);
+	const helmMr = helm.addComponent(MeshRenderer);
+	helmMr.geometry = createSphereGeometry(.25, 22, 16);
+	helmMr.material = armorMat;
+	helmMr.outlineGroup = 1;
+	const plume = helm.createChild("HelmPlume");
+	plume.transform.setPosition(0, .28, -.05);
+	plume.transform.setRotationEuler(-.35, 0, 0);
+	const plumeMr = plume.addComponent(MeshRenderer);
+	plumeMr.geometry = createConeGeometry(.11, .42, 14);
+	plumeMr.material = crimsonCapeTrimMat;
+	const visor = helm.createChild("HelmVisor");
+	visor.transform.setPosition(0, .02, .23);
+	const visorMr = visor.addComponent(MeshRenderer);
+	visorMr.geometry = createBoxGeometry(.28, .055, .08);
+	visorMr.material = visorGlowMat;
+	// Left Sword Shoulder & Arm
+	const leftShoulder = chestBone.createChild("LeftShoulderBone");
+	leftShoulder.transform.setPosition(-.54, .36, 0);
+	const lPauldron = leftShoulder.createChild("LPauldron");
+	const lpMr = lPauldron.addComponent(MeshRenderer);
+	lpMr.geometry = createSphereGeometry(.2, 16, 12);
+	lpMr.material = gildedBronzeTrimMat;
+	const lArm = leftShoulder.createChild("LArm");
+	lArm.transform.setPosition(-.12, -.34, .14);
+	lArm.transform.setRotationEuler(-.45, 0, -.25);
+	const laMr = lArm.addComponent(MeshRenderer);
+	laMr.geometry = createCapsuleGeometry(.11, .46, 8, 14);
+	laMr.material = armorMat;
+	// Right Shield Shoulder & Tower Buckler (the exact impact point!)
+	const rightShoulder = chestBone.createChild("RightShoulderBone");
+	rightShoulder.transform.setPosition(.54, .36, .08);
+	const rPauldron = rightShoulder.createChild("RPauldron");
+	const rpMr = rPauldron.addComponent(MeshRenderer);
+	rpMr.geometry = createSphereGeometry(.21, 16, 12);
+	rpMr.material = gildedBronzeTrimMat;
+	const shield = rightShoulder.createChild("AegisShield");
+	shield.transform.setPosition(.18, -.2, .34);
+	shield.transform.setRotationEuler(-.15, .35, 0);
+	const shMr = shield.addComponent(MeshRenderer);
+	shMr.geometry = createCylinderGeometry(.46, .46, .08, 24, 1);
+	shMr.transform.setRotationEuler(Math.PI * .5, .35, 0);
+	shMr.material = crimsonCapeTrimMat;
+	shMr.outlineGroup = 2;
+	// Attach `HitReaction3D` across Spine -> Chest -> Head + Shoulders and strike the Right Shield with a plasma bolt!
+	const hitReaction = knightRoot.addComponent(HitReaction3D).configure({
+		stiffness: 78,
+		damping: 9.5,
+		maxAngleRad: .62,
+		parentPropagation: .52,
+		childPropagation: .72,
+		bones: [
+			{
+				entity: spineBone,
+				weight: .75
+			},
+			{
+				entity: chestBone,
+				weight: 1.05
+			},
+			{
+				entity: headBone,
+				weight: 1.4
+			},
+			{
+				entity: leftShoulder,
+				weight: .85
+			},
+			{
+				entity: rightShoulder,
+				weight: 1.35
+			}
+		]
+	});
+	scene.updateWorldMatrices();
+	const shieldWorldPos = shield.transform.getWorldPosition();
+	hitReaction.applyHit({
+		bone: rightShoulder,
+		direction: [
+			-.38,
+			.14,
+			-.91
+		],
+		hitPoint: shieldWorldPos,
+		strength: 12.8,
+		propagateChain: true
+	});
+	// Step to peak physical recoil deflection (`5` frames @ 60Hz = `83 ms` impact peak!)
+	for (let f = 0; f < 5; f++) {
+		hitReaction.stepHitReactions(1 / 60);
+	}
+	scene.updateWorldMatrices();
+	const peakDeflectionDeg = hitReaction.totalDeflectionRad * 180 / Math.PI;
+	// Visualize the incoming crimson-gold impact bolt trajectory & spark ring right at the recoiling shield!
+	const updatedShieldPos = shield.transform.getWorldPosition();
+	const boltOrigin = [
+		updatedShieldPos[0] + 1.15,
+		updatedShieldPos[1] + .38,
+		updatedShieldPos[2] + 2.15
+	];
+	const boltEnt = scene.createRootEntity("ImpactBoltTrace");
+	boltEnt.addComponent(FatLineRenderer3D).configure({
+		points: [boltOrigin, [
+			updatedShieldPos[0] + .04,
+			updatedShieldPos[1],
+			updatedShieldPos[2] + .08
+		]],
+		lineWidth: 6.5,
+		color: 0xfb7185,
+		vertexColors: [[
+			1,
+			.25,
+			.45
+		], [
+			1,
+			.92,
+			.55
+		]],
+		opacity: .95
+	});
+	const sparkEnt = scene.createRootEntity("ImpactSparkCore");
+	sparkEnt.transform.setPosition(updatedShieldPos[0] + .05, updatedShieldPos[1], updatedShieldPos[2] + .12);
+	const spMr = sparkEnt.addComponent(MeshRenderer);
+	spMr.geometry = createSphereGeometry(.14, 16, 12);
+	spMr.material = new PhysicalMaterial3D({
+		color: 0xfef08a,
+		emissive: 0xfb7185,
+		emissiveIntensity: 15,
+		roughness: .1
+	});
+	const rgba = await engine.renderFrameAsync();
+	const canvas = document.getElementById("gpu");
+	const ctx = canvas.getContext("2d");
+	ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+	const modeLabel = engine.backendLabel;
+	document.getElementById("stats-pill").textContent = "Recoil " + peakDeflectionDeg.toFixed(1) + "° · " + archTris.toLocaleString() + " Arch-Tris · " + modeLabel;
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas
+	});
+	window.__RENDER_DONE__ = {
+		stats: engine.lastRenderStats,
+		peakDeflectionDeg: Number(peakDeflectionDeg.toFixed(2)),
+		archTris,
+		anamorphicBloomActive: Boolean((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.anamorphicBloomActive),
+		softwareFallback: engine.isSoftwareFallback,
+		fallbackReason: engine.fallbackReason,
+		validationErrors
+	};
+}
+main().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

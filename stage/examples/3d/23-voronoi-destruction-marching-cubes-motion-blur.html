@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>23 · 3D Voronoi Mesh Destruction, Iso-Surface MarchingCubesRenderer3D &amp; Depth-Reprojected MotionBlur — @holtjs/stage (v0.52.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="23-voronoi-destruction-marching-cubes-motion-blur" />
+  <meta name="holt-example-version" content="v0.52.0" />
+  <meta name="holt-example-title" content="23 · 3D Voronoi Mesh Destruction, Iso-Surface MarchingCubesRenderer3D &amp; Depth-Reprojected MotionBlur" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #070d18;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 7.4px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 6px; border-radius: 99px;
+      font-size: 6.8px; font-weight: 700;
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(251, 191, 36, 0.68);
+      color: #fde68a;
+    }
+    .pill-cyan {
+      background: rgba(56, 189, 248, 0.20);
+      border-color: rgba(56, 189, 248, 0.68);
+      color: #bae6fd;
+    }
+    .pill-lime {
+      background: rgba(132, 204, 22, 0.22);
+      border-color: rgba(163, 230, 53, 0.65);
+      color: #d9f99d;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 7px; border-radius: 99px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 6.7px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.gold { color: #fcd34d; }
+    .tag b.cyan { color: #7dd3fc; }
+    .tag b.lime { color: #bef264; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.52.0</span>
+      <span class="pill">3D Voronoi Destruction</span>
+      <span class="pill pill-cyan">MarchingCubesRenderer3D</span>
+      <span class="pill pill-lime">Zero-MRT MotionBlur</span>
+    </div>
+    <div class="bar" id="stats-pill">Fracturing 3D Voronoi shards &amp; polygonizing metaballs…</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="gold">◆ Voronoi Shatter:</b> 24 Shards · Molten Gold Cut Faces (100% Vol)</div>
+    <div class="tag"><b class="cyan">◉ MarchingCubes3D:</b> Zero-GC 7-Blob Liquid + Negative Cavity</div>
+    <div class="tag"><b class="lime">✦ Depth MotionBlur:</b> 180° Shutter · Center-Safe Hero Focus</div>
+  </div>
+
+  <script type="module">import { Camera, computeSignedMeshVolume3D, createBoxGeometry, createCylinderGeometry, createEngine, createProceduralStudioHdr3D, createRingGeometry, createSphereGeometry, createTriplanarMaterial3D, csgUnion3D, DestructibleMesh3D, DirectLight, MarchingCubesRenderer3D, MeshRenderer, PhysicalMaterial3D, PointLight } from "@holtjs/stage/entity";
+const W = 1600;
+const H = 900;
+function mat4TranslationScale(tx, ty, tz, sx = 1, sy = 1, sz = 1) {
+	return new Float32Array([
+		sx,
+		0,
+		0,
+		0,
+		0,
+		sy,
+		0,
+		0,
+		0,
+		0,
+		sz,
+		0,
+		tx,
+		ty,
+		tz,
+		1
+	]);
+}
+async function main() {
+	var _engine$lastRenderSta, _engine$lastRenderSta2;
+	const forceFallback = new URLSearchParams(location.search).get("fallback") === "1";
+	const validationErrors = [];
+	const engine = await createEngine({
+		width: W,
+		height: H,
+		msaaSamples: 4,
+		allowSoftwareFallback: true,
+		onValidationError: (msg) => validationErrors.push(msg)
+	});
+	if (forceFallback) {
+		engine.enableSoftwareFallback("explicit ?fallback=1 query parameter");
+	}
+	const scene = engine.activeScene;
+	scene.timeSec = 2.4;
+	scene.exposure = 1.12;
+	scene.environmentMap = createProceduralStudioHdr3D(128, 64);
+	scene.environmentIntensity = .92;
+	scene.sky = {
+		mode: "physical",
+		sunDirection: [
+			.52,
+			.56,
+			.65
+		],
+		turbidity: 2.35,
+		rayleigh: 1.22,
+		mieCoefficient: .006,
+		mieDirectionalG: .82,
+		clouds: {
+			enabled: true,
+			coverage: .42,
+			altitude: 340,
+			density: .82
+		}
+	};
+	scene.fog = {
+		enabled: true,
+		mode: "height-exp",
+		color: 0x9fc0dd,
+		density: .01,
+		baseHeight: -1.5,
+		heightFalloff: .14
+	};
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		bias: .0014,
+		contactShadows: {
+			enabled: true,
+			maxDistance: .55,
+			steps: 12,
+			thickness: .16,
+			intensity: .65
+		}
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: .88,
+		knee: .35,
+		intensity: .42
+	};
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			mode: "gtao",
+			multiBounce: true,
+			radius: .72,
+			bias: .025,
+			intensity: 1.05
+		},
+		outline: {
+			enabled: true,
+			color: 3718648,
+			secondaryColor: 0xfbbf24,
+			thickness: 2.2
+		},
+		colorGrading: {
+			contrast: 1.06,
+			saturation: 1.08,
+			temperature: .04
+		},
+		vignette: {
+			intensity: .24,
+			smoothness: .55
+		},
+		// Zero-MRT Depth-Reprojected Screen-Space Camera MotionBlur (`centerSafeRadius` keeps centerpiece sharp!)
+		motionBlur: {
+			enabled: true,
+			intensity: .95,
+			shutterAngleDeg: 180,
+			samples: 14,
+			maxBlurPx: 24,
+			centerSafeRadius: .34,
+			skyBlurScale: .25,
+			cameraVelocity: [
+				0,
+				0,
+				-22
+			],
+			deltaTime: 1 / 60
+		},
+		fxaa: { enabled: true }
+	};
+	// Camera framing the shattered left obelisk, right liquid metaball sculpture, and peripheral speed colonnade
+	const camEnt = scene.createRootEntity("MainCamera");
+	camEnt.transform.setPosition(0, 3.22, 9.55);
+	const cam = camEnt.addComponent(Camera);
+	cam.near = .2;
+	cam.far = 140;
+	cam.lookAtTarget = [
+		0,
+		1.62,
+		-.4
+	];
+	// Key warm afternoon sun + cool rim light
+	const sunEnt = scene.createRootEntity("SunLight");
+	sunEnt.transform.setPosition(9.5, 14, 8.2);
+	sunEnt.transform.lookAt([
+		0,
+		1.2,
+		0
+	]);
+	sunEnt.addComponent(DirectLight).configure({
+		color: 0xfff3db,
+		intensity: 3.35,
+		castShadow: true
+	});
+	const rimEnt = scene.createRootEntity("CoolRimLight");
+	rimEnt.transform.setPosition(-10, 7, -7.5);
+	rimEnt.transform.lookAt([
+		0,
+		1.5,
+		0
+	]);
+	rimEnt.addComponent(DirectLight).configure({
+		color: 6333946,
+		intensity: 1.1,
+		castShadow: false
+	});
+	// Triplanar sanctuary stone courtyard floor + inlaid dais rings
+	const courtyardFloorMat = createTriplanarMaterial3D({
+		color: 3359061,
+		scale: .42,
+		sharpness: 4.5,
+		roughness: .58,
+		metalness: .08,
+		normalScale: .72,
+		topColor: 4674921,
+		topRoughness: .48,
+		topThreshold: .58
+	});
+	const floorEnt = scene.createRootEntity("CourtyardFloor");
+	floorEnt.transform.setPosition(0, -.2, -3);
+	const floorMr = floorEnt.addComponent(MeshRenderer);
+	floorMr.geometry = createBoxGeometry(34, .4, 42);
+	floorMr.material = courtyardFloorMat;
+	floorMr.castShadow = false;
+	floorMr.receiveShadow = true;
+	// Peripheral colonnade speed pillars flanking the runway so depth-reprojected MotionBlur streaks radially at screen edges!
+	const colonnadeColGeom = createCylinderGeometry(.36, .42, 5.2, 18, 1);
+	const colonnadeCapGeom = createBoxGeometry(1.05, .34, 1.05);
+	const colonnadePillarMat = new PhysicalMaterial3D({
+		color: 6583435,
+		roughness: .42,
+		metalness: .18
+	});
+	const beaconStripGeom = createBoxGeometry(.14, 3.6, .16);
+	const warmStripMat = new PhysicalMaterial3D({
+		color: 0xfbbf24,
+		emissive: 0xf59e0b,
+		emissiveIntensity: 3.4,
+		roughness: .25
+	});
+	const cyanStripMat = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 959977,
+		emissiveIntensity: 3.4,
+		roughness: .25
+	});
+	const zRows = [
+		4.6,
+		1.2,
+		-2.4,
+		-6.2,
+		-10.2,
+		-14.5
+	];
+	for (let r = 0; r < zRows.length; r++) {
+		const pz = zRows[r];
+		for (const side of [-1, 1]) {
+			const px = side * 5.35;
+			const colEnt = scene.createRootEntity(`Colonnade_${side}_${r}`);
+			colEnt.transform.setPosition(px, 2.6, pz);
+			const colMr = colEnt.addComponent(MeshRenderer);
+			colMr.geometry = colonnadeColGeom;
+			colMr.material = colonnadePillarMat;
+			const baseEnt = scene.createRootEntity(`ColonnadeBase_${side}_${r}`);
+			baseEnt.transform.setPosition(px, .17, pz);
+			const baseMr = baseEnt.addComponent(MeshRenderer);
+			baseMr.geometry = colonnadeCapGeom;
+			baseMr.material = colonnadePillarMat;
+			const stripEnt = scene.createRootEntity(`ColonnadeBeacon_${side}_${r}`);
+			stripEnt.transform.setPosition(px - side * .36, 2.45, pz + .18);
+			const stripMr = stripEnt.addComponent(MeshRenderer);
+			stripMr.geometry = beaconStripGeom;
+			stripMr.material = side < 0 ? warmStripMat : cyanStripMat;
+			stripMr.castShadow = false;
+		}
+	}
+	// ======================================================================
+	// 1. LEFT HERO: 3D Voronoi Convex Mesh Destruction (`DestructibleMesh3D`)
+	// ======================================================================
+	const obeliskShaft = createBoxGeometry(1.22, 2.85, 1.22);
+	const obeliskCrown = createCylinderGeometry(.06, .86, .92, 4, 1);
+	const obeliskGeom = csgUnion3D(obeliskShaft, obeliskCrown, { transformB: mat4TranslationScale(0, 1.82, 0, 1, 1, 1) });
+	const origObeliskVol = Math.abs(computeSignedMeshVolume3D(obeliskGeom).volume);
+	const basaltOuterMat = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .32,
+		metalness: .48,
+		clearcoat: .45,
+		clearcoatRoughness: .18
+	});
+	const moltenGoldCutMat = new PhysicalMaterial3D({
+		color: 0xf59e0b,
+		emissive: 0xea580c,
+		emissiveIntensity: .58,
+		roughness: .26,
+		metalness: .68
+	});
+	// Pedestal under shattered obelisk
+	const pedestalGeom = createCylinderGeometry(1.48, 1.68, .36, 28, 1);
+	const pedestalMat = new PhysicalMaterial3D({
+		color: 3359061,
+		roughness: .44,
+		metalness: .25
+	});
+	const leftPedEnt = scene.createRootEntity("LeftShatterPedestal");
+	leftPedEnt.transform.setPosition(-2.05, .18, -.35);
+	const leftPedMr = leftPedEnt.addComponent(MeshRenderer);
+	leftPedMr.geometry = pedestalGeom;
+	leftPedMr.material = pedestalMat;
+	// Shatter the obelisk at t = 0 and step debris 0.26s into mid-air explosion + floor bounce!
+	const obeliskEnt = scene.createRootEntity("RunicBasaltObelisk");
+	obeliskEnt.transform.setPosition(-2.05, 1.62, -.35);
+	const obeliskMr = obeliskEnt.addComponent(MeshRenderer);
+	obeliskMr.geometry = obeliskGeom;
+	obeliskMr.material = basaltOuterMat;
+	const destructible = obeliskEnt.addComponent(DestructibleMesh3D).configure({
+		fragmentCount: 24,
+		seed: 52077,
+		cutMaterial: moltenGoldCutMat,
+		cutUvScale: .65,
+		radialConcentration: .68,
+		radialImpulse: 3.45,
+		upwardImpulse: .95,
+		angularSpeed: 4.8,
+		floorY: .36,
+		restitution: .42
+	});
+	const shatterResult = destructible.shatter({ impactPoint: [
+		.22,
+		-.15,
+		.32
+	] });
+	shatterResult.stepDebris(.26);
+	// Outline one dramatic flying foreground shard (`Outline3D` secondary gold)
+	if (shatterResult.shardEntities.length > 3) {
+		scene.setEntityOutline(shatterResult.shardEntities[2], 2);
+	}
+	let shardVolSum = 0;
+	for (const f of shatterResult.fragments) shardVolSum += f.volume;
+	const volumeRatioPct = shardVolSum / Math.max(1e-6, origObeliskVol) * 100;
+	// Glowing magma core orb + shockwave ring at the Voronoi impact center
+	const coreOrbEnt = scene.createRootEntity("ImpactCoreOrb");
+	coreOrbEnt.transform.setPosition(-1.92, 1.72, -.18);
+	const coreOrbMr = coreOrbEnt.addComponent(MeshRenderer);
+	coreOrbMr.geometry = createSphereGeometry(.26, 22, 16);
+	coreOrbMr.material = new PhysicalMaterial3D({
+		color: 0xfef08a,
+		emissive: 0xf97316,
+		emissiveIntensity: 4.5,
+		unlit: true
+	});
+	coreOrbMr.castShadow = false;
+	const shockRingEnt = scene.createRootEntity("ImpactShockRing");
+	shockRingEnt.transform.setPosition(-2.05, .39, -.35);
+	shockRingEnt.transform.setRotationEuler(-Math.PI / 2, 0, 0);
+	const shockRingMr = shockRingEnt.addComponent(MeshRenderer);
+	shockRingMr.geometry = createRingGeometry(.95, 1.22, 40, 1);
+	shockRingMr.material = new PhysicalMaterial3D({
+		color: 0xfbbf24,
+		emissive: 0xf59e0b,
+		emissiveIntensity: 2.6,
+		cullMode: "none"
+	});
+	shockRingMr.castShadow = false;
+	const blastLightEnt = scene.createRootEntity("VoronoiBlastLight");
+	blastLightEnt.transform.setPosition(-1.9, 1.9, .4);
+	blastLightEnt.addComponent(PointLight).configure({
+		color: 0xff9f38,
+		intensity: 6.5,
+		range: 8.5
+	});
+	// Reference intact monolith behind center-left so pre/post Voronoi destruction reads immediately
+	const refObeliskEnt = scene.createRootEntity("IntactReferenceObelisk");
+	refObeliskEnt.transform.setPosition(0, 1.62, -4.35);
+	refObeliskEnt.transform.setScale(.82, .88, .82);
+	const refObeliskMr = refObeliskEnt.addComponent(MeshRenderer);
+	refObeliskMr.geometry = obeliskGeom;
+	refObeliskMr.material = basaltOuterMat;
+	refObeliskEnt.addComponent(DestructibleMesh3D).configure({ fragmentCount: 12 }).prefracture();
+	// ======================================================================
+	// 2. RIGHT HERO: Zero-GC 3D Iso-Surface & Metaball `MarchingCubesRenderer3D`
+	// ======================================================================
+	const rightPedEnt = scene.createRootEntity("RightMetaballPedestal");
+	rightPedEnt.transform.setPosition(2.1, .18, -.35);
+	const rightPedMr = rightPedEnt.addComponent(MeshRenderer);
+	rightPedMr.geometry = pedestalGeom;
+	rightPedMr.material = pedestalMat;
+	const liquidJadeMat = new PhysicalMaterial3D({
+		color: 3718648,
+		roughness: .11,
+		metalness: .22,
+		clearcoat: .95,
+		clearcoatRoughness: .05,
+		iridescence: .88,
+		iridescenceIor: 1.42,
+		iridescenceThicknessRange: [180, 520],
+		subsurface: .35,
+		subsurfaceColor: 3003583
+	});
+	const mcEnt = scene.createRootEntity("LiquidMetaballSculpture");
+	mcEnt.transform.setPosition(2.1, 1.85, -.35);
+	const marchingCubes = mcEnt.addComponent(MarchingCubesRenderer3D).configure({
+		boundsMin: [
+			-1.85,
+			-1.65,
+			-1.85
+		],
+		boundsMax: [
+			1.85,
+			1.85,
+			1.85
+		],
+		resolution: 36,
+		isoLevel: 1,
+		smoothIterations: 2,
+		material: liquidJadeMat,
+		castShadow: true,
+		receiveShadow: true,
+		outlineGroup: 1,
+		blobs: [
+			(
+			// Central core + 5 fused orbiting liquid lobes
+			{
+				center: [
+					0,
+					-.18,
+					0
+				],
+				radius: .78,
+				strength: 1.25
+			}),
+			{
+				center: [
+					-.72,
+					.42,
+					.22
+				],
+				radius: .52,
+				strength: 1.05
+			},
+			{
+				center: [
+					.74,
+					.38,
+					-.18
+				],
+				radius: .52,
+				strength: 1.05
+			},
+			{
+				center: [
+					.05,
+					.92,
+					.12
+				],
+				radius: .48,
+				strength: 1.05
+			},
+			{
+				center: [
+					-.42,
+					-.78,
+					.38
+				],
+				radius: .48,
+				strength: 1
+			},
+			{
+				center: [
+					.46,
+					-.76,
+					-.28
+				],
+				radius: .48,
+				strength: 1
+			},
+			(
+			// Negative `subtract: true` metaball carving a smooth window hollow through the core!
+			{
+				center: [
+					0,
+					.08,
+					.62
+				],
+				radius: .46,
+				strength: 1.38,
+				subtract: true
+			})
+		]
+	});
+	const isoGeom = marchingCubes.rebuild();
+	const isoTriangles = isoGeom.indices.length / 3 | 0;
+	const cyanLightEnt = scene.createRootEntity("MetaballGlowLight");
+	cyanLightEnt.transform.setPosition(2.25, 2.35, .85);
+	cyanLightEnt.addComponent(PointLight).configure({
+		color: 3718648,
+		intensity: 11.5,
+		range: 8.5
+	});
+	// Step zero-velocity render once (we drive `stepDebris` explicitly above so shard pose is crisp at t=0.28s)
+	const rgba = await engine.renderFrameAsync();
+	const canvas = document.getElementById("gpu");
+	const ctx = canvas.getContext("2d");
+	ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+	const modeLabel = engine.isSoftwareFallback ? "2D Fallback" : `${engine.backendLabel} · MotionBlur`;
+	document.getElementById("stats-pill").textContent = shatterResult.fragments.length + " Shards (" + volumeRatioPct.toFixed(1) + "% vol) · " + isoTriangles.toLocaleString() + " Iso-Tris · " + modeLabel;
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas
+	});
+	window.__RENDER_DONE__ = {
+		stats: engine.lastRenderStats,
+		fragmentCount: shatterResult.fragments.length,
+		volumeRatioPct,
+		isoTriangles,
+		motionBlurActive: (_engine$lastRenderSta = (_engine$lastRenderSta2 = engine.lastRenderStats) === null || _engine$lastRenderSta2 === void 0 ? void 0 : _engine$lastRenderSta2.motionBlurActive) !== null && _engine$lastRenderSta !== void 0 ? _engine$lastRenderSta : false,
+		softwareFallback: engine.isSoftwareFallback,
+		fallbackReason: engine.fallbackReason,
+		validationErrors
+	};
+}
+main().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

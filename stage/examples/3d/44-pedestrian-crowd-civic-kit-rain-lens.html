@@ -1,0 +1,1601 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>44 · Zero-GC 3D PedestrianCrowd3D (Social Force), 1-VBO Civic &amp; Helipad Kit &amp; Rain-On-Lens Refraction — @holtjs/stage (v0.73.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="44-pedestrian-crowd-civic-kit-rain-lens" />
+  <meta name="holt-example-version" content="v0.73.0" />
+  <meta name="holt-example-title" content="44 · Zero-GC 3D PedestrianCrowd3D (Social Force), 1-VBO Civic &amp; Helipad Kit &amp; Rain-On-Lens Refraction" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0a111c;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+      cursor: pointer;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 4.5px;
+      padding: 3.5px 8px; border-radius: 99px;
+      background: rgba(10, 18, 28, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      color: #f0f9ff; font-size: 6.4px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 5.5px; border-radius: 99px;
+      font-size: 6.0px; font-weight: 700;
+      background: rgba(6, 182, 212, 0.26);
+      border: 1px solid rgba(34, 211, 238, 0.88);
+      color: #cffafe;
+    }
+    .pill-emerald {
+      background: rgba(16, 185, 129, 0.26);
+      border-color: rgba(52, 211, 153, 0.88);
+      color: #d1fae5;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.26);
+      border-color: rgba(251, 191, 36, 0.88);
+      color: #fef3c7;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 6px; border-radius: 99px;
+      background: rgba(10, 18, 28, 0.90);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #e2e8f0; font-size: 5.3px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.cyan { color: #67e8f9; }
+    .tag b.emerald { color: #6ee7b7; }
+    .tag b.amber { color: #fcd34d; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+
+  <div id="hud-top">
+    <div class="bar">
+      <span class="pill">v0.73.0 · Wave 40</span>
+      <span>Zero-GC 3D PedestrianCrowd3D (Social Force) · 1-VBO Civic &amp; Helipad Kit · Rain-On-Lens</span>
+    </div>
+    <div class="bar">
+      <span id="sig-pill" class="pill pill-emerald">NS WALK · EW WAIT</span>
+      <span id="stats" class="pill pill-amber">Booting WebGPU…</span>
+    </div>
+  </div>
+
+  <div id="hud-bottom">
+    <div class="tag"><b class="cyan">PedestrianCrowd3D:</b> 16 Social-Force Walkers · Right-Hand Lane Passing &amp; Red Curb Yielding</div>
+    <div class="tag"><b class="emerald">1-VBO Civic Kit:</b> Hydrant/SOS · Newsstand · Police Barricade · Phone Booth · Helipad</div>
+    <div class="tag"><b class="amber">Click Lens:</b> Camera Rain-On-Lens / Windshield Wiper Sweep / Dry AgX PBR</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, PedestrianAgent3D, PedestrianCrowd3D, PhysicalMaterial3D, PointLight, ProceduralCivicKitRenderer3D, TrafficAgent3D, TrafficNetwork3D, WeatherRenderer3D, createBoxGeometry, createConeGeometry, createCylinderGeometry, createEngine, createSphereGeometry } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const sigPillEl = document.getElementById("sig-pill");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+const LENS_MODES = [
+	"rain-lens",
+	"windshield-wiper",
+	"dry-clean"
+];
+const queryMode = params.get("mode");
+let lensModeIdx = queryMode === "wiper" || queryMode === "windshield-wiper" ? 1 : queryMode === "dry" || queryMode === "clean" ? 2 : 0;
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.floor.enabled = false;
+		scene.background = 726308;
+		scene.horizonColor = 1583940;
+		scene.ambientTopColor = 6061736;
+		scene.ambientBottomColor = 1186600;
+		scene.ambientIntensity = .64;
+		scene.exposure = 1.18;
+		scene.fog = {
+			enabled: true,
+			color: [
+				.07,
+				.12,
+				.2
+			],
+			density: .0055,
+			heightFalloff: .08,
+			sunScatterIntensity: .28,
+			sunScatterExponent: 8
+		};
+		scene.shadows = {
+			enabled: true,
+			cascades: 2
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .74,
+			intensity: .44,
+			radius: 1.2
+		};
+		const applyLensPostFx = () => {
+			const m = LENS_MODES[lensModeIdx];
+			if (m === "dry-clean") {
+				scene.postProcessing = {
+					toneMapping: "agx",
+					vignette: {
+						intensity: .2,
+						smoothness: .5
+					}
+				};
+			} else if (m === "windshield-wiper") {
+				scene.postProcessing = {
+					toneMapping: "agx",
+					rainLens: {
+						enabled: true,
+						intensity: .78,
+						refraction: .68,
+						dropletScale: 1,
+						speed: .9,
+						wiper: true,
+						blend: 1
+					},
+					vignette: {
+						intensity: .22,
+						smoothness: .48
+					}
+				};
+			} else {
+				scene.postProcessing = {
+					toneMapping: "agx",
+					rainLens: {
+						enabled: true,
+						intensity: .68,
+						refraction: .72,
+						dropletScale: 1,
+						speed: .95,
+						wiper: false,
+						blend: 1
+					},
+					vignette: {
+						intensity: .2,
+						smoothness: .5
+					}
+				};
+			}
+		};
+		applyLensPostFx();
+		canvas.addEventListener("click", () => {
+			lensModeIdx = (lensModeIdx + 1) % LENS_MODES.length;
+			applyLensPostFx();
+		});
+		// Elevated downtown crosswalk & rooftop helipad plaza camera (all 5 civic landmarks unoccluded!)
+		const camEnt = scene.createRootEntity("PlazaCamera");
+		camEnt.transform.setPosition(11.8, 8.8, 13.4);
+		camEnt.transform.lookAt([
+			.15,
+			.95,
+			-.65
+		]);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .25;
+		cam.far = 110;
+		// Stormy dusk directional key light + warm urban street/kiosk point lights
+		const keyEnt = scene.createRootEntity("StormSkyKey");
+		keyEnt.transform.setPosition(14, 19, 8);
+		keyEnt.transform.lookAt([
+			0,
+			0,
+			0
+		]);
+		const keyLight = keyEnt.addComponent(DirectLight);
+		keyLight.color = [
+			.76,
+			.88,
+			1
+		];
+		keyLight.intensity = 1.85;
+		const addPointGlow = (name, pos, color, intensity, range) => {
+			const e = scene.createRootEntity(name);
+			e.transform.setPosition(pos[0], pos[1], pos[2]);
+			const pl = e.addComponent(PointLight);
+			pl.color = color;
+			pl.intensity = intensity;
+			pl.range = range;
+			return pl;
+		};
+		addPointGlow("IntersectionOverhead", [
+			0,
+			5.2,
+			0
+		], [
+			.74,
+			.88,
+			1
+		], 2.9, 16);
+		addPointGlow("NewsstandWarmGlow", [
+			5.6,
+			2.3,
+			5.6
+		], [
+			1,
+			.74,
+			.34
+		], 8, 11);
+		addPointGlow("HydrantSosGlow", [
+			-5.3,
+			2,
+			5.3
+		], [
+			.28,
+			.82,
+			1
+		], 5.8, 9);
+		const policeFlashLight = addPointGlow("PoliceBarricadeStrobe", [
+			-7,
+			1.8,
+			-.4
+		], [
+			1,
+			.2,
+			.28
+		], 6.4, 10);
+		addPointGlow("PhoneBoothCyanGlow", [
+			-5.4,
+			2.3,
+			-5.3
+		], [
+			.2,
+			.95,
+			.84
+		], 6.4, 10);
+		addPointGlow("HelipadTouchdownGlow", [
+			5.6,
+			3.6,
+			-5.6
+		], [
+			.26,
+			1,
+			.64
+		], 8.4, 13);
+		// GPU Camera-Wrapped 3D Rain Streaks & Wet Pavement Splash Rings
+		const weatherEnt = scene.createRootEntity("DowntownRain3D");
+		weatherEnt.addComponent(WeatherRenderer3D).configure({
+			mode: "rain",
+			count: 2400,
+			splashCount: 360,
+			boxSize: [
+				26,
+				16,
+				26
+			],
+			fallSpeed: 14.5,
+			wind: [2.1, .9],
+			particleSize: .042,
+			streakLength: 1.15,
+			groundY: .03,
+			splashes: true,
+			splashRadius: .3,
+			color: 0xdbeafe,
+			opacity: .72,
+			emissiveIntensity: 1.65
+		});
+		// =====================================================================
+		// 1. Wet Glossy Downtown Asphalt Intersection, Sidewalks & 4 Zebra Crosswalks
+		// =====================================================================
+		const wetAsphaltMat = new PhysicalMaterial3D({
+			color: [
+				.07,
+				.09,
+				.13
+			],
+			roughness: .36,
+			metalness: .12
+		});
+		const sidewalkStoneMat = new PhysicalMaterial3D({
+			color: [
+				.18,
+				.21,
+				.27
+			],
+			roughness: .6,
+			metalness: .08
+		});
+		const curbTrimMat = new PhysicalMaterial3D({
+			color: [
+				.34,
+				.38,
+				.45
+			],
+			roughness: .5,
+			metalness: .1
+		});
+		const zebraPaintMat = new PhysicalMaterial3D({
+			color: [
+				.9,
+				.94,
+				.98
+			],
+			emissive: [
+				.1,
+				.13,
+				.16
+			],
+			roughness: .38,
+			metalness: .05
+		});
+		const amberCenterMat = new PhysicalMaterial3D({
+			color: [
+				.96,
+				.76,
+				.18
+			],
+			emissive: [
+				.22,
+				.15,
+				.03
+			],
+			roughness: .36,
+			metalness: .06
+		});
+		const addStaticBox = (name, size, pos, mat) => {
+			const e = scene.createRootEntity(name);
+			e.transform.setPosition(pos[0], pos[1], pos[2]);
+			const mr = e.addComponent(MeshRenderer);
+			mr.geometry = createBoxGeometry(size[0], size[1], size[2]);
+			mr.material = mat;
+			mr.castShadow = size[1] > .25;
+			mr.receiveShadow = true;
+			return e;
+		};
+		// Main wet asphalt base (`38m × 38m`)
+		addStaticBox("AsphaltBase", [
+			38,
+			.1,
+			38
+		], [
+			0,
+			-.05,
+			0
+		], wetAsphaltMat);
+		// 4 Raised Corner Sidewalk Plazas (`road half-width = 3.4m`, curb corners outside `|x| > 3.4, |z| > 3.4`)
+		for (const sx of [-1, 1]) {
+			for (const sz of [-1, 1]) {
+				addStaticBox(`Sidewalk_${sx}_${sz}`, [
+					13.2,
+					.16,
+					13.2
+				], [
+					sx * 10,
+					.08,
+					sz * 10
+				], sidewalkStoneMat);
+				addStaticBox(`CurbX_${sx}_${sz}`, [
+					13.2,
+					.18,
+					.22
+				], [
+					sx * 10,
+					.09,
+					sz * 3.45
+				], curbTrimMat);
+				addStaticBox(`CurbZ_${sx}_${sz}`, [
+					.22,
+					.18,
+					13
+				], [
+					sx * 3.45,
+					.09,
+					sz * 10
+				], curbTrimMat);
+			}
+		}
+		// 4 Zebra Crosswalks (`x = ±4.25` spanning EW road `z in [-3.1..+3.1]`; `z = ±4.25` spanning NS road `x in [-3.1..+3.1]`)
+		for (const side of [-1, 1]) {
+			for (let k = -3; k <= 3; k++) {
+				// West & East crosswalks (walked North-South during `NS-green`!)
+				addStaticBox(`ZebraNS_${side}_${k}`, [
+					1.35,
+					.024,
+					.42
+				], [
+					side * 4.25,
+					.012,
+					k * .88
+				], zebraPaintMat);
+				// North & South crosswalks (walked East-West during `EW-green`!)
+				addStaticBox(`ZebraEW_${side}_${k}`, [
+					.42,
+					.024,
+					1.35
+				], [
+					k * .88,
+					.012,
+					side * 4.25
+				], zebraPaintMat);
+			}
+			// Vehicle stop-lines outside the zebra crosswalks (`±5.25m`)
+			addStaticBox(`StopLineNS_${side}`, [
+				3.1,
+				.024,
+				.22
+			], [
+				side > 0 ? 1.65 : -1.65,
+				.012,
+				side * 5.25
+			], zebraPaintMat);
+			addStaticBox(`StopLineEW_${side}`, [
+				.22,
+				.024,
+				3.1
+			], [
+				side * 5.25,
+				.012,
+				side > 0 ? -1.65 : 1.65
+			], zebraPaintMat);
+			addStaticBox(`MedianNS_${side}`, [
+				.12,
+				.022,
+				11
+			], [
+				0,
+				.011,
+				side * 11
+			], amberCenterMat);
+			addStaticBox(`MedianEW_${side}`, [
+				11,
+				.022,
+				.12
+			], [
+				side * 11,
+				.011,
+				0
+			], amberCenterMat);
+		}
+		// Architectural Low-Rise Corner Podium Building on NE Plaza (`[6.8, 0..2.28, -6.4]`) hosting the Rooftop Helipad!
+		const podiumWallMat = new PhysicalMaterial3D({
+			color: [
+				.18,
+				.22,
+				.28
+			],
+			roughness: .48,
+			metalness: .35
+		});
+		const podiumWindowMat = new PhysicalMaterial3D({
+			color: [
+				.32,
+				.72,
+				.96
+			],
+			emissive: [
+				.16,
+				.44,
+				.68
+			],
+			roughness: .22,
+			metalness: .15
+		});
+		addStaticBox("HeliBuildingCore", [
+			4.9,
+			1.72,
+			4.9
+		], [
+			5.6,
+			.94,
+			-5.6
+		], podiumWallMat);
+		addStaticBox("HeliBuildingParapet", [
+			5.2,
+			.14,
+			5.2
+		], [
+			5.6,
+			1.82,
+			-5.6
+		], curbTrimMat);
+		addStaticBox("HeliWindowBandS", [
+			4.2,
+			.42,
+			.1
+		], [
+			5.6,
+			1.16,
+			-3.12
+		], podiumWindowMat);
+		addStaticBox("HeliWindowBandW", [
+			.1,
+			.42,
+			4.2
+		], [
+			3.12,
+			1.16,
+			-5.6
+		], podiumWindowMat);
+		// =====================================================================
+		// 2. All 5 Parameterized 1-VBO 2-Material `ProceduralCivicKitRenderer3D` Landmarks
+		// =====================================================================
+		const darkCastIronMat = new PhysicalMaterial3D({
+			color: [
+				.2,
+				.23,
+				.28
+			],
+			roughness: .48,
+			metalness: .62
+		});
+		const kioskSteelMat = new PhysicalMaterial3D({
+			color: [
+				.24,
+				.28,
+				.34
+			],
+			roughness: .46,
+			metalness: .52
+		});
+		const helipadDeckMat = new PhysicalMaterial3D({
+			color: [
+				.22,
+				.26,
+				.31
+			],
+			roughness: .44,
+			metalness: .4
+		});
+		const hydrantCrimsonAccent = new PhysicalMaterial3D({
+			color: [
+				.95,
+				.2,
+				.16
+			],
+			emissive: [
+				.36,
+				.08,
+				.05
+			],
+			roughness: .32,
+			metalness: .22
+		});
+		const newsstandAmberAccent = new PhysicalMaterial3D({
+			color: [
+				1,
+				.76,
+				.28
+			],
+			emissive: [
+				.78,
+				.48,
+				.12
+			],
+			roughness: .3,
+			metalness: .12
+		});
+		const policeStrobeAccent = new PhysicalMaterial3D({
+			color: [
+				1,
+				.24,
+				.3
+			],
+			emissive: [
+				1.15,
+				.14,
+				.22
+			],
+			roughness: .26,
+			metalness: .18
+		});
+		const phoneBoothCyanAccent = new PhysicalMaterial3D({
+			color: [
+				.22,
+				.92,
+				.86
+			],
+			emissive: [
+				.16,
+				.74,
+				.68
+			],
+			roughness: .28,
+			metalness: .16
+		});
+		const helipadBeaconAccent = new PhysicalMaterial3D({
+			color: [
+				.24,
+				.98,
+				.62
+			],
+			emissive: [
+				.2,
+				.88,
+				.48
+			],
+			roughness: .28,
+			metalness: .15
+		});
+		let totalCivicTris = 0;
+		const spawnCivicKit = (name, preset, pos, yawDeg, primaryMat, accentMat, extra = {}) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, yawDeg * Math.PI / 180, 0);
+			const comp = ent.addComponent(ProceduralCivicKitRenderer3D).configure({
+				preset,
+				primaryMaterial: primaryMat,
+				accentMaterial: accentMat,
+				buildBvh: true,
+				...extra
+			});
+			totalCivicTris += comp.getGeometry().indices.length / 3;
+			return {
+				ent,
+				comp
+			};
+		};
+		// (1) SW Foreground Curb: Fire Hydrant + Emergency SOS Callbox
+		spawnCivicKit("SW_FireHydrantCallbox", "fire-hydrant-callbox", [
+			-5.3,
+			.16,
+			5.3
+		], 34, darkCastIronMat, hydrantCrimsonAccent);
+		// (2) SE Foreground Plaza: Illuminated Street-Corner Newsstand & Beverage Vending Kiosk (oriented `+34°` so glowing magazine racks & vending glass face camera!)
+		spawnCivicKit("SE_NewsstandVending", "newsstand-vending", [
+			5.2,
+			.16,
+			5.3
+		], 34, kioskSteelMat, newsstandAmberAccent);
+		// (3) West Service Lane: Police A-Frame Roadblock Barricade, Cones & Rotating Emergency Strobe Lightbar
+		const policeBarricade = spawnCivicKit("W_PoliceBarricade", "police-barricade-lightbar", [
+			-7.2,
+			.01,
+			-.3
+		], 90, darkCastIronMat, policeStrobeAccent, { phaseDeg: 18 });
+		// (4) NW Sidewalk Corner: Glazed Smart-City Telephone & Info Booth
+		spawnCivicKit("NW_PhoneBoothKiosk", "phone-booth-kiosk", [
+			-5.4,
+			.16,
+			-5.3
+		], 38, kioskSteelMat, phoneBoothCyanAccent);
+		// (5) NE Rooftop Terrace: Octagonal Rooftop Helipad Deck with Glowing `'H'` Emblem, 8 Beacons & Windsock
+		spawnCivicKit("NE_RooftopHelipad", "rooftop-helipad-beacon", [
+			5.6,
+			1.88,
+			-5.6
+		], 18, helipadDeckMat, helipadBeaconAccent, {
+			radius: 2.05,
+			height: .98,
+			phaseDeg: 28
+		});
+		// =====================================================================
+		// 3. Synchronized `TrafficNetwork3D` (6 Vehicles) + `PedestrianCrowd3D` (16 Social-Force Pedestrians)
+		// =====================================================================
+		const hubEnt = scene.createRootEntity("DowntownTrafficAndCrowdHub");
+		const traffic = hubEnt.addComponent(TrafficNetwork3D).configure({
+			greenDurationSec: 6.5,
+			amberDurationSec: 1.6,
+			allRedClearanceSec: .7,
+			initialPhaseTimeSec: .6,
+			lanes: [
+				{
+					id: "ns_northbound",
+					points: [[
+						1.55,
+						.02,
+						17
+					], [
+						1.55,
+						.02,
+						-17
+					]],
+					speedLimit: 7.8,
+					loop: true,
+					signalGroup: "NS",
+					stopLineDistance: 17 - 5.35
+				},
+				{
+					id: "ns_southbound",
+					points: [[
+						-1.55,
+						.02,
+						-17
+					], [
+						-1.55,
+						.02,
+						17
+					]],
+					speedLimit: 7.8,
+					loop: true,
+					signalGroup: "NS",
+					stopLineDistance: 17 - 5.35
+				},
+				{
+					id: "ew_eastbound",
+					points: [[
+						-17,
+						.02,
+						1.55
+					], [
+						17,
+						.02,
+						1.55
+					]],
+					speedLimit: 7.4,
+					loop: true,
+					signalGroup: "EW",
+					stopLineDistance: 17 - 5.45
+				},
+				{
+					id: "ew_westbound",
+					points: [[
+						17,
+						.02,
+						-1.55
+					], [
+						-17,
+						.02,
+						-1.55
+					]],
+					speedLimit: 7.4,
+					loop: true,
+					signalGroup: "EW",
+					stopLineDistance: 17 - 5.45
+				}
+			]
+		});
+		// Spawn 6 compact city vehicles (NS green wave cruising + EW red light stopped behind crosswalks)
+		const carChassisGeom = createBoxGeometry(1.18, .44, 2.35);
+		const carCabinGeom = createBoxGeometry(.98, .36, 1.24);
+		const headlightGeom = createBoxGeometry(.92, .1, .08);
+		const carGlassMat = new PhysicalMaterial3D({
+			color: [
+				.09,
+				.14,
+				.22
+			],
+			roughness: .14,
+			metalness: .25
+		});
+		const headlightMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.96,
+				.84
+			],
+			emissive: [
+				1.3,
+				1.2,
+				.95
+			],
+			roughness: .2
+		});
+		const CAR_SPECS = [
+			{
+				name: "Car_NS_1",
+				laneId: "ns_northbound",
+				dist: 14.5,
+				speed: 6.8,
+				color: [
+					.94,
+					.72,
+					.14
+				]
+			},
+			{
+				name: "Car_NS_2",
+				laneId: "ns_southbound",
+				dist: 15.2,
+				speed: 6.6,
+				color: [
+					.22,
+					.66,
+					.94
+				]
+			},
+			{
+				name: "Car_EW_1",
+				laneId: "ew_eastbound",
+				dist: 8.2,
+				speed: 4.2,
+				color: [
+					.88,
+					.26,
+					.24
+				]
+			},
+			{
+				name: "Car_EW_2",
+				laneId: "ew_eastbound",
+				dist: 3.4,
+				speed: 5,
+				color: [
+					.76,
+					.82,
+					.88
+				]
+			},
+			{
+				name: "Car_EW_3",
+				laneId: "ew_westbound",
+				dist: 8.4,
+				speed: 4,
+				color: [
+					.24,
+					.78,
+					.56
+				]
+			},
+			{
+				name: "Car_EW_4",
+				laneId: "ew_westbound",
+				dist: 3.2,
+				speed: 4.8,
+				color: [
+					.58,
+					.44,
+					.92
+				]
+			}
+		];
+		const carVisuals = [];
+		for (const cs of CAR_SPECS) {
+			const root = scene.createRootEntity(cs.name);
+			hubEnt.addChild(root);
+			const bodyMat = new PhysicalMaterial3D({
+				color: cs.color,
+				roughness: .26,
+				metalness: .42
+			});
+			const brakeMat = new PhysicalMaterial3D({
+				color: [
+					.95,
+					.15,
+					.12
+				],
+				emissive: [
+					.35,
+					.04,
+					.03
+				],
+				roughness: .3
+			});
+			const body = scene.createRootEntity(`${cs.name}_Body`);
+			root.addChild(body);
+			body.transform.setPosition(0, .38, 0);
+			const bmr = body.addComponent(MeshRenderer);
+			bmr.geometry = carChassisGeom;
+			bmr.material = bodyMat;
+			const cab = scene.createRootEntity(`${cs.name}_Cab`);
+			root.addChild(cab);
+			cab.transform.setPosition(0, .74, -.1);
+			const cmr = cab.addComponent(MeshRenderer);
+			cmr.geometry = carCabinGeom;
+			cmr.material = carGlassMat;
+			const hl = scene.createRootEntity(`${cs.name}_HL`);
+			root.addChild(hl);
+			hl.transform.setPosition(0, .4, 1.18);
+			const hmr = hl.addComponent(MeshRenderer);
+			hmr.geometry = headlightGeom;
+			hmr.material = headlightMat;
+			const tl = scene.createRootEntity(`${cs.name}_TL`);
+			root.addChild(tl);
+			tl.transform.setPosition(0, .42, -1.18);
+			const tmr = tl.addComponent(MeshRenderer);
+			tmr.geometry = headlightGeom;
+			tmr.material = brakeMat;
+			const ag = root.addComponent(TrafficAgent3D).configure({
+				laneId: cs.laneId,
+				distanceOnLane: cs.dist,
+				speed: cs.speed,
+				desiredSpeed: 7.4,
+				halfLength: 1.24,
+				minJamGap: 1.35,
+				pitchTiltGain: .016,
+				forwardAxis: "+z"
+			});
+			carVisuals.push({
+				agent: ag,
+				brakeMat
+			});
+		}
+		// Configure `PedestrianCrowd3D` phase-locked to `traffic` + street-furniture obstacle avoidance!
+		// Note: West & East zebra crosswalks (`x = ±4.25`) run North-South parallel to `'NS'` green traffic (`signalGroup: 'NS'`),
+		// while South & North zebra crosswalks (`z = ±4.25`) run East-West parallel to `'EW'` traffic (`signalGroup: 'EW'`)!
+		const crowd = hubEnt.addComponent(PedestrianCrowd3D).configure({
+			trafficNetwork: traffic,
+			lookaheadMeters: 1.55,
+			repulsionStrength: 3.1,
+			rightHandPassingBias: 1.75,
+			walkways: [
+				(
+				// West Crosswalk (`x = -4.25`): bi-directional Northbound & Southbound streams (`s = 0..16m`, curb at `s = 4.6m`, clear at `11.4m`)
+				{
+					id: "west_xw_north",
+					points: [
+						[
+							-4.25,
+							.16,
+							8
+						],
+						[
+							-4.25,
+							.03,
+							3.3
+						],
+						[
+							-4.25,
+							.03,
+							-3.3
+						],
+						[
+							-4.25,
+							.16,
+							-8
+						]
+					],
+					halfWidth: .92,
+					loop: true,
+					crosswalkGates: [{
+						curbWaitDistance: 4.5,
+						clearDistance: 11.5,
+						signalGroup: "NS"
+					}]
+				}),
+				{
+					id: "west_xw_south",
+					points: [
+						[
+							-4.25,
+							.16,
+							-8
+						],
+						[
+							-4.25,
+							.03,
+							-3.3
+						],
+						[
+							-4.25,
+							.03,
+							3.3
+						],
+						[
+							-4.25,
+							.16,
+							8
+						]
+					],
+					halfWidth: .92,
+					loop: true,
+					crosswalkGates: [{
+						curbWaitDistance: 4.5,
+						clearDistance: 11.5,
+						signalGroup: "NS"
+					}]
+				},
+				(
+				// East Crosswalk (`x = +4.25`): bi-directional Northbound & Southbound streams
+				{
+					id: "east_xw_north",
+					points: [
+						[
+							4.25,
+							.16,
+							8
+						],
+						[[
+							4.25,
+							.03,
+							3.3
+						]][0],
+						[
+							4.25,
+							.03,
+							-3.3
+						],
+						[
+							4.25,
+							.16,
+							-8
+						]
+					],
+					halfWidth: .92,
+					loop: true,
+					crosswalkGates: [{
+						curbWaitDistance: 4.5,
+						clearDistance: 11.5,
+						signalGroup: "NS"
+					}]
+				}),
+				{
+					id: "east_xw_south",
+					points: [
+						[
+							4.25,
+							.16,
+							-8
+						],
+						[
+							4.25,
+							.03,
+							-3.3
+						],
+						[
+							4.25,
+							.03,
+							3.3
+						],
+						[
+							4.25,
+							.16,
+							8
+						]
+					],
+					halfWidth: .92,
+					loop: true,
+					crosswalkGates: [{
+						curbWaitDistance: 4.5,
+						clearDistance: 11.5,
+						signalGroup: "NS"
+					}]
+				},
+				(
+				// South Foreground Crosswalk (`z = +4.25`): bi-directional Eastbound & Westbound (`signalGroup: 'EW'` -> yields on curb while NS is green!)
+				{
+					id: "south_xw_east",
+					points: [
+						[
+							-8.2,
+							.16,
+							4.25
+						],
+						[
+							-3.4,
+							.03,
+							4.25
+						],
+						[
+							3.4,
+							.03,
+							4.25
+						],
+						[
+							8.2,
+							.16,
+							4.25
+						]
+					],
+					halfWidth: .92,
+					loop: true,
+					crosswalkGates: [{
+						curbWaitDistance: 4.6,
+						clearDistance: 11.8,
+						signalGroup: "EW"
+					}]
+				}),
+				{
+					id: "south_xw_west",
+					points: [
+						[
+							8.2,
+							.16,
+							4.25
+						],
+						[
+							3.4,
+							.03,
+							4.25
+						],
+						[
+							-3.4,
+							.03,
+							4.25
+						],
+						[
+							-8.2,
+							.16,
+							4.25
+						]
+					],
+					halfWidth: .92,
+					loop: true,
+					crosswalkGates: [{
+						curbWaitDistance: 4.6,
+						clearDistance: 11.8,
+						signalGroup: "EW"
+					}]
+				}
+			],
+			obstacles: [
+				{
+					center: [
+						-5.3,
+						.16,
+						5.3
+					],
+					radius: .95
+				},
+				{
+					center: [
+						5.2,
+						.16,
+						5.3
+					],
+					radius: 1.45
+				},
+				{
+					center: [
+						-5.4,
+						.16,
+						-5.3
+					],
+					radius: .95
+				}
+			]
+		});
+		// Build 16 stylized 3D raincoat pedestrians (with swinging legs & colorful rain umbrellas!)
+		const pedHeadGeom = createSphereGeometry(.145, 12, 10);
+		const pedCoatGeom = createConeGeometry(.24, .64, 10);
+		const pedLegGeom = createCylinderGeometry(.058, .05, .44, 8);
+		const umbCanopyGeom = createConeGeometry(.46, .18, 10);
+		const umbShaftGeom = createCylinderGeometry(.016, .016, .54, 6);
+		const skinHoodMat = new PhysicalMaterial3D({
+			color: [
+				.92,
+				.8,
+				.7
+			],
+			roughness: .55
+		});
+		const bootTrouserMat = new PhysicalMaterial3D({
+			color: [
+				.14,
+				.17,
+				.22
+			],
+			roughness: .52
+		});
+		const PED_SPECS = [
+			(
+			// West Crosswalk (`x = -4.25`): 5 opposing walkers weaving past each other on NS green!
+			{
+				walkwayId: "west_xw_north",
+				dist: 4.8,
+				lat: .2,
+				speed: 1.48,
+				coat: [
+					.98,
+					.74,
+					.14
+				],
+				umbrella: true
+			}),
+			{
+				walkwayId: "west_xw_north",
+				dist: 2.9,
+				lat: .14,
+				speed: 1.4,
+				coat: [
+					.18,
+					.82,
+					.96
+				],
+				umbrella: false
+			},
+			{
+				walkwayId: "west_xw_north",
+				dist: 7.4,
+				lat: .24,
+				speed: 1.44,
+				coat: [
+					.34,
+					.92,
+					.58
+				],
+				umbrella: false
+			},
+			{
+				walkwayId: "west_xw_south",
+				dist: 5.2,
+				lat: .2,
+				speed: 1.46,
+				coat: [
+					.96,
+					.34,
+					.44
+				],
+				umbrella: true
+			},
+			{
+				walkwayId: "west_xw_south",
+				dist: 3.1,
+				lat: .16,
+				speed: 1.38,
+				coat: [
+					.74,
+					.5,
+					.98
+				],
+				umbrella: false
+			},
+			(
+			// East Crosswalk (`x = +4.25`): 5 opposing walkers weaving past each other on NS green!
+			{
+				walkwayId: "east_xw_north",
+				dist: 5.4,
+				lat: .22,
+				speed: 1.45,
+				coat: [
+					.98,
+					.5,
+					.18
+				],
+				umbrella: true
+			}),
+			{
+				walkwayId: "east_xw_north",
+				dist: 3.4,
+				lat: .15,
+				speed: 1.42,
+				coat: [
+					.22,
+					.9,
+					.76
+				],
+				umbrella: false
+			},
+			{
+				walkwayId: "east_xw_south",
+				dist: 4.9,
+				lat: .2,
+				speed: 1.46,
+				coat: [
+					.96,
+					.84,
+					.22
+				],
+				umbrella: false
+			},
+			{
+				walkwayId: "east_xw_south",
+				dist: 6.8,
+				lat: .22,
+				speed: 1.4,
+				coat: [
+					.32,
+					.66,
+					.98
+				],
+				umbrella: true
+			},
+			{
+				walkwayId: "east_xw_south",
+				dist: 2.6,
+				lat: .16,
+				speed: 1.36,
+				coat: [
+					.94,
+					.38,
+					.72
+				],
+				umbrella: false
+			},
+			(
+			// South Foreground Crosswalk (`z = +4.25`): 6 walkers arriving & clustering politely behind red `"DON'T WALK"` curbs!
+			{
+				walkwayId: "south_xw_east",
+				dist: 4.1,
+				lat: .24,
+				speed: 1.44,
+				coat: [
+					1,
+					.68,
+					.16
+				],
+				umbrella: true
+			}),
+			{
+				walkwayId: "south_xw_east",
+				dist: 3.4,
+				lat: -.22,
+				speed: 1.46,
+				coat: [
+					.24,
+					.84,
+					.96
+				],
+				umbrella: false
+			},
+			{
+				walkwayId: "south_xw_east",
+				dist: 2.6,
+				lat: .14,
+				speed: 1.5,
+				coat: [
+					.96,
+					.3,
+					.36
+				],
+				umbrella: false
+			},
+			{
+				walkwayId: "south_xw_west",
+				dist: 4.1,
+				lat: .22,
+				speed: 1.44,
+				coat: [
+					.36,
+					.94,
+					.62
+				],
+				umbrella: true
+			},
+			{
+				walkwayId: "south_xw_west",
+				dist: 3.4,
+				lat: -.2,
+				speed: 1.48,
+				coat: [
+					.84,
+					.54,
+					.98
+				],
+				umbrella: false
+			},
+			{
+				walkwayId: "south_xw_west",
+				dist: 2.6,
+				lat: .16,
+				speed: 1.5,
+				coat: [
+					.98,
+					.82,
+					.26
+				],
+				umbrella: false
+			}
+		];
+		const pedVisuals = [];
+		PED_SPECS.forEach((ps, idx) => {
+			const root = scene.createRootEntity(`Ped_${idx}`);
+			hubEnt.addChild(root);
+			const coatMat = new PhysicalMaterial3D({
+				color: ps.coat,
+				emissive: [
+					ps.coat[0] * .08,
+					ps.coat[1] * .08,
+					ps.coat[2] * .08
+				],
+				roughness: .32,
+				metalness: .1
+			});
+			const torso = scene.createRootEntity(`Ped_${idx}_Coat`);
+			root.addChild(torso);
+			torso.transform.setPosition(0, .72, 0);
+			const tmr = torso.addComponent(MeshRenderer);
+			tmr.geometry = pedCoatGeom;
+			tmr.material = coatMat;
+			const head = scene.createRootEntity(`Ped_${idx}_Head`);
+			root.addChild(head);
+			head.transform.setPosition(0, 1.14, 0);
+			const hmr = head.addComponent(MeshRenderer);
+			hmr.geometry = pedHeadGeom;
+			hmr.material = skinHoodMat;
+			const legL = scene.createRootEntity(`Ped_${idx}_LegL`);
+			root.addChild(legL);
+			legL.transform.setPosition(-.09, .24, 0);
+			legL.addComponent(MeshRenderer).geometry = pedLegGeom;
+			legL.getComponent(MeshRenderer).material = bootTrouserMat;
+			const legR = scene.createRootEntity(`Ped_${idx}_LegR`);
+			root.addChild(legR);
+			legR.transform.setPosition(.09, .24, 0);
+			legR.addComponent(MeshRenderer).geometry = pedLegGeom;
+			legR.getComponent(MeshRenderer).material = bootTrouserMat;
+			if (ps.umbrella) {
+				const umb = scene.createRootEntity(`Ped_${idx}_Umb`);
+				root.addChild(umb);
+				umb.transform.setPosition(.14, 1.5, .04);
+				const umr = umb.addComponent(MeshRenderer);
+				umr.geometry = umbCanopyGeom;
+				umr.material = coatMat;
+				const shaft = scene.createRootEntity(`Ped_${idx}_UmbShaft`);
+				root.addChild(shaft);
+				shaft.transform.setPosition(.14, 1.18, .04);
+				const smr = shaft.addComponent(MeshRenderer);
+				smr.geometry = umbShaftGeom;
+				smr.material = darkCastIronMat;
+			}
+			const agent = root.addComponent(PedestrianAgent3D).configure({
+				walkwayId: ps.walkwayId,
+				distanceOnWalkway: ps.dist,
+				preferredLateralOffset: ps.lat,
+				desiredSpeed: ps.speed,
+				radius: .29,
+				strideFrequency: 4.8
+			});
+			pedVisuals.push({
+				agent,
+				legL,
+				legR
+			});
+		});
+		let strobePhaseDeg = 18;
+		const stepPlaza = (dt) => {
+			scene.update(dt);
+			// Animate swinging pedestrian legs from `agent.stridePhase`
+			for (let i = 0; i < pedVisuals.length; i++) {
+				const pv = pedVisuals[i];
+				const w = Math.min(1, pv.agent.speed / 1.2);
+				const swing = Math.sin(pv.agent.stridePhase) * .46 * w;
+				pv.legL.transform.setRotationEuler(swing, 0, 0);
+				pv.legR.transform.setRotationEuler(-swing, 0, 0);
+				pv.legL.transform.setPosition(-.09, .24, Math.sin(swing) * .1);
+				pv.legR.transform.setPosition(.09, .24, -Math.sin(swing) * .1);
+			}
+			// Flare car brake lights
+			for (let i = 0; i < carVisuals.length; i++) {
+				const cv = carVisuals[i];
+				cv.brakeMat.emissive = cv.agent.isBraking ? [
+					1.6,
+					.14,
+					.1
+				] : [
+					.3,
+					.03,
+					.02
+				];
+			}
+			// Flash & rotate police emergency lightbar
+			policeBarricade.comp.buildBvh = false;
+			strobePhaseDeg = (strobePhaseDeg + dt * 95) % 360;
+			if (Math.abs(strobePhaseDeg - policeBarricade.comp.phaseDeg) > 4) {
+				policeBarricade.comp.rebuild({ phaseDeg: strobePhaseDeg });
+			}
+			const policeBlueBeat = Math.sin(scene.effectiveTimeSec * 11) > 0;
+			policeStrobeAccent.color = policeBlueBeat ? [
+				.22,
+				.56,
+				1
+			] : [
+				1,
+				.18,
+				.24
+			];
+			policeStrobeAccent.emissive = policeBlueBeat ? [
+				.18,
+				.55,
+				1.35
+			] : [
+				1.35,
+				.12,
+				.18
+			];
+			policeFlashLight.color = policeBlueBeat ? [
+				.24,
+				.58,
+				1
+			] : [
+				1,
+				.2,
+				.26
+			];
+		};
+		// Pre-warm `1.75s` (`105` frames @ 60Hz):
+		// - `NS` stays `'green'` (`elapsed ≈ 2.35s < 6.5s`): opposing pedestrians weave past each other mid-zebra-crosswalk on West & East crossings!
+		// - `EW` stays `'red'`: 6 foreground pedestrians cluster politely on the South sidewalk corners behind the curbs while EW cars hold with glowing brake lights!
+		for (let f = 0; f < 105; f++) {
+			stepPlaza(1 / 60);
+		}
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			const nsWalk = crowd.getSignalState("NS") === "green" ? "WALK" : "WAIT";
+			const ewWalk = crowd.getSignalState("EW") === "green" ? "WALK" : "WAIT";
+			sigPillEl.textContent = `NS ${nsWalk} · EW ${ewWalk}`;
+			const waitingCount = crowd.agents.filter((a) => a.isWaitingAtCrosswalk).length;
+			const lensLabel = LENS_MODES[lensModeIdx] === "rain-lens" ? "Rain-On-Lens" : LENS_MODES[lensModeIdx] === "windshield-wiper" ? "Windshield Wiper" : "Dry AgX PBR";
+			statsEl.textContent = `${lensLabel} · 16 Walkers (${waitingCount} Curb-Yielding) · 5 Civic Kits (${Math.round(totalCivicTris).toLocaleString()} Tris) · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			rainLensActive: Boolean(LENS_MODES[lensModeIdx] !== "dry-clean" && (engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.rainLensActive))),
+			lensMode: LENS_MODES[lensModeIdx],
+			softwareFallback: engine.isSoftwareFallback,
+			civicPresets: 5,
+			totalCivicTris,
+			pedestrianCount: crowd.agents.length,
+			waitingAtCurbCount: crowd.agents.filter((a) => a.isWaitingAtCrosswalk).length,
+			vehicleCount: traffic.agents.length,
+			signalPhase: crowd.signalSample.phase
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onBeforeRender: (dt) => stepPlaza(Math.min(.05, dt)),
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		statsEl.textContent = "Error: " + (err && err.message ? err.message : String(err));
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

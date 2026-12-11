@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>10 · GPU @compute + drawIndexedIndirect (12,288 Instances) &amp; Principled PBR — @holtjs/stage (v0.40.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="10-gpu-indirect-culling-principled-pbr" />
+  <meta name="holt-example-version" content="v0.40.0" />
+  <meta name="holt-example-title" content="10 · GPU @compute + drawIndexedIndirect (12,288 Instances) &amp; Principled PBR" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #050a14; font-family: system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 15;
+    }
+    .badge-bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 9px;
+      background: rgba(7, 13, 27, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.40);
+      font-size: 10.0px; font-weight: 600;
+    }
+    .pill {
+      padding: 2px 7px; border-radius: 99px;
+      font-size: 9.0px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      color: #38bdf8;
+    }
+    .pill.emerald {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.44);
+      color: #34d399;
+    }
+    .pill.amber {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(251, 191, 36, 0.44);
+      color: #fde047;
+    }
+    .pill.pink {
+      background: rgba(236, 72, 153, 0.16);
+      border-color: rgba(244, 114, 182, 0.44);
+      color: #f472b6;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; bottom: 10px; right: 12px;
+      display: flex; justify-content: space-between; gap: 10px;
+      z-index: 15;
+    }
+    .card {
+      padding: 7px 10px; border-radius: 8px;
+      background: rgba(8, 14, 28, 0.88);
+      border: 1px solid rgba(71, 85, 105, 0.52);
+      font-size: 9.4px; line-height: 1.44;
+    }
+    .card b { color: #38bdf8; }
+    .card code { color: #fde047; font-family: ui-monospace, monospace; font-size: 9.0px; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="badge-bar" id="title-left"></div>
+    <div class="badge-bar" id="title-right"></div>
+  </div>
+  <div id="hud-bottom">
+    <div class="card" id="card-left"></div>
+    <div class="card" id="card-right"></div>
+  </div>
+
+  <script type="module">import { AxesHelper3D, BoxHelper3D, Camera, CameraHelper3D, DirectLight, GridHelper3D, InstancedMeshRenderer, MeshRenderer, PhysicalMaterial3D, PlanarReflector3D, PointLight, SkeletonHelper3D, SpotLight, SpotLightHelper3D, createBoxGeometry, createCapsuleGeometry, createCylinderGeometry, createEngine, createIcosphereGeometry, createProceduralStudioHdr3D, createSphereGeometry, createTorusGeometry, createTorusKnotGeometry, quatFromEulerXYZ } from "@holtjs/stage/entity";
+import { computeGeometryBounds3D, mat4ComposeQuaternionTRS } from "@holtjs/stage/pbr3d";
+async function boot() {
+	var _rigBoxHelper$lastBou;
+	const engine = await createEngine({
+		width: 1600,
+		height: 900,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (ev) => validationErrors.push(String(ev.error && ev.error.message || ev.error)));
+	const scene = engine.activeScene;
+	scene.environmentMap = createProceduralStudioHdr3D(128, 64);
+	scene.environmentBackground = false;
+	scene.background = 330520;
+	scene.horizonColor = 1123397;
+	scene.environmentIntensity = 1.25;
+	scene.exposure = 1.12;
+	scene.floor = { enabled: false };
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		frustumSize: 7.5,
+		cascadeSplitRatio: 2.6,
+		near: .5,
+		far: 32,
+		bias: .0028,
+		darkness: .72,
+		snapToTexels: true
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.08,
+		knee: .45,
+		intensity: .3,
+		radius: 1.5
+	};
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			radius: .45,
+			bias: .022,
+			intensity: .8
+		},
+		colorGrading: {
+			contrast: 1.08,
+			saturation: 1.16,
+			temperature: .01,
+			gamma: 1
+		},
+		vignette: {
+			intensity: .2,
+			smoothness: .5
+		},
+		fxaa: { enabled: true }
+	};
+	const sunEnt = scene.createRootEntity("SunKey");
+	const sun = sunEnt.addComponent(DirectLight);
+	sun.direction = [
+		.44,
+		.82,
+		.46
+	];
+	sun.color = 0xfff9ee;
+	sun.intensity = 2.55;
+	sun.castShadow = true;
+	// Reflective Obsidian Stage Floor + Subtle GridHelper3D & Origin AxesHelper3D
+	const floorEnt = scene.createRootEntity("ReflectiveStageFloor");
+	floorEnt.addComponent(PlanarReflector3D).configure({
+		planeAxis: "y",
+		width: 14,
+		height: 11,
+		resolution: 640,
+		baseColor: 528674,
+		tint: 0xdbeafe,
+		reflectivity: .78,
+		roughness: .025,
+		fresnelBias: .42,
+		fresnelPower: 3.2,
+		rippleStrength: 6e-4,
+		rippleScale: 8,
+		receiveShadow: true
+	});
+	const gridEnt = scene.createRootEntity("StageGridHelper");
+	gridEnt.transform.setPosition(0, .008, 0);
+	gridEnt.addComponent(GridHelper3D).configure({
+		size: 11,
+		divisions: 14,
+		centerColor: 3718648,
+		gridColor: 1981023,
+		alpha: .42
+	});
+	const axesEnt = scene.createRootEntity("OriginAxesHelper");
+	axesEnt.transform.setPosition(-2.65, .03, 2.05);
+	axesEnt.addComponent(AxesHelper3D).configure(.68);
+	// 1. Center Trio of Principled PBR Extensions: Anisotropy, Charlie Velvet Sheen & Airy Thin-Film Iridescence
+	const pedGeom = createCylinderGeometry(.56, .66, .28, 36);
+	const pedMat = new PhysicalMaterial3D({
+		color: 1976635,
+		metalness: .82,
+		roughness: .28
+	});
+	// 1A. Left Pedestal: Brushed Gold Anisotropy (KHR_materials_anisotropy)
+	const pedL = scene.createRootEntity("PedestalAniso");
+	pedL.transform.setPosition(-1.75, .14, .15);
+	const pedLMr = pedL.addComponent(MeshRenderer);
+	pedLMr.geometry = pedGeom;
+	pedLMr.material = pedMat;
+	const anisoMat = new PhysicalMaterial3D({
+		color: 0xfbbf24,
+		metalness: .96,
+		roughness: .24,
+		anisotropy: .92,
+		anisotropyRotation: .32,
+		envMapIntensity: 1.4
+	});
+	const anisoOrb = scene.createRootEntity("BrushedGoldSphere");
+	anisoOrb.transform.setPosition(-1.75, .92, .15);
+	anisoOrb.transform.setRotationEuler(.28, .4, 0);
+	const anisoMr = anisoOrb.addComponent(MeshRenderer);
+	anisoMr.geometry = createSphereGeometry(.56, 56, 40);
+	anisoMr.material = anisoMat;
+	const anisoRing = scene.createRootEntity("BrushedCopperCollar");
+	anisoRing.transform.setPosition(-1.75, .56, .15);
+	anisoRing.transform.setRotationEuler(Math.PI * .5, 0, 0);
+	const arMr = anisoRing.addComponent(MeshRenderer);
+	arMr.geometry = createTorusGeometry(.62, .065, 20, 56);
+	arMr.material = new PhysicalMaterial3D({
+		color: 0xf59e0b,
+		metalness: .95,
+		roughness: .2,
+		anisotropy: -.88
+	});
+	// 1B. Center Pedestal: Deep Royal Burgundy Velvet Cloth Sheen (KHR_materials_sheen — dark core + vivid rose microfiber rim!)
+	const pedC = scene.createRootEntity("PedestalSheen");
+	pedC.transform.setPosition(0, .14, -.1);
+	const pedCMr = pedC.addComponent(MeshRenderer);
+	pedCMr.geometry = pedGeom;
+	pedCMr.material = pedMat;
+	const velvetMat = new PhysicalMaterial3D({
+		color: 1836055,
+		metalness: 0,
+		roughness: .9,
+		sheen: 1,
+		sheenRoughness: .24,
+		sheenColor: 0xf43f5e,
+		envMapIntensity: .95
+	});
+	const velvetKnot = scene.createRootEntity("CrimsonVelvetKnot");
+	velvetKnot.transform.setPosition(0, 1.02, -.1);
+	velvetKnot.transform.setRotationEuler(.32, .55, .12);
+	const vkMr = velvetKnot.addComponent(MeshRenderer);
+	vkMr.geometry = createTorusKnotGeometry(.44, .15, 128, 32, 2, 3);
+	vkMr.material = velvetMat;
+	// 1C. Right-Center Pedestal: Anodized TiO2 Thin-Film Iridescence (KHR_materials_iridescence — R12 ~= R23 full spectral rainbow!)
+	const pedR = scene.createRootEntity("PedestalIridescence");
+	pedR.transform.setPosition(1.72, .14, .15);
+	const pedRMr = pedR.addComponent(MeshRenderer);
+	pedRMr.geometry = pedGeom;
+	pedRMr.material = pedMat;
+	const iriMat = new PhysicalMaterial3D({
+		color: 1120295,
+		metalness: .48,
+		roughness: .09,
+		iridescence: 1,
+		iridescenceIor: 2.15,
+		iridescenceThicknessRange: [220, 560],
+		clearcoat: .75,
+		clearcoatRoughness: .05,
+		envMapIntensity: 1.75
+	});
+	const iriSphere = scene.createRootEntity("IridescentTitaniumOrb");
+	iriSphere.transform.setPosition(1.72, .94, .15);
+	const isMr = iriSphere.addComponent(MeshRenderer);
+	isMr.geometry = createSphereGeometry(.56, 56, 40);
+	isMr.material = iriMat;
+	const iriHalo = scene.createRootEntity("IridescentHalo");
+	iriHalo.transform.setPosition(1.72, .94, .15);
+	iriHalo.transform.setRotationEuler(.65, -.35, .2);
+	const ihMr = iriHalo.addComponent(MeshRenderer);
+	ihMr.geometry = createTorusGeometry(.76, .055, 20, 64);
+	ihMr.material = new PhysicalMaterial3D({
+		color: 988970,
+		metalness: .52,
+		roughness: .11,
+		iridescence: 1,
+		iridescenceIor: 2.25,
+		iridescenceThicknessRange: [300, 620],
+		envMapIntensity: 1.8
+	});
+	// Warm & Cool Rim PointLights
+	const rimWarmEnt = scene.createRootEntity("WarmAnisoLight");
+	rimWarmEnt.transform.setPosition(-2.6, 2.3, 1.8);
+	const rimWarm = rimWarmEnt.addComponent(PointLight);
+	rimWarm.color = 0xfef08a;
+	rimWarm.intensity = 6.5;
+	rimWarm.range = 9;
+	const rimCoolEnt = scene.createRootEntity("CoolIriLight");
+	rimCoolEnt.transform.setPosition(2.5, 2.4, 2.1);
+	const rimCool = rimCoolEnt.addComponent(PointLight);
+	rimCool.color = 0xffffff;
+	rimCool.intensity = 9;
+	rimCool.range = 9.5;
+	// Overhead Gallery SpotLight + Live SpotLightHelper3D Gizmo!
+	const spotEnt = scene.createRootEntity("GallerySpot");
+	spotEnt.transform.setPosition(0, 3.35, .55).lookAt([
+		0,
+		.85,
+		-.1
+	]);
+	const spot = spotEnt.addComponent(SpotLight);
+	spot.color = 0xffe4e6;
+	spot.intensity = 4.2;
+	spot.range = 6.5;
+	spot.innerConeAngle = .22;
+	spot.outerConeAngle = .44;
+	const spotHelperEnt = scene.createRootEntity("SpotLightHelperViz");
+	spotHelperEnt.addComponent(SpotLightHelper3D).configure({
+		light: spot,
+		color: 0xf472b6,
+		maxVisualRange: 2.35,
+		segments: 24,
+		alpha: .82
+	});
+	// 2. Live 3D Gizmos: Auxiliary Surveillance Camera + CameraHelper3D (Left) & Articulated 11-Bone Rig + SkeletonHelper3D + BoxHelper3D (Right)
+	const auxCamEnt = scene.createRootEntity("SurveillanceCamera");
+	auxCamEnt.transform.setPosition(-3.35, 1.78, -.85);
+	const auxCam = auxCamEnt.addComponent(Camera);
+	auxCam.fovDeg = 38;
+	auxCam.near = .38;
+	auxCam.far = 2.25;
+	auxCam.lookAtTarget = [
+		-1.45,
+		.88,
+		.15
+	];
+	const camBody = auxCamEnt.createChild("CamBodyMesh");
+	const cbMr = camBody.addComponent(MeshRenderer);
+	cbMr.geometry = createBoxGeometry(.24, .18, .34);
+	cbMr.material = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 165063,
+		emissiveIntensity: .9
+	});
+	const camHelperEnt = scene.createRootEntity("CameraHelperViz");
+	camHelperEnt.addComponent(CameraHelper3D).configure({
+		camera: auxCam,
+		aspect: 16 / 9,
+		frustumColor: 3718648,
+		coneColor: 0xfbbf24,
+		upColor: 3462041,
+		alpha: .92
+	});
+	const rigRoot = scene.createRootEntity("CyberMannequinRoot");
+	rigRoot.transform.setPosition(3.18, .95, -.35).setRotationEuler(0, -.45, 0);
+	const jointMat = new PhysicalMaterial3D({
+		color: 1976635,
+		metalness: .75,
+		roughness: .32,
+		opacity: .5,
+		alphaMode: "BLEND"
+	});
+	const addLimb = (parent, name, pos, rot, radius, len) => {
+		const j = parent.createChild(name);
+		j.transform.setPosition(pos[0], pos[1], pos[2]).setRotationEuler(rot[0], rot[1], rot[2]);
+		const shell = j.createChild(name + "_Shell");
+		shell.transform.setPosition(0, len * .5, 0);
+		const mr = shell.addComponent(MeshRenderer);
+		mr.geometry = createCapsuleGeometry(radius, Math.max(.05, len - radius * 2), 8, 14);
+		mr.material = jointMat;
+		mr.castShadow = true;
+		return j;
+	};
+	const pelvis = rigRoot.createChild("Pelvis");
+	const spine = addLimb(pelvis, "Spine", [
+		0,
+		.05,
+		0
+	], [
+		.06,
+		0,
+		-.05
+	], .13, .44);
+	const chest = addLimb(spine, "Chest", [
+		0,
+		.42,
+		0
+	], [
+		.04,
+		.12,
+		0
+	], .15, .36);
+	const head = addLimb(chest, "Head", [
+		0,
+		.38,
+		0
+	], [
+		-.08,
+		-.18,
+		0
+	], .12, .26);
+	const lShoulder = addLimb(chest, "Shoulder_L", [
+		-.24,
+		.3,
+		0
+	], [
+		.35,
+		0,
+		.62
+	], .065, .38);
+	const lForearm = addLimb(lShoulder, "Forearm_L", [
+		0,
+		.36,
+		0
+	], [
+		-.75,
+		0,
+		.15
+	], .055, .34);
+	const rShoulder = addLimb(chest, "Shoulder_R", [
+		.24,
+		.3,
+		0
+	], [
+		-.42,
+		0,
+		-.48
+	], .065, .38);
+	const rForearm = addLimb(rShoulder, "Forearm_R", [
+		0,
+		.36,
+		0
+	], [
+		-.55,
+		0,
+		-.18
+	], .055, .34);
+	const lThigh = addLimb(pelvis, "Thigh_L", [
+		-.14,
+		-.04,
+		0
+	], [
+		-.24,
+		0,
+		.08
+	], .08, .46);
+	const lCalf = addLimb(lThigh, "Calf_L", [
+		0,
+		-.44,
+		0
+	], [
+		.32,
+		0,
+		0
+	], .065, .46);
+	const rThigh = addLimb(pelvis, "Thigh_R", [
+		.14,
+		-.04,
+		0
+	], [
+		.22,
+		0,
+		-.06
+	], .08, .46);
+	const rCalf = addLimb(rThigh, "Calf_R", [
+		0,
+		-.44,
+		0
+	], [
+		.14,
+		0,
+		0
+	], .065, .46);
+	const rigJoints = [
+		pelvis,
+		spine,
+		chest,
+		head,
+		lShoulder,
+		lForearm,
+		rShoulder,
+		rForearm,
+		lThigh,
+		lCalf,
+		rThigh,
+		rCalf
+	];
+	const skelHelperEnt = scene.createRootEntity("SkeletonHelperViz");
+	const skelHelper = skelHelperEnt.addComponent(SkeletonHelper3D).configure({
+		target: {
+			joints: rigJoints,
+			inverseBindMatrices: new Float32Array(rigJoints.length * 16)
+		},
+		rootColor: 3718648,
+		tipColor: 3462041,
+		jointColor: 0xfef08a,
+		jointSize: .045,
+		alpha: .98
+	});
+	const boxHelperEnt = scene.createRootEntity("RigBoxHelperViz");
+	const rigBoxHelper = boxHelperEnt.addComponent(BoxHelper3D).configure({
+		target: rigRoot,
+		color: 0xfacc15,
+		padding: .04,
+		alpha: .88
+	});
+	// 3. True GPU-Driven drawIndexedIndirect + WGSL @compute 12,288-Shard Orbital Crystal Belt (with 3.2m camera lens clearance!)
+	const TOTAL_SHARDS = 12288;
+	const shardGeom = createIcosphereGeometry(.082, 0);
+	const shardBounds = computeGeometryBounds3D(shardGeom);
+	const culler = await engine.createGpuIndirectCuller({
+		capacity: TOTAL_SHARDS,
+		indexCount: shardGeom.indices.length,
+		boundingRadius: shardBounds.radius,
+		boundingCenter: shardBounds.center,
+		maxDistance: 21
+	});
+	const camEye = [
+		.18,
+		2.38,
+		5.95
+	];
+	const mats = new Float32Array(TOTAL_SHARDS * 16);
+	const cols = new Float32Array(TOTAL_SHARDS * 4);
+	const qTmp = [
+		0,
+		0,
+		0,
+		1
+	];
+	let seed = 0x51f2a9c3;
+	const rand = () => {
+		seed ^= seed << 13;
+		seed ^= seed >>> 17;
+		seed ^= seed << 5;
+		return (seed >>> 0) % 1e5 / 1e5;
+	};
+	for (let i = 0; i < TOTAL_SHARDS; i++) {
+		const theta = i / TOTAL_SHARDS * Math.PI * 2 * 7 + rand() * .2;
+		const rBand = 5.2 + Math.pow(rand(), .78) * 42;
+		const y = .6 + Math.sin(theta * 2 + i * .07) * 1.15 + rand() * 1.65;
+		let px = Math.cos(theta) * rBand;
+		let pz = Math.sin(theta) * rBand - 1.5;
+		// Keep foreground lens corridor clear so hero pedestals remain unobstructed
+		const dxCam = px - camEye[0], dzCam = pz - camEye[2];
+		if (pz > 2.2 && dxCam * dxCam + dzCam * dzCam < 14) {
+			pz = -Math.abs(pz) - 4;
+		}
+		quatFromEulerXYZ(qTmp, rand() * 6.28, rand() * 6.28, rand() * 6.28);
+		const s = .65 + rand() * 1.1;
+		mat4ComposeQuaternionTRS(mats.subarray(i * 16, i * 16 + 16), [
+			px,
+			y,
+			pz
+		], qTmp, [
+			s,
+			s * 1.35,
+			s
+		]);
+		const hueMix = Math.sin(theta) * .5 + .5;
+		cols[i * 4 + 0] = .25 + hueMix * .65;
+		cols[i * 4 + 1] = .68 + (1 - hueMix) * .28;
+		cols[i * 4 + 2] = 1;
+		cols[i * 4 + 3] = 1;
+	}
+	culler.writeInstances(mats, cols, TOTAL_SHARDS);
+	const beltEnt = scene.createRootEntity("GpuIndirectCrystalBelt");
+	const beltImr = beltEnt.addComponent(InstancedMeshRenderer);
+	beltImr.geometry = shardGeom;
+	beltImr.material = new PhysicalMaterial3D({
+		color: 0xe0f2fe,
+		emissive: 3718648,
+		emissiveIntensity: .38,
+		metalness: .85,
+		roughness: .16
+	});
+	beltImr.castShadow = false;
+	beltImr.bindGpuIndirectCuller(culler, TOTAL_SHARDS);
+	// Main Hero Camera (priority = 20 so it wins over SurveillanceCamera!)
+	const mainCamEnt = scene.createRootEntity("HeroCam");
+	mainCamEnt.transform.setPosition(camEye[0], camEye[1], camEye[2]);
+	const mainCam = mainCamEnt.addComponent(Camera);
+	mainCam.priority = 20;
+	mainCam.fovDeg = 40;
+	mainCam.near = .2;
+	mainCam.far = 65;
+	mainCam.lookAtTarget = [
+		.05,
+		.92,
+		-.15
+	];
+	engine.update(1 / 60);
+	// Dispatch GPU @compute frustum + distance stream compaction -> indirectBuffer!
+	const mainCam3d = scene.resolveCamera3D(mainCam);
+	culler.cullFromCamera(mainCam3d, 1600 / 900, TOTAL_SHARDS, beltEnt.transform.worldMatrix);
+	const indirectArgs = await culler.readIndirectArgsAsync();
+	const rgba = await engine.renderFrameAsync();
+	const stats = engine.lastRenderStats;
+	const canvas = document.getElementById("gpu");
+	canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), 1600, 900), 0, 0);
+	const culledShards = TOTAL_SHARDS - indirectArgs.instanceCount;
+	const cullPct = (culledShards / TOTAL_SHARDS * 100).toFixed(1);
+	document.getElementById("title-left").innerHTML = "<span>@holtjs/stage v0.40.0 &middot; GPU drawIndexedIndirect + Principled PBR + 3D Gizmos</span>" + "<span class=\"pill emerald\">GPU Indirect: " + indirectArgs.instanceCount + " / " + TOTAL_SHARDS + " (" + cullPct + "% Culled)</span>";
+	document.getElementById("title-right").innerHTML = "<span class=\"pill amber\">Anisotropy + Velvet Sheen + TiO2 Iridescence</span>" + "<span class=\"pill pink\">Skeleton + Box + Camera + Spot Gizmos</span>";
+	document.getElementById("card-left").innerHTML = "<b>GPU-Driven Indirect Culling &amp; 256B UBO Packing</b><br/>" + "WGSL <code>@compute</code> + <code>drawIndexedIndirect</code>: <code>" + stats.instanceBufferUploads + "</code> CPU Instance Uploads &middot; " + "UBO Writes: <code>" + stats.uboUploads + "</code> &middot; Dawn Errors: <code>" + validationErrors.length + "</code>";
+	document.getElementById("card-right").innerHTML = "<b>Principled BSDF + Live 3D Helpers</b><br/>" + "Left: <code>anisotropy=0.92</code> Brushed Gold + <code>CameraHelper3D</code> &middot; " + "Center: <code>sheen=1.0</code> Burgundy Velvet + <code>SpotLightHelper3D</code> &middot; " + "Right: <code>iridescence=1.0</code> TiO2 + <code>SkeletonHelper3D</code> (" + skelHelper.boneCount + " bones) &amp; <code>BoxHelper3D</code>";
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu")
+	});
+	window.__RENDER_DONE__ = {
+		validationErrors,
+		indirectArgs,
+		totalShards: TOTAL_SHARDS,
+		culledShards,
+		boneCount: skelHelper.boneCount,
+		rigBoundsSize: (_rigBoxHelper$lastBou = rigBoxHelper.lastBounds) === null || _rigBoxHelper$lastBou === void 0 ? void 0 : _rigBoxHelper$lastBou.size,
+		stats
+	};
+}
+boot().catch((err) => {
+	console.error(err);
+	window.__RENDER_ERROR__ = String(err && err.stack || err);
+});
+</script>
+</body>
+</html>

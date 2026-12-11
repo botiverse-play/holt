@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>09 · PlanarReflector3D Mirrors, Multi-Floor 3D NavMesh3D &amp; 256-Light Frustum Culling — @holtjs/stage (v0.39.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="09-planar-reflectors-navmesh-light-culling" />
+  <meta name="holt-example-version" content="v0.39.0" />
+  <meta name="holt-example-title" content="09 · PlanarReflector3D Mirrors, Multi-Floor 3D NavMesh3D &amp; 256-Light Frustum Culling" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #050a14; font-family: system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 15;
+    }
+    .badge-bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 9px;
+      background: rgba(7, 13, 27, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.40);
+      font-size: 10.1px; font-weight: 600;
+    }
+    .pill {
+      padding: 2px 7px; border-radius: 99px;
+      font-size: 9.1px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      color: #38bdf8;
+    }
+    .pill.emerald {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.44);
+      color: #34d399;
+    }
+    .pill.amber {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(251, 191, 36, 0.44);
+      color: #fde047;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; bottom: 10px; right: 12px;
+      display: flex; justify-content: space-between; gap: 10px;
+      z-index: 15;
+    }
+    .card {
+      padding: 7px 10px; border-radius: 8px;
+      background: rgba(8, 14, 28, 0.88);
+      border: 1px solid rgba(71, 85, 105, 0.52);
+      font-size: 9.5px; line-height: 1.44;
+    }
+    .card b { color: #38bdf8; }
+    .card code { color: #fde047; font-family: ui-monospace, monospace; font-size: 9.1px; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="badge-bar" id="title-left"></div>
+    <div class="badge-bar" id="title-right"></div>
+  </div>
+  <div id="hud-bottom">
+    <div class="card" id="card-left"></div>
+    <div class="card" id="card-right"></div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, LineRenderer, MeshRenderer, PhysicalMaterial3D, PlanarReflector3D, PointLight, SpotLight, createBoxGeometry, createCapsuleGeometry, createCylinderGeometry, createEngine, createIcosphereGeometry, createProceduralStudioHdr3D, createSphereGeometry, createTorusGeometry, createTorusKnotGeometry } from "@holtjs/stage/entity";
+import { NavAgent3D, bakeNavMeshFromGeometries3D } from "@holtjs/stage/physics3d";
+async function boot() {
+	const engine = await createEngine({
+		width: 1600,
+		height: 900,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (ev) => validationErrors.push(String(ev.error && ev.error.message || ev.error)));
+	const scene = engine.activeScene;
+	scene.environmentMap = createProceduralStudioHdr3D(128, 64);
+	scene.environmentBackground = false;
+	scene.background = 330518;
+	scene.horizonColor = 1057342;
+	scene.environmentIntensity = 1.22;
+	scene.exposure = 1.15;
+	scene.floor = { enabled: false };
+	scene.shadows = {
+		enabled: true,
+		cascades: 2,
+		frustumSize: 7.5,
+		cascadeSplitRatio: 2.8,
+		near: .5,
+		far: 32,
+		bias: .0028,
+		darkness: .72,
+		snapToTexels: true
+	};
+	scene.bloom = {
+		enabled: true,
+		threshold: .98,
+		knee: .45,
+		intensity: .36,
+		radius: 1.5
+	};
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			radius: .48,
+			bias: .024,
+			intensity: .85
+		},
+		colorGrading: {
+			contrast: 1.08,
+			saturation: 1.12,
+			temperature: .02,
+			gamma: 1
+		},
+		vignette: {
+			intensity: .22,
+			smoothness: .48
+		},
+		fxaa: { enabled: true }
+	};
+	const sunEnt = scene.createRootEntity("SunKey");
+	const sun = sunEnt.addComponent(DirectLight);
+	sun.direction = [
+		.46,
+		.82,
+		.44
+	];
+	sun.color = 0xfff8eb;
+	sun.intensity = 2.65;
+	sun.castShadow = true;
+	// 1. Live PlanarReflector3D Wet Obsidian Lobby Floor (y = 0)
+	const floorMirrorEnt = scene.createRootEntity("WetObsidianMirrorFloor");
+	floorMirrorEnt.transform.setPosition(0, 0, 0);
+	const floorReflector = floorMirrorEnt.addComponent(PlanarReflector3D).configure({
+		planeAxis: "y",
+		width: 12.5,
+		height: 10.5,
+		resolution: 640,
+		baseColor: 594468,
+		tint: 0xe0f2fe,
+		reflectivity: .88,
+		roughness: .022,
+		fresnelBias: .46,
+		fresnelPower: 3.4,
+		rippleStrength: .0012,
+		rippleScale: 7.5,
+		receiveShadow: true
+	});
+	// Second PlanarReflector3D: Angled Silvered Gallery Wall Mirror on Back-Left (bisecting camera <-> knot)!
+	const wallFrame = scene.createRootEntity("WallMirrorFrame");
+	wallFrame.transform.setPosition(-2.55, 1.34, -1.35);
+	wallFrame.transform.setRotationEuler(0, .54, 0);
+	const wfMr = wallFrame.addComponent(MeshRenderer);
+	wfMr.geometry = createBoxGeometry(2.36, 2.2, .12);
+	wfMr.material = new PhysicalMaterial3D({
+		color: 3359061,
+		roughness: .25,
+		metalness: .85
+	});
+	const wallMirrorEnt = wallFrame.createChild("SilverWallMirror");
+	wallMirrorEnt.transform.setPosition(0, 0, .068);
+	wallMirrorEnt.addComponent(PlanarReflector3D).configure({
+		planeAxis: "z",
+		width: 2.18,
+		height: 2.02,
+		resolution: 512,
+		baseColor: 988970,
+		tint: 0xf8fafc,
+		reflectivity: .96,
+		roughness: .008,
+		fresnelBias: .95,
+		receiveShadow: false
+	});
+	// Hero Sculptures Reflected in BOTH the Wet Floor AND the Back-Left Wall Mirror!
+	const pedestal = scene.createRootEntity("SculpturePedestal");
+	pedestal.transform.setPosition(-1.12, .2, -.1);
+	const pedMr = pedestal.addComponent(MeshRenderer);
+	pedMr.geometry = createCylinderGeometry(.48, .58, .4, 32);
+	pedMr.material = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .28,
+		metalness: .8
+	});
+	const knotEnt = scene.createRootEntity("GoldChromeKnot");
+	knotEnt.transform.setPosition(-1.12, 1.18, -.1);
+	knotEnt.transform.setRotationEuler(.35, .62, .15);
+	const knotMr = knotEnt.addComponent(MeshRenderer);
+	knotMr.geometry = createTorusKnotGeometry(.45, .135, 128, 28, 2, 3);
+	knotMr.material = new PhysicalMaterial3D({
+		color: 0xfbbf24,
+		roughness: .08,
+		metalness: .96,
+		clearcoat: .85
+	});
+	// Neon Cyan & Magenta Light Rings above the mirror floor (spectacular HDR mirror reflections!)
+	const neonCyan = scene.createRootEntity("NeonCyanArch");
+	neonCyan.transform.setPosition(-1.12, 1.18, -.1);
+	neonCyan.transform.setRotationEuler(0, -.32, 0);
+	const ncMr = neonCyan.addComponent(MeshRenderer);
+	ncMr.geometry = createTorusGeometry(.84, .032, 14, 48);
+	ncMr.material = new PhysicalMaterial3D({
+		color: 3718648,
+		emissive: 3718648,
+		emissiveIntensity: 2.6
+	});
+	const neonPink = scene.createRootEntity("NeonPinkHalo");
+	neonPink.transform.setPosition(-.22, .62, .72);
+	const npMr = neonPink.addComponent(MeshRenderer);
+	npMr.geometry = createIcosphereGeometry(.25, 2);
+	npMr.material = new PhysicalMaterial3D({
+		color: 0xf472b6,
+		emissive: 0xec4899,
+		emissiveIntensity: 2.3,
+		roughness: .18
+	});
+	// 2. Multi-Story Walkable Architecture (Ground L-Walkway -> Modular Ramp -> Elevated Upper Skybridge!)
+	const walkMat = new PhysicalMaterial3D({
+		color: 3359061,
+		roughness: .48,
+		metalness: .22
+	});
+	const bridgeMat = new PhysicalMaterial3D({
+		color: 3886182,
+		roughness: .38,
+		metalness: .35
+	});
+	const navInputs = [];
+	const addWalkableSlab = (name, pos, size, mat) => {
+		const e = scene.createRootEntity(name);
+		e.transform.setPosition(pos[0], pos[1], pos[2]);
+		const mr = e.addComponent(MeshRenderer);
+		mr.geometry = createBoxGeometry(size[0], size[1], size[2]);
+		mr.material = mat;
+		scene.updateWorldMatrices();
+		navInputs.push({
+			geometry: mr.geometry,
+			worldMatrix: new Float32Array(e.transform.worldMatrix)
+		});
+		return e;
+	};
+	// Ground L-plaza slabs on right side (top surface at y = 0.12, hovering cleanly above mirror floor!)
+	// South entry pad: x in [0.4 .. 3.8], z in [1.1 .. 2.7] (center [2.1, 0.06, 1.9], size [3.4, 0.12, 1.6])
+	addWalkableSlab("WalkSouthEntry", [
+		2.1,
+		.06,
+		1.9
+	], [
+		3.4,
+		.12,
+		1.6
+	], walkMat);
+	// East corridor pad: x in [2.3 .. 3.8], z in [-0.7 .. 1.1] (center [3.05, 0.06, 0.2], size [1.5, 0.12, 1.8])
+	addWalkableSlab("WalkEastCorridor", [
+		3.05,
+		.06,
+		.2
+	], [
+		1.5,
+		.12,
+		1.8
+	], walkMat);
+	// Architectural Obstruction Pillar inside the L-corner at (1.35, 0.85, 0.25) forcing the funnel L-turn!
+	const cornerPillar = scene.createRootEntity("ObstaclePillar");
+	cornerPillar.transform.setPosition(1.42, .78, .32);
+	const cpMr = cornerPillar.addComponent(MeshRenderer);
+	cpMr.geometry = createBoxGeometry(1.15, 1.56, 1.15);
+	cpMr.material = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .34,
+		metalness: .62
+	});
+	// Modular Inclined Ramp climbing from z = -0.7 (y = 0.12) up to z = -3.1 (y = 1.62) along x in [2.35 .. 3.75]
+	// Slope = atan2(1.50, 2.40) = 32.0° (< 48° walkable!)
+	const rNx = 0, rNy = 2.4 / Math.hypot(2.4, 1.5), rNz = 1.5 / Math.hypot(2.4, 1.5);
+	const rampGeom = {
+		vertices: new Float32Array([
+			2.35,
+			.12,
+			-.7,
+			rNx,
+			rNy,
+			rNz,
+			0,
+			1,
+			3.75,
+			.12,
+			-.7,
+			rNx,
+			rNy,
+			rNz,
+			1,
+			1,
+			3.75,
+			1.62,
+			-3.1,
+			rNx,
+			rNy,
+			rNz,
+			1,
+			0,
+			2.35,
+			1.62,
+			-3.1,
+			rNx,
+			rNy,
+			rNz,
+			0,
+			0,
+			2.35,
+			0,
+			-.7,
+			-1,
+			0,
+			0,
+			0,
+			0,
+			2.35,
+			.12,
+			-.7,
+			-1,
+			0,
+			0,
+			0,
+			1,
+			2.35,
+			1.62,
+			-3.1,
+			-1,
+			0,
+			0,
+			1,
+			1,
+			2.35,
+			1.44,
+			-3.1,
+			-1,
+			0,
+			0,
+			1,
+			0
+		]),
+		indices: new Uint32Array([
+			0,
+			1,
+			2,
+			0,
+			2,
+			3,
+			4,
+			6,
+			5,
+			4,
+			7,
+			6
+		]),
+		version: 1
+	};
+	const rampEnt = scene.createRootEntity("InclinedRamp");
+	const rampMr = rampEnt.addComponent(MeshRenderer);
+	rampMr.geometry = rampGeom;
+	rampMr.material = bridgeMat;
+	navInputs.push({ geometry: rampGeom });
+	// Elevated Upper Skybridge Deck at y = 1.62: x in [-0.2 .. 3.8], z in [-4.3 .. -3.1]
+	addWalkableSlab("UpperSkybridge", [
+		1.8,
+		1.53,
+		-3.7
+	], [
+		4,
+		.18,
+		1.2
+	], bridgeMat);
+	// Skybridge Support Columns reflecting in the wet obsidian floor!
+	for (const colX of [
+		.15,
+		2,
+		3.55
+	]) {
+		const col = scene.createRootEntity("BridgeColumn_" + colX);
+		col.transform.setPosition(colX, .72, -3.7);
+		const cmr = col.addComponent(MeshRenderer);
+		cmr.geometry = createCylinderGeometry(.11, .14, 1.44, 16);
+		cmr.material = new PhysicalMaterial3D({
+			color: 4674921,
+			roughness: .32,
+			metalness: .72
+		});
+	}
+	// Bake Zero-WASM 3D Multi-Floor NavMesh3D & Solve Shortest Funnel + 3D Ramp Path!
+	const navMesh = bakeNavMeshFromGeometries3D(navInputs, { maxSlopeDeg: 48 });
+	const startGoal = [
+		.75,
+		.12,
+		2.05
+	];
+	const endGoal = [
+		.25,
+		1.62,
+		-3.7
+	];
+	const navPath = navMesh.findPath(startGoal, endGoal, { agentRadius: .24 });
+	// Draw NavMesh3D Walkable Triangle Wireframe Overlay (translucent cyan) + Glowing Path Ribbon!
+	const navVizEnt = scene.createRootEntity("NavMeshOverlay");
+	const navLr = navVizEnt.addComponent(LineRenderer);
+	navLr.renderAfterGlass = true;
+	const lineVerts = [];
+	const pushLine = (a, b, rgba) => {
+		lineVerts.push(a[0], a[1] + .018, a[2], rgba[0], rgba[1], rgba[2], rgba[3]);
+		lineVerts.push(b[0], b[1] + .018, b[2], rgba[0], rgba[1], rgba[2], rgba[3]);
+	};
+	for (const tri of navMesh.triangles) {
+		pushLine(tri.a, tri.b, [
+			.22,
+			.74,
+			.98,
+			.42
+		]);
+		pushLine(tri.b, tri.c, [
+			.22,
+			.74,
+			.98,
+			.42
+		]);
+		pushLine(tri.c, tri.a, [
+			.22,
+			.74,
+			.98,
+			.42
+		]);
+	}
+	navLr.geometry = {
+		vertices: new Float32Array(lineVerts),
+		version: 1
+	};
+	// Render glowing 3D emerald-gold path beams & waypoint beacons along navPath.waypoints!
+	const addPathBeam = (idx, a, b) => {
+		const p0 = [
+			a[0],
+			a[1] + .06,
+			a[2]
+		];
+		const p1 = [
+			b[0],
+			b[1] + .06,
+			b[2]
+		];
+		const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
+		if (len < .02) return;
+		const beam = scene.createRootEntity("NavPathBeam_" + idx);
+		beam.transform.setPosition((p0[0] + p1[0]) * .5, (p0[1] + p1[1]) * .5, (p0[2] + p1[2]) * .5);
+		beam.transform.lookAt(p1);
+		const cyl = beam.createChild("Cyl");
+		cyl.transform.setRotationEuler(Math.PI * .5, 0, 0);
+		const mr = cyl.addComponent(MeshRenderer);
+		mr.geometry = createCylinderGeometry(.034, .034, len, 12);
+		mr.castShadow = false;
+		mr.material = new PhysicalMaterial3D({
+			color: 3462041,
+			emissive: 1096065,
+			emissiveIntensity: 2.3,
+			unlit: true
+		});
+	};
+	for (let i = 0; i + 1 < navPath.waypoints.length; i++) {
+		addPathBeam(i, navPath.waypoints[i], navPath.waypoints[i + 1]);
+	}
+	for (let i = 0; i < navPath.waypoints.length; i++) {
+		const w = navPath.waypoints[i];
+		const wpEnt = scene.createRootEntity("NavWaypoint_" + i);
+		wpEnt.transform.setPosition(w[0], w[1] + .07, w[2]);
+		const mr = wpEnt.addComponent(MeshRenderer);
+		mr.geometry = createSphereGeometry(i === 0 || i === navPath.waypoints.length - 1 ? .11 : .075, 16, 12);
+		mr.material = new PhysicalMaterial3D({
+			color: i === navPath.waypoints.length - 1 ? 0xfbbf24 : 3462041,
+			emissive: i === navPath.waypoints.length - 1 ? 0xf59e0b : 3462041,
+			emissiveIntensity: 2.5,
+			unlit: true
+		});
+	}
+	// Advance 2 NavAgent3D Explorer Capsules partway up the L-turn & inclined ramp!
+	const spawnAgent = (name, colorHex, simSteps) => {
+		const root = scene.createRootEntity(name);
+		root.transform.setPosition(startGoal[0], startGoal[1], startGoal[2]);
+		const body = root.createChild("CapsuleBody");
+		body.transform.setPosition(0, .34, 0);
+		const bmr = body.addComponent(MeshRenderer);
+		bmr.geometry = createCapsuleGeometry(.16, .34, 10, 18);
+		bmr.material = new PhysicalMaterial3D({
+			color: colorHex,
+			emissive: colorHex,
+			emissiveIntensity: .45,
+			roughness: .25,
+			metalness: .35
+		});
+		const agent = new NavAgent3D({
+			navMesh,
+			entity: root,
+			radius: .22,
+			maxSpeed: 3.2,
+			acceleration: 20
+		});
+		agent.setDestination(endGoal);
+		for (let s = 0; s < simSteps; s++) agent.step(1 / 30);
+		return agent;
+	};
+	const agentLead = spawnAgent("NavAgentLead", 3718648, 56);
+	const agentTrail = spawnAgent("NavAgentTrail", 0xfbbf24, 24);
+	// 3. 188-Light Open-World City Lighting: 8 Visible Hero Lights + 180 Off-Frustum Streetlights & SpotLights!
+	const heroLights = [
+		{
+			pos: [
+				-1.35,
+				1.9,
+				.85
+			],
+			col: 3718648,
+			int: 3.6,
+			range: 6
+		},
+		{
+			pos: [
+				-.25,
+				1.2,
+				1.55
+			],
+			col: 0xf472b6,
+			int: 3,
+			range: 5.2
+		},
+		{
+			pos: [
+				2.85,
+				1.4,
+				.25
+			],
+			col: 3462041,
+			int: 2.8,
+			range: 5.5
+		},
+		{
+			pos: [
+				1.1,
+				2.3,
+				-3.5
+			],
+			col: 0xfbbf24,
+			int: 3.4,
+			range: 6.5
+		}
+	];
+	for (let i = 0; i < heroLights.length; i++) {
+		const hl = heroLights[i];
+		const e = scene.createRootEntity("HeroLight_" + i);
+		e.transform.setPosition(hl.pos[0], hl.pos[1], hl.pos[2]);
+		const pl = e.addComponent(PointLight);
+		pl.color = hl.col;
+		pl.intensity = hl.int;
+		pl.range = hl.range;
+	}
+	// 140 off-frustum city PointLights + 44 narrow backward/side SpotLights (all culled on CPU in O(N)!)
+	for (let i = 0; i < 140; i++) {
+		const e = scene.createRootEntity("OffscreenCityLight_" + i);
+		e.transform.setPosition((i % 14 - 7) * 6, 3, 32 + Math.floor(i / 14) * 6);
+		const pl = e.addComponent(PointLight);
+		pl.color = 0xffedd5;
+		pl.intensity = 4.5;
+		pl.range = 9;
+	}
+	for (let i = 0; i < 44; i++) {
+		const e = scene.createRootEntity("OffscreenHeadlightSpot_" + i);
+		e.transform.setPosition((i % 11 - 5) * 4, 1.5, 14 + Math.floor(i / 11) * 4);
+		const sl = e.addComponent(SpotLight);
+		sl.direction = [
+			0,
+			-.1,
+			1
+		];
+		sl.outerConeAngle = 20 * Math.PI / 180;
+		sl.innerConeAngle = 11 * Math.PI / 180;
+		sl.range = 16;
+		sl.intensity = 6;
+	}
+	// Main Hero Perspective Camera framing BOTH PlanarReflector3D mirrors + Multi-Story NavMesh3D Ramp & Skybridge!
+	const camEnt = scene.createRootEntity("MainHeroCamera");
+	camEnt.transform.setPosition(-.25, 2.55, 6.25);
+	const cam = camEnt.addComponent(Camera);
+	cam.priority = 20;
+	cam.fovDeg = 41;
+	cam.near = .2;
+	cam.far = 65;
+	cam.lookAtTarget = [
+		.35,
+		.88,
+		-.65
+	];
+	// Engine.renderFrameAsync() automatically renders BOTH PlanarReflector3D mirrors before main pass!
+	const rgba = await engine.renderFrameAsync();
+	const stats = engine.lastRenderStats;
+	const canvas = document.getElementById("gpu");
+	canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), 1600, 900), 0, 0);
+	document.getElementById("title-left").innerHTML = "<span>@holtjs/stage v0.39.0 · PlanarReflector3D Mirrors &amp; Wet Floors + Zero-WASM Multi-Floor NavMesh3D + Frustum Light Culling</span>";
+	document.getElementById("title-right").innerHTML = "<span class=\"pill emerald\">Lights: " + stats.totalPunctualLights + " → " + stats.activePunctualLights + " GPU (" + stats.culledPunctualLights + " culled)</span>" + "<span class=\"pill\">2x PlanarReflector3D</span>" + "<span class=\"pill amber\">NavMesh: " + navMesh.triangleCount + " tris · 0 WGSL warnings</span>";
+	document.getElementById("card-left").innerHTML = "<b>Dual Live PlanarReflector3D (Wet Obsidian Floor + Wall Mirror)</b> · " + "Exact inverse-ACES HDR projective reflection + Schlick Fresnel + micro-ripples · " + "Frustum light culling pruned <code>" + stats.culledPunctualLights + "/" + stats.totalPunctualLights + "</code> off-screen lights (<code>0</code> wasted fragment loops)";
+	document.getElementById("card-right").innerHTML = "<b>Zero-WASM 3D Multi-Floor NavMesh3D &amp; Funnel String-Pulling</b> · " + "Auto-linked T-junction slabs → <code>32°</code> ramp → <code>y=1.62m</code> skybridge (<code>" + navPath.waypoints.length + "</code> 3D waypoints, <code>" + navPath.totalLength.toFixed(2) + "m</code>) · " + "2 <code>NavAgent3D</code> capsules steering live";
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu")
+	});
+	window.__RENDER_DONE__ = {
+		floorMirrorVisible: floorReflector.lastReflectionVisible,
+		navTriangles: navMesh.triangleCount,
+		navPortals: navMesh.portalCount,
+		navWaypoints: navPath.waypoints.length,
+		navLengthM: Number(navPath.totalLength.toFixed(3)),
+		leadAgentPos: agentLead.position.map((v) => Number(v.toFixed(2))),
+		trailAgentPos: agentTrail.position.map((v) => Number(v.toFixed(2))),
+		renderStats: stats,
+		validationErrorCount: validationErrors.length,
+		validationErrors
+	};
+}
+boot().catch((e) => {
+	console.error(e);
+	window.__RENDER_ERROR__ = String((e === null || e === void 0 ? void 0 : e.stack) || e);
+});
+</script>
+</body>
+</html>

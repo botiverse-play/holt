@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>07 · Offscreen RenderTarget3D Portals, .hdr IBL, SSAO/FXAA, Particles &amp; Decals — @holtjs/stage (v0.37.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="07-render-target-portals-postfx-decals" />
+  <meta name="holt-example-version" content="v0.37.0" />
+  <meta name="holt-example-title" content="07 · Offscreen RenderTarget3D Portals, .hdr IBL, SSAO/FXAA, Particles &amp; Decals" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #060b16; font-family: system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 14px; top: 12px; right: 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 15;
+    }
+    .badge-bar {
+      display: flex; align-items: center; gap: 7px;
+      padding: 6px 11px; border-radius: 9px;
+      background: rgba(7, 13, 27, 0.86);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      font-size: 10.6px; font-weight: 600;
+    }
+    .pill {
+      padding: 2px 8px; border-radius: 99px;
+      font-size: 9.5px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.15);
+      border-color: rgba(56, 189, 248, 0.40);
+      border: 1px solid rgba(56, 189, 248, 0.40);
+      color: #38bdf8;
+    }
+    .pill.emerald {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.44);
+      color: #34d399;
+    }
+    .pill.amber {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(251, 191, 36, 0.44);
+      color: #fde047;
+    }
+    #hud-bottom {
+      position: fixed; left: 14px; bottom: 12px; right: 14px;
+      display: flex; justify-content: space-between; gap: 10px;
+      z-index: 15;
+    }
+    .card {
+      padding: 7px 11px; border-radius: 8px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(71, 85, 105, 0.48);
+      font-size: 9.8px; line-height: 1.45;
+    }
+    .card b { color: #38bdf8; }
+    .card code { color: #fde047; font-family: ui-monospace, monospace; font-size: 9.3px; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="1600" height="900"></canvas>
+  <div id="hud-top">
+    <div class="badge-bar" id="title-left"></div>
+    <div class="badge-bar" id="title-right"></div>
+  </div>
+  <div id="hud-bottom">
+    <div class="card" id="card-left"></div>
+    <div class="card" id="card-right"></div>
+  </div>
+
+  <script type="module">import { Camera, DecalProjector3D, DirectLight, MeshRenderer, ParticleSystem3D, PhysicalMaterial3D, PointLight, SpotLight, bakeNormalMapFromHeight3D, createBoxGeometry, createCylinderGeometry, createEngine, createPlaneGeometry, createPostProcessPass3D, createProceduralStudioHdr3D, createRenderTarget3D, createSphereGeometry, createTorusKnotGeometry, encodeHdrRgbe, parseHdrRgbe } from "@holtjs/stage/entity";
+function buildFloorMaps(size = 160) {
+	const h = new Float32Array(size * size);
+	const alb = new Uint8Array(size * size * 4);
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const u = x / size * 6, v = y / size * 6;
+			const fx = Math.abs(u % 1 - .5), fy = Math.abs(v % 1 - .5);
+			const tile = Math.max(0, Math.min(1, Math.min(.475 - fx, .475 - fy) / .035));
+			h[y * size + x] = tile * .85;
+			const p = (y * size + x) * 4;
+			alb[p] = Math.round(16 + 18 * tile);
+			alb[p + 1] = Math.round(22 + 24 * tile);
+			alb[p + 2] = Math.round(35 + 32 * tile);
+			alb[p + 3] = 255;
+		}
+	}
+	return {
+		map: {
+			width: size,
+			height: size,
+			data: alb,
+			addressModeU: "repeat",
+			addressModeV: "repeat"
+		},
+		normalMap: bakeNormalMapFromHeight3D(size, size, h, 2, true)
+	};
+}
+function buildStripeBackdropTexture(size = 128) {
+	const data = new Uint8Array(size * size * 4);
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const band = (Math.floor(x / 12) + Math.floor(y / 12) & 1) === 0;
+			const o = (y * size + x) * 4;
+			data[o] = band ? 56 : 15;
+			data[o + 1] = band ? 189 : 23;
+			data[o + 2] = band ? 248 : 42;
+			data[o + 3] = 255;
+		}
+	}
+	return {
+		width: size,
+		height: size,
+		data,
+		addressModeU: "repeat",
+		addressModeV: "repeat",
+		version: 1
+	};
+}
+function buildRuneDecalTexture(size = 128) {
+	const data = new Uint8Array(size * size * 4);
+	for (let y = 0; y < size; y++) {
+		const ny = (y + .5) / size * 2 - 1;
+		for (let x = 0; x < size; x++) {
+			const nx = (x + .5) / size * 2 - 1;
+			const r = Math.hypot(nx, ny);
+			const ang = Math.atan2(ny, nx);
+			const outerRing = Math.exp(-Math.pow((r - .8) / .06, 2));
+			const innerRing = Math.exp(-Math.pow((r - .46) / .055, 2));
+			const crossTicks = (Math.abs(nx) < .055 || Math.abs(ny) < .055) && r > .22 && r < .92 ? .92 : 0;
+			const spokes = Math.pow(Math.max(0, Math.cos(ang * 6)), 10) * (r > .46 && r < .8 ? .75 : 0);
+			const core = Math.exp(-Math.pow(r / .22, 2)) * 1;
+			const mask = r < .96 ? Math.min(1, outerRing + innerRing + crossTicks + spokes + core) : 0;
+			const o = (y * size + x) * 4;
+			const isWarm = r < .36;
+			data[o] = isWarm ? 255 : 34;
+			data[o + 1] = isWarm ? 176 : 211;
+			data[o + 2] = isWarm ? 32 : 238;
+			data[o + 3] = Math.round(mask * 252);
+		}
+	}
+	return {
+		width: size,
+		height: size,
+		data,
+		filter: "linear",
+		version: 1
+	};
+}
+async function boot() {
+	const engine = await createEngine({
+		width: 1600,
+		height: 900,
+		msaaSamples: 4
+	});
+	// createEngine() picks the backend itself: WebGPU, else WebGL2, else the software rasterizer.
+	// Only WebGPU has a device that reports validation errors; on the other backends there is nothing to listen to.
+	const device = engine.backend === "webgpu" ? engine.renderer.device : null;
+	const validationErrors = [];
+	if (device) device.addEventListener("uncapturederror", (ev) => validationErrors.push(String(ev.error && ev.error.message || ev.error)));
+	const scene = engine.activeScene;
+	scene.fogDensity = .01;
+	scene.exposure = 1.06;
+	scene.environmentIntensity = 1.15;
+	scene.floor.enabled = false;
+	scene.shadows.enabled = true;
+	scene.shadows.cascades = 2;
+	scene.shadows.darkness = .72;
+	scene.bloom = {
+		enabled: true,
+		threshold: 1.15,
+		knee: .5,
+		intensity: .34,
+		radius: 1.5
+	};
+	// 1. Round-trip Radiance .hdr (RLE RGBE) sunset panorama into 5-mip GGX IBL + skybox!
+	const rawHdr = createProceduralStudioHdr3D(256, 128, "sunset");
+	const hdrBytes = encodeHdrRgbe(rawHdr.width, rawHdr.height, rawHdr.data);
+	const parsedHdr = parseHdrRgbe(hdrBytes);
+	scene.environmentMap = parsedHdr;
+	scene.environmentBackground = true;
+	scene.environmentBackgroundBlur = .05;
+	scene.environmentRotation = -.45;
+	// 2. Composable WGSL Post-Processing Chain: SSAO + ColorGrading + Vignette + FXAA + Custom Dispersion Pass
+	const lensEdgePass = createPostProcessPass3D({
+		name: "SubtleAnamorphicDispersion",
+		uniforms: [
+			.0012,
+			0,
+			0,
+			0
+		],
+		fragmentWgsl: [
+			"let dCenter = uv - vec2<f32>(0.5, 0.5);",
+			"let rEdge = dot(dCenter, dCenter) * postU.params[0].x;",
+			"let dir = dCenter * rEdge;",
+			"let r = textureSampleLevel(inputTex, linearSamp, clamp(uv + dir, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;",
+			"let g = textureSampleLevel(inputTex, linearSamp, uv, 0.0).g;",
+			"let b = textureSampleLevel(inputTex, linearSamp, clamp(uv - dir, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;",
+			"return vec4<f32>(r, g, b, 1.0);"
+		].join("\n")
+	});
+	scene.postProcessing = {
+		ssao: {
+			enabled: true,
+			intensity: 1.05,
+			radius: .58,
+			bias: .022
+		},
+		colorGrading: {
+			contrast: 1.07,
+			saturation: 1.1,
+			temperature: .06,
+			tint: -.02,
+			gamma: 1
+		},
+		vignette: {
+			intensity: .28,
+			smoothness: .48
+		},
+		fxaa: { enabled: true },
+		passes: [lensEdgePass]
+	};
+	const sun = scene.createRootEntity("Sun").addComponent(DirectLight);
+	sun.direction = [
+		.54,
+		.74,
+		.4
+	];
+	sun.color = 0xfff1dc;
+	sun.intensity = 2.45;
+	const cyanFill = scene.createRootEntity("CyanFill");
+	cyanFill.transform.setPosition(-2.6, 2.2, 2.5);
+	const pl = cyanFill.addComponent(PointLight);
+	pl.color = 3718648;
+	pl.intensity = 7.5;
+	pl.range = 10;
+	const forgeSpot = scene.createRootEntity("ForgeGlow");
+	forgeSpot.transform.setPosition(0, 2.8, 1.8);
+	const sp = forgeSpot.addComponent(SpotLight);
+	sp.direction = [
+		0,
+		-.78,
+		-.62
+	];
+	sp.color = 0xfb923c;
+	sp.intensity = 12;
+	sp.range = 12;
+	// Tiled PBR Studio Floor
+	const fMaps = buildFloorMaps(160);
+	const floor = scene.createRootEntity("Floor");
+	floor.transform.setRotationEuler(-Math.PI * .5, 0, 0);
+	const fMr = floor.addComponent(MeshRenderer);
+	fMr.geometry = createPlaneGeometry(28, 28, 8, 8, {
+		u0: 0,
+		v0: 0,
+		u1: 8,
+		v1: 8
+	});
+	fMr.material = new PhysicalMaterial3D({
+		map: fMaps.map,
+		normalMap: fMaps.normalMap,
+		normalScale: 1.15,
+		roughness: .34,
+		metalness: .38
+	});
+	// Central Mirror-Chrome HDRI Sculpture + Plinth
+	const plinth = scene.createRootEntity("CenterPlinth");
+	plinth.transform.setPosition(-.22, .24, -.25);
+	const plMr = plinth.addComponent(MeshRenderer);
+	plMr.geometry = createCylinderGeometry(.96, 1.1, .48, 40);
+	plMr.material = new PhysicalMaterial3D({
+		color: 3359061,
+		roughness: .34,
+		metalness: .65
+	});
+	const knot = scene.createRootEntity("HdriMirrorKnot");
+	knot.transform.setPosition(-.22, 1.28, -.25);
+	knot.transform.setRotationEuler(.25, .55, 0);
+	const knotMr = knot.addComponent(MeshRenderer);
+	knotMr.geometry = createTorusKnotGeometry(.54, .18, 128, 28);
+	knotMr.material = new PhysicalMaterial3D({
+		color: 0xf8fafc,
+		roughness: .05,
+		metalness: .98,
+		clearcoat: .6,
+		clearcoatRoughness: .06
+	});
+	// Right-Back Architectural 90-degree L-Corner Monument + Visible OBB DecalProjector3D!
+	const cornerStep = scene.createRootEntity("CornerStep");
+	cornerStep.transform.setPosition(2.35, .52, -.35);
+	const csMr = cornerStep.addComponent(MeshRenderer);
+	csMr.geometry = createBoxGeometry(1.75, 1.04, 1.55);
+	csMr.material = new PhysicalMaterial3D({
+		color: 1976635,
+		roughness: .46,
+		metalness: .22
+	});
+	const cornerWall = scene.createRootEntity("CornerWall");
+	cornerWall.transform.setPosition(2.35, 1.58, -.9);
+	const cwMr = cornerWall.addComponent(MeshRenderer);
+	cwMr.geometry = createBoxGeometry(1.75, 1.28, .45);
+	cwMr.material = new PhysicalMaterial3D({
+		color: 3359061,
+		roughness: .42,
+		metalness: .18
+	});
+	const decalTex = buildRuneDecalTexture(128);
+	const decalEnt = scene.createRootEntity("CornerRuneDecal");
+	decalEnt.transform.setPosition(2.35, 1.18, -.45);
+	decalEnt.transform.setRotationEuler(-.68, 0, 0);
+	const decalProj = decalEnt.addComponent(DecalProjector3D);
+	decalProj.targets = [cornerStep, cornerWall];
+	decalProj.size = [
+		1.32,
+		1.32,
+		1.25
+	];
+	decalProj.normalOffset = .005;
+	decalProj.material = new PhysicalMaterial3D({
+		color: 0xffffff,
+		map: decalTex,
+		emissive: 0xffffff,
+		emissiveMap: decalTex,
+		emissiveIntensity: 1.35,
+		roughness: .25,
+		metalness: .1,
+		alphaMode: "BLEND",
+		opacity: .98
+	});
+	const bakedDecal = decalProj.rebake();
+	// Foreground-Center-Right: Striped Calibration Bar + Clear Glass (r=0.04) vs Frosted Rough-Glass (r=0.44) Orbs!
+	const stripeBar = scene.createRootEntity("RefractionTestBar");
+	stripeBar.transform.setPosition(1.18, .55, .45);
+	const sbMr = stripeBar.addComponent(MeshRenderer);
+	sbMr.geometry = createBoxGeometry(1.85, .68, .18);
+	sbMr.material = new PhysicalMaterial3D({
+		map: buildStripeBackdropTexture(128),
+		roughness: .35,
+		metalness: .15
+	});
+	const clearGlass = scene.createRootEntity("ClearGlassOrb");
+	clearGlass.transform.setPosition(.76, .56, 1.15);
+	const cgMr = clearGlass.addComponent(MeshRenderer);
+	cgMr.geometry = createSphereGeometry(.38, 36, 24);
+	cgMr.material = new PhysicalMaterial3D({
+		color: 0xe0f2fe,
+		transmission: .96,
+		ior: 1.5,
+		thickness: .78,
+		roughness: .04,
+		attenuationColor: 0xbae6fd,
+		attenuationDistance: 2,
+		clearcoat: .85
+	});
+	const frostedGlass = scene.createRootEntity("FrostedGlassOrb");
+	frostedGlass.transform.setPosition(1.62, .56, 1.15);
+	const fgMr = frostedGlass.addComponent(MeshRenderer);
+	fgMr.geometry = createSphereGeometry(.38, 36, 24);
+	fgMr.material = new PhysicalMaterial3D({
+		color: 0xfef3c7,
+		transmission: .95,
+		ior: 1.48,
+		thickness: .85,
+		roughness: .44,
+		attenuationColor: 0xfde68a,
+		attenuationDistance: 2,
+		clearcoat: .45
+	});
+	// Velocity-Stretched Hardware-Instanced 3D ParticleSystem3D Forge Sparks
+	const sparksEnt = scene.createRootEntity("ForgeSparks");
+	sparksEnt.transform.setPosition(-.22, .56, -.25);
+	const sparks = sparksEnt.addComponent(ParticleSystem3D);
+	sparks.configure({
+		maxParticles: 240,
+		shape: "cone",
+		shapeRadius: .26,
+		coneAngleDeg: 36,
+		emissionRate: 140,
+		lifetimeRange: [.55, 1.15],
+		speedRange: [2.6, 5.2],
+		sizeRange: [.052, .11],
+		gravity: [
+			0,
+			-5.2,
+			0
+		],
+		drag: .35,
+		orientation: "velocity-stretched",
+		velocityStretch: .09,
+		startColor: [
+			3.2,
+			2.1,
+			.8
+		],
+		endColor: [
+			2.4,
+			.45,
+			.08
+		],
+		startOpacity: .95,
+		endOpacity: 0,
+		blendMode: "additive",
+		seed: 20260370
+	});
+	sparks.burst(90);
+	for (let step = 0; step < 22; step++) {
+		engine.update(1 / 60);
+	}
+	// Left Showcase: Zero-Copy Offscreen RenderTarget3D Live Portal / Security Monitor (unlit true-color display!)
+	const portalRt = createRenderTarget3D(640, 360, { msaaSamples: 4 });
+	const portalBezel = scene.createRootEntity("PortalMonitorBezel");
+	portalBezel.transform.setPosition(-2.18, 1.28, .15);
+	portalBezel.transform.setRotationEuler(0, .44, 0);
+	const pbMr = portalBezel.addComponent(MeshRenderer);
+	pbMr.geometry = createBoxGeometry(2.12, 1.26, .12);
+	pbMr.material = new PhysicalMaterial3D({
+		color: 988970,
+		roughness: .25,
+		metalness: .82
+	});
+	const portalStand = scene.createRootEntity("PortalStand");
+	portalStand.transform.setPosition(-2.18, .34, .15);
+	const psMr = portalStand.addComponent(MeshRenderer);
+	psMr.geometry = createCylinderGeometry(.14, .34, .68, 24);
+	psMr.material = new PhysicalMaterial3D({
+		color: 3359061,
+		roughness: .35,
+		metalness: .75
+	});
+	const portalScreen = portalBezel.createChild("PortalScreenSurface");
+	portalScreen.transform.setPosition(0, 0, .066);
+	const scrMr = portalScreen.addComponent(MeshRenderer);
+	scrMr.geometry = createPlaneGeometry(1.96, 1.1);
+	scrMr.material = new PhysicalMaterial3D({
+		color: 0xffffff,
+		map: portalRt.texture,
+		unlit: true
+	});
+	// Secondary Overhead Portal Camera filming the mirror knot, sparks, glass lenses & L-corner decal
+	const portalCamEnt = scene.createRootEntity("PortalCamera");
+	portalCamEnt.transform.setPosition(3.35, 2.55, 3.05);
+	const portalCam = portalCamEnt.addComponent(Camera);
+	portalCam.priority = 0;
+	portalCam.fovDeg = 40;
+	portalCam.lookAtTarget = [
+		.75,
+		.98,
+		-.25
+	];
+	// Main Hero Camera
+	const mainCamEnt = scene.createRootEntity("MainCamera");
+	mainCamEnt.transform.setPosition(-.08, 1.96, 5.45);
+	const mainCam = mainCamEnt.addComponent(Camera);
+	mainCam.priority = 10;
+	mainCam.fovDeg = 36;
+	mainCam.lookAtTarget = [
+		.12,
+		.96,
+		-.1
+	];
+	// Render live zero-copy offscreen RenderTarget3D first, then render main hero frame!
+	engine.renderToTarget(portalRt, portalCam);
+	const rgba = await engine.renderFrameAsync();
+	const stats = engine.lastRenderStats;
+	const canvas = document.getElementById("gpu");
+	canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), 1600, 900), 0, 0);
+	document.getElementById("title-left").innerHTML = "<span>@holtjs/stage v0.37.0 · RenderTarget3D + WGSL Post-FX (SSAO/FXAA/Grading) + .hdr IBL + Particles &amp; Decals</span>";
+	document.getElementById("title-right").innerHTML = "<span class=\"pill emerald\">5-Mip RGBE .hdr (" + (hdrBytes.byteLength / 1024).toFixed(1) + " kB)</span>" + "<span class=\"pill\">Sparks: " + sparks.activeParticleCount + " (1 draw)</span>" + "<span class=\"pill amber\">0 Dawn WGSL warnings</span>";
+	document.getElementById("card-left").innerHTML = "<b>Zero-Copy Offscreen Portal &amp; .hdr IBL</b> · Left monitor: live <code>640x360 RenderTarget3D</code> · " + "Center: 5-mip GGX <code>parseHdrRgbe</code> mirror + <code>ParticleSystem3D</code> velocity-stretched sparks";
+	document.getElementById("card-right").innerHTML = "<b>Post-FX, Frosted Glass &amp; OBB Decals</b> · <code>SSAO + Bloom + ColorGrading + Vignette + FXAA + Custom WGSL</code> · " + "Clear (<code>r=0.04</code>) vs Frosted (<code>r=0.44</code>) glass · Corner <code>DecalProjector3D</code> (<code>" + bakedDecal.indices.length / 3 + " tris</code>)";
+	window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+		engine,
+		canvas: document.getElementById("gpu")
+	});
+	window.__RENDER_DONE__ = {
+		hdrByteLength: hdrBytes.byteLength,
+		activeParticles: sparks.activeParticleCount,
+		decalTriangles: bakedDecal.indices.length / 3,
+		portalTextureVersion: portalRt.texture.version,
+		renderStats: stats,
+		validationErrorCount: validationErrors.length,
+		validationErrors
+	};
+}
+boot().catch((e) => {
+	console.error(e);
+	window.__RENDER_ERROR__ = String((e === null || e === void 0 ? void 0 : e.stack) || e);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>39 · Zero-GC 3D ForceField3D, 1-VBO 3D Sky-Port &amp; Airship Kit &amp; Zero-Pass CMYK Halftone Screen — @holtjs/stage (v0.68.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="39-force-fields-airship-port-halftone" />
+  <meta name="holt-example-version" content="v0.68.0" />
+  <meta name="holt-example-title" content="39 · Zero-GC 3D ForceField3D, 1-VBO 3D Sky-Port &amp; Airship Kit &amp; Zero-Pass CMYK Halftone Screen" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #0d1320;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 4.5px;
+      padding: 3.5px 8px; border-radius: 99px;
+      background: rgba(12, 16, 26, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 6.7px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 5.5px; border-radius: 99px;
+      font-size: 6.2px; font-weight: 700;
+      background: rgba(14, 165, 233, 0.24);
+      border: 1px solid rgba(56, 189, 248, 0.78);
+      color: #bae6fd;
+    }
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(251, 191, 36, 0.76);
+      color: #fde68a;
+    }
+    .pill-rose {
+      background: rgba(244, 63, 94, 0.24);
+      border-color: rgba(251, 113, 133, 0.78);
+      color: #fecdd3;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 6.5px; border-radius: 99px;
+      background: rgba(12, 16, 26, 0.88);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 5.9px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.cyan { color: #7dd3fc; }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.rose { color: #fda4af; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.68.0</span>
+      <span class="pill">ForceField3D</span>
+      <span class="pill pill-amber">1-VBO Sky-Port &amp; Airship Kit</span>
+      <span class="pill pill-rose">0-Pass CMYK Halftone</span>
+    </div>
+    <div class="bar" id="stats">Initializing Cloudtop Airship Sky-Port...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="cyan">ForceField3D:</b> directional wind · thermal updraft · vortex cyclone</div>
+    <div class="tag"><b class="amber">Sky-Port Kit:</b> zephyr · mooring-mast · turbine · gasometer · gangway</div>
+    <div class="tag"><b class="rose">CMYK Halftone:</b> 0-pass 15°/75°/0°/45° comic-book rosette dot screen</div>
+  </div>
+
+  <script type="module">import { Camera, CatenaryCableRenderer3D, DirectLight, ForceField3D, ForceFieldReceiver3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralAirshipPortRenderer3D, createCylinderGeometry, createEngine, createSphereGeometry, createTorusGeometry, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.timeSec = 1.65;
+		scene.ambientTopColor = 8172518;
+		scene.ambientBottomColor = 2760731;
+		scene.ambientIntensity = 1.15;
+		scene.exposure = 1.24;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2,
+			contactShadows: {
+				enabled: true,
+				intensity: .44,
+				maxDistance: .55
+			}
+		};
+		scene.sky = {
+			mode: "physical",
+			sunDirection: [
+				.54,
+				.5,
+				-.68
+			],
+			rayleigh: 1.3,
+			turbidity: 2.5,
+			mieCoefficient: .005,
+			mieDirectionalG: .8,
+			clouds: {
+				enabled: true,
+				coverage: .44,
+				altitude: 900,
+				speed: 12
+			}
+		};
+		scene.studioFloor = {
+			enabled: true,
+			y: -.22,
+			size: 38,
+			baseColor: [
+				.09,
+				.13,
+				.2
+			],
+			gridMajorColor: [
+				.26,
+				.42,
+				.62
+			],
+			gridMinorColor: [
+				.13,
+				.22,
+				.34
+			]
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .9,
+			knee: .45,
+			intensity: .46,
+			radius: 1.45
+		};
+		// Zero-Extra-Pass Rotated CMYK (15° / 75° / 0° / 45°) Comic-Book & Pop-Art Halftone Dot Screen
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				multiBounce: true,
+				intensity: .8,
+				radius: .48
+			},
+			halftone: {
+				enabled: true,
+				mode: "cmyk",
+				dotPitchPx: 4,
+				blend: .54,
+				paperWarmth: .18,
+				angleDeg: 0
+			},
+			vignette: {
+				intensity: .15,
+				smoothness: .65
+			}
+		};
+		// 1. Elevated 3/4 Cloudtop Sky-Port Camera (generous headroom for moored airship & vortex helix)
+		const camEnt = scene.createRootEntity("MainCamera");
+		camEnt.transform.setPosition(.15, 5.15, 10.65);
+		camEnt.transform.lookAt([
+			0,
+			1.85,
+			-.3
+		]);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .1;
+		cam.far = 100;
+		// 2. Crisp High-Altitude Golden Sun
+		const sunEnt = scene.createRootEntity("SunLight");
+		sunEnt.transform.setPosition(8.6, 10.2, -7.8);
+		sunEnt.transform.lookAt([
+			0,
+			1.2,
+			0
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = [
+			1,
+			.94,
+			.82
+		];
+		sun.intensity = 3.5;
+		sun.castShadow = true;
+		// 3. Circular Carved Sky-Port Aerodrome Apron Platform (`top y = 0.0`)
+		const skyStoneMat = createTriplanarMaterial3D({
+			color: [
+				.68,
+				.64,
+				.56
+			],
+			topColor: [
+				.8,
+				.76,
+				.67
+			],
+			roughness: .74,
+			metalness: .05,
+			scale: .62
+		});
+		const apronEnt = scene.createRootEntity("SkyPortApron");
+		apronEnt.transform.setPosition(0, -.1, -.15);
+		const apronMr = apronEnt.addComponent(MeshRenderer);
+		apronMr.geometry = createCylinderGeometry(5.55, 5.85, .2, 48);
+		apronMr.material = skyStoneMat;
+		apronMr.receiveShadow = true;
+		// 4. Vibrant Comic-Friendly PBR Materials for the 5 Sky-Port & Airship Presets
+		const skyIronMat = new PhysicalMaterial3D({
+			color: [
+				.22,
+				.28,
+				.36
+			],
+			roughness: .46,
+			metalness: .72
+		});
+		const walnutCabinMat = new PhysicalMaterial3D({
+			color: [
+				.48,
+				.28,
+				.15
+			],
+			roughness: .58,
+			metalness: .1
+		});
+		const crimsonEnvelopeMat = new PhysicalMaterial3D({
+			color: [
+				.94,
+				.34,
+				.26
+			],
+			emissive: [
+				.1,
+				.02,
+				.01
+			],
+			roughness: .42,
+			metalness: .08
+		});
+		const gildedBrassMat = new PhysicalMaterial3D({
+			color: [
+				.95,
+				.76,
+				.28
+			],
+			emissive: [
+				.12,
+				.08,
+				.01
+			],
+			roughness: .26,
+			metalness: .86
+		});
+		const burnishedCopperMat = new PhysicalMaterial3D({
+			color: [
+				.24,
+				.78,
+				.74
+			],
+			emissive: [
+				.04,
+				.16,
+				.15
+			],
+			roughness: .3,
+			metalness: .62
+		});
+		const rotorCanvasMat = new PhysicalMaterial3D({
+			color: [
+				.96,
+				.86,
+				.52
+			],
+			roughness: .48,
+			metalness: .12
+		});
+		let totalSkyPortTris = 0;
+		const spawnSkyPortProp = (name, pos, yawDeg, opts) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, yawDeg * Math.PI / 180, 0);
+			const comp = ent.addComponent(ProceduralAirshipPortRenderer3D).configure({
+				...opts,
+				buildBvh: true
+			});
+			totalSkyPortTris += comp.getGeometry().indices.length / 3;
+			return {
+				ent,
+				comp
+			};
+		};
+		// (A) Center-Left Dock: Lattice Iron Mooring Mast (`height: 3.15`)
+		const mast = spawnSkyPortProp("MooringMast", [
+			-1.45,
+			0,
+			-.65
+		], 0, {
+			preset: "mooring-mast",
+			radius: 1.02,
+			height: 3.15,
+			primaryMaterial: skyIronMat,
+			accentMaterial: gildedBrassMat
+		});
+		const mastCupWorld = mast.comp.getFocalWorldPosition();
+		// (B) Rear-Left Dock: Pressurized Verdigris-Copper Aether Gasometer
+		spawnSkyPortProp("AetherGasometer", [
+			-3.55,
+			0,
+			-1.55
+		], 15, {
+			preset: "aether-gasometer",
+			radius: 1.16,
+			height: 1.92,
+			primaryMaterial: skyIronMat,
+			accentMaterial: burnishedCopperMat
+		});
+		// (C) Rear-Right Dock: 3-Blade Aerodynamic Wind-Turbine Tower
+		spawnSkyPortProp("WindTurbineTower", [
+			3.4,
+			0,
+			-1.6
+		], -26, {
+			preset: "wind-turbine-tower",
+			radius: 1.05,
+			height: 2.78,
+			phaseDeg: 28,
+			primaryMaterial: skyIronMat,
+			accentMaterial: rotorCanvasMat
+		});
+		// (D) Front-Left Promenade: Cantilevered Sky-Dock Boarding Gangway
+		spawnSkyPortProp("BoardingGangway", [
+			-2.85,
+			0,
+			1.65
+		], 24, {
+			preset: "boarding-gangway",
+			radius: 1.22,
+			height: 1.08,
+			primaryMaterial: walnutCabinMat,
+			accentMaterial: gildedBrassMat
+		});
+		// 5. Three Live 3D Spatial `ForceField3D` Zones (`directional` crosswind + `updraft` thermal + `vortex` cyclone)!
+		const windEnt = scene.createRootEntity("TradeWindCorridor");
+		windEnt.transform.setPosition(0, 2.4, 0);
+		windEnt.addComponent(ForceField3D).configure({
+			kind: "directional",
+			localDirection: [
+				.92,
+				.08,
+				.38
+			],
+			strength: 6.8,
+			outerRadius: 9.5,
+			turbulenceAmplitude: 1.8,
+			turbulenceFrequency: 1.2
+		});
+		const updraftEnt = scene.createRootEntity("SkyDockThermalUpdraft");
+		updraftEnt.transform.setPosition(.35, 0, -.45);
+		updraftEnt.addComponent(ForceField3D).configure({
+			kind: "updraft",
+			strength: 6.4,
+			outerRadius: 2.8,
+			columnHeight: 4.8,
+			radialPull: 1.4
+		});
+		const vortexCenter = [
+			2.2,
+			0,
+			1.35
+		];
+		const vortexEnt = scene.createRootEntity("ArcaneVortexCyclone");
+		vortexEnt.transform.setPosition(vortexCenter[0], vortexCenter[1], vortexCenter[2]);
+		vortexEnt.addComponent(ForceField3D).configure({
+			kind: "vortex",
+			strength: 11.5,
+			outerRadius: 2.25,
+			softeningRadius: .42,
+			radialPull: 5.4,
+			axialLift: 3.7,
+			columnHeight: 3.2
+		});
+		// Visual brass & cyan emitter rings marking the Vortex Cyclone Pad on front-right apron
+		for (let rIdx = 0; rIdx < 2; rIdx++) {
+			const ringEnt = scene.createRootEntity(`VortexRing_${rIdx}`);
+			ringEnt.transform.setPosition(vortexCenter[0], .06 + rIdx * .55, vortexCenter[2]);
+			ringEnt.transform.setRotationEuler(Math.PI * .5, 0, 0);
+			const rMr = ringEnt.addComponent(MeshRenderer);
+			rMr.geometry = createTorusGeometry(.95 - rIdx * .22, .045, 12, 32);
+			rMr.material = rIdx === 0 ? gildedBrassMat : burnishedCopperMat;
+		}
+		const vortexLightEnt = scene.createRootEntity("VortexCoreGlow");
+		vortexLightEnt.transform.setPosition(vortexCenter[0], .85, vortexCenter[2]);
+		const vLight = vortexLightEnt.addComponent(PointLight);
+		vLight.color = [
+			.3,
+			.92,
+			1
+		];
+		vLight.intensity = 4;
+		vLight.range = 5.2;
+		// (E) Moored Zephyr Airship Gondola (`zephyr-gondola`) Swaying Live on `ForceFieldReceiver3D` Tether!
+		const airship = spawnSkyPortProp("MooredZephyrAirship", [
+			.3,
+			1.95,
+			-.5
+		], 188, {
+			preset: "zephyr-gondola",
+			radius: 1.32,
+			height: 1.56,
+			primaryMaterial: walnutCabinMat,
+			accentMaterial: crimsonEnvelopeMat
+		});
+		const airshipReceiver = airship.ent.addComponent(ForceFieldReceiver3D).configure({
+			gravity: 6.8,
+			linearDrag: 2.4,
+			tetherAnchor: mastCupWorld,
+			maxTetherLength: 1.95,
+			floorY: 1.65,
+			substeps: 4
+		});
+		// Spawn 9 colorful weather-probe & sky-lantern spheres spiraling upward inside the Vortex Cyclone!
+		const probeSphereGeo = createSphereGeometry(.17, 16, 12);
+		const probeMats = [
+			new PhysicalMaterial3D({
+				color: [
+					1,
+					.78,
+					.18
+				],
+				emissive: [
+					.45,
+					.28,
+					.02
+				],
+				roughness: .25
+			}),
+			new PhysicalMaterial3D({
+				color: [
+					.22,
+					.86,
+					.96
+				],
+				emissive: [
+					.06,
+					.36,
+					.48
+				],
+				roughness: .25
+			}),
+			new PhysicalMaterial3D({
+				color: [
+					.96,
+					.32,
+					.52
+				],
+				emissive: [
+					.38,
+					.05,
+					.16
+				],
+				roughness: .25
+			})
+		];
+		const probeReceivers = [];
+		for (let i = 0; i < 9; i++) {
+			const ang = i * Math.PI * 2 / 9;
+			const rad = .58 + i % 3 * .22;
+			const py = .28 + i * .22;
+			const pEnt = scene.createRootEntity(`VortexProbe_${i}`);
+			pEnt.transform.setPosition(vortexCenter[0] + Math.cos(ang) * rad, py, vortexCenter[2] + Math.sin(ang) * rad);
+			const pMr = pEnt.addComponent(MeshRenderer);
+			pMr.geometry = probeSphereGeo;
+			pMr.material = probeMats[i % probeMats.length];
+			pMr.castShadow = true;
+			const recv = pEnt.addComponent(ForceFieldReceiver3D).configure({
+				gravity: 3.45,
+				linearDrag: 2.2,
+				floorY: .24,
+				substeps: 3
+			});
+			probeReceivers.push(recv);
+		}
+		// Advance live 3D force-field simulation (`0.8s` = `16 × 0.05s`) so the tethered airship & vortex probes settle into dynamic flight!
+		for (let step = 0; step < 16; step++) {
+			airshipReceiver.stepReceiver(.05);
+			for (const pr of probeReceivers) pr.stepReceiver(.05);
+		}
+		// Connect a taut mooring hawser + signal pennant cable from the Mooring Mast docking cup to the Airship bow nose-cone!
+		const bowWorld = airship.comp.getFocalWorldPosition();
+		const cableEnt = scene.createRootEntity("MooringHawserCable");
+		const cableComp = cableEnt.addComponent(CatenaryCableRenderer3D).configure({
+			cableRadius: .028,
+			cableMaterial: skyIronMat,
+			attachmentMaterial: gildedBrassMat,
+			spans: [{
+				start: mastCupWorld,
+				end: bowWorld,
+				sag: .14,
+				segments: 16,
+				attachmentKind: "pennant",
+				attachmentCount: 3,
+				attachmentSize: .15
+			}]
+		});
+		const cableTris = cableComp.getGeometry().indices.length / 3;
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			statsEl.textContent = `3 ForceFields (10 Flyers) · 5 Kits (${Math.round(totalSkyPortTris + cableTris).toLocaleString()} Tris) · Halftone · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			halftoneActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.halftoneActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			forceFieldCount: 3,
+			skyPortPresets: 5,
+			totalSkyPortTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

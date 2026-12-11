@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>41 · EEVEE-Style Zero-MRT Screen-Space GI (SSGI), 3D Cutaway Urban Block Kit &amp; SpatialActuator3D — @holtjs/stage (v0.70.0)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="holt-example-slug" content="41-screen-space-gi-urban-cutaway-actuators" />
+  <meta name="holt-example-version" content="v0.70.0" />
+  <meta name="holt-example-title" content="41 · EEVEE-Style Zero-MRT Screen-Space GI (SSGI), 3D Cutaway Urban Block Kit &amp; SpatialActuator3D" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+      "@holtjs/stage/anims": "/stage/assets/v0.89.32/anims.js",
+      "@holtjs/stage/flex": "/stage/assets/v0.89.32/flex.js",
+      "@holtjs/stage/coroutine": "/stage/assets/v0.89.32/coroutine.js",
+      "@holtjs/stage/joystick": "/stage/assets/v0.89.32/joystick.js",
+      "@holtjs/stage/tween": "/stage/assets/v0.89.32/tween.js",
+      "@holtjs/stage/trace": "/stage/assets/v0.89.32/trace.js",
+      "@holtjs/stage/surfaces": "/stage/assets/v0.89.32/surfaces.js",
+      "@holtjs/stage/tooltip": "/stage/assets/v0.89.32/tooltip.js",
+      "@holtjs/stage/gamepad": "/stage/assets/v0.89.32/gamepad.js",
+      "@holtjs/stage/cursor": "/stage/assets/v0.89.32/cursor.js",
+      "@holtjs/stage/interaction": "/stage/assets/v0.89.32/interaction.js",
+      "@holtjs/stage/spatial": "/stage/assets/v0.89.32/spatial.js",
+      "@holtjs/stage/hit": "/stage/assets/v0.89.32/hit.js",
+      "@holtjs/stage/nav": "/stage/assets/v0.89.32/nav.js",
+      "@holtjs/stage/particles": "/stage/assets/v0.89.32/particles.js",
+      "@holtjs/stage/audio": "/stage/assets/v0.89.32/audio.js",
+      "@holtjs/stage/ecs": "/stage/assets/v0.89.32/ecs.js",
+      "@holtjs/stage/headless": "/stage/assets/v0.89.32/headless.js",
+      "@holtjs/stage/kernel": "/stage/assets/v0.89.32/kernel.js",
+      "@holtjs/stage/webgpu": "/stage/assets/v0.89.32/renderer-webgpu.js",
+      "@holtjs/stage/rig2d": "/stage/assets/v0.89.32/rig2d.js",
+      "@holtjs/stage/tilemap": "/stage/assets/v0.89.32/tilemap.js",
+      "@holtjs/stage/projection": "/stage/assets/v0.89.32/projection.js",
+      "@holtjs/stage/lighting": "/stage/assets/v0.89.32/lighting.js",
+      "@holtjs/stage/world": "/stage/assets/v0.89.32/world.js",
+      "@holtjs/stage/save": "/stage/assets/v0.89.32/save.js",
+      "@holtjs/stage/i18n": "/stage/assets/v0.89.32/i18n.js",
+      "@holtjs/stage/subtitles": "/stage/assets/v0.89.32/subtitles.js",
+      "@holtjs/stage/sdf3d": "/stage/assets/v0.89.32/sdf3d.js",
+      "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js",
+      "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+      "@holtjs/stage/gltf": "/stage/assets/v0.89.32/gltf.js",
+      "@holtjs/stage/physics3d": "/stage/assets/v0.89.32/physics3d.js",
+      "@holtjs/stage/mod3d": "/stage/assets/v0.89.32/mod3d.js",
+      "@holtjs/stage/story": "/stage/assets/v0.89.32/story.js",
+      "@holtjs/stage/sdl3": "/stage/assets/v0.89.32/sdl3.js",
+      "@holtjs/stage/agent": "/stage/assets/v0.89.32/agent.js",
+      "@holtjs/craft": "/craft/assets/v0.12.2/index.js",
+      "@holtjs/craft/hd3d": "/craft/assets/v0.12.2/hd3d.js",
+      "@holtjs/craft/three": "/craft/assets/v0.12.2/three.js",
+      "@holtjs/craft/pixel": "/craft/assets/v0.12.2/pixel.js",
+      "@holtjs/craft/rig3d": "/craft/assets/v0.12.2/rig3d.js",
+      "@holtjs/craft/tilemap": "/craft/assets/v0.12.2/tilemap.js",
+      "@holtjs/craft/atlas": "/craft/assets/v0.12.2/atlas.js",
+      "@holtjs/craft/inspect": "/craft/assets/v0.12.2/inspect.js",
+      "@holtjs/craft/ai3d": "/craft/assets/v0.12.2/ai3d.js"
+    }
+  }
+  </script>
+  <script type="module" src="./example-shell.js?v=0.89.32"></script>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 800px; height: 450px; overflow: hidden;
+      background: #070b14;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #gpu {
+      position: fixed; left: 0; top: 0; width: 800px; height: 450px; display: block;
+    }
+    #hud-top {
+      position: fixed; left: 12px; top: 10px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 20; pointer-events: none;
+    }
+    .bar {
+      display: flex; align-items: center; gap: 4.5px;
+      padding: 3.5px 8px; border-radius: 99px;
+      background: rgba(8, 12, 22, 0.90);
+      border: 1px solid rgba(248, 250, 252, 0.22);
+      color: #f8fafc; font-size: 6.5px; font-weight: 700;
+      letter-spacing: 0.01em; white-space: nowrap;
+    }
+    .pill {
+      padding: 2px 5.5px; border-radius: 99px;
+      font-size: 6.1px; font-weight: 700;
+      background: rgba(245, 158, 11, 0.24);
+      border: 1px solid rgba(251, 191, 36, 0.80);
+      color: #fde68a;
+    }
+    .pill-cyan {
+      background: rgba(14, 165, 233, 0.24);
+      border-color: rgba(56, 189, 248, 0.80);
+      color: #bae6fd;
+    }
+    .pill-pink {
+      background: rgba(236, 72, 153, 0.25);
+      border-color: rgba(244, 114, 182, 0.82);
+      color: #fbcfe8;
+    }
+    #hud-bottom {
+      position: fixed; left: 12px; right: 12px; bottom: 10px;
+      display: flex; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+    .tag {
+      padding: 3px 6.5px; border-radius: 99px;
+      background: rgba(8, 12, 22, 0.90);
+      border: 1px solid rgba(248, 250, 252, 0.20);
+      color: #e2e8f0; font-size: 5.8px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag b.amber { color: #fcd34d; }
+    .tag b.cyan { color: #7dd3fc; }
+    .tag b.pink { color: #f9a8d4; }
+  </style>
+  <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+<body>
+  <canvas id="gpu" width="800" height="450"></canvas>
+  <div id="hud-top">
+    <div class="bar">
+      <span>@holtjs/stage v0.70.0</span>
+      <span class="pill">EEVEE Zero-MRT SSGI</span>
+      <span class="pill pill-cyan">Cutaway Urban Block Kit</span>
+      <span class="pill pill-pink">SpatialActuator3D</span>
+    </div>
+    <div class="bar" id="stats">Initializing Nighttime Cutaway Operations Block...</div>
+  </div>
+  <div id="hud-bottom">
+    <div class="tag"><b class="amber">EEVEE SSGI:</b> 1-bounce diffuse room &amp; neon color bleed (0 MRTs)</div>
+    <div class="tag"><b class="cyan">Urban Kit:</b> cutaway-apartment · fire-escape · watertank · storefront · kiosk</div>
+    <div class="tag"><b class="pink">Actuators:</b> sensor-driven hinged doors &amp; sliding security shutter</div>
+  </div>
+
+  <script type="module">import { Camera, DirectLight, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralUrbanBlockRenderer3D, SpatialActuator3D, SpatialTrigger3D, createBoxGeometry, createCapsuleGeometry, createCylinderGeometry, createEngine, createSphereGeometry, createTriplanarMaterial3D } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const statsEl = document.getElementById("stats");
+const params = new URLSearchParams(location.search);
+const forceFallback = params.get("fallback") === "1";
+(async () => {
+	try {
+		var _engine$lastRenderSta, _engine$lastRenderSta2;
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4,
+			allowSoftwareFallback: true,
+			forceSoftwareFallback: forceFallback
+		});
+		const scene = engine.activeScene;
+		scene.timeSec = 1.35;
+		// 1. Crisp Midnight Urban Sky & Low Ambient so EEVEE-Style SSGI 1-Bounce Room & Neon Bleed Shines!
+		scene.background = 461848;
+		scene.horizonColor = 1055539;
+		scene.ambientTopColor = 2241884;
+		scene.ambientBottomColor = 658968;
+		scene.ambientIntensity = .3;
+		scene.exposure = 1.22;
+		scene.shadows = {
+			enabled: true,
+			cascades: 2,
+			darkness: .8,
+			contactShadows: {
+				enabled: true,
+				intensity: .45,
+				maxDistance: .55
+			}
+		};
+		scene.studioFloor = {
+			enabled: true,
+			y: -.2,
+			size: 42,
+			baseColor: [
+				.04,
+				.06,
+				.1
+			],
+			gridMajorColor: [
+				.09,
+				.14,
+				.22
+			],
+			gridMinorColor: [
+				.06,
+				.09,
+				.14
+			]
+		};
+		scene.bloom = {
+			enabled: true,
+			threshold: .96,
+			knee: .45,
+			intensity: .42,
+			radius: 1.35
+		};
+		// EEVEE-Style Zero-MRT Screen-Space Global Illumination (`ssgi`) + Wet-Asphalt `ssr` + `gtao`!
+		scene.postProcessing = {
+			toneMapping: "agx",
+			ssao: {
+				enabled: true,
+				mode: "gtao",
+				multiBounce: true,
+				intensity: .86,
+				radius: .5
+			},
+			ssr: {
+				enabled: true,
+				intensity: .42,
+				maxDistance: 8.5,
+				steps: 20,
+				thickness: .24
+			},
+			ssgi: {
+				enabled: true,
+				intensity: 1.55,
+				radius: 3.5,
+				steps: 28,
+				maxBrightness: 4.5,
+				saturation: 1.35
+			},
+			vignette: {
+				intensity: .2,
+				smoothness: .65
+			}
+		};
+		// 2. Architectural Cross-Section Diorama Camera (clear view into all 4 cutaway rooms, rooftop tank, fire escape & neon corner)
+		const camEnt = scene.createRootEntity("MainCamera");
+		camEnt.transform.setPosition(-.08, 3.22, 10.65);
+		camEnt.transform.lookAt([
+			.08,
+			2.08,
+			-.3
+		]);
+		const cam = camEnt.addComponent(Camera);
+		cam.near = .1;
+		cam.far = 100;
+		// Cool Pale Moonlight Rim (`DirectLight`) casting crisp rooftop & fire-escape shadows without washing out warm rooms
+		const moonEnt = scene.createRootEntity("MidnightMoonlight");
+		moonEnt.transform.setPosition(-7.5, 11.2, 6.8);
+		moonEnt.transform.lookAt([
+			0,
+			1.8,
+			-.3
+		]);
+		const moon = moonEnt.addComponent(DirectLight);
+		moon.color = [
+			.5,
+			.68,
+			1
+		];
+		moon.intensity = .78;
+		moon.castShadow = true;
+		// 3. Wet Rain-Slicked Asphalt Boulevard & Concrete Sidewalk Plinth (`sidewalk top y = 0.0`)
+		const wetAsphaltMat = new PhysicalMaterial3D({
+			color: [
+				.1,
+				.12,
+				.16
+			],
+			roughness: .2,
+			metalness: .12,
+			clearcoat: .65,
+			clearcoatRoughness: .14
+		});
+		const streetEnt = scene.createRootEntity("WetAsphaltStreet");
+		streetEnt.transform.setPosition(.15, -.15, .55);
+		const streetMr = streetEnt.addComponent(MeshRenderer);
+		streetMr.geometry = createBoxGeometry(13.2, .12, 7.6);
+		streetMr.material = wetAsphaltMat;
+		streetMr.receiveShadow = true;
+		const sidewalkMat = createTriplanarMaterial3D({
+			color: [
+				.28,
+				.3,
+				.35
+			],
+			topColor: [
+				.34,
+				.36,
+				.41
+			],
+			roughness: .62,
+			metalness: .06,
+			scale: .75
+		});
+		const sidewalkEnt = scene.createRootEntity("ConcreteSidewalkCurb");
+		sidewalkEnt.transform.setPosition(.15, -.045, -.1);
+		const sidewalkMr = sidewalkEnt.addComponent(MeshRenderer);
+		sidewalkMr.geometry = createBoxGeometry(11.6, .09, 4.5);
+		sidewalkMr.material = sidewalkMat;
+		sidewalkMr.receiveShadow = true;
+		// 4. Architectural PBR Materials for the 5 Nighttime Urban Block Presets
+		const concreteShellMat = new PhysicalMaterial3D({
+			color: [
+				.3,
+				.32,
+				.37
+			],
+			roughness: .74,
+			metalness: .08
+		});
+		const warmRoomFixtureMat = new PhysicalMaterial3D({
+			color: [
+				.98,
+				.78,
+				.42
+			],
+			emissive: [
+				.92,
+				.54,
+				.14
+			],
+			roughness: .38,
+			metalness: .18
+		});
+		const wroughtIronMat = new PhysicalMaterial3D({
+			color: [
+				.17,
+				.2,
+				.25
+			],
+			roughness: .46,
+			metalness: .78
+		});
+		const amberBulkheadMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.76,
+				.32
+			],
+			emissive: [
+				1.35,
+				.74,
+				.16
+			],
+			roughness: .26,
+			metalness: .22
+		});
+		const galvanizedSteelMat = new PhysicalMaterial3D({
+			color: [
+				.46,
+				.51,
+				.57
+			],
+			roughness: .42,
+			metalness: .74
+		});
+		const cedarTankMat = new PhysicalMaterial3D({
+			color: [
+				.58,
+				.36,
+				.22
+			],
+			roughness: .62,
+			metalness: .14
+		});
+		const darkBrickMat = new PhysicalMaterial3D({
+			color: [
+				.27,
+				.22,
+				.25
+			],
+			roughness: .76,
+			metalness: .08
+		});
+		const neonMagentaMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.36,
+				.76
+			],
+			emissive: [
+				1.85,
+				.24,
+				.92
+			],
+			roughness: .22,
+			metalness: .14
+		});
+		const sodiumLanternMat = new PhysicalMaterial3D({
+			color: [
+				1,
+				.84,
+				.46
+			],
+			emissive: [
+				1.45,
+				.96,
+				.32
+			],
+			roughness: .24,
+			metalness: .15
+		});
+		let totalUrbanTris = 0;
+		const spawnUrbanBlock = (name, pos, yawDeg, opts) => {
+			const ent = scene.createRootEntity(name);
+			ent.transform.setPosition(pos[0], pos[1], pos[2]);
+			ent.transform.setRotationEuler(0, yawDeg * Math.PI / 180, 0);
+			const comp = ent.addComponent(ProceduralUrbanBlockRenderer3D).configure({
+				buildBvh: true,
+				...opts
+			});
+			totalUrbanTris += comp.getGeometry().indices.length / 3;
+			return {
+				ent,
+				comp
+			};
+		};
+		// (A) Centerpiece: 2-Story Cutaway Tactical / Operations Apartment (`cutaway-apartment`)
+		const apt = spawnUrbanBlock("CutawayOperationsApartment", [
+			0,
+			0,
+			-.35
+		], 0, {
+			preset: "cutaway-apartment",
+			radius: 2.38,
+			height: 3.48,
+			primaryMaterial: concreteShellMat,
+			accentMaterial: warmRoomFixtureMat
+		});
+		// Distinct Room Lights & Emissive Bounce Panels inside all 4 Cutaway Rooms to showcase Colored SSGI Bleed!
+		const spawnRoomBounceEmitter = (name, roomPos, lightColor, emissiveRgb, panelSize) => {
+			const lEnt = scene.createRootEntity(`${name}_Light`);
+			lEnt.transform.setPosition(roomPos[0], roomPos[1] + .58, roomPos[2] + .12);
+			const pl = lEnt.addComponent(PointLight);
+			pl.color = lightColor;
+			pl.intensity = 4.6;
+			pl.range = 3.4;
+			// Bright emissive tactical display / floor light-mat that bounces colored SSGI onto neighboring concrete walls & ceiling!
+			const pEnt = scene.createRootEntity(`${name}_BouncePanel`);
+			pEnt.transform.setPosition(roomPos[0], roomPos[1], roomPos[2]);
+			const mr = pEnt.addComponent(MeshRenderer);
+			mr.geometry = createBoxGeometry(panelSize[0], panelSize[1], panelSize[2]);
+			mr.material = new PhysicalMaterial3D({
+				color: lightColor,
+				emissive: emissiveRgb,
+				roughness: .3,
+				metalness: .1
+			});
+		};
+		// Floor 1 Left (Warm Crimson-Amber Armory), Floor 1 Right (Emerald-Teal Workshop)
+		spawnRoomBounceEmitter("Room1L_Armory", [
+			-1.14,
+			.11,
+			-.25
+		], [
+			1,
+			.52,
+			.18
+		], [
+			1.65,
+			.62,
+			.12
+		], [
+			1.25,
+			.05,
+			.86
+		]);
+		spawnRoomBounceEmitter("Room1R_Workshop", [
+			1.14,
+			.11,
+			-.25
+		], [
+			.24,
+			.96,
+			.72
+		], [
+			.18,
+			1.38,
+			.92
+		], [
+			1.25,
+			.05,
+			.86
+		]);
+		// Floor 2 Left (Golden Tactical Briefing), Floor 2 Right (Electric Cyan Cyber Console)
+		spawnRoomBounceEmitter("Room2L_Briefing", [
+			-1.14,
+			1.78,
+			-.25
+		], [
+			1,
+			.74,
+			.26
+		], [
+			1.72,
+			1.05,
+			.22
+		], [
+			1.22,
+			.05,
+			.84
+		]);
+		spawnRoomBounceEmitter("Room2R_CyberLab", [
+			1.14,
+			1.78,
+			-.25
+		], [
+			.22,
+			.82,
+			1
+		], [
+			.18,
+			1.28,
+			1.95
+		], [
+			1.22,
+			.05,
+			.84
+		]);
+		// (B) Rooftop Crown: Cedar Water-Tank Tower & Spinning Galvanized HVAC Chiller (`rooftop-hvac-watertank`)
+		const rooftopHvac = spawnUrbanBlock("RooftopHvacWaterTank", [
+			-.18,
+			3.32,
+			-.38
+		], 4, {
+			preset: "rooftop-hvac-watertank",
+			radius: 1.26,
+			height: 1.6,
+			phaseDeg: 28,
+			buildBvh: false,
+			primaryMaterial: galvanizedSteelMat,
+			accentMaterial: cedarTankMat
+		});
+		// (C) Left Exterior Wall: Cantilevered Iron Fire-Escape Balconies & Staircase (`fire-escape-stair`)
+		const fireEscape = spawnUrbanBlock("IronFireEscapeStair", [
+			-3.28,
+			0,
+			-.28
+		], 0, {
+			preset: "fire-escape-stair",
+			radius: .94,
+			height: 3.12,
+			primaryMaterial: wroughtIronMat,
+			accentMaterial: amberBulkheadMat
+		});
+		const feLightEnt = scene.createRootEntity("FireEscapeBulkheadGlow");
+		const feFocal = fireEscape.comp.getFocalWorldPosition();
+		feLightEnt.transform.setPosition(feFocal[0], feFocal[1], feFocal[2] + .22);
+		const fePl = feLightEnt.addComponent(PointLight);
+		fePl.color = [
+			1,
+			.68,
+			.24
+		];
+		fePl.intensity = 3.2;
+		fePl.range = 4;
+		// (D) Right Street Wing: Cyberpunk Neon Storefront & Projecting Blade Sign (`neon-storefront`)
+		const storefront = spawnUrbanBlock("NeonCornerStorefront", [
+			3.86,
+			0,
+			-.28
+		], -6, {
+			preset: "neon-storefront",
+			radius: 1.42,
+			height: 2.22,
+			primaryMaterial: darkBrickMat,
+			accentMaterial: neonMagentaMat
+		});
+		const neonLightEnt = scene.createRootEntity("NeonStorefrontGlow");
+		const neonFocal = storefront.comp.getFocalWorldPosition();
+		neonLightEnt.transform.setPosition(neonFocal[0] - .35, neonFocal[1], neonFocal[2] + .32);
+		const neonPl = neonLightEnt.addComponent(PointLight);
+		neonPl.color = [
+			1,
+			.28,
+			.78
+		];
+		neonPl.intensity = 4.8;
+		neonPl.range = 4.8;
+		// (E) Foreground Sidewalk: Double-Arm Boulevard Streetlamp & Illuminated Poster Kiosk (`streetlamp-kiosk`)
+		const kiosk = spawnUrbanBlock("BoulevardStreetlampKiosk", [
+			-3.72,
+			0,
+			1.48
+		], 22, {
+			preset: "streetlamp-kiosk",
+			radius: .9,
+			height: 2.48,
+			phaseDeg: 14,
+			primaryMaterial: wroughtIronMat,
+			accentMaterial: sodiumLanternMat
+		});
+		const lampLightEnt = scene.createRootEntity("StreetlampSodiumGlow");
+		const lampFocal = kiosk.comp.getFocalWorldPosition();
+		lampLightEnt.transform.setPosition(lampFocal[0], lampFocal[1] - .12, lampFocal[2]);
+		const lampPl = lampLightEnt.addComponent(PointLight);
+		lampPl.color = [
+			1,
+			.78,
+			.38
+		];
+		lampPl.intensity = 4.2;
+		lampPl.range = 5.4;
+		// 5. Interactive `SpatialActuator3D` + `SpatialTrigger3D` Hinged Doors, Roll-Up Shutter & Night-Watch Operatives!
+		const tacticalDoorMat = new PhysicalMaterial3D({
+			color: [
+				.86,
+				.56,
+				.2
+			],
+			roughness: .38,
+			metalness: .48
+		});
+		const shutterSteelMat = new PhysicalMaterial3D({
+			color: [
+				.3,
+				.76,
+				.92
+			],
+			emissive: [
+				.04,
+				.2,
+				.32
+			],
+			roughness: .34,
+			metalness: .68
+		});
+		// Actuator 1: Ground-Floor Central Partition Hinged Tactical Door (`hingePivotOffset` swings cleanly around `-Z` jamb!)
+		const door1Ent = scene.createRootEntity("GroundPartitionHingedDoor");
+		door1Ent.transform.setPosition(0, .68, .16);
+		const door1Mr = door1Ent.addComponent(MeshRenderer);
+		door1Mr.geometry = createBoxGeometry(.08, 1.16, .68);
+		door1Mr.material = tacticalDoorMat;
+		door1Mr.castShadow = true;
+		const door1Act = door1Ent.addComponent(SpatialActuator3D).configure({
+			kind: "hinge",
+			easeMode: "spring",
+			stiffness: 84,
+			dampingRatio: .84,
+			hingeAxis: [
+				0,
+				1,
+				0
+			],
+			openAngleDeg: -96,
+			hingePivotOffset: [
+				0,
+				0,
+				-.32
+			]
+		});
+		// Actuator 2: Upper-Floor Fire-Escape Balcony Access Door (`pingPong: true` cycling smoothly ajar)
+		const door2Ent = scene.createRootEntity("UpperBalconyAccessDoor");
+		door2Ent.transform.setPosition(-2.28, 2.3, .18);
+		const door2Mr = door2Ent.addComponent(MeshRenderer);
+		door2Mr.geometry = createBoxGeometry(.64, 1.12, .07);
+		door2Mr.material = tacticalDoorMat;
+		door2Mr.castShadow = true;
+		const door2Act = door2Ent.addComponent(SpatialActuator3D).configure({
+			kind: "hinge",
+			easeMode: "spring",
+			initialTarget01: 1,
+			stiffness: 68,
+			dampingRatio: .86,
+			hingeAxis: [
+				0,
+				1,
+				0
+			],
+			openAngleDeg: 84,
+			hingePivotOffset: [
+				-.3,
+				0,
+				0
+			],
+			pingPong: true,
+			holdDurationSec: 1.4
+		});
+		// Actuator 3: Storefront Vertical Sliding Armored Security Shutter (`kind: 'slide'`)
+		const shutterEnt = scene.createRootEntity("StorefrontSecurityShutter");
+		shutterEnt.transform.setPosition(3.86, .64, .04);
+		shutterEnt.transform.setRotationEuler(0, -6 * Math.PI / 180, 0);
+		const shutterMr = shutterEnt.addComponent(MeshRenderer);
+		shutterMr.geometry = createBoxGeometry(1.56, .92, .06);
+		shutterMr.material = shutterSteelMat;
+		shutterMr.castShadow = true;
+		const shutterAct = shutterEnt.addComponent(SpatialActuator3D).configure({
+			kind: "slide",
+			easeMode: "smoothstep",
+			speed: 1.45,
+			slideOffset: [
+				0,
+				.98,
+				0
+			]
+		});
+		// Build 2 Patrolling Night-Watch Operatives whose proximity triggers `door1Act` and `shutterAct` automatically!
+		const spawnOperative = (name, suitRgb, visorRgb, pos) => {
+			const op = scene.createRootEntity(name);
+			op.transform.setPosition(pos[0], pos[1], pos[2]);
+			const bodyMr = op.addComponent(MeshRenderer);
+			bodyMr.geometry = createCapsuleGeometry(.18, .42, 10, 16);
+			bodyMr.material = new PhysicalMaterial3D({
+				color: suitRgb,
+				roughness: .45,
+				metalness: .2
+			});
+			bodyMr.castShadow = true;
+			const head = op.createChild(`${name}_Helm`);
+			head.transform.setPosition(0, .42, .04);
+			const hMr = head.addComponent(MeshRenderer);
+			hMr.geometry = createSphereGeometry(.17, 16, 14);
+			hMr.material = new PhysicalMaterial3D({
+				color: visorRgb,
+				emissive: visorRgb,
+				emissiveIntensity: .95,
+				roughness: .2
+			});
+			return op;
+		};
+		const indoorOperative = spawnOperative("IndoorOperative", [
+			.92,
+			.72,
+			.26
+		], [
+			.25,
+			.92,
+			1
+		], [
+			-.35,
+			.46,
+			.14
+		]);
+		const streetCourier = spawnOperative("StreetCourier", [
+			.24,
+			.82,
+			.95
+		], [
+			1,
+			.42,
+			.85
+		], [
+			3.55,
+			.42,
+			.95
+		]);
+		// Trigger 1: Ground-floor doorway sphere proximity sensor watching `indoorOperative`
+		const doorTriggerEnt = scene.createRootEntity("DoorProximitySensor");
+		doorTriggerEnt.transform.setPosition(0, .55, .16);
+		const doorTrigger = doorTriggerEnt.addComponent(SpatialTrigger3D).configure({
+			shape: "sphere",
+			radius: 1.05,
+			watchEntities: [indoorOperative],
+			linkedActuators: [door1Act]
+		});
+		// Trigger 2: Glowing neon sidewalk pressure-plate box sensor watching `streetCourier`
+		const plateEnt = scene.createRootEntity("StorefrontPressurePlate");
+		plateEnt.transform.setPosition(3.82, .02, .98);
+		const plateMr = plateEnt.addComponent(MeshRenderer);
+		plateMr.geometry = createCylinderGeometry(.54, .58, .04, 24);
+		const plateMat = new PhysicalMaterial3D({
+			color: [
+				.22,
+				.94,
+				.76
+			],
+			emissive: [
+				.1,
+				.85,
+				.62
+			],
+			roughness: .3
+		});
+		plateMr.material = plateMat;
+		const plateTrigger = plateEnt.addComponent(SpatialTrigger3D).configure({
+			shape: "box",
+			halfExtents: [
+				.95,
+				.75,
+				.85
+			],
+			watchEntities: [streetCourier],
+			linkedActuators: [shutterAct]
+		});
+		// Warm-up 48 frames (`0.80s`) so `door1Act`, `door2Act`, and `shutterAct` start visibly in motion / open on Frame 1!
+		let simTime = 1.35;
+		const stepPatrols = (dt) => {
+			simTime += dt;
+			scene.timeSec = simTime;
+			const ix = Math.sin(simTime * 1.15) * 1.48;
+			indoorOperative.transform.setPosition(ix, .46 + Math.abs(Math.sin(simTime * 5.5)) * .03, .14);
+			indoorOperative.transform.setRotationEuler(0, Math.cos(simTime * 1.15) >= 0 ? Math.PI * .5 : -Math.PI * .5, 0);
+			const cx = 2.65 + (Math.sin(simTime * .95) * .5 + .5) * 1.95;
+			streetCourier.transform.setPosition(cx, .42 + Math.abs(Math.sin(simTime * 5)) * .03, .96);
+			streetCourier.transform.setRotationEuler(0, Math.cos(simTime * .95) >= 0 ? Math.PI * .5 : -Math.PI * .5, 0);
+			plateMat.emissive = plateTrigger.isOccupied ? [
+				.18,
+				1.35,
+				.92
+			] : [
+				.35,
+				.12,
+				.32
+			];
+			const nextFanDeg = simTime * 140 % 360;
+			if (Math.abs(nextFanDeg - rooftopHvac.comp.phaseDeg) > 3.5) {
+				rooftopHvac.comp.rebuild({ phaseDeg: nextFanDeg });
+			}
+			scene.update(dt);
+		};
+		for (let w = 0; w < 48; w++) stepPatrols(1 / 60);
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const updateHud = () => {
+			const backend = engine.backendLabel;
+			const occCount = (doorTrigger.isOccupied ? 1 : 0) + (plateTrigger.isOccupied ? 1 : 0);
+			statsEl.textContent = `EEVEE SSGI (28-tap, r=3.5m) · 5 Kits (${Math.round(totalUrbanTris).toLocaleString()} Tris) · Doors/Shutter ${door1Act.progress01 * 100 | 0}%/${shutterAct.progress01 * 100 | 0}% (${occCount}/2 Active) · ${backend}`;
+		};
+		updateHud();
+		window.__STAGE_EXAMPLE_STATS__ = {
+			ssgiActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta = engine.lastRenderStats) === null || _engine$lastRenderSta === void 0 ? void 0 : _engine$lastRenderSta.ssgiActive)),
+			ssrActive: Boolean(engine.isSoftwareFallback || ((_engine$lastRenderSta2 = engine.lastRenderStats) === null || _engine$lastRenderSta2 === void 0 ? void 0 : _engine$lastRenderSta2.ssrActive)),
+			softwareFallback: engine.isSoftwareFallback,
+			actuatorCount: 3,
+			triggerCount: 2,
+			urbanPresets: 5,
+			totalUrbanTris
+		};
+		window.__HOLT_MOUNT_INTERACTIVE__ && window.__HOLT_MOUNT_INTERACTIVE__({
+			engine,
+			canvas,
+			onBeforeRender: (dt) => stepPatrols(Math.min(.05, dt)),
+			onAfterRender: updateHud
+		});
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		statsEl.textContent = "Error: " + (err && err.message ? err.message : String(err));
+		window.__RENDER_ERROR__ = String(err && err.stack ? err.stack : err);
+	}
+})();
+</script>
+</body>
+</html>

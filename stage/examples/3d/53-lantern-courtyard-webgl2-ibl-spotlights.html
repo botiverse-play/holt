@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="holt-example-slug" content="53-lantern-courtyard-webgl2-ibl-spotlights" />
+    <meta name="holt-example-version" content="v0.83.0" />
+    <meta
+      name="holt-example-title"
+      content="53 · Twilight Lantern Sanctuary &amp; Koi Bridge: Hardware WebGL2 HDR IBL, L2 Spherical Harmonics, SpotLight Cones &amp; IGN Anti-Banding"
+    />
+    <title>53 · Twilight Lantern Sanctuary (WebGL2 HDR IBL, L2 SH &amp; SpotLight Cones) — @holtjs/stage (v0.83.0)</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@holtjs/stage": "/stage/assets/v0.89.32/index.js",
+          "@holtjs/stage/entity": "/stage/assets/v0.89.32/entity.js",
+          "@holtjs/stage/pbr3d": "/stage/assets/v0.89.32/pbr3d.js"
+        }
+      }
+    </script>
+    <script type="module" src="./example-shell.js?v=0.89.32"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 800px;
+        height: 450px;
+        overflow: hidden;
+        background: #14223b;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      #gpu {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 800px;
+        height: 450px;
+        display: block;
+      }
+      #hud-controls {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        z-index: 20;
+      }
+      .ctrl-btn {
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 7px;
+        border: 1px solid rgba(248, 250, 252, 0.25);
+        background: rgba(15, 23, 42, 0.88);
+        color: #f8fafc;
+        font: 600 11px/1 system-ui, -apple-system, sans-serif;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .ctrl-btn:hover {
+        border-color: rgba(251, 191, 36, 0.75);
+      }
+    </style>
+    <script src="https://rum.botiverse.build/rum.js" defer></script>
+</head>
+  <body>
+    <canvas id="gpu" width="800" height="450"></canvas>
+
+    <div id="hud-controls">
+      <span id="lighting-mode-label" style="display:none">SUNSET HDR IBL + SPOTLIGHTS</span>
+      <button type="button" class="ctrl-btn" id="btn-env">🌅 Cycle HDR Environment</button>
+      <button type="button" class="ctrl-btn" id="btn-spots">🏮 Lantern SpotLights: ON</button>
+      <button type="button" class="ctrl-btn" id="btn-mist">🌫 Evening Mist: ON</button>
+    </div>
+
+    <script type="module">import { Camera, DirectLight, FacialDecalComposer3D, MeshRenderer, PhysicalMaterial3D, PointLight, ProceduralPagodaRenderer3D, ProceduralTreeRenderer3D, SpotLight, createBoxGeometry, createCapsuleGeometry, createConeGeometry, createCylinderGeometry, createEngine, createPlaneGeometry, createProceduralStudioHdr3D, createProceduralToonRampTexture3D, createSphereGeometry, createTorusGeometry, projectHdrToSh3D } from "@holtjs/stage/entity";
+const W = 800;
+const H = 450;
+const canvas = document.getElementById("gpu");
+const modeLabelEl = document.getElementById("lighting-mode-label");
+const btnEnv = document.getElementById("btn-env");
+const btnSpots = document.getElementById("btn-spots");
+const btnMist = document.getElementById("btn-mist");
+function spawnChibiTraveler(scene, opts) {
+	const root = scene.createRootEntity(opts.name);
+	root.transform.setPosition(opts.x, opts.y, opts.z);
+	root.transform.setRotationEuler(0, opts.yaw, 0);
+	const kimonoMat = new PhysicalMaterial3D({
+		color: opts.robeColor,
+		toon: true,
+		toonGradientMap: opts.rampTex,
+		toonShadowColor: opts.shadowColor,
+		toonRimColor: 0xfef3c7,
+		toonRimIntensity: .45,
+		outlineWidth: .022,
+		outlineColor: 1708069
+	});
+	const bodyEnt = root.createChild("KimonoBody");
+	bodyEnt.transform.setPosition(0, .46, 0);
+	const bMr = bodyEnt.addComponent(MeshRenderer);
+	bMr.geometry = createCapsuleGeometry(.2, .34, 10, 18);
+	bMr.material = kimonoMat;
+	const sashEnt = root.createChild("ObiSash");
+	sashEnt.transform.setPosition(0, .48, 0);
+	sashEnt.transform.setRotationEuler(Math.PI * .5, 0, 0);
+	const sMr = sashEnt.addComponent(MeshRenderer);
+	sMr.geometry = createTorusGeometry(.185, .042, 10, 24);
+	sMr.material = new PhysicalMaterial3D({
+		color: opts.sashColor,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: 7877903,
+		outlineWidth: .018,
+		outlineColor: 1708069
+	});
+	const headEnt = root.createChild("Head");
+	headEnt.transform.setPosition(0, .94, 0);
+	const faceMat = new PhysicalMaterial3D({
+		color: 0xffffff,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: 0xc08497,
+		toonRimColor: 0xfff1f2,
+		toonRimIntensity: .32,
+		outlineWidth: .022,
+		outlineColor: 1708069
+	});
+	const hMr = headEnt.addComponent(MeshRenderer);
+	hMr.geometry = createSphereGeometry(.24, 26, 20);
+	hMr.material = faceMat;
+	const decal = headEnt.addComponent(FacialDecalComposer3D);
+	decal.configure({
+		eyes: opts.eyes,
+		brows: opts.brows,
+		mouth: opts.mouth,
+		blush: "peach-oval",
+		skinRgb: [
+			255,
+			229,
+			208
+		],
+		eyeRgb: opts.eyeRgb,
+		targetMaterial: faceMat
+	});
+	// Stylized Hair Crown /Straw Hat
+	const hairMat = new PhysicalMaterial3D({
+		color: opts.hairColor,
+		toon: true,
+		toonSteps: 3,
+		toonShadowColor: 988970,
+		outlineWidth: .022,
+		outlineColor: 985625
+	});
+	if (opts.kasaHat) {
+		const hatEnt = headEnt.createChild("TravelerKasaHat");
+		hatEnt.transform.setPosition(0, .21, -.02);
+		hatEnt.transform.setRotationEuler(-.1, 0, 0);
+		const hatMr = hatEnt.addComponent(MeshRenderer);
+		hatMr.geometry = createConeGeometry(.42, .22, 26);
+		hatMr.material = new PhysicalMaterial3D({
+			color: 0xd97706,
+			toon: true,
+			toonSteps: 3,
+			toonShadowColor: 7877903,
+			outlineWidth: .022,
+			outlineColor: 1839624
+		});
+	} else {
+		for (let side = -1; side <= 1; side += 2) {
+			const bun = headEnt.createChild("HairBun_" + side);
+			bun.transform.setPosition(side * .18, .19, -.04);
+			const bunMr = bun.addComponent(MeshRenderer);
+			bunMr.geometry = createSphereGeometry(.105, 16, 12);
+			bunMr.material = hairMat;
+		}
+	}
+	const rArm = root.createChild("RightSleeve");
+	rArm.transform.setPosition(.24, .62, .06);
+	const raMr = rArm.addComponent(MeshRenderer);
+	raMr.geometry = createCapsuleGeometry(.068, .22, 8, 12);
+	raMr.material = kimonoMat;
+	const lArm = root.createChild("LeftSleeve");
+	lArm.transform.setPosition(-.24, .56, .04);
+	lArm.transform.setRotationEuler(0, 0, .28);
+	const laMr = lArm.addComponent(MeshRenderer);
+	laMr.geometry = createCapsuleGeometry(.068, .22, 8, 12);
+	laMr.material = kimonoMat;
+	// Hand-held glowing paper lantern on right arm!
+	let handLantern = null;
+	if (opts.carryLantern) {
+		handLantern = rArm.createChild("PaperLantern");
+		handLantern.transform.setPosition(.06, -.18, .14);
+		const hlMr = handLantern.addComponent(MeshRenderer);
+		hlMr.geometry = createSphereGeometry(.095, 16, 14);
+		hlMr.material = new PhysicalMaterial3D({
+			color: 0xfef3c7,
+			emissive: 0xf59e0b,
+			emissiveIntensity: 2.2,
+			roughness: .3
+		});
+	}
+	return {
+		root,
+		headEnt,
+		rArm,
+		baseY: opts.y
+	};
+}
+(async () => {
+	try {
+		const engine = await createEngine({
+			width: W,
+			height: H,
+			msaaSamples: 4
+		});
+		const scene = engine.activeScene;
+		const hdrPresets = [
+			"sunset",
+			"studio",
+			"cyberpunk"
+		];
+		const hdrCache = {};
+		const shCache = {};
+		for (let i = 0; i < hdrPresets.length; i++) {
+			const p = hdrPresets[i];
+			hdrCache[p] = createProceduralStudioHdr3D(128, 64, p);
+			shCache[p] = projectHdrToSh3D(hdrCache[p]);
+		}
+		scene.environmentMap = hdrCache["sunset"];
+		scene.environmentIntensity = 1.12;
+		scene.environmentRotation = .35;
+		scene.ambientSh = shCache["sunset"];
+		scene.ambientShIntensity = .68;
+		scene.background = 1452103;
+		scene.horizonColor = 0xd98a5f;
+		scene.exposure = 1.12;
+		scene.sky = {
+			enabled: true,
+			mode: "physical",
+			sunDirection: [
+				.48,
+				.24,
+				-.84
+			],
+			turbidity: 3.1,
+			rayleigh: 1.75,
+			clouds: {
+				enabled: true,
+				coverage: .32,
+				density: .54,
+				speed: .01
+			}
+		};
+		// Pure game world: zero CAD grid floor!
+		scene.floor = { enabled: false };
+		scene.shadows = {
+			enabled: true,
+			frustumSize: 11.5,
+			near: .5,
+			far: 34,
+			bias: .0028,
+			darkness: .68,
+			snapToTexels: true,
+			focusTarget: [
+				0,
+				1.1,
+				-1.2
+			],
+			cascades: 1,
+			cascadeSplitRatio: 3.5
+		};
+		scene.fog = {
+			enabled: true,
+			mode: "height-exp",
+			color: 0xd98c64,
+			density: .036,
+			baseHeight: .85,
+			heightFalloff: .52,
+			maxOpacity: .64,
+			sunScatterIntensity: .45,
+			sunScatterExponent: 7
+		};
+		scene.postProcessing = {
+			toneMapping: "agx",
+			vignette: {
+				intensity: .14,
+				smoothness: .62
+			}
+		};
+		const camEnt = scene.createRootEntity("SanctuaryCamera");
+		camEnt.transform.setPosition(.15, 2.52, 6.55);
+		const cam = camEnt.addComponent(Camera);
+		cam.fovDeg = 38;
+		cam.lookAtTarget = [
+			0,
+			1.48,
+			-1.25
+		];
+		const sunEnt = scene.createRootEntity("TwilightSun");
+		sunEnt.transform.setPosition(4.8, 4.2, -5.8).lookAt([
+			0,
+			.9,
+			-.8
+		]);
+		const sun = sunEnt.addComponent(DirectLight);
+		sun.color = 0xffcca0;
+		sun.intensity = 1.85;
+		sun.castShadow = true;
+		const skyFillEnt = scene.createRootEntity("EveningSkyFill");
+		skyFillEnt.transform.setPosition(-4.2, 4.8, 4.5).lookAt([
+			0,
+			1,
+			-1
+		]);
+		const skyFill = skyFillEnt.addComponent(DirectLight);
+		skyFill.color = 8246268;
+		skyFill.intensity = .72;
+		// 1. Garden Banks, Stone Sanctuary Terrace & Refractive Koi Pond
+		const mossMat = new PhysicalMaterial3D({
+			color: 3104065,
+			roughness: .86,
+			metalness: .02
+		});
+		const slateStoneMat = new PhysicalMaterial3D({
+			color: 5398641,
+			roughness: .52,
+			metalness: .08,
+			clearcoat: .25,
+			clearcoatRoughness: .24
+		});
+		const vermilionLacquerMat = new PhysicalMaterial3D({
+			color: 0xc82829,
+			roughness: .28,
+			metalness: .12,
+			clearcoat: .85,
+			clearcoatRoughness: .08
+		});
+		const darkRoofTileMat = new PhysicalMaterial3D({
+			color: 2305343,
+			roughness: .38,
+			metalness: .24,
+			clearcoat: .4,
+			clearcoatRoughness: .18
+		});
+		const gildedBronzeMat = new PhysicalMaterial3D({
+			color: 0xf59e0b,
+			roughness: .14,
+			metalness: .94,
+			clearcoat: .7,
+			clearcoatRoughness: .06
+		});
+		// Pond bed (warm river pebbles visible through refractive koi water!)
+		const pondBed = scene.createRootEntity("KoiPondPebbleBed");
+		pondBed.transform.setPosition(0, -.36, -1.5);
+		const pbMr = pondBed.addComponent(MeshRenderer);
+		pbMr.geometry = createCylinderGeometry(24, 24, .2, 48);
+		pbMr.material = new PhysicalMaterial3D({
+			color: 993594,
+			roughness: .82
+		});
+		// Golden Koi Fish silhouettes swimming beneath the refractive pond surface!
+		const koiList = [];
+		const koiColors = [
+			0xf97316,
+			0xfef08a,
+			0xf43f5e,
+			0xfb923c
+		];
+		for (let i = 0; i < 4; i++) {
+			const kEnt = scene.createRootEntity("KoiFish_" + i);
+			const kMr = kEnt.addComponent(MeshRenderer);
+			kMr.geometry = createCapsuleGeometry(.075, .22, 6, 12);
+			kMr.material = new PhysicalMaterial3D({
+				color: koiColors[i],
+				emissive: koiColors[i],
+				emissiveIntensity: .35,
+				roughness: .3
+			});
+			koiList.push({
+				ent: kEnt,
+				radius: 1.05 + i * .32,
+				phase: i * 1.6,
+				speed: .55 + i * .12
+			});
+		}
+		// Refractive Pond Water Sheet (`transmission: 0.82` + HDR IBL sunset reflection across the entire sanctuary moat!)
+		const waterEnt = scene.createRootEntity("RefractiveKoiPond");
+		waterEnt.transform.setPosition(0, -.04, -2.5);
+		waterEnt.transform.setRotationEuler(-Math.PI * .5, 0, 0);
+		const wMr = waterEnt.addComponent(MeshRenderer);
+		wMr.geometry = createPlaneGeometry(46, 36, 32, 24);
+		wMr.material = new PhysicalMaterial3D({
+			color: 3718648,
+			roughness: .05,
+			metalness: 0,
+			transmission: .82,
+			ior: 1.333,
+			thickness: .85,
+			attenuationColor: 223649,
+			attenuationDistance: .72,
+			clearcoat: 1,
+			clearcoatRoughness: .035
+		});
+		// Foreground & Far Mossy Garden Islands
+		const nearBank = scene.createRootEntity("ForegroundGardenBank");
+		nearBank.transform.setPosition(0, -.06, 3.35);
+		const nbMr = nearBank.addComponent(MeshRenderer);
+		nbMr.geometry = createBoxGeometry(14, .32, 3.1);
+		nbMr.material = mossMat;
+		const farIsland = scene.createRootEntity("SanctuaryIsland");
+		farIsland.transform.setPosition(0, .02, -3.15);
+		const fiMr = farIsland.addComponent(MeshRenderer);
+		fiMr.geometry = createCylinderGeometry(4.8, 5.2, .36, 44);
+		fiMr.material = mossMat;
+		const stonePlaza = scene.createRootEntity("SanctuaryStonePlaza");
+		stonePlaza.transform.setPosition(0, .21, -2.95);
+		const spMr = stonePlaza.addComponent(MeshRenderer);
+		spMr.geometry = createCylinderGeometry(3.25, 3.45, .1, 36);
+		spMr.material = slateStoneMat;
+		// 2. Arched Vermilion Koi Bridge, Tiered Pagoda, Torii Gate & Stone Lanterns (`ProceduralPagodaRenderer3D`)
+		const bridgeEnt = scene.createRootEntity("VermilionKoiBridge");
+		bridgeEnt.transform.setPosition(0, -.02, .55);
+		bridgeEnt.transform.setRotationEuler(0, Math.PI * .5, 0);
+		const bridge = bridgeEnt.addComponent(ProceduralPagodaRenderer3D);
+		bridge.preset = "koi-bridge";
+		bridge.radius = 1.95;
+		bridge.height = 1.25;
+		bridge.primaryMaterial = vermilionLacquerMat;
+		bridge.accentMaterial = gildedBronzeMat;
+		const pagodaEnt = scene.createRootEntity("MainTieredPagoda");
+		pagodaEnt.transform.setPosition(0, .24, -3.35);
+		const pagoda = pagodaEnt.addComponent(ProceduralPagodaRenderer3D);
+		pagoda.preset = "tiered-pagoda";
+		pagoda.radius = 1.48;
+		pagoda.height = 3.48;
+		pagoda.primaryMaterial = darkRoofTileMat;
+		pagoda.accentMaterial = vermilionLacquerMat;
+		const toriiEnt = scene.createRootEntity("EntranceToriiGate");
+		toriiEnt.transform.setPosition(-2.25, .2, -2.05);
+		toriiEnt.transform.setRotationEuler(0, .42, 0);
+		const torii = toriiEnt.addComponent(ProceduralPagodaRenderer3D);
+		torii.preset = "torii-archway";
+		torii.radius = .95;
+		torii.height = 2.15;
+		torii.primaryMaterial = vermilionLacquerMat;
+		torii.accentMaterial = darkRoofTileMat;
+		// Four Stone Lanterns + Real Focused WebGL2/WebGPU `SpotLight` Cones!
+		const lanternCoords = [
+			[
+				-1.32,
+				.08,
+				2.02,
+				-.3,
+				-1,
+				-.45
+			],
+			[
+				1.32,
+				.08,
+				2.02,
+				.3,
+				-1,
+				-.45
+			],
+			[
+				-1.55,
+				.24,
+				-1.45,
+				.35,
+				-1,
+				.35
+			],
+			[
+				1.55,
+				.24,
+				-1.45,
+				-.35,
+				-1,
+				.35
+			]
+		];
+		const spotLights = [];
+		const lanternFlames = [];
+		for (let i = 0; i < lanternCoords.length; i++) {
+			const lc = lanternCoords[i];
+			const lEnt = scene.createRootEntity("StoneLantern_" + i);
+			lEnt.transform.setPosition(lc[0], lc[1], lc[2]);
+			const lKit = lEnt.addComponent(ProceduralPagodaRenderer3D);
+			lKit.preset = "stone-lantern";
+			lKit.radius = .38;
+			lKit.height = 1.28;
+			lKit.primaryMaterial = slateStoneMat;
+			lKit.accentMaterial = gildedBronzeMat;
+			const flameEnt = scene.createRootEntity("LanternFlameCore_" + i);
+			flameEnt.transform.setPosition(lc[0], lc[1] + .88, lc[2]);
+			const flMr = flameEnt.addComponent(MeshRenderer);
+			flMr.geometry = createSphereGeometry(.11, 14, 12);
+			const flMat = new PhysicalMaterial3D({
+				color: 0xfef3c7,
+				emissive: 0xf59e0b,
+				emissiveIntensity: 3.2,
+				roughness: .2
+			});
+			flMr.material = flMat;
+			lanternFlames.push(flMat);
+			const spEnt = scene.createRootEntity("LanternSpotCone_" + i);
+			spEnt.transform.setPosition(lc[0], lc[1] + 1.55, lc[2]);
+			spEnt.transform.lookAt([
+				lc[0] + lc[3],
+				lc[1] + 1.55 + lc[4],
+				lc[2] + lc[5]
+			]);
+			const sp = spEnt.addComponent(SpotLight);
+			sp.color = 0xffb74d;
+			sp.intensity = 6.2;
+			sp.range = 6.8;
+			sp.innerConeAngle = .26;
+			sp.outerConeAngle = .62;
+			spotLights.push(sp);
+		}
+		// Glossy Gilded Bronze & Celadon Jade Guardian Orbs flanking the bridge stairs (showcasing crisp mipmapped `.hdr` IBL reflections!)
+		const orbCoords = [[
+			-.86,
+			.42,
+			2.02,
+			gildedBronzeMat
+		], [
+			.86,
+			.42,
+			2.02,
+			new PhysicalMaterial3D({
+				color: 7268279,
+				roughness: .08,
+				metalness: .15,
+				clearcoat: 1,
+				clearcoatRoughness: .03
+			})
+		]];
+		for (let i = 0; i < orbCoords.length; i++) {
+			const oc = orbCoords[i];
+			const ped = scene.createRootEntity("BridgeNewelPost_" + i);
+			ped.transform.setPosition(oc[0], .14, oc[2]);
+			const pMr = ped.addComponent(MeshRenderer);
+			pMr.geometry = createCylinderGeometry(.16, .2, .34, 18);
+			pMr.material = slateStoneMat;
+			const orb = scene.createRootEntity("IblGuardianOrb_" + i);
+			orb.transform.setPosition(oc[0], oc[1], oc[2]);
+			const oMr = orb.addComponent(MeshRenderer);
+			oMr.geometry = createSphereGeometry(.16, 28, 22);
+			oMr.material = oc[3];
+		}
+		// 3. Framing Sakura Blossom & Pine Sanctuary Trees (`ProceduralTreeRenderer3D`)
+		const treeSpecs = [
+			{
+				name: "LeftSakura",
+				preset: "sakura",
+				seed: 108,
+				x: -3.55,
+				z: -.95,
+				h: 3.55,
+				col: 0xf9a8d4
+			},
+			{
+				name: "RightSakura",
+				preset: "sakura",
+				seed: 214,
+				x: 3.35,
+				z: -1.15,
+				h: 3.45,
+				col: 0xfbcfe8
+			},
+			{
+				name: "BackPineLeft",
+				preset: "pine",
+				seed: 309,
+				x: -3.25,
+				z: -3.85,
+				h: 4.35,
+				col: 2976335
+			},
+			{
+				name: "BackPineRight",
+				preset: "pine",
+				seed: 512,
+				x: 3.15,
+				z: -3.95,
+				h: 4.45,
+				col: 1786674
+			}
+		];
+		for (let i = 0; i < treeSpecs.length; i++) {
+			const ts = treeSpecs[i];
+			const tEnt = scene.createRootEntity(ts.name);
+			tEnt.transform.setPosition(ts.x, .02, ts.z);
+			const tr = tEnt.addComponent(ProceduralTreeRenderer3D);
+			tr.preset = ts.preset;
+			tr.seed = ts.seed;
+			tr.height = ts.h;
+			tr.barkMaterial = new PhysicalMaterial3D({
+				color: 4862498,
+				roughness: .84
+			});
+			tr.canopyMaterial = new PhysicalMaterial3D({
+				color: ts.col,
+				roughness: .58,
+				subsurface: .35
+			});
+		}
+		// 4. Two Expressive Costumed Chibi Travelers Meeting on the Arched Koi Bridge!
+		const warmRamp = createProceduralToonRampTexture3D({
+			preset: "anime-skin-warm",
+			width: 128
+		});
+		const ghibliRamp = createProceduralToonRampTexture3D({
+			preset: "ghibli-soft-3band",
+			width: 128
+		});
+		const travelerA = spawnChibiTraveler(scene, {
+			name: "BridgeShrineMaiden",
+			x: -.36,
+			y: .54,
+			z: .55,
+			yaw: .48,
+			robeColor: 0xf43f5e,
+			sashColor: 0xfef08a,
+			shadowColor: 8917815,
+			hairColor: 1973067,
+			rampTex: warmRamp,
+			eyes: "happy-arc",
+			brows: "relaxed",
+			mouth: "smile",
+			eyeRgb: [
+				190,
+				24,
+				93
+			],
+			kasaHat: false,
+			carryLantern: true
+		});
+		const travelerB = spawnChibiTraveler(scene, {
+			name: "BridgeWanderer",
+			x: .42,
+			y: .52,
+			z: .58,
+			yaw: -.52,
+			robeColor: 3718648,
+			sashColor: 0xf59e0b,
+			shadowColor: 1981066,
+			hairColor: 3359061,
+			rampTex: ghibliRamp,
+			eyes: "starry-eyed",
+			brows: "determined",
+			mouth: "cat-omega",
+			eyeRgb: [
+				37,
+				99,
+				235
+			],
+			kasaHat: true,
+			carryLantern: false
+		});
+		// Warm glow at bridge center from the hand-held paper lantern
+		const bridgeGlow = scene.createRootEntity("HandLanternPointGlow");
+		bridgeGlow.transform.setPosition(-.05, 1.32, .72);
+		const bgPt = bridgeGlow.addComponent(PointLight);
+		bgPt.color = 0xfde68a;
+		bgPt.intensity = 2.1;
+		bgPt.range = 4.6;
+		let envIdx = 0;
+		let spotsOn = true;
+		let mistOn = true;
+		let elapsed = .8;
+		btnEnv.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			envIdx = (envIdx + 1) % hdrPresets.length;
+			const p = hdrPresets[envIdx];
+			scene.environmentMap = hdrCache[p];
+			scene.ambientSh = shCache[p];
+			if (modeLabelEl) modeLabelEl.textContent = p.toUpperCase() + " HDR IBL + SPOTLIGHTS";
+		});
+		btnSpots.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			spotsOn = !spotsOn;
+			for (let i = 0; i < spotLights.length; i++) {
+				spotLights[i].intensity = spotsOn ? 6.2 : 0;
+				lanternFlames[i].emissiveIntensity = spotsOn ? 3.2 : .15;
+			}
+			btnSpots.textContent = "🏮 Lantern SpotLights: " + (spotsOn ? "ON" : "OFF");
+		});
+		btnMist.addEventListener("click", function(ev) {
+			ev.stopPropagation();
+			mistOn = !mistOn;
+			scene.fog.enabled = mistOn;
+			btnMist.textContent = "🌫 Evening Mist: " + (mistOn ? "ON" : "OFF");
+		});
+		const stepSanctuary = function(dt) {
+			elapsed += dt;
+			scene.environmentRotation = .35 + Math.sin(elapsed * .25) * .12;
+			travelerA.root.transform.setPosition(-.36, travelerA.baseY + Math.sin(elapsed * 2.2) * .018, .55);
+			travelerA.rArm.transform.setRotationEuler(-.55 + Math.sin(elapsed * 2.6) * .14, 0, -.24);
+			travelerA.headEnt.transform.setRotationEuler(Math.sin(elapsed * 1.7) * .05, .12 + Math.sin(elapsed * 1.2) * .1, 0);
+			travelerB.root.transform.setPosition(.42, travelerB.baseY + Math.cos(elapsed * 2.1) * .018, .58);
+			travelerB.rArm.transform.setRotationEuler(-.2, 0, -2.2 + Math.sin(elapsed * 3.8) * .28);
+			travelerB.headEnt.transform.setRotationEuler(Math.cos(elapsed * 1.5) * .05, -.14 + Math.cos(elapsed * 1.1) * .1, 0);
+			for (let i = 0; i < koiList.length; i++) {
+				const k = koiList[i];
+				const ang = elapsed * k.speed + k.phase;
+				const kx = Math.cos(ang) * k.radius * 1.45;
+				const kz = .65 + Math.sin(ang) * k.radius * .62;
+				k.ent.transform.setPosition(kx, -.16, kz);
+				k.ent.transform.setRotationEuler(Math.PI * .5, -ang, 0);
+			}
+			scene.update(dt);
+		};
+		stepSanctuary(1 / 60);
+		const rgba = await engine.renderFrameAsync();
+		const ctx = canvas.getContext("2d");
+		ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+		const syncStats = function() {
+			const st = engine.lastRenderStats || {};
+			window.__STAGE_EXAMPLE_STATS__ = {
+				backend: engine.backend,
+				webGl2: engine.isWebGl2,
+				softwareFallback: engine.isSoftwareFallback,
+				spotLightCount: spotLights.length,
+				environmentMapActive: Boolean(st.environmentMapActive),
+				ambientShActive: Boolean(st.ambientShActive),
+				transmissiveDraws: st.transmissiveDraws !== undefined ? st.transmissiveDraws : 0,
+				outlineDraws: st.outlineDraws !== undefined ? st.outlineDraws : 0,
+				shadowDraws: st.shadowDraws !== undefined ? st.shadowDraws : 0
+			};
+		};
+		syncStats();
+		if (window.__HOLT_MOUNT_INTERACTIVE__) {
+			window.__HOLT_MOUNT_INTERACTIVE__({
+				engine,
+				canvas,
+				onBeforeRender: function(dt) {
+					stepSanctuary(Math.min(.05, dt));
+				},
+				onAfterRender: syncStats
+			});
+		}
+		window.__RENDER_DONE__ = window.__STAGE_EXAMPLE_STATS__;
+	} catch (err) {
+		console.error(err);
+		window.__RENDER_ERROR__ = String(err && err.stack || err);
+	}
+})();
+</script>
+  </body>
+</html>
