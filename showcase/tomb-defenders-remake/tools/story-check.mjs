@@ -81,7 +81,20 @@ const built = Date.now() - t0;
     expect(before.length > 500 && gone === 0, `${gone} of ${before.length} sleepers moved`);
   }
   expect(sim.events.length === 0, 'making the world leaves no events behind');
-  expect(createSimulation(sheets, 'battle_island', { seed: 1 }).generated === null, 'the battle map is not generated');
+  // World.m asks for no mode: the battle map is generated too, and keeps what its sheet places
+  {
+    const make = (seed, options) => createSimulation(sheets, 'battle_island', { seed, player: true, ...options });
+    const field = make(1);
+    const plain = make(1, { generate: false });
+    const made = [...(field.generated?.made ?? [])].reduce((a, [, count]) => a + count, 0);
+    expect(made > 150 && field.entities.length > plain.entities.length + 150, `the battle map is generated (${made} things made, ${field.entities.length} in all, ${plain.entities.length} without)`);
+    const has = countOf(field);
+    for (const id of ['apple_tree', 'palmtree', 'flint', 'boulder', 'coconut', 'fish', 'portal', 'leaf_shelter', 'battle_krafteer']) expect((has.get(field.registry.get(id)) ?? 0) > 0, `the generated battle map has no ${id}`);
+    expect(field.player !== null && field.grid.walkable(field.player.dna, field.player.cellX, field.player.cellY), 'the player of the battle stands on a free cell');
+    expect(make(1).digest() === field.digest() && make(2).digest() !== field.digest(), 'one seed, one battle map; another seed, another');
+    expect(make(1, { placed: false }).entities.filter((e) => e.parent < 0 && !e.player).length === 0, 'a map asked for empty is empty');
+    said.push(`the battle map: ${made} things made, ${field.entities.length} at the start (${plain.entities.length} without the generator)`);
+  }
   said.push(`the generator: ${g.statics} standing things, ${g.evolved} after 1000 minutes, ${g.all} with what moves; ${kinds.size} kinds; built in ${built} ms`);
 }
 

@@ -30,6 +30,7 @@ const DT = 1 / 60;
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let back = 0;
+  let turnedAt = -100;
   let steps = 0;
   let wrong = 0;
   for (let i = 0; i < 180; i++) sim.step(DT); // the first vitals tick sets the pace
@@ -46,14 +47,18 @@ const DT = 1 / 60;
       const l = Math.hypot(...way);
       if (l < 1e-9) continue;
       steps++;
-      if (last && (way[0] * last[0] + way[1] * last[1]) / l < -0.2) back++;
+      if (last && (way[0] * last[0] + way[1] * last[1]) / l < -0.2) {
+        // one turn back is a new way round something; two close together are the twitch
+        if (steps - turnedAt < 20) back++;
+        turnedAt = steps;
+      }
       if (l > speed * DT * 1.01) wrong++;
       last = way.map((v) => v / l);
     }
   }
   expect(steps > 1500, `the player took only ${steps} steps`);
   expect(Math.abs(speed - 2.4) < 1e-9, `the player walks ${speed} cells a second`);
-  expect(back === 0, `of ${steps} steps of a walk ${back} went back the way the one before had come`);
+  expect(back === 0, `of ${steps} steps of a walk ${back} went back and forth`);
   expect(wrong === 0, `${wrong} steps of a walk are longer than the player's pace`);
 
   const stand = [p.x, p.y];
