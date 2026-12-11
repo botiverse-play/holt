@@ -4,6 +4,8 @@ dist/
 public/stage/assets/
 public/craft/assets/
 public/stage/examples/3d/
+public/stage/examples/device-check.html
+public/stage/examples/device-check/
 public/stage/references/
 public/stage/SKILL.md
 public/stage/subpaths.md
