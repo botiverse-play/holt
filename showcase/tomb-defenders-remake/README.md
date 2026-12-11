@@ -140,7 +140,11 @@ Where the simulation is known to differ from the original's code, and why:
 - an emitter's `rate` is the time between two bursts (read from the original's `Emitter`): a frozen wall shows
   a few frost puffs every eight seconds. How fast a drifting puff moves is still this remake's reading (the
   sheet's `speed`, taken per frame of a 60 Hz picture);
-- what the player holds has no stand-in in the picture — it is in the backpack bar, not on the figure.
+- what a castaway or a krafteer holds (slot −4) is drawn in its right hand and moves with the hand through every
+  clip (`src/show.js`, `handMatrix`: the figure's place · its turn · its size · the hand's bone at that moment ·
+  the grip). The twenty held shapes (`src/props.js`, `HELD`) are the remake's own, like every model here: the
+  original draws its own sprites of the items, none of which are used. An item without a held shape is drawn
+  as a small block. The enemies' weapons stay parts of their figures;
 
 ### Going down and respawning
 

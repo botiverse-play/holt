@@ -3,8 +3,8 @@
 //
 // Nothing in here decides anything. Where a figure stands, which way it faces, what it plays and what is drawn
 // are read from the simulation's entities every frame; the simulation itself is src/sim/.
-import { CLIPS, WALK_CYCLE } from './figure.js';
-import { lookOf, runCells, runYaw } from './props.js';
+import { CLIPS, EMPTY_HANDED, GRIP, WALK_CYCLE, evaluateJointMatrix } from './figure.js';
+import { heldLookOf, lookOf, runCells, runYaw } from './props.js';
 import { WATER_LEVEL } from './world.js';
 
 /** The simulation's step, in seconds. */
@@ -57,6 +57,38 @@ function shown(e) {
   return e.active && !e.removed && e.dna !== null && e.parent < 0 && !e.inContainer;
 }
 
+const CLIP_INDEX = Object.fromEntries(CLIPS.map((c, i) => [c.name, i]));
+const SKIN = new Float32Array(16);
+
+/**
+ * The matrix (16 floats, column-major) that puts a thing drawn in the hand's space — grip at the origin, pointing
+ * along +z — into the right hand of a figure that stands at `position`, turned `yaw`, `scale` large, at `phase`
+ * of `clip`:  translate(position) · turnY(yaw) · scale · the hand's bone at that moment · translate(grip).
+ */
+export function handMatrix(position, yaw, scale, clip, phase, out = new Float32Array(16)) {
+  evaluateJointMatrix(CLIP_INDEX[clip] ?? 0, 0, phase, GRIP.bone, SKIN);
+  const g = GRIP.at;
+  const m = SKIN;
+  // the bone's matrix with the grip as its origin
+  const tx = m[0] * g[0] + m[4] * g[1] + m[8] * g[2] + m[12];
+  const ty = m[1] * g[0] + m[5] * g[1] + m[9] * g[2] + m[13];
+  const tz = m[2] * g[0] + m[6] * g[1] + m[10] * g[2] + m[14];
+  const c = Math.cos(yaw) * scale;
+  const s = Math.sin(yaw) * scale;
+  // turnY(yaw) takes the figure's +z to (sin yaw, 0, cos yaw), as the crowd's yawRad does
+  const col = (x, y, z, o, w) => {
+    out[o] = c * x + s * z + (w ? position[0] : 0);
+    out[o + 1] = scale * y + (w ? position[1] : 0);
+    out[o + 2] = -s * x + c * z + (w ? position[2] : 0);
+    out[o + 3] = w;
+  };
+  col(m[0], m[1], m[2], 0, 0);
+  col(m[4], m[5], m[6], 4, 0);
+  col(m[8], m[9], m[10], 8, 0);
+  col(tx, ty, tz, 12, 1);
+  return out;
+}
+
 export class SimulationView {
   /**
    * @param view  what buildScene returned, built with `things: []` and `crowd: CAPACITY`
@@ -67,6 +99,7 @@ export class SimulationView {
     this.view = view;
     this.world = world;
     this.drawn = new Map(); // entity id -> the batch instances that draw it
+    this.held = new Map(); // figure's entity id -> { item, ids }: the batch instances of what it holds in its hand
     this.figures = [];
     this.kinds = new Set();
     this.loose = new Set(); // the records in the world that have no look, so nothing is drawn for them
@@ -155,6 +188,8 @@ export class SimulationView {
   restart(sim) {
     for (const d of this.drawn.values()) for (const id of d.ids) this.view.batch.setVisibleAt(id, false);
     this.drawn.clear();
+    for (const d of this.held.values()) for (const id of d.ids) this.view.batch.deleteInstance(id);
+    this.held.clear();
     this.acc = 0;
     this.sim = sim;
     this.heroAt = null;
@@ -172,6 +207,8 @@ export class SimulationView {
   clear() {
     for (const d of this.drawn.values()) for (const id of d.ids) this.view.batch.setVisibleAt(id, false);
     this.drawn.clear();
+    for (const d of this.held.values()) for (const id of d.ids) this.view.batch.deleteInstance(id);
+    this.held.clear();
     for (const entry of this.view.crowds.values()) entry.crowd.count = 0;
     this.figures = [];
     this.kinds = new Set();
@@ -261,6 +298,7 @@ export class SimulationView {
     // one crowd per kind of figure: each kind's agents take the next slots of its crowd
     const used = new Map();
     const drawn = [];
+    const holding = new Set();
     for (const { e, look, pose: ghostPose } of figures) {
       const entry = view.crowds.get(look.figure);
       if (!entry) continue;
@@ -270,7 +308,15 @@ export class SimulationView {
       const pose = ghostPose ?? this.pose(e);
       const hit = !ghostPose && t - (this.flash.get(e.id) ?? -100) < 0.16;
       entry.crowd.setAgent(slot, { position: pose.position, yawRad: pose.yaw, clip: pose.clip, phase: pose.phase, color: hit ? [1, 0.45, 0.45] : 0xffffff, scale: ghostPose ? pose.scale : entry.scale });
-      if (!ghostPose) drawn.push(e);
+      if (!ghostPose) {
+        drawn.push(e);
+        if (EMPTY_HANDED.has(look.figure)) this.hold(e, pose, entry.scale ?? 1, holding);
+      }
+    }
+    for (const [id, d] of this.held) {
+      if (holding.has(id)) continue;
+      for (const instance of d.ids) view.batch.deleteInstance(instance);
+      this.held.delete(id);
     }
     for (const entry of view.crowds.values()) entry.crowd.count = used.get(entry) ?? 0;
     this.figures = drawn;
@@ -281,6 +327,31 @@ export class SimulationView {
     }
     this.heroAt = this.hero ? this.pose(this.hero).position : this.heroAt;
     this.playerAt = this.player ? this.pose(this.player).position : null;
+  }
+
+  /**
+   * What a figure holds in its hand (the item in slot −4 of its container) is drawn there, and moves with the
+   * hand through every clip. An item is one instance per part of its held shape (src/props.js, heldLookOf).
+   */
+  hold(e, pose, scale, holding) {
+    const item = e.container?.first(-4) ?? null;
+    if (!item?.dna) return;
+    holding.add(e.id);
+    const { view } = this;
+    let d = this.held.get(e.id);
+    if (d && d.item !== item.dna.id) {
+      for (const instance of d.ids) view.batch.deleteInstance(instance);
+      d = null;
+    }
+    if (!d) {
+      const look = heldLookOf(item.dna.id, item.dna.record);
+      const parts = view.parts(look.shape);
+      let k = 0; // the look's colours go to the parts that do not fix their own, in order
+      d = { item: item.dna.id, shape: look.shape, ids: view.shapeIds(look.shape).map((geometry, i) => view.batch.addInstance(geometry, { position: pose.position, yawRad: pose.yaw, color: parts[i]?.color ?? look.colors[k++] ?? 0xffffff })) };
+      this.held.set(e.id, d);
+    }
+    d.matrix = handMatrix(pose.position, pose.yaw, scale, pose.clip, pose.phase, d.matrix);
+    for (const instance of d.ids) view.batch.setMatrixAt(instance, d.matrix);
   }
 
   /** One figure: where it stands, which way it faces and what it plays. */

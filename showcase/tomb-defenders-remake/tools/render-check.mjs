@@ -21,7 +21,8 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { SHAPES, lookOf } from '../src/props.js';
+import { EMPTY_HANDED } from '../src/figure.js';
+import { SHAPES, heldLookOf, lookOf } from '../src/props.js';
 import { direct } from './play-scenario.mjs';
 import { chromePath, servePage } from './serve.mjs';
 import { Simulation } from '../src/sim/world.js';
@@ -77,8 +78,12 @@ function battleOf(key, from) {
     if (!e.active || e.removed || e.parent >= 0 || e.inContainer) continue; // held or stored things are not drawn
     const look = lookOf(e.dna.id, e.dna.record);
     if (!look) continue;
-    if (look.shape === 'figure') figures.push(e);
-    else instances += SHAPES[look.shape].length;
+    if (look.shape === 'figure') {
+      figures.push(e);
+      // what it holds in its hand is drawn too, one instance per part (src/show.js, hold)
+      const item = e.container?.first(-4) ?? null;
+      if (item?.dna && EMPTY_HANDED.has(look.figure)) instances += SHAPES[heldLookOf(item.dna.id, item.dna.record).shape].length;
+    } else instances += SHAPES[look.shape].length;
   }
   const hero = sim.entities.find((e) => e.dna.id === 'battle_krafteer');
   return {

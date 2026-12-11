@@ -377,6 +377,52 @@ export const SHAPES = {
   ],
 };
 
+// What a figure holds in its right hand (src/show.js). These are drawn in the hand's own space: the grip is at
+// the origin, the thing points forward along +z, and up is +y. The remake's own stand-ins, like the rest.
+Object.assign(SHAPES, {
+  heldAxe: [box(0.03, 0.03, 0.42, 0, 0, 0.17, C.wood), box(0.025, 0.14, 0.1, 0, 0.05, 0.33)],
+  heldPick: [box(0.03, 0.03, 0.44, 0, 0, 0.18, C.wood), box(0.03, 0.22, 0.045, 0, 0, 0.37), box(0.022, 0.07, 0.035, 0, 0.135, 0.355), box(0.022, 0.07, 0.035, 0, -0.135, 0.355)],
+  heldBlade: [box(0.03, 0.035, 0.11, 0, 0, 0.015, 0x3a2a1a), box(0.05, 0.016, 0.02, 0, 0, 0.075, 0x5a5d63), box(0.012, 0.065, 0.36, 0, 0.008, 0.265)],
+  heldClub: [box(0.032, 0.032, 0.3, 0, 0, 0.11, C.wood), box(0.075, 0.075, 0.17, 0, 0, 0.33)],
+  heldSpear: [box(0.024, 0.024, 0.86, 0, 0, 0.16, C.woodPale), cone(0.04, 0.15, 0, 0, 0.66, undefined, 6, [Math.PI / 2, 0, 0])],
+  // held flat, the stave across the hand: from the camera above, an upright bow is a line
+  heldBow: [
+    box(0.2, 0.022, 0.03, 0, 0, 0.1, C.wood),
+    box(0.22, 0.02, 0.026, 0.19, 0, 0.06, C.wood, [0, 0.42, 0]),
+    box(0.22, 0.02, 0.026, -0.19, 0, 0.06, C.wood, [0, -0.42, 0]),
+    box(0.56, 0.006, 0.006, 0, 0, 0.012),
+  ],
+  heldHammer: [box(0.03, 0.03, 0.4, 0, 0, 0.16, C.wood), box(0.07, 0.16, 0.08, 0, 0, 0.35)],
+  heldTorch: [box(0.03, 0.03, 0.4, 0, 0, 0.14, 0x513c1a), box(0.05, 0.05, 0.07, 0, 0, 0.36, 0x3d4148), cone(0.06, 0.18, 0, 0.02, 0.47, undefined, 8, [Math.PI / 2, 0, 0])],
+  heldCup: [cyl(0.05, 0.04, 0.1, 0, 0.0, 0.07, undefined, 8)],
+  heldBucket: [cyl(0.08, 0.065, 0.13, 0, -0.1, 0.03, undefined, 8), box(0.012, 0.09, 0.012, 0, -0.03, 0.03, 0x5a5d63)],
+  heldThing: [ball(0.065, 0.85, 0, 0, 0.05)],
+});
+
+/** record id -> [held shape, ...the colours of the parts that do not fix their own]. */
+const HELD = {
+  stone_axe: ['heldAxe', 0x8d9299], iron_axe: ['heldAxe', C.ironLight],
+  stone_pick: ['heldPick', 0x8d9299, 0x8d9299, 0x8d9299], iron_pick: ['heldPick', C.ironLight, C.ironLight, C.ironLight],
+  machete: ['heldBlade', 0xc9ced3], fire_sword: ['heldBlade', C.fire],
+  club: ['heldClub', C.woodDark], morning_star: ['heldClub', C.iron],
+  stone_spear: ['heldSpear', 0x8d9299],
+  bow: ['heldBow', 0xe8e2cf], npc_bow: ['heldBow', 0xe8e2cf], power_bow: ['heldBow', C.gem], fire_bow: ['heldBow', C.fire], ice_bow: ['heldBow', C.ice],
+  hammer: ['heldHammer', 0x8d9299], iron_hammer: ['heldHammer', C.ironLight],
+  torch: ['heldTorch', 0x3d4148], lighted_torch: ['heldTorch', C.ember],
+  bamboo_cup: ['heldCup', 0x9aa85a], bucket: ['heldBucket', C.woodLight],
+};
+
+/**
+ * What an item looks like in a figure's hand: its own shape when it has one, else a small lump in the colour
+ * its record gives it (the sheet writes colours as ARGB, "#ffrrggbb").
+ */
+export function heldLookOf(id, record = null) {
+  const held = HELD[id];
+  if (held) return { shape: held[0], colors: held.slice(1) };
+  const argb = parseInt(String(record?.color ?? '#ff9aa5b1').slice(1), 16);
+  return { shape: 'heldThing', colors: [argb & 0xffffff] };
+}
+
 /** record id -> shape, for every record the maps place and every record the simulation can create. */
 const SHAPE_OF = {
   portal: 'portal', monolith: 'monolith', boulder: 'boulder', flint: 'pebble', stick: 'stick', straw: 'straw', vine: 'sprout',

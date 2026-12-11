@@ -22,6 +22,8 @@ export const BONES = [
   { name: 'shinR', parent: 9, at: [-0.08, 0.22, 0] },
 ];
 const BONE = Object.fromEntries(BONES.map((b, i) => [b.name, i]));
+/** Where the right hand grips, in the bind pose: the middle of the hand of humanoid(). It moves with `foreR`. */
+export const GRIP = { bone: BONE.foreR, at: [-0.2, 0.345, 0] };
 const N = BONES.length;
 const TAU = Math.PI * 2;
 
@@ -143,7 +145,10 @@ function humanoid({ hip, waist, chest, arm, fore, hand, leg, shin, foot, tone, c
   ];
 }
 
-/** A castaway: a shirt (or a bare chest), trousers, hair, boots, and a hand axe. */
+/**
+ * A castaway: a shirt (or a bare chest), trousers, hair and boots. Its hands are empty: what it holds is drawn
+ * in its right hand by the page, from what the simulation says it holds (src/show.js).
+ */
 const castaway = (shirt, trousers, hair, bare) => ({
   palette: [['skin', 0xd9a066], ['shirt', shirt], ['trousers', trousers], ['hair', hair], ['boot', 0x3d2b1a], ['wood', 0x704312], ['iron', 0x9a9a8a]],
   parts(t, cells) {
@@ -156,13 +161,11 @@ const castaway = (shirt, trousers, hair, bare) => ({
       }),
       barrel('head', [0, 0.72, 0, 0.1, 0.11], [0, 0.9, 0, 0.095, 0.105], t.skin, cells),
       barrel('head', [0, 0.86, -0.01, 0.108, 0.118], [0, 0.95, -0.02, 0.07, 0.08], t.hair, cells),
-      slab('foreR', [-0.2, 0.35, 0.17], [0.03, 0.03, 0.4], t.wood, cells),
-      slab('foreR', [-0.2, 0.4, 0.33], [0.025, 0.14, 0.09], t.iron, cells),
     ];
   },
 });
 
-/** The krafteer: bare skin, a loincloth, curly hair, paint across the eyes, a stone-headed club. */
+/** The krafteer: bare skin, a loincloth, curly hair, paint across the eyes. Its hands are empty too (see castaway). */
 const krafteer = {
   palette: [['skin', 0xb8733a], ['hair', 0x2a1a10], ['cloth', 0x6b4a2a], ['paint', 0xb3261e], ['wood', 0x704312], ['stone', 0x8d9299]],
   parts(t, cells) {
@@ -175,8 +178,6 @@ const krafteer = {
       barrel('head', [0, 0.72, 0, 0.1, 0.11], [0, 0.89, 0, 0.1, 0.11], t.skin, cells),
       barrel('head', [0, 0.84, -0.015, 0.125, 0.135], [0, 0.96, -0.03, 0.1, 0.11], t.hair, cells),
       slab('head', [0, 0.835, 0.105], [0.17, 0.03, 0.02], t.paint, cells),
-      slab('foreR', [-0.2, 0.35, 0.17], [0.035, 0.035, 0.42], t.wood, cells),
-      slab('foreR', [-0.2, 0.36, 0.4], [0.09, 0.09, 0.13], t.stone, cells),
     ];
   },
 };
@@ -343,6 +344,11 @@ export const FIGURES = {
   golem: { ...golem, scale: 1.2 },
 };
 export const FIGURE_KINDS = Object.keys(FIGURES);
+/**
+ * The kinds with empty hands: what their entity holds is drawn in the right hand (src/show.js). The others —
+ * the enemies — carry their weapon as a part of their mesh, and their entities hold nothing.
+ */
+export const EMPTY_HANDED = new Set(['castaway1', 'castaway2', 'castaway3', 'castaway4', 'krafteer']);
 
 /** The four corners of each sole, with the bone they follow: the feet are kept on the ground with these. */
 const SOLES = ['shinL', 'shinR'].flatMap((name) => {
