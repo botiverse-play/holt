@@ -12,6 +12,7 @@
 //   ?clock=<seconds> the picture's time of day, of 1440 (720 is noon); without it, the simulation's
 //   ?capture=1       no loop: the tools drive frames with window.__renderFrame(t) and read window.__RENDER_DONE__
 //   ?w=1280&h=720    the size of the frame
+//   ?gpu=webgl2      which of the engine's backends draws (webgpu, webgl2, software); without it, the engine chooses
 import { OrbitControls3D, createEngine, isRgbaFrameBlank3D } from '@holtjs/stage/entity';
 import contentDl from '../data/content.dl';
 import gameDl from '../data/game.dl';
@@ -66,13 +67,10 @@ async function main() {
   const saved = keep ? saves.load(sheets, key) : null;
   const makeSim = () => new Simulation(sheets, key, { seed, player: play });
 
-  const adapter = await navigator.gpu?.requestAdapter();
-  if (!adapter) throw new Error('WebGPU is not available in this browser');
-  const device = await adapter.requestDevice();
   const errors = [];
-  device.addEventListener('uncapturederror', (e) => errors.push(String(e.error?.message ?? e.error ?? e)));
-
-  const engine = await createEngine({ width: W, height: H, device, msaaSamples: 4 });
+  // the engine takes the best the browser has: WebGPU, else WebGL2, else its own software renderer
+  const engine = await createEngine({ width: W, height: H, msaaSamples: 4, backendPreference: params.get('gpu') ?? 'auto' });
+  engine.onBackendChanged = ({ from: was, to, reason }) => errors.push(`${was} gave way to ${to}: ${reason}`);
   const view = buildScene(engine, world, { aspect: W / H, ...(simulate ? { things: [], slots: CAPACITY, capacity: story ? 4096 : 1024 } : {}) });
   const live = simulate ? new SimulationView(view, world, saved?.sim ?? makeSim()) : null;
   // What is heard (src/audio.js): made when it is first needed, and only once the user has touched the page.
@@ -248,6 +246,7 @@ async function main() {
     return draw();
   };
 
+  window.__engine = engine;
   window.__world = describe();
   window.__lineUp = lineUp;
   window.__renderFrame = renderFrame;

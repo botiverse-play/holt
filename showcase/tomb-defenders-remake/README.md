@@ -280,7 +280,7 @@ https://holt.js.org/showcase/tomb-defenders-remake/ (artin, 2026-12-09).
 npm install
 node build.mjs            # bundles src/ and the sheets into dist/index.html
 node build.mjs --publish  # …and copies it to public/showcase/tomb-defenders-remake/index.html for the site
-npm run check             # reads every map, checks the figure and the simulation (Node), then renders every map in headless Chromium (WebGPU)
+npm run check             # reads every map, checks the figure and the simulation (Node), then renders every map in headless Chromium
 node tools/record.mjs --map battle_island --seconds 16 --seed 3 --from 57 --out clip.mp4   # frames → ffmpeg
 node tools/record.mjs --screen menu --seconds 10 --out menu.mp4   # the menu, its dialogs, and the battle it starts
 ```
@@ -289,9 +289,12 @@ The page is served, not opened from a file (`tools/serve.mjs`). With no query it
 opens a map directly (the keys are the ones in `data/maps.dl`). On a Battle map `?seed=<n>` picks the simulation's seed and `?from=<seconds>`
 starts a clip that many seconds into the battle (the first enemies need about twenty seconds to reach the
 fort); `?sim=0` shows the patrol instead. `?capture=1` turns the loop off so the tools can drive frames. The
-render and menu checks need a Chromium with WebGPU (`CHROME_BIN`, else the newest one Playwright installed) and
+render and menu checks need a Chromium (`CHROME_BIN`, else the newest one Playwright installed) and
 `playwright-core`; the clip also needs ffmpeg
 (`FFMPEG`).
+
+The engine chooses what draws: WebGPU, else WebGL2, else software (`?gpu=webgl2` asks for one);
+`tools/webgl-check.mjs` compares the two pictures.
 
 ## The name
 
