@@ -92,11 +92,12 @@ if (pool.live.length === 0) fail('age: no particle lived for four seconds');
   const still = run({ ...unread }, 0.5);
   if (still.position[0] !== 10 || still.position[2] !== 20) fail(`motion: minOffset and minSpeed move one to ${still.position}; the original does not read them`);
   if (unread.startColor.join() !== '1,1,1,1' || unread.endColor.join() !== '1,1,1,0') fail('tables: a record without colours goes from white to clear');
+  if (tables.particles.get('Help').size.join() !== '0.5,0.5') fail('tables: the size of Help is 0.5');
   if (unread.sprite !== 'p') fail('tables: a record without a sprite takes the one named like it');
   // `on` with two names is both; amounts are min + whole part
   const both = readEffects({ particles: [], fx: [{ id: 'f', children: [{ tag: 'react', on: 'Attack Hit', shake: 2 }, { tag: 'cause', on: 'Attack Hit' }] }] }).fx.get('f');
   if (!both.react.has('Attack') || !both.react.has('Hit') || !both.cause.has('Hit')) fail('tables: an effect on "Attack Hit" is not on both');
-  if (both.cause.get('Hit').duration !== 1) fail('tables: a cause without a duration lasts one second');
+  if (both.cause.get('Hit')?.duration !== 1) fail('tables: a cause without a duration lasts one second');
 }
 
 // 3. the battle island
@@ -258,12 +259,11 @@ if (!since(mark).includes('PoisonHit')) fail('emit: an infected body shows nothi
   const step = [...tables.fx.values()].filter((l) => l.footsteps).map((l) => l.id);
   const sand = sim.registry.get('sand') ?? sim.terrain.find((t) => t.name === 'Sand');
   const fields = sim.terrain.find((t) => t.fx?.includes('Grass'));
-  const list = tables.fx.get('Sand').footsteps;
   const steps = (ground, perFrame, cells, isPlayer) => {
     const w = isPlayer ? sim.player : sim.spawn(sim.registry.get('krafteer'), 30, 30);
     let n = 0;
     const real = effects.play;
-    effects.play = (effect) => { n += effect === list ? 1 : 0; };
+    effects.play = (effect) => { n += [...tables.fx.values()].some((l) => l.footsteps === effect) ? 1 : 0; };
     effects.stateOf(w).x = w.x;
     effects.stateOf(w).y = w.y;
     effects.stateOf(w).swing = 0;
