@@ -1,10 +1,13 @@
 // The particles of game.dl, drawn as camera-facing billboards in one draw.
 //
-// A particle is a small quad with a colour and an opacity that change over its life, as the sheet's particle
-// records describe: `size` or `startSize`/`endSize`, `startColor`/`endColor`, `time`, `fadeInTime`,
-// `interpolation: pow4`, and either a throw (`offsetX/Y/Z`, `velX/Y/Z`, `gravity`) or a drift (`minOffset`/
-// `maxOffset`, `minDirection`/`maxDirection`, `minSpeed`/`maxSpeed`). The original's axes are X and Y on the
-// ground and Z up; here that is world X, world Z and world Y.
+// How a record becomes motion is the original's (Li7/b; ParticleEffect.b and .d, read from its bytecode):
+//
+// - it starts at the entity, half its sprite's size up, at `offsetX/Y` times that size aside and `offsetZ` above;
+// - it waits its `delay`, then moves by `velX/Y/Z` cells a second, `gravity` taking from the upward speed;
+// - its size is `size` times the way from `startSize` to `endSize`, its colour the way from `startColor` to
+//   `endColor`; `interpolation` (linear, pow2, pow4) bends both alike; `fadeInTime` fades it in.
+//
+// The original's axes are X and Y on the ground and Z up; here that is world X, world Z and world Y.
 import { BillboardBatchRenderer3D } from '@holtjs/stage/entity';
 
 /** Two tiles side by side: a soft round blob (0) and a hard chip (1), for the records with a `sprite`. */
@@ -32,6 +35,13 @@ function atlas() {
   return { width, height: S, data, filter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' };
 }
 
+/** The records whose picture is a hard chip; any other is a soft puff (the original's own pictures are not used). */
+const CHIPS = new Set(['Shrapnel', 'Wood', 'Sparkles', 'WaterSplash']);
+
+/** libGDX's Interpolation.Pow, in and out: where a particle is between its start and its end, at `a` of its life. */
+const pow = (n) => (a) => (a <= 0.5 ? (a * 2) ** n / 2 : 1 - (2 - a * 2) ** n / 2);
+const INTERPOLATION = { linear: (a) => a, pow2: pow(2), pow4: pow(4) };
+
 export class Particles {
   constructor(scene, capacity = 4096) {
     this.capacity = capacity;
@@ -44,51 +54,32 @@ export class Particles {
   }
 
   /**
-   * One particle of a parsed record (see fx.js) at a place: `at` is [x, y, z] in the world, `scale` multiplies
-   * its size, `follow` an entity whose movement it keeps (for the emitters that attach).
+   * One particle of a parsed record (see fx.js): `at` is [x, y, z] in the world where its entity stands, `size` how
+   * many cells the entity's sprite is wide, `scale` multiplies the particle's size, `follow` is an entity whose
+   * movement it keeps (for the effects that attach).
    */
-  spawn(def, at, { scale = 1, follow = null, random = Math.random } = {}) {
+  spawn(def, at, { scale = 1, size = 1, follow = null, random = Math.random } = {}) {
     if (this.live.length >= this.capacity) return;
     const pick = ([a, b]) => a + random() * (b - a);
-    const p = {
+    const full = pick(def.size) * scale;
+    this.live.push({
       def,
-      x: at[0],
-      y: at[1],
-      z: at[2],
+      x: at[0] + pick(def.offsetX) * size,
+      y: at[1] + 0.5 * size + pick(def.offsetZ),
+      z: at[2] + pick(def.offsetY) * size,
+      vx: pick(def.velX),
+      vy: pick(def.velZ),
+      vz: pick(def.velY),
       age: -pick(def.delay),
       life: pick(def.time),
-      tile: def.sprite ? 1 : 0,
-      scale,
+      fadeIn: pick(def.fadeInTime),
+      size0: full * pick(def.startSize),
+      size1: full * pick(def.endSize),
+      tile: CHIPS.has(def.sprite) ? 1 : 0,
       follow,
       fx: follow ? follow.x : 0,
       fy: follow ? follow.y : 0,
-      rgb: [255, 255, 255],
-      alpha: 0,
-      size: 0,
-    };
-    if (def.throw) {
-      p.x += pick(def.offsetX);
-      p.y += pick(def.offsetZ);
-      p.z += pick(def.offsetY);
-      p.vx = pick(def.velX);
-      p.vy = pick(def.velZ);
-      p.vz = pick(def.velY);
-      p.size0 = pick(def.size) * scale;
-      p.size1 = p.size0;
-    } else {
-      // a drift: a random place between the two offsets, moving in a random direction between the two, at a
-      // random speed between the two (the record gives the bounds, not the values)
-      const between = (lo, hi, i) => lo[i] + random() * (hi[i] - lo[i]);
-      const speed = def.speed[0] + random() * (def.maxSpeed[0] - def.speed[0]);
-      p.ox = between(def.minOffset, def.maxOffset, 0);
-      p.oz = between(def.minOffset, def.maxOffset, 1);
-      // the unit of `speed` is not read from the original yet: taken as tiles per frame of a 60 Hz picture
-      p.dx = between(def.minDirection, def.maxDirection, 0) * speed * 60;
-      p.dz = between(def.minDirection, def.maxDirection, 1) * speed * 60;
-      p.size0 = def.startSize * scale;
-      p.size1 = def.endSize * scale;
-    }
-    this.live.push(p);
+    });
   }
 
   /** Ages every particle by `dt` seconds and hands the live ones to the renderer. */
@@ -98,10 +89,7 @@ export class Particles {
     for (const p of this.live) {
       p.age += dt;
       if (p.age >= p.life) continue;
-      const k = Math.max(0, p.age / p.life);
       const def = p.def;
-      let px = p.x;
-      let pz = p.z;
       if (p.follow) {
         if (p.follow.removed) continue;
         p.x += p.follow.x - p.fx;
@@ -109,32 +97,22 @@ export class Particles {
         p.fx = p.follow.x;
         p.fy = p.follow.y;
       }
-      if (def.throw) {
-        p.vy -= def.gravity * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.z += p.vz * dt;
-        px = p.x;
-        pz = p.z;
-      } else {
-        // a drift stays at the height it was emitted at: its place is where it was emitted, plus its offset, plus
-        // its direction times the time it has lived (p.x and p.z are where it was emitted, kept with what it follows)
-        const t = Math.max(0, p.age);
-        px = p.x + p.ox + p.dx * t;
-        pz = p.z + p.oz + p.dz * t;
+      if (p.age < 0) {
+        live.push(p); // still waiting: it is neither moved nor drawn
+        continue;
       }
-      const f = def.pow4 ? k * k * k * k : k;
-      const c0 = def.startColor;
-      const c1 = def.endColor;
-      const fadeIn = def.fadeInTime > 0 && p.age < def.fadeInTime ? p.age / def.fadeInTime : 1;
-      p.alpha = Math.max(0, (c0[3] + (c1[3] - c0[3]) * f) * fadeIn);
-      p.size = p.size0 + (p.size1 - p.size0) * k;
-      p.rgb[0] = Math.round(255 * (c0[0] + (c1[0] - c0[0]) * f));
-      p.rgb[1] = Math.round(255 * (c0[1] + (c1[1] - c0[1]) * f));
-      p.rgb[2] = Math.round(255 * (c0[2] + (c1[2] - c0[2]) * f));
+      p.vy -= def.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      const e = (INTERPOLATION[def.interpolation] ?? INTERPOLATION.linear)(p.age / p.life);
+      const mix = (a, b) => a + (b - a) * e;
+      const [c0, c1] = [def.startColor, def.endColor];
+      const size = mix(p.size0, p.size1);
+      const opacity = Math.min(1, Math.max(0, mix(c0[3], c1[3]) * (p.age < p.fadeIn ? p.age / p.fadeIn : 1)));
       live.push(p);
       // the renderer takes a colour as 0..1 or as a number: anything above 1 is clipped to white
-      items.push({ position: [px, p.y, pz], width: p.size, height: p.size, color: [p.rgb[0] / 255, p.rgb[1] / 255, p.rgb[2] / 255], opacity: p.alpha, tileIndex: p.tile });
+      items.push({ position: [p.x, p.y, p.z], width: size, height: size, color: [mix(c0[0], c1[0]), mix(c0[1], c1[1]), mix(c0[2], c1[2])], opacity, tileIndex: p.tile });
     }
     this.live = live;
     this.renderer.setBillboards(items);

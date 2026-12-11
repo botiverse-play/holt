@@ -262,7 +262,7 @@ async function main() {
             toasts: game.toasts.map((x) => x.text),
             particles: effects.particles.live.length,
             reactions: effects.shown,
-            shake: live.shake,
+            shake: live.shakeLeft,
             ghosts: live.ghosts.length,
             playerDrawn: live.figures.includes(game.player),
             markers: game.markers?.state() ?? null,
