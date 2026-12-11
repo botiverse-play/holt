@@ -81,7 +81,7 @@ try {
   }
   {
     // live
-    const p = await open('?map=battle_island&seed=3&w=640&h=360', 'none', () => window.__RENDER_ERROR__ || (window.__game && window.__play.state().time > 2));
+    const p = await open('?map=battle_island&seed=3&w=640&h=360&clock=720', 'none', () => window.__RENDER_ERROR__ || (window.__game && window.__play.state().time > 2));
     const before = await look(p);
     expect(before.error === null && before.backend === 'webgl2', `live: ${before.backend}, ${before.error}`);
     if (!before.error) {
@@ -91,6 +91,17 @@ try {
       const after = await look(p);
       const moved = after.blocks.filter((m, i) => m.some((v, k) => Math.abs(v - before.blocks[i][k]) > 8)).length;
       expect(moved > 20 && after.backend === 'webgl2', `live, the picture does not follow the player (${moved} blocks changed, ${after.backend})`);
+      // what the page shows is the engine's frame: the same scene, read back from the engine, looks like it
+      const off = await p.evaluate(async () => {
+        const c = document.getElementById('view');
+        const page = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        const frame = await window.__engine.renderFrameAsync();
+        let sum = 0;
+        for (let i = 0; i < page.length; i++) if (i % 4 < 3) sum += Math.abs(page[i] - frame[i]);
+        return sum / (page.length * 0.75);
+      });
+      expect(off < 25, `live, the page does not show the engine's frame (${off.toFixed(1)} of 255 apart)`);
+      console.log(`live: the page is ${off.toFixed(1)} of 255 from the engine's own frame`);
       if (shots) await p.screenshot({ path: path.join(shots, 'live-webgl2.png') });
     }
     await p.close();
