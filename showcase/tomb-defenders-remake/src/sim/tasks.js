@@ -52,6 +52,7 @@ export class ReachTask {
     this.pathCellY = -1;
     this.blocker = null;
     this.reached = false;
+    this.steppedAt = -1; // when the way was last looked at
   }
 
   /** ReachTask.a: the reach radius — the modifier's action range, or its cast's reach when that is longer. */
@@ -72,7 +73,20 @@ export class ReachTask {
     if (this.target === null) return this.attacker.within(this.cellX, this.cellY, radius);
     if (this.modifier === this.target) return true;
     if (this.target.parent === this.attacker.id) return true;
+    if (radius < 2 && this.attacker.dna.speed > 0) return this.touches(radius);
     return this.target.within(this.attacker.x, this.attacker.y, radius);
+  }
+
+  /**
+   * What works by hand works close by: the true distance, not the original's count of cells (Entity.within), which
+   * lets a hand reach two cells away across a corner. What stands where the attacker cannot (a wall, a tree, a fish) is
+   * reached from any of the eight cells round it.
+   */
+  touches(radius) {
+    const { attacker: a, target: t } = this;
+    if (a.cellX === t.cellX && a.cellY === t.cellY) return true;
+    const far = Math.hypot(a.x - t.x, a.y - t.y);
+    return far <= radius + 0.05 || (far <= 1.5 && !a.world.grid.walkable(a.dna, t.cellX, t.cellY));
   }
 
   /**
@@ -81,6 +95,7 @@ export class ReachTask {
    */
   step() {
     this.blocker = null;
+    this.steppedAt = this.attacker.world.time;
     if (!this.valid()) return false;
     if (this.target) {
       this.cellX = this.target.cellX;
@@ -144,8 +159,13 @@ export class ModifyTask {
     attacker.inReach = attacker.reach.inReach();
     if (!attacker.inReach) {
       this.blocker = attacker.reach.blocker;
-      if (this.blocker) attacker.blocker = this.blocker;
-      return this.blocker !== null;
+      if (this.blocker) {
+        attacker.blocker = this.blocker;
+        return true;
+      }
+      // who has to come close follows the target four times a second, not once (Entity.q0)
+      const { reach } = attacker;
+      return reach.radius < 2 && attacker.dna.speed > 0 && attacker.world.time - reach.steppedAt > 0.25 && !reach.step();
     }
     this.blocker = null;
     modifier.modifierTimer += dt;

@@ -77,7 +77,8 @@ export function direct(sim, { seconds }) {
   at(2.6, { press: { kind: 'craft', product: id('plank').dnaId, index: 0, all: '1' }, node: { type: 'craft', stationId: table.id, productId: id('plank').dnaId, recipeIndex: 0, count: 2, pick: true, x: table.cellX, y: table.cellY } });
   at(3.6, { press: { kind: 'close' } });
   // 2. a crate: a double tap punches it open (the first tap selects it, the second does its first action)
-  const crate = nearest(sim.entities.filter((e) => e.dna.id === 'crate' && e.valid()));
+  // (not one beside the table: a tap within a cell of the last one is still a tap on the table)
+  const crate = nearest(sim.entities.filter((e) => e.dna.id === 'crate' && e.valid() && Math.hypot(e.x - table.x, e.y - table.y) > 2));
   if (crate) {
     at(4.5, { click: [crate.cellX, crate.cellY] });
     at(4.6, { click: [crate.cellX, crate.cellY] });
