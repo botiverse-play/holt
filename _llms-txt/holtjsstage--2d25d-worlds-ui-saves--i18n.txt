@@ -1,0 +1,987 @@
+<SYSTEM>@holtjs/stage — 2D/2.5D Worlds, UI, Saves & I18n: 2D/2.5D rigs, rotatable projection, lighting, chunked tilemaps, inventories, ECS, UI, saves, and localization.</SYSTEM>
+
+# 2D Game Systems
+
+> Standalone simulation modules for deterministic frame coroutines, relational SoA ECS with sub-millisecond binary snapshots, spatial hashing, pathfinding, hit detection, particles, procedural locomotion feel, and synthesized audio.
+
+`@holtjs/stage` includes seven standalone simulation modules that run in browsers, Web Workers, Bun, and Node.js. Because they are imported separately from the core renderer, unused modules add nothing to your bundle. ## Deterministic Frame Coroutines (`@holtjs/stage/coroutine`) [Section titled “Deterministic Frame Coroutines (@holtjs/stage/coroutine)”](#deterministic-frame-coroutines-holtjsstagecoroutine) Standard `async`/`await` with `setTimeout` tracks wall-clock time: it ignores game pauses, hitstop time-scaling, and headless `stage.fastForward()` ticks. `scene.script(function* (co) { ... })` (backed by `ScriptScheduler`) advances generator timelines strictly on deterministic `EngineClock` simulation ticks with sub-frame remainder carryover and automatic `finally` cleanup when `owner` disposes: 
+```ts
+import { Easings } from '@holtjs/stage/tween';
+
+
+// Multi-step boss attack sequence with zero ad-hoc timer fields:
+scene.script(
+  function* (co) {
+    try {
+      boss.playDirectional('boss/telegraph', dir);
+      yield* co.wait(0.4); // 400 ms of simulation time (pauses during hitstop!)
+
+
+      boss.playDirectional('boss/charge', dir);
+      yield* co.tween(boss, { x: targetX, y: targetY }, 0.25, Easings.quadOut);
+
+
+      // Wait for whichever happens first: 1.5 s recovery OR shield broken
+      const outcome = yield* co.race([
+        co.wait(1.5),
+        co.until(() => boss.shieldHp <= 0),
+      ]);
+      if (outcome.index === 1) {
+        yield* co.frames(30); // stunned for 30 simulation ticks
+      }
+    } finally {
+      // Runs automatically if `task.cancel()` is called or `boss.destroy()` fires
+      telegraphRing.setVisible(false);
+    }
+  },
+  { owner: boss },
+);
+```
+ ## TypedArray Relational SoA ECS (`@holtjs/stage/ecs`) [Section titled “TypedArray Relational SoA ECS (@holtjs/stage/ecs)”](#typedarray-relational-soa-ecs-holtjsstageecs) `SoaWorld` stores component fields in contiguous `TypedArray` columns (`f32`, `f64`, `i32`, `u32`, `u16`, `u8`) with dense swap-remove packing and generational 32-bit `EntityId` handles: 
+```ts
+import {
+  SoaWorld,
+  defineComponent,
+  sortSlotsByDepth,
+  partitionDepthBands,
+  type DepthBand,
+} from '@holtjs/stage/ecs';
+
+
+const Pos = defineComponent('Pos', { x: 'f32', y: 'f32', depth: 'f32' });
+const Tex = defineComponent('Tex', { primary: 'u16' });
+
+
+const world = new SoaWorld(256);
+let pos = world.store(Pos);
+let tex = world.store(Tex);
+
+
+const hero = world.spawn();
+world.add(hero, Pos, { x: 120, y: 180, depth: 180 });
+world.add(hero, Tex, { primary: 2 });
+
+
+// Sort active slots by Y-depth (with optional texture tie-breaking to reduce draw flushes)
+const slots = new Int32Array(world.count);
+for (let s = 0; s < world.count; s++) slots[s] = s;
+sortSlotsByDepth(slots, world.count, pos.depth, tex.primary);
+
+
+// Split into painter's-order bands around static foreground/background blockers
+const bands: DepthBand[] = [];
+const blockers = new Float32Array([100, 220]);
+const bandCount = partitionDepthBands(slots, world.count, pos.depth, blockers, blockers.length, bands);
+```
+ Re-bind raw column views after growth If you hold direct `world.store(Pos)` views and `world.spawn()` grows `SoaWorld` past its initial capacity, re-fetch `pos = world.store(Pos)` — or use `world.query(...)` below, which refreshes column references automatically on every `.each()` pass. ### Relational Queries, Zero-Byte Tags & Per-Frame Event Tables [Section titled “Relational Queries, Zero-Byte Tags & Per-Frame Event Tables”](#relational-queries-zero-byte-tags--per-frame-event-tables) Declare read/write columns, zero-memory boolean tags (`defineTag`), and stateless per-frame event tables (`defineEvent`) so gameplay systems communicate without coupling or GC churn: 
+```ts
+import { defineComponent, defineEvent, defineTag } from '@holtjs/stage/ecs';
+
+
+const Vel = defineComponent('Vel', { vx: 'f32', vy: 'f32' });
+const Alive = defineTag('Alive');
+const Frozen = defineTag('Frozen');
+const DamageEvent = defineEvent('Damage', { target: 'u32', amount: 'f32' });
+
+
+world.addTag(hero, Alive);
+
+
+// Compiled bitmask query: iterates matching dense slots with live TypedArray columns
+const movers = world.query({
+  read: [Vel],
+  write: [Pos],
+  with: [Alive],
+  without: [Frozen],
+});
+
+
+movers.each((count, { Vel: v, Pos: p }, slots) => {
+  for (let i = 0; i < count; i++) {
+    const s = slots[i];
+    p.x[s] += v.vx[s] * dt;
+    p.y[s] += v.vy[s] * dt;
+  }
+});
+
+
+// Emit and drain per-frame events across decoupled systems:
+const dmgEvents = world.events(DamageEvent);
+dmgEvents.emit({ target: hero, amount: 12 });
+
+
+dmgEvents.each((n, cols) => {
+  for (let i = 0; i < n; i++) {
+    applyDamage(cols.target[i], cols.amount[i]);
+  }
+});
+world.clearEvents(); // resets all event table counts in O(1) at end of tick
+```
+ ### Sub-Millisecond Binary Snapshots & State Checksums [Section titled “Sub-Millisecond Binary Snapshots & State Checksums”](#sub-millisecond-binary-snapshots--state-checksums) Because `SoaWorld` stores all entity handles, component membership bitmasks, and field values in flat `TypedArray` columns (`0 .. world.count - 1`), the entire simulation state serializes into a single 8-byte aligned `'HSOA'` binary frame in `< 0.1 ms` with zero object-graph traversal: * **`world.snapshotByteLength()`** — exact byte size required to serialize the current `SoaWorld` state. * **`world.snapshot(into?: Uint8Array)`** — writes the header (including a 32-bit component/tag schema hash), generational handle tables, slot bitmasks, and active dense columns into `into` (zero heap allocation when `into.byteLength >= world.snapshotByteLength()`) or allocates a tight `Uint8Array`. * **`world.restore(bytes: Uint8Array)`** — verifies the `'HSOA'` header and schema hash, grows world capacity automatically if needed, restores exact generational `EntityId` handles and dense columns in place (keeping existing `world.query()` / `world.select()` views valid), and clears transient per-frame event tables. * **`world.checksum()`** — computes a deterministic 32-bit unsigned FNV-1a hash (`0 .. 0xffffffff`) over active slots, bitmasks, and dense columns, canonicalizing `-0.0` and `NaN` bit patterns across JavaScript engines for lockstep and rollback desync checks. 
+```ts
+// Preallocate a reusable binary buffer for zero-GC per-tick snapshots:
+const slotBuf = new Uint8Array(world.snapshotByteLength() * 2);
+
+
+const saved = world.snapshot(slotBuf); // subarray view into slotBuf
+const hashBefore = world.checksum();
+
+
+// Mutate, spawn, or despawn entities across subsequent frames...
+const temp = world.spawn();
+world.add(temp, Pos, { x: 999, y: 999, depth: 999 });
+world.despawn(hero);
+
+
+// Restore exact generational EntityIds, dense slots, and column values in < 0.1 ms:
+world.restore(saved);
+console.assert(world.alive(hero) && !world.alive(temp));
+console.assert(world.checksum() === hashBefore);
+```
+ ## Spatial Hash Grid (`@holtjs/stage/spatial`) [Section titled “Spatial Hash Grid (@holtjs/stage/spatial)”](#spatial-hash-grid-holtjsstagespatial) Uniform spatial grid for neighbor queries and crowd separation: 
+```ts
+import { SpatialHashGrid } from '@holtjs/stage/spatial';
+
+
+const grid = new SpatialHashGrid({
+  originX: 0,
+  originY: 0,
+  width: 800,
+  height: 600,
+  cellSize: 28,
+  maxItems: 512,
+});
+
+
+grid.rebuild(count, pos.x, pos.y);
+
+
+const sep = { x: 0, y: 0 };
+grid.accumulateSeparation(slot, pos.x[slot], pos.y[slot], 16, pos.x, pos.y, sep);
+```
+ ## Flow-Field & A\* Pathfinding (`@holtjs/stage/nav`) [Section titled “Flow-Field & A\* Pathfinding (@holtjs/stage/nav)”](#flow-field--a-pathfinding-holtjsstagenav) 
+```ts
+import { FlowFieldGrid, buildCircleObstacleGrid, findGridPath } from '@holtjs/stage/nav';
+
+
+const obstacles = [{ x: 240, y: 200, r: 42 }];
+const flow = new FlowFieldGrid(
+  buildCircleObstacleGrid(obstacles, {
+    width: 640,
+    height: 480,
+    cellSize: 28,
+    wallMargin: 12,
+    obstacleMargin: 8,
+  }),
+);
+flow.compute(0, targetX, targetY);
+
+
+const flowOut: [number, number] = [0, 0];
+const wp = flow.sample(0, x, y, targetX, targetY, undefined, { out: flowOut });
+const goalX = wp ? wp[0] : targetX;
+const goalY = wp ? wp[1] : targetY;
+```
+ ## Hit Detection & Knockback (`@holtjs/stage/hit`) [Section titled “Hit Detection & Knockback (@holtjs/stage/hit)”](#hit-detection--knockback-holtjsstagehit) 
+```ts
+import {
+  sweptCircleHit,
+  resolveCircleObstacles,
+  knockbackDecay,
+  stepKnockback,
+} from '@holtjs/stage/hit';
+
+
+// Pass displacement (+400, 0), not the endpoint! Returns t in [0, 1], or -1 on miss.
+const hitT = sweptCircleHit(0, 150, 400, 0, 170, 115, 42);
+
+
+const pt = { x: 250, y: 205 };
+resolveCircleObstacles(pt, 6, obstacles);
+
+
+const vel = { x: 220, y: -80 };
+stepKnockback(vel, knockbackDecay(dt, 0.14), 4);
+```
+ ## Particles, Camera Juice & Locomotion Feel (`@holtjs/stage/particles`) [Section titled “Particles, Camera Juice & Locomotion Feel (@holtjs/stage/particles)”](#particles-camera-juice--locomotion-feel-holtjsstageparticles) 
+```ts
+import {
+  ParticlePool,
+  JuiceController,
+  LocomotionFeel,
+  drawParticlePool,
+  PARTICLE_SPARKLE,
+  FADE_PUNCH,
+} from '@holtjs/stage/particles';
+
+
+const particles = new ParticlePool({ capacity: 320 });
+const juice = new JuiceController({ level: 2, shakePx: [0, 3, 7] });
+
+
+particles.burst(x, y, {
+  count: 28,
+  speed: 170,
+  color: 0xffd866,
+  color2: 0xfff8e7,
+  size: 3,
+  life: 0.42,
+  shape: PARTICLE_SPARKLE,
+  fade: FADE_PUNCH,
+});
+juice.hitstop(28, clock.simTimeMs, 140);
+juice.shake(0.65);
+```
+ ### Velocity-Driven Procedural Squash, Stretch & Lean (`LocomotionFeel`) [Section titled “Velocity-Driven Procedural Squash, Stretch & Lean (LocomotionFeel)”](#velocity-driven-procedural-squash-stretch--lean-locomotionfeel) `LocomotionFeel` adds continuous, area-preserving secondary motion (`scaleX * scaleY === 1`) to any `SpriteObject`, `ImageObject`, or `Container` without baking extra transition frames into sprite sheets. Deformation is integrated via a sub-stepped damped spring in log-scale space (`scaleY = exp(s)`, `scaleX = exp(-s)`), automatically injecting: * **Sharp-turn anticipation squash** (`turnSquash`, default `-0.18`) when movement direction reverses sharply; * **Velocity-proportional landing thud** (`landSquashScale`, default `0.0014`) when vertical height `wz` touches down from airborne (`wz > 0.5 -> 0`); * **Smooth horizontal velocity lean** (`maxLeanRad`, default `0.12` rad at `referenceSpeed`) and optional ground **stride hop** (`strideBobPx`, `strideFreqHz`). 
+```ts
+const feel = new LocomotionFeel({
+  stiffness: 260,
+  dampingRatio: 0.62,
+  maxLeanRad: 0.12,
+  referenceSpeed: 180,
+  strideBobPx: 2.5,
+});
+
+
+// Trigger explicit impulses on gameplay events (< 0 wide squash, > 0 tall stretch):
+feel.impulse(0.26);  // dash or jump launch stretch
+feel.impulse(-0.28); // melee swing or heavy hit squash
+
+
+// Inside Scene.update(timeMs, deltaMs):
+const sample = feel.step(deltaMs / 1000, { vx: heroVx, vy: heroVy, wz: heroZ });
+feel.applyTo(heroSprite, baseScaleX, baseScaleY);
+heroSprite.y = groundScreenY + sample.offsetY;
+```
+ ## Synthesized Sound Effects (`@holtjs/stage/audio`) [Section titled “Synthesized Sound Effects (@holtjs/stage/audio)”](#synthesized-sound-effects-holtjsstageaudio) 
+```ts
+import {
+  renderFoley,
+  buildSwimStrokeFoley,
+  renderVoices,
+  hz,
+  spatialMix,
+} from '@holtjs/stage/audio';
+
+
+const ac = new AudioContext();
+const splashPcm = renderFoley(buildSwimStrokeFoley(0), ac.sampleRate);
+const chimePcm = renderVoices(
+  [
+    { w: 'tri', f: hz('e5'), d: 0.09, vol: 0.24 },
+    { w: 'sin', f: hz('b5'), t: 0.035, d: 0.14, vol: 0.18 },
+  ],
+  ac.sampleRate,
+);
+const mix = spatialMix(dx, dy, 2, 12);
+```
+
+# 2D & 2.5D Rigs, Projection & Lighting
+
+> Cutout 2D skeletal rigs & equipment layering (@holtjs/stage/rig2d), rotatable oblique 2.5D camera & upright billboards (@holtjs/stage/projection), and day/night cycle with normal-mapped point lighting (@holtjs/stage/lighting).
+
+`@holtjs/stage` separates 2D character rigging, rotatable 2.5D oblique projection, and dynamic normal-mapped lighting into three composable subpaths (`./rig2d`, `./projection`, and `./lighting`) that work across WebGPU, WebGL2, Canvas2D, and headless Bun / Node.js. *** ## 1. 2D Cutout Skeletal Rigs & Equipment (`@holtjs/stage/rig2d`) [Section titled “1. 2D Cutout Skeletal Rigs & Equipment (@holtjs/stage/rig2d)”](#1-2d-cutout-skeletal-rigs--equipment-holtjsstagerig2d) Instead of pre-baking combinatorial `hats × tools × armors × animations` sprite sheets, `Rig2DInstance` evaluates forward kinematics over 2D bones and attachment slots at runtime: * **Instant Equipment & Skin Swaps**: `rig.setAttachment('tool', 'axe_iron')` or `rig.applySkin('miner')` swaps gear mid-stride without resetting the active animation phase. * **Two-Layer Bone-Masked Mixer**: Run a looping `walk` animation on the base track while layering `chop` onto `['arm_r', 'hand_r', 'torso']` so characters swing tools or hold torches while moving. * **Keyframe Events**: `rig.onEvent((name) => ...)` fires deterministic `'step'` or `'hit'` callbacks synchronized to simulation time. 
+```ts
+import { Rig2DInstance, bakeCutoutAtlas, mountRig2D } from '@holtjs/stage/rig2d';
+
+
+const atlas = bakeCutoutAtlas('adventurer', [
+  { id: 'torso_tunic', width: 24, height: 28, ops: [{ kind: 'roundRect', x: 2, y: 2, w: 20, h: 24, r: 6, fill: 0x3b82f6 }] },
+  { id: 'axe_iron', width: 28, height: 28, ops: [{ kind: 'rect', x: 12, y: 4, w: 4, h: 22, fill: 0x92400e }] },
+]);
+atlas.registerOnScene(scene);
+
+
+const rig = new Rig2DInstance(adventurerSkeleton);
+rig.play('walk');
+rig.setAttachment('tool', 'axe_iron');
+rig.playOverlay('chop', { maskBones: ['arm_r', 'hand_r'] });
+
+
+const view = mountRig2D(scene, rig, { depth: 20, trackId: 'actor.hero' });
+// Inside Scene.update(_t, deltaMs): view.update(deltaMs);
+```
+ ### Pre-Baked 3D→2D Equipment Layering & Hand Sockets [Section titled “Pre-Baked 3D→2D Equipment Layering & Hand Sockets”](#pre-baked-3d2d-equipment-layering--hand-sockets) When pairing `SpriteObject` with isometric atlases baked via [`@holtjs/craft`](../../craft/), attach equipment using either: 1. **Depth-Masked Equipment Atlases (`SpriteObject.bindEquipment`)**: Bake `<tool>/<clip>/d<dir>/f<frame>` sheets with `baker.bakeEquipment(charDef, tools)` so hands and torsos naturally occlude held items. At runtime, `bindEquipment` syncs frames and transforms automatically (hiding `<= 64×64` transparent placeholder frames when an item is occluded): 
+   ```ts
+   const equipSlot = heroSprite.bindEquipment(equipImage, 'equip/axe');
+   equipSlot.setPrefix('equip/spear'); // swap item mid-animation; pass null to unequip
+   ```
+ 2. **Single-Sprite Hand Sockets (`ImageObject.syncAttachment`)**: Export a projected 2×2 hand basis from `charKit.handBasisSocket(rig)` and call `weaponImg.syncAttachment(heroSprite, 'hand_r', { clipAngles })` each frame to track hand position, foreshortening, and wrist angles from a single item sprite. *** ## 2. Rotatable 2.5D Camera & Upright Billboards (`@holtjs/stage/projection`) [Section titled “2. Rotatable 2.5D Camera & Upright Billboards (@holtjs/stage/projection)”](#2-rotatable-25d-camera--upright-billboards-holtjsstageprojection) `Camera25D` and `mountStage25D()` project flat 2D world coordinates onto a rotatable oblique ground plane while keeping characters, trees, and structures standing upright: * **`stage25.groundWorld`**: Rotates and foreshortens terrain chunks around the camera focus at any continuous `yaw` and `pitch`. * **`stage25.billboardLayer`**: Keeps registered sprites upright facing the camera, sorted continuously by rotated depth, with optional oblique sun-cast ground shadows (`shadows: true`). * **Exact Ground Picking**: `cam25.screenToGround(sx, sy)` analytically inverts `cam25.worldToScreen(wx, wy, 0)` at any 360° camera rotation. 
+```ts
+import { Camera25D, mountStage25D } from '@holtjs/stage/projection';
+
+
+const cam25 = new Camera25D({
+  viewportWidth: 1280,
+  viewportHeight: 720,
+  pitch: 0.84,
+  zoom: 1.45,
+});
+
+
+const stage25 = mountStage25D(scene, cam25, {
+  depth: 10,
+  trackId: 'world.stage25d',
+  shadows: true,
+});
+
+
+// Place flat terrain chunks into groundWorld, and upright actors/props as billboards:
+stage25.groundWorld.add(terrainContainer);
+stage25.registerBillboard(pineTreeSprite, 112, -16);
+stage25.registerBillboard(view.container, heroWx, heroWy);
+
+
+// Smooth or stepped 45° camera rotation (e.g. on Q / E):
+// cam25.rotateSteps(1);
+```
+ *** ## 3. Day/Night Cycle, Emissive Glow & Normal-Mapped Lighting (`@holtjs/stage/lighting`) [Section titled “3. Day/Night Cycle, Emissive Glow & Normal-Mapped Lighting (@holtjs/stage/lighting)”](#3-daynight-cycle-emissive-glow--normal-mapped-lighting-holtjsstagelighting) Combine smooth ambient night darkness and flickering torches/campfires (`Lighting2DSystem` + `bindEmissive`) with directional normal-mapped surface relief (`createSceneNormalLitPass`): 
+```ts
+import {
+  DayNightCycle,
+  Lighting2DSystem,
+  createSceneNormalLitPass,
+} from '@holtjs/stage/lighting';
+
+
+const dayNight = new DayNightCycle({ dayLengthMs: 480_000, initialTime01: 0.72 });
+const lighting = new Lighting2DSystem(scene, {
+  width: 1280,
+  height: 720,
+  depth: 500,
+  cycle: dayNight,
+});
+
+
+// Attaches a flickering radial point light and renders `${key}_emissive` flames above night darkness:
+lighting.bindEmissive(campfireSprite, {
+  radius: 260,
+  color: 0xffa94d,
+  intensity: 1.2,
+  flicker: 0.16,
+});
+
+
+// Directional normal-map rim lighting across billboards (graceful no-op fallback on Canvas2D):
+createSceneNormalLitPass(scene, { source: stage25.billboardLayer, lighting, mode: 'rim' });
+
+
+// Inside Scene.update(_t, deltaMs):
+const dnState = lighting.update(deltaMs, (wx, wy, wz, out) => {
+  const p = cam25.worldToScreen(wx, wy, wz);
+  out.x = p.x;
+  out.y = p.y;
+  out.scale = p.scale;
+});
+stage25.syncDayNight(dnState); // rotates oblique sun shadows & fades them smoothly at dusk
+```
+
+# Saves, DataSheets & I18n
+
+> Structured DataSheet game data, versioned CRC-32 savegame codecs, content ID migrations & rolling backup slots (@holtjs/stage/save), and compositional $(clause) localization, device-aware [action:...] prompts & data-table field translation (@holtjs/stage/i18n).
+
+`@holtjs/stage/save` and `@holtjs/stage/i18n` provide zero-dependency structured game data, crash-safe versioned savegames, and compositional multi-language localization across browsers, Bun, and Node.js. *** ## 1. `DataSheet` Structured Game Data (`@holtjs/stage/save`) [Section titled “1. DataSheet Structured Game Data (@holtjs/stage/save)”](#1-datasheet-structured-game-data-holtjsstagesave) JSON lacks comments, loses bit-exact IEEE-754 float reproducibility across text round-trips, and cannot express shared or cyclic object graphs. `parseDataSheet()` and `formatDataSheet()` implement a one-pass indentation-structured `.dl` data language designed for game balance sheets and readable save files: * **Clean Block & List Hierarchy**: Indentation-scoped key-value maps (`key : value`), dash sequences (`- item`), inline `{ a: 1, b: 2 }` / `[1, 2, 3]` literals, and `#` comments. * **Bit-Exact Hex Floats**: `formatDataSheet(data, { exactFloats: true })` emits C99 hex floats alongside human-readable decimal previews (`0x1.921fb54442d18p+1 (3.14159265)`), guaranteeing bit-identical deterministic replay after save/load. * **Graph Anchors & TypedArrays**: `&anchor` / `*anchor` pointers preserve DAGs and cyclic entity references without duplication, while `@f32[...]`, `@i32[...]`, and `@u8[...]` round-trip native `TypedArray` buffers. 
+```ts
+import { formatDataSheet, parseDataSheet } from '@holtjs/stage/save';
+
+
+const sheetText = `
+# Weapon balance table
+weapons
+  - id : iron_axe
+    damage : 18
+    swingSec : 0x1.4cccccccccccdp-1 (0.65)
+    tags : [melee, harvest]
+  - id : oak_bow
+    damage : 14
+    swingSec : 0.85
+    tags : [ranged]
+`;
+
+
+const parsed = parseDataSheet(sheetText);
+const serialized = formatDataSheet(parsed, { exactFloats: true });
+```
+ *** ## 2. Versioned Save Envelopes, Migrations & Crash-Safe Slots (`@holtjs/stage/save`) [Section titled “2. Versioned Save Envelopes, Migrations & Crash-Safe Slots (@holtjs/stage/save)”](#2-versioned-save-envelopes-migrations--crash-safe-slots-holtjsstagesave) `defineSaveCodec()` wraps arbitrary game state (including [`@holtjs/stage/world`](../tilemaps-and-world/) `WorldDeltaSnapshot`s and [`@holtjs/stage/ecs`](../game-primitives/) `captureEcsSnapshot()` payloads) in a tamper-checked envelope (`'datasheet'`, `'json'`, or `'binary'` `STGB`): * **CRC-32 Integrity & O(header) Slot Previews**: `codec.inspect(raw)` (and `slots.inspect(slotId)`) verifies the envelope header and extracts summary metadata (map name, day count, playtime, screenshot tag) **without parsing the multi-megabyte world body**. * **Ordered `v1 -> vN` Schema Migrations**: Automatically steps older saves through `migrations[1] -> migrations[2] -> ... -> currentVersion`. * **Content ID Alias Remapping (`createIdRemapper`, `remapWorldDeltaIds`)**: When updates rename `'science_station'` to `'workbench'` or retire `'deprecated_token'` (`null`), `remapWorldDeltaIds` rewrites or strips stale item, recipe, and entity IDs cleanly instead of crashing on load. * **Atomic Rolling Backups (`createSaveSlotStore`)**: Rotates `.bak1` / `.bak2` generations on every write (across browser `localStorage`, in-memory stores, or custom file/cloud backends) and automatically recovers from the newest valid backup if the primary slot is truncated or corrupted. 
+```ts
+import {
+  captureEcsSnapshot,
+  createSaveSlotStore,
+  defineSaveCodec,
+  remapWorldDeltaIds,
+  restoreEcsSnapshot,
+} from '@holtjs/stage/save';
+
+
+const saveCodec = defineSaveCodec({
+  gameId: 'island-survival',
+  currentVersion: 2,
+  defaultFormat: 'datasheet',
+  exactFloats: true,
+  idAliases: {
+    item: { raw_meat: 'spoiled_meat', legacy_coin: null },
+    entityKind: { science_station: 'workbench' },
+  },
+  migrations: {
+    1: (v1: any) => ({ ...v1, weather: 'clear', difficulty: 'standard' }),
+  },
+  normalize: (save, remapper) => ({
+    ...save,
+    world: remapWorldDeltaIds(save.world, remapper),
+  }),
+  summarize: (save) => ({
+    map: save.map,
+    day: save.day,
+    weather: save.weather,
+  }),
+});
+
+
+const slots = createSaveSlotStore({
+  codec: saveCodec,
+  namespace: 'island-survival.saves',
+  maxBackups: 2,
+});
+
+
+// Save current state (rotates previous valid save to .bak1 automatically):
+slots.save('slot-1', {
+  map: 'archipelago',
+  day: 7,
+  weather: 'rain',
+  world: worldDelta,
+  ecs: captureEcsSnapshot(soaWorld, [Pos, Health]),
+});
+
+
+// Fast O(header) load-screen preview without decoding world/ecs payloads:
+const meta = slots.inspect('slot-1'); // { ok: true, header: { summary: { map: 'archipelago', day: 7, ... } } }
+
+
+// Full load (auto-migrates v1 -> v2, remaps retired IDs, and falls back to .bak1 if corrupted):
+const loaded = slots.load('slot-1');
+if (loaded.ok) {
+  restoreEcsSnapshot(soaWorld, loaded.data.ecs, [Pos, Health]);
+}
+```
+ *** ## 3. Compositional `$(clause)` Localization & Rich Action Prompts (`@holtjs/stage/i18n`) [Section titled “3. Compositional $(clause) Localization & Rich Action Prompts (@holtjs/stage/i18n)”](#3-compositional-clause-localization--rich-action-prompts-holtjsstagei18n) Hardcoded flat string concatenation (`"Press " + key + " to " + verb + " " + noun`) breaks across CJK/SVO word orders and duplicates item names across hundreds of lines. `createI18n()` treats every locale `.dl` sheet or nested dictionary as a composable morpheme graph: * **Recursive `$(key)` Clause Composition & Dynamic Keys**: Reference shared terms via `$(item.iron_axe)` or dynamically compose keys from runtime parameters via `$(verb.${kind})` with cycle detection. * **Formatting Pipes & CLDR `plural` / `select`**: Transform values with `${name | capitalize}`, `${code | upper}`, `${hp | num}`, `{count, plural, one {# log} other {# logs}}`, and `{missingTool, select, true { (requires $(item.${tool}))} other {}}`. * **Live Device-Aware `[action:...]` Rich-Text AST & Canvas Renderer**: `i18n.bindActionPrompts(game.kernel)` links `[action:interact]`, `[key:Space]`, `[icon:wood]`, and `[color:#b6ef48]...[/color]` spans to `StageKernel.activeInputDevice` — automatically switching between keyboard keys (`E` / `Space`) and controller glyphs (`A` / `Cross` / `RT`), parsed via `i18n.rich(key, params)` and drawn on Canvas2D/HUD textures via `drawRichTextLine()`. * **CI Catalog Auditing**: `i18n.audit()` reports missing keys, extra keys, broken `$(...)` clause references, and `{param}` placeholder mismatches across all registered locales. 
+```ts
+import { createI18n, drawRichTextLine } from '@holtjs/stage/i18n';
+
+
+const i18n = createI18n({
+  defaultLocale: 'en',
+  fallbackLocale: 'en',
+  catalogs: {
+    en: `
+      item.iron_axe : "Iron Axe"
+      node.pine : "Pine Tree"
+      verb.pine : "chop"
+      hud.logs : "{count, plural, one {# Pine Log} other {# Pine Logs}}"
+      hint.node : "$(node.\${kind}) · Press [action:harvest] to $(verb.\${kind}){needTool, select, true { (needs $(item.\${tool}))} other {}}"
+    `,
+    zh: `
+      item.iron_axe : "铁斧"
+      node.pine : "松树"
+      verb.pine : "砍伐"
+      hud.logs : "{count} 根松木"
+      hint.node : "$(node.\${kind}) · 按 [action:harvest] $(verb.\${kind}){needTool, select, true {（需要$(item.\${tool})）} other {}}"
+    `,
+  },
+});
+
+
+// Link [action:harvest] directly to StageKernel's live keyboard-mouse / gamepad device state:
+i18n.bindActionPrompts(game.kernel);
+
+
+i18n.setLocale('zh');
+const plain = i18n.t('hint.node', { kind: 'pine', needTool: 'true', tool: 'iron_axe' });
+// -> "松树 · 按 空格 砍伐（需要铁斧）" (or "松树 · 按 RT 砍伐（需要铁斧）" when using a gamepad)
+
+
+// Parse into typed text / keycap / icon spans for custom HUD badges:
+const spans = i18n.rich('hint.node', { kind: 'pine', needTool: 'false', tool: 'iron_axe' });
+// Render text + rounded keycap pills directly onto any Canvas2D context:
+// drawRichTextLine(ctx, spans, 16, 24, { font: '600 14px Outfit, sans-serif' });
+```
+ *** ## 4. Declarative Data-Table Field Translation (`viewTable` & `bindTable`) [Section titled “4. Declarative Data-Table Field Translation (viewTable & bindTable)”](#4-declarative-data-table-field-translation-viewtable--bindtable) Keep gameplay balance tables language-neutral (pure IDs and numbers, including `Object.freeze`d [`defineWorldCatalog`](../tilemaps-and-world/) arrays) and overlay localized `name` / `description` properties reactively without duplicating rows or mutating source definitions: 
+```ts
+const itemsCatalog = Object.freeze([
+  Object.freeze({ id: 'iron_axe', damage: 18 }),
+  Object.freeze({ id: 'pine_log', damage: 2 }),
+]);
+
+
+i18n.mergeCatalog('en', {
+  'item.iron_axe.name': 'Iron Axe',
+  'item.iron_axe.desc': 'Chops timber ({damage} DMG)',
+  'item.pine_log.name': 'Pine Log',
+  'item.pine_log.desc': ' Sturdy building timber',
+});
+i18n.mergeCatalog('zh', {
+  'item.iron_axe.name': '铁斧',
+  'item.iron_axe.desc': '高效砍伐木材（伤害 {damage}）',
+  'item.pine_log.name': '松木',
+  'item.pine_log.desc': '结实的建造原木',
+});
+
+
+const localizedItems = i18n.viewTable(itemsCatalog, {
+  keyOf: (row) => row.id,
+  fields: {
+    name: 'item.{id}.name',
+    description: (row, tr) => tr(`item.${row.id}.desc`, { damage: row.damage }),
+  },
+});
+
+
+i18n.setLocale('en');
+console.log(localizedItems[0].name, localizedItems[0].damage); // "Iron Axe", 18
+
+
+i18n.setLocale('zh');
+console.log(localizedItems[0].name, localizedItems[0].description); // "铁斧", "高效砍伐木材（伤害 18）"
+```
+
+# Building a 2.5D Survival Game
+
+> End-to-end architecture recipe combining Dual-Grid chunked terrain, rotatable 2.5D camera, skeletal rigs, day/night campfires, crafting workstations, versioned saves, and localized mouse/gamepad HUD in @holtjs/stage.
+
+This guide walks through how a rotatable 2.5D survival & crafting game (such as the live **[Nightfall showcase](/showcase/nightfall/)**) composes standalone `@holtjs/stage` and `@holtjs/craft` modules into one deterministic game loop without coupling rendering, simulation, and UI. *** ## 1. Module Composition Map [Section titled “1. Module Composition Map”](#1-module-composition-map) Each subsystem lives in its own tree-shakable subpath so you only pull in what your game uses: | Layer | Subpaths | Detailed Reference | | ----------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | | **Terrain & World Simulation** | `@holtjs/stage/tilemap`, `@holtjs/stage/world`, `@holtjs/stage/nav` | [Tilemaps, Inventories & World →](../tilemaps-and-world/) | | **2.5D Camera, Rigs & Lighting** | `@holtjs/stage/projection`, `@holtjs/stage/rig2d`, `@holtjs/stage/lighting` | [2D & 2.5D Rigs, Projection & Lighting →](../rigs-projection-lighting/) | | **ECS, Spatial Combat & Audio** | `@holtjs/stage/ecs`, `@holtjs/stage/hit`, `@holtjs/stage/particles`, `@holtjs/stage/audio` | [2D & 3D Game Systems →](../game-primitives/) | | **HUD, Gamepad, Cursor & Tooltips** | `@holtjs/stage/flex`, `./surfaces`, `./gamepad`, `./cursor`, `./interaction`, `./tooltip` | [UI, Input & Surfaces →](../ui-and-surfaces/) | | **Versioned Saves & Localization** | `@holtjs/stage/save`, `@holtjs/stage/i18n` | [Saves, DataSheets & I18n →](../save-and-i18n/) | | **Offline 3D→2D Sprite Atlases** | `@holtjs/craft/three`, `@holtjs/craft/hd3d`, `@holtjs/craft/atlas` | [@holtjs/craft Asset Baker →](../../craft/) | *** ## 2. Recommended Scene Layering (`depth` & `SurfaceTree`) [Section titled “2. Recommended Scene Layering (depth & SurfaceTree)”](#2-recommended-scene-layering-depth--surfacetree) Keep world projection, night darkness, and screen-locked HUD cleanly separated by `depth` and `SurfaceTree` bands: 1. **Ground & Upright Billboards (`depth: 10..200`)**: Mount `ChunkedTilemap` inside `stage25.groundWorld` (`mountStage25D`), and register the player, trees, boulders, walls, and night-wave monsters on `stage25.billboardLayer` so 360° camera `Q / E` rotation (`cam25.rotateSteps(±1)`) depth-sorts actors and oblique sun shadows automatically. 2. **Dynamic Night Darkness & Emissive Campfires (`depth: 500`)**: Mount `Lighting2DSystem` above the 2.5D world (`MULTIPLY` lightmap) and call `lighting.bindEmissive(campfireSprite, ...)` so torches and furnaces carve warm radial pools out of night darkness without dimming HUD panels. 3. **Screen-Locked HUD, Modals & Overlays (`depth: 1000+`, `scrollFactor: 0`)**: Mount hotbars, crafting menus, `TooltipLayer` (`scene.enableTooltips`), `InteractionLayer` (`DisplayObject.setButton`), and `CursorLayer` (`mountCursorLayer`) in screen space gated by `createSurfaceTree()` so opening an inventory or save-import modal automatically blocks world clicks and harvests. *** ## 3. Minimal End-to-End Wiring Skeleton [Section titled “3. Minimal End-to-End Wiring Skeleton”](#3-minimal-end-to-end-wiring-skeleton) 
+```ts
+import { Scene, Scale, createGame } from '@holtjs/stage';
+import { mountCursorLayer } from '@holtjs/stage/cursor';
+import { createGamepadPlugin } from '@holtjs/stage/gamepad';
+import { createI18n } from '@holtjs/stage/i18n';
+import { DayNightCycle, Lighting2DSystem } from '@holtjs/stage/lighting';
+import { Camera25D, mountStage25D } from '@holtjs/stage/projection';
+import { createSaveSlotStore, defineSaveCodec, remapWorldDeltaIds } from '@holtjs/stage/save';
+import { createSurfaceTree } from '@holtjs/stage/surfaces';
+import {
+  ChunkedTilemap,
+  SurvivalBiomes,
+  bakeDualGridTileset,
+  createIslandBiomeGenerator,
+  mountChunkedTilemap,
+} from '@holtjs/stage/tilemap';
+import { captureWorldDelta, defineWorldCatalog } from '@holtjs/stage/world';
+
+
+const catalog = defineWorldCatalog({
+  version: 1,
+  items: [
+    { id: 'log', maxStack: 20, fuelValueMs: 15_000 },
+    { id: 'axe', maxStack: 1 },
+  ],
+  recipes: [
+    { id: 'craft_axe', stationKind: 'hand', durationMs: 800, ingredients: [{ itemId: 'log', count: 2 }], outputs: [{ itemId: 'axe', count: 1 }] },
+  ],
+  rules: { harvestRangePx: 54 },
+});
+
+
+const i18n = createI18n({
+  defaultLocale: 'en',
+  catalogs: {
+    en: `hint.tree : "Pine · Press [action:harvest] to chop"`,
+    zh: `hint.tree : "松树 · 按 [action:harvest] 砍伐"`,
+  },
+});
+
+
+const saveCodec = defineSaveCodec({
+  gameId: 'island-sandbox',
+  currentVersion: 1,
+  normalize: (save, remapper) => ({ ...save, world: remapWorldDeltaIds(save.world, remapper) }),
+  summarize: (save) => ({ day: save.day }),
+});
+
+
+class SurvivalScene extends Scene {
+  private cam25!: Camera25D;
+  private stage25!: ReturnType<typeof mountStage25D>;
+  private lighting!: Lighting2DSystem;
+  private tilemap!: ChunkedTilemap;
+  private slots = createSaveSlotStore({ codec: saveCodec });
+
+
+  create() {
+    const surfaces = createSurfaceTree();
+    this.game.kernel.bindCatalog(catalog);
+    this.game.kernel.use(createGamepadPlugin({ surfaces }));
+    this.game.kernel.actions
+      .bind('moveLeft', ['KeyA', 'PadLeftStickLeft'])
+      .bind('moveRight', ['KeyD', 'PadLeftStickRight'])
+      .bind('moveUp', ['KeyW', 'PadLeftStickUp'])
+      .bind('moveDown', ['KeyS', 'PadLeftStickDown'])
+      .bind('harvest', ['Space', 'PadRightTrigger']);
+    i18n.bindActionPrompts(this.game.kernel);
+
+
+    // 1. Streaming Dual-Grid island + rotatable 2.5D projection
+    this.tilemap = new ChunkedTilemap({
+      chunkSize: 16,
+      tileSize: 36,
+      generator: createIslandBiomeGenerator({ seed: 42, islandRadiusTiles: 24 }),
+    });
+    const dg = bakeDualGridTileset('dg', 36, [
+      { id: 'sand', fillColor: 0xe6c88c, edgeColor: 0xfef3c7, matches: (t) => t >= SurvivalBiomes.BEACH },
+      { id: 'grass', fillColor: 0x5c8d3e, edgeColor: 0x3f6212, matches: (t) => t >= SurvivalBiomes.MEADOW },
+    ]);
+    const map = mountChunkedTilemap(this, this.tilemap, dg);
+
+
+    this.cam25 = new Camera25D({ viewportWidth: this.scale.width, viewportHeight: this.scale.height });
+    this.stage25 = mountStage25D(this, this.cam25, { depth: 10, shadows: true, autoResize: true });
+    map.container.removeFromDisplayList();
+    this.stage25.groundWorld.add(map.container);
+
+
+    // 2. Day/night cycle + screen-space tooltips & unified cursor
+    this.lighting = new Lighting2DSystem(this, {
+      width: this.scale.width,
+      height: this.scale.height,
+      depth: 500,
+      cycle: new DayNightCycle({ dayLengthMs: 360_000 }),
+    });
+    this.enableTooltips({ delayMs: 180, surfaces });
+    mountCursorLayer(this, { surfaces });
+  }
+
+
+  update(_time: number, deltaMs: number) {
+    const dn = this.lighting.update(deltaMs, (wx, wy, wz, out) => {
+      const p = this.cam25.worldToScreen(wx, wy, wz);
+      out.x = p.x;
+      out.y = p.y;
+      out.scale = p.scale;
+    });
+    this.stage25.syncDayNight(dn);
+  }
+
+
+  autosave(day: number) {
+    this.slots.save('autosave', {
+      day,
+      world: captureWorldDelta({ seed: 42, simTimeMs: this.time.now, tilemap: this.tilemap }),
+    });
+  }
+}
+
+
+await createGame({
+  parent: '#app',
+  scale: { mode: Scale.RESIZE },
+  scene: [SurvivalScene],
+});
+```
+ *** ## 4. Headless Determinism & Automated Regression Tip [Section titled “4. Headless Determinism & Automated Regression Tip”](#4-headless-determinism--automated-regression-tip) Because every module above runs against `EngineClock` and `StageKernel` without direct `window` dependencies, you can mount the exact same `SurvivalScene` inside [`createHeadlessStageAsync`](../webgpu-and-kernel/) in Bun or Node.js, drive crafting/building scenarios with `createInputTimeline().click('hud.craft.axe')`, verify HUD/tooltip state via [`buildSceneDigest()`](../tracing/), and compare frame hashes across runtimes in CI.
+
+# Tilemaps, Inventories & World
+
+> Sparse streaming chunked tilemaps with 16-tile Dual-Grid & 47-tile Blob autotiling (@holtjs/stage/tilemap), item/recipe registries, offline workstation catch-up, hot-reloadable catalogs, and compact HWLD delta snapshots (@holtjs/stage/world).
+
+`@holtjs/stage/tilemap` and `@holtjs/stage/world` provide streaming terrain chunks, zero-bleed autotiling, inventory/recipe rules, offline workstation simulation, and compact binary world deltas. *** ## 1. Sparse Chunked Tilemaps & Dual-Grid Autotiling (`@holtjs/stage/tilemap`) [Section titled “1. Sparse Chunked Tilemaps & Dual-Grid Autotiling (@holtjs/stage/tilemap)”](#1-sparse-chunked-tilemaps--dual-grid-autotiling-holtjsstagetilemap) `ChunkedTilemap` stores streaming `chunkSize × chunkSize` chunks across `±1,000,000` tile coordinates and invalidates adjacent chunk borders automatically whenever terrain cells change: * **16-Tile Dual-Grid Autotiler (`computeDualGridMask`, `bakeDualGridTileset`)**: Evaluates a half-tile offset corner bitmask (`0..15`) so organic coastlines, meadow borders, and paths require **16 tiles per terrain layer** instead of 47 or 256, with built-in `2 px` edge-and-corner texel extrusion (`extrude: 2`) so rotated `FilterMode.LINEAR` ground never bleeds neighboring atlas cells. * **Neighbor-Apron Chunk Caching (`mountChunkedTilemap`)**: Pre-composites terrain layers of each `16×16` chunk onto a cached GPU/Canvas chunk texture (`chunkCache: true`) with a `2 px` cross-chunk world-neighbor apron (`chunkApron: 2`), collapsing thousands of rotated tile quads into \~12 chunk quads per frame with zero seams. * **47-Tile Blob Autotiler (`computeBlob47Index`)**: 8-neighbor bitmask with corner gating for connected walls, fences, roads, and trenches. * **Navigation Grid Export**: `tilemap.extractWalkGrid(...)` feeds directly into [`@holtjs/stage/nav`](../game-primitives/) (`FlowFieldGrid` and `findGridPath`). 
+```ts
+import { FilterMode } from '@holtjs/stage';
+import {
+  ChunkedTilemap,
+  SurvivalBiomes,
+  bakeDualGridTileset,
+  createIslandBiomeGenerator,
+  mountChunkedTilemap,
+} from '@holtjs/stage/tilemap';
+
+
+const tilemap = new ChunkedTilemap({
+  chunkSize: 16,
+  tileSize: 36,
+  generator: createIslandBiomeGenerator({ seed: 42, islandRadiusTiles: 24 }),
+});
+
+
+const dgAtlas = bakeDualGridTileset(
+  'island_dg',
+  36,
+  [
+    { id: 'beach', fillColor: 0xe6c88c, edgeColor: 0xfef3c7, matches: (t) => t >= SurvivalBiomes.BEACH },
+    { id: 'meadow', fillColor: 0x5c8d3e, edgeColor: 0x3f6212, matches: (t) => t >= SurvivalBiomes.MEADOW },
+    { id: 'forest', fillColor: 0x2d5a36, edgeColor: 0x14532d, matches: (t) => t === SurvivalBiomes.FOREST },
+  ],
+  { extrude: 2, filterMode: FilterMode.LINEAR },
+);
+
+
+const mountedMap = mountChunkedTilemap(scene, tilemap, dgAtlas);
+```
+ Procedural Texture Guard `scene.textures.get(key)` returns the `1×1` fallback `__DEFAULT` texture when `key` is unregistered. Check `if (!scene.textures.exists(key))` before registering procedural atlases. *** ## 2. Items, Inventories, Crafting & Offline Workstation Catch-Up (`@holtjs/stage/world`) [Section titled “2. Items, Inventories, Crafting & Offline Workstation Catch-Up (@holtjs/stage/world)”](#2-items-inventories-crafting--offline-workstation-catch-up-holtjsstageworld) `@holtjs/stage/world` models stackable items, perishable spoilage timers, station-gated recipes, and deterministic workstation queues that fast-forward elapsed simulation time when players return to an unloaded base: 
+```ts
+import {
+  InventoryContainer,
+  ItemRegistry,
+  RecipeRegistry,
+  WorkstationInstance,
+  WorkstationScheduler,
+} from '@holtjs/stage/world';
+
+
+const items = new ItemRegistry().registerAll([
+  { id: 'log', maxStack: 20, fuelValueMs: 15_000 },
+  { id: 'charcoal', maxStack: 20 },
+  { id: 'berries', maxStack: 40, spoilDurationMs: 180_000, spoiledItemId: 'rot' },
+  { id: 'rot', maxStack: 40 },
+]);
+
+
+const recipes = new RecipeRegistry(items).register({
+  id: 'smelt_charcoal',
+  stationKind: 'furnace',
+  durationMs: 4_000,
+  ingredients: [{ itemId: 'log', count: 1 }],
+  outputs: [{ itemId: 'charcoal', count: 1 }],
+  requiresFuel: true,
+});
+
+
+const backpack = new InventoryContainer(16, items);
+backpack.addItem('berries', 12);
+
+
+const scheduler = new WorkstationScheduler(items, recipes);
+const furnace = scheduler.addStation(new WorkstationInstance('camp_furnace', 'furnace', items, -72, -24));
+furnace.fuelInventory.addItem('log', 2);
+furnace.inputInventory.addItem('log', 4);
+furnace.enqueue(recipes.get('smelt_charcoal')!, 4);
+
+
+// Fast-forward 20 seconds of smelting in one deterministic call:
+scheduler.stepAll(20_000);
+```
+ *** ## 3. Pure-Data `WorldCatalog` & Zero-Reset Hot-Reload [Section titled “3. Pure-Data WorldCatalog & Zero-Reset Hot-Reload”](#3-pure-data-worldcatalog--zero-reset-hot-reload) Separate static balance tables (items, recipes, wave parameters) from live simulation state with `defineWorldCatalog()` and `game.kernel.bindCatalog()`. During Vite / Bun HMR or headless A/B balance sweeps, `game.kernel.reloadCatalog(nextCatalog)` swaps item definitions, crafting durations, and rules in place without resetting player positions, inventories, or active workstation progress: 
+```ts
+import { defineWorldCatalog } from '@holtjs/stage/world';
+
+
+const catalogV1 = defineWorldCatalog({
+  version: 1,
+  items: [
+    { id: 'spear', maxStack: 1 },
+    { id: 'twigs', maxStack: 40 },
+  ],
+  recipes: [
+    {
+      id: 'craft_spear',
+      stationKind: 'hand',
+      durationMs: 1_500,
+      ingredients: [{ itemId: 'twigs', count: 3 }],
+      outputs: [{ itemId: 'spear', count: 1 }],
+    },
+  ],
+  rules: { nightWaveIntervalSec: 180, spearDamage: 20 },
+});
+
+
+game.kernel.bindCatalog(catalogV1, (diff, next) => {
+  console.log('Hot-reloaded rules:', diff.changedRuleKeys, next.rules.spearDamage);
+});
+
+
+// Inside HMR or automated balance sweeps:
+game.kernel.reloadCatalog(
+  defineWorldCatalog({
+    ...catalogV1,
+    version: 2,
+    rules: { nightWaveIntervalSec: 180, spearDamage: 26 },
+  }),
+);
+```
+ *** ## 4. `HWLD` Binary World Delta Snapshots [Section titled “4. HWLD Binary World Delta Snapshots”](#4-hwld-binary-world-delta-snapshots) Procedural worlds only need to persist what changed from the deterministic seed. `captureWorldDelta()` and `encodeWorldDeltaBytes()` pack modified tile coordinates, inventories (including remaining spoilage milliseconds), and active workstations into a compact binary `HWLD` buffer — ready to embed inside a versioned [`@holtjs/stage/save`](../save-and-i18n/) savegame envelope: 
+```ts
+import {
+  captureWorldDelta,
+  decodeWorldDeltaBytes,
+  encodeWorldDeltaBytes,
+} from '@holtjs/stage/world';
+
+
+const delta = captureWorldDelta({
+  seed: 42,
+  simTimeMs: 120_000,
+  tilemap,
+  inventories: { backpack },
+  scheduler,
+});
+
+
+const bytes = encodeWorldDeltaBytes(delta);
+const restoredDelta = decodeWorldDeltaBytes(bytes);
+```
+
+# Canvas UI & Layout
+
+> Shader-rendered rounded and pixel-art panels, Flex/Wrap layout, spring animations, multi-touch VirtualJoystick, and SurfaceTree modal barriers.
+
+`@holtjs/stage` includes UI primitives for drawing crisp HUD panels, computing responsive layouts, animating springs, handling touch joysticks, and blocking background input when modals open. ## Rounded & Pixel-Stepped Panels (`PanelObject`) [Section titled “Rounded & Pixel-Stepped Panels (PanelObject)”](#rounded--pixel-stepped-panels-panelobject) `scene.add.panel(...)` draws rounded rectangles directly in shaders on WebGPU and WebGL2 (with a matching Canvas2D fallback), supporting per-corner radii `[tl, tr, br, bl]`, borders, and `pixelStep` for stepped pixel-art corners without nine-slice textures: 
+```ts
+const smooth = scene.add.panel(20, 20, 180, 76, {
+  fillColor: 0xffd866,
+  borderColor: 0x2c241d,
+  borderWidth: 2,
+  radius: 14,
+});
+
+
+const pixelArt = scene.add.panel(212, 20, 180, 76, {
+  fillColor: 0x9be5aa,
+  borderColor: 0x2c241d,
+  borderWidth: 2,
+  radius: 10,
+  pixelStep: 2,
+});
+```
+ ## Flex, Wrap & Nested Declarative UI Trees (`@holtjs/stage/flex`) [Section titled “Flex, Wrap & Nested Declarative UI Trees (@holtjs/stage/flex)”](#flex-wrap--nested-declarative-ui-trees-holtjsstageflex) Compute single-row/wrap boxes directly, or declare an entire nested `row`/`col` UI tree with `mountFlexUi()` — solving intrinsic child sizes and flex stretch in two passes and batching every rounded panel background and border into **one GPU `ShapeBatchObject` draw call**: 
+```ts
+import { computeFlexLayout, computeWrapLayout, mountFlexUi } from '@holtjs/stage/flex';
+
+
+const row = computeFlexLayout(
+  { dir: 'row', w: 560, h: 96, gap: 12, padding: 12, align: 'stretch' },
+  [
+    { w: 0, h: 72, grow: 1, minW: 80 },
+    { w: 0, h: 72, grow: 2, minW: 120 },
+  ],
+);
+
+
+const chips = computeWrapLayout(
+  { w: 560, colGap: 8, rowGap: 8, padding: 0 },
+  [{ w: 96, h: 26 }, { w: 110, h: 26 }, { w: 84, h: 26 }],
+);
+
+
+// Declarative nested HUD flattened into 1 GPU ShapeBatch + pooled labels & hit regions:
+const hud = mountFlexUi(scene, {
+  id: 'hud.root',
+  surface: 'hud',
+  dir: 'col',
+  w: 1280,
+  h: 720,
+  padding: 12,
+  justify: 'space-between',
+  children: [
+    {
+      id: 'hud.topbar',
+      dir: 'row',
+      justify: 'space-between',
+      children: [
+        {
+          id: 'hud.stats',
+          w: 220,
+          padding: 10,
+          gap: 6,
+          panel: { fillColor: 0x1e293b, borderColor: 0x475569, borderWidth: 2, radius: 10 },
+          children: [{ id: 'hud.hp', text: 'HP 100 / 100', fontSize: 13, color: '#f8fafc' }],
+        },
+        {
+          id: 'hud.pause',
+          w: 52,
+          h: 44,
+          role: 'button',
+          panel: { fillColor: 0x3b82f6, borderColor: 0x1e293b, borderWidth: 2, radius: 10 },
+          text: 'II',
+          onClick: () => pauseGame(),
+        },
+      ],
+    },
+  ],
+});
+
+
+// Re-solve layout in one call after viewport resize or language switch:
+hud.relayout({ w: nextWidth, h: nextHeight });
+```
+ ## Damped Springs & Tweens (`@holtjs/stage/tween`) [Section titled “Damped Springs & Tweens (@holtjs/stage/tween)”](#damped-springs--tweens-holtjsstagetween) 
+```ts
+scene.tweens.spring({
+  from: card.y + 18,
+  to: card.y,
+  stiffness: 280,
+  damping: 15,
+  owner: card,
+  onUpdate: (y) => { card.y = y; },
+});
+```
+ ## Multi-Touch `VirtualJoystick` (`@holtjs/stage/joystick`) [Section titled “Multi-Touch VirtualJoystick (@holtjs/stage/joystick)”](#multi-touch-virtualjoystick-holtjsstagejoystick) 
+```ts
+import { VirtualJoystick } from '@holtjs/stage/joystick';
+
+
+const joystick = new VirtualJoystick(scene, {
+  mode: 'floating',
+  follow: true,
+  baseRadius: 46,
+  knobRadius: 19,
+  canCapture: () => !surfaces.isWorldBlocked(),
+  trackId: 'hud.joystick',
+  surface: 'world',
+});
+```
+ ## Modal Input Barriers (`@holtjs/stage/surfaces`) [Section titled “Modal Input Barriers (@holtjs/stage/surfaces)”](#modal-input-barriers-holtjsstagesurfaces) 
+```ts
+import { createSurfaceTree } from '@holtjs/stage/surfaces';
+
+
+const surfaces = createSurfaceTree();
+
+
+const disposeModal = surfaces.register({
+  id: 'inventory.modal',
+  band: 'modal',
+  barrier: 'modal',
+  onCancel: () => {
+    closeInventory();
+    return true;
+  },
+});
+
+
+if (!surfaces.isWorldBlocked()) {
+  handleWorldClick(x, y);
+}
+```
+ ## Declarative Button States, `TooltipLayer` & Unified `CursorLayer` (`@holtjs/stage/interaction`, `./tooltip`, `./cursor`) [Section titled “Declarative Button States, TooltipLayer & Unified CursorLayer (@holtjs/stage/interaction, ./tooltip, ./cursor)”](#declarative-button-states-tooltiplayer--unified-cursorlayer-holtjsstageinteraction-tooltip-cursor) Declare `hover / pressed / disabled` button states, tooltips, and semantic cursor shapes directly on any `PanelObject`, composite `Container` (`[PanelObject, TextObject, ...]`), or `mountFlexUi` `FlexNodeSpec`: * **`InteractionLayer` (`DisplayObject.setButton`, `DisplayObject.setDisabled`, `FlexNodeSpec.states`)**: Automatically resolves child-panel hit bounds on zero-sized `Container` buttons, derives tasteful default `hover` (brightened fill + top glint boost), `pressed` (darkened fill + `+1.5 px` tactile press-in), and `disabled` (`0.58` alpha + `'not-allowed'` cursor) feedback when explicit overrides are omitted, prevents sticky hover on mobile touchscreens, honors `SurfaceTree` modal barriers, and reports `node.interactionState` + `overlays.hoveredTrackId` / `overlays.pressedTrackId` in `buildSceneDigest()`. * **`TooltipLayer` & `CursorLayer`**: `TooltipLayer` manages the `200 ms` dwell timer (`maxStepDeltaMs = 50` anti-flicker clamp), viewport edge-flipping, and mixed CJK/Latin word wrap, while `CursorLayer` hides the native OS cursor inside the canvas, restores it on `<input>` focus / canvas leave / `'touch'`, and draws its rounded focus/hover highlight ring (`showHoverRing = true`) around mouse-hovered buttons as well as `@holtjs/stage/gamepad` focused buttons: 
+```ts
+import { mountCursorLayer } from '@holtjs/stage/cursor';
+
+
+scene.enableTooltips({ delayMs: 200, surfaces });
+mountCursorLayer(scene, { surfaces, clickRipples: true });
+
+
+// Composite Container button: child Panel defines bounds & auto-styles hover/pressed/disabled!
+const btnBg = scene.add.panel(0, 0, 260, 56, {
+  fillColor: 0x74b559,
+  borderColor: 0x2a1c12,
+  borderWidth: 3,
+  radius: 13,
+  topGlintColor: 0xffffff,
+  topGlintAlpha: 0.35,
+  topGlintHeight: 12,
+});
+const btnLabel = scene.add.text(130, 18, 'New Game', { fontSize: '18px', fontStyle: 'bold', color: '#fff6dc' }).setOrigin(0.5, 0);
+const btn = scene.add.container(40, 120, [btnBg, btnLabel]).setScrollFactor(0, 0);
+btn.setTrackId('menu.new').setSurface('modal.title').setButton({
+  onClick: () => startNewGame(),
+});
+
+
+const slot = scene.add.panel(40, 660, 52, 52, { fillColor: 0x1e293b, radius: 8 });
+slot.setOrigin(0, 0).setScrollFactor(0, 0);
+slot.setCursor('grab');
+slot.setTooltip((ctx) =>
+  ctx.source === 'gamepad'
+    ? 'Pine Log — RT: Use | LT: Drop | X + LT: Half'
+    : 'Pine Log — Left-click: Use | Shift+Right-click: Half',
+);
+```

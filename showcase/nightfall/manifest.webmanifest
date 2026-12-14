@@ -1,0 +1,32 @@
+{
+  "name": "孤岛守夜 · Nightfall",
+  "short_name": "孤岛守夜",
+  "description": "白天采集，天黑前生起火，守住孤岛。 A survival game built on @holtjs/stage.",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#17222b",
+  "theme_color": "#17222b",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "profile": "vertical-series-1080x1920",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 60
+  },
+  "bands": {
+    "topHeight": 420,
+    "bottomStart": 1190,
+    "fill": "#0B1120"
+  },
+  "alignment": {
+    "reference": "full_canvas",
+    "centerX": 540,
+    "reserveRightUiRail": false
+  },
+  "title": {
+    "centerX": 540,
+    "anchor": "middle",
+    "baselines": [310, 384],
+    "sizes": [56, 62]
+  },
+  "content": {
+    "x": 0,
+    "y": 420,
+    "width": 1080,
+    "height": 770
+  },
+  "comparison": {
+    "centerX": 540,
+    "columnCenters": [360, 720]
+  },
+  "captions": {
+    "centerX": 540,
+    "baselines": [1260, 1320],
+    "fontSize": 44
+  },
+  "brandMark": {
+    "x": 432,
+    "y": 1400,
+    "width": 216,
+    "height": 50
+  },
+  "typography": {
+    "questionAndCaptions": "Noto Sans, Inter, sans-serif",
+    "observationSubhead": "Instrument Serif, Noto Serif, serif",
+    "tabularNumbers": "Barlow Condensed, Inter, sans-serif",
+    "technicalAndDoi": "IBM Plex Mono, JetBrains Mono, monospace"
+  }
+}

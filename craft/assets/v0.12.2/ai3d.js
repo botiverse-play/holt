@@ -1,0 +1,1 @@
+export { t as STYLE_PRESETS_3D, r as buildStylized3DPrompt, i as createCozyChibiVillagerGlb, a as createStylizedQuadrupedGlb, o as createTripo3DClient, s as extractReferenceImagePalette, c as inspectGlbBytes3D, l as normalizeGlbBytes3D, u as parseChibiCharacterDesignSpec3D, d as prepareReferenceImageFor3D, f as runStylizedCharacterPipeline3D } from "./ai3d-DTW0nQx1.js";
