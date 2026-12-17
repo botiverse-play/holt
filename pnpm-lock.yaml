@@ -12,8 +12,8 @@ importers:
         specifier: ^0.43.2
         version: 0.43.2(astro@7.4.14(@types/node@26.6.11)(yaml@2.9.1))
       '@holtjs/craft':
-        specifier: ^0.12.2
-        version: 0.12.2
+        specifier: ^0.13.0
+        version: 0.13.0
       '@holtjs/stage':
         specifier: 0.89.34
         version: 0.89.34
@@ -316,8 +316,8 @@ packages:
   '@expressive-code/plugin-text-markers@0.44.4':
     resolution: {integrity: sha512-cfjqsNh4oYikxFeylXKhZ0BxvrwIIztu+g5JFFObYMO3YTmHwv66DrHCh91wTgTGz0q4+Tj/iTIYkngqCpX0Cg==}
 
-  '@holtjs/craft@0.12.2':
-    resolution: {integrity: sha512-4SEGwtPKX2Ceix+aQeLKZzH5r7yLtiiyk6N+UCcy3tmNmLEQZaliyzwDZ+n2DwvS+XnxbpydIm5S6LZIB5nOTg==}
+  '@holtjs/craft@0.13.0':
+    resolution: {integrity: sha512-88ikwizX0Ebz5wXw7FyFWxcxMWgiyuopwyVPb5pqL1cOGPSXk21tWGvmfPRa48J/jsCc6l2ilWIWub9Z9jT5kg==}
     engines: {node: '>=22.0.0'}
     hasBin: true
     peerDependencies:
@@ -2111,7 +2111,7 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.4
 
-  '@holtjs/craft@0.12.2': {}
+  '@holtjs/craft@0.13.0': {}
 
   '@holtjs/stage@0.89.34': {}
 
