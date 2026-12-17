@@ -16,7 +16,7 @@
     "build:bun": "bun scripts/build-demos.mjs && bun --bun astro build && bun scripts/downlevel-client-js.mjs"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.43.2",
+    "@astrojs/starlight": "^0.43.3",
     "@holtjs/craft": "^0.12.2",
     "@holtjs/stage": "0.89.34",
     "astro": "^7.4.14",
