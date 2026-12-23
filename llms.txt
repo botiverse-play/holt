@@ -1,0 +1,25 @@
+# Holt.js (@holtjs/stage, @holtjs/craft, @holtjs/live)
+
+> Open-source TypeScript 2D, 2.5D & 3D WebGPU/WebGL2/Canvas2D game and headless 60 FPS video engine (@holtjs/stage), offline 3D->2D & pixel sprite atlas baker (@holtjs/craft), and real-time browser voice & dictation SDK (@holtjs/live).
+
+- Every documentation page is also available as raw zero-HTML Markdown by appending `.md` to its path (e.g. `https://holt.js.org/stage.md`, `https://holt.js.org/stage/3d-and-gltf.md`, `https://holt.js.org/stage/save-and-i18n.md`, `https://holt.js.org/craft.md`).
+- Install bundled AI Agent Skills directly with `npx skills add botiverse-play/holt`.
+
+## Documentation Sets
+
+- [Abridged documentation](https://holt.js.org/llms-small.txt): a compact version of the documentation for Holt.js (@holtjs/stage, @holtjs/craft, @holtjs/live), with non-essential content removed
+- [Complete documentation](https://holt.js.org/llms-full.txt): the full documentation for Holt.js (@holtjs/stage, @holtjs/craft, @holtjs/live)
+- [@holtjs/stage — 3D, Core & Architecture](https://holt.js.org/_llms-txt/holtjsstage--3d-core--architecture.txt): Getting started, 3D PBR/glTF/Entity scene graph, architecture, WebGPU kernel, and tracing.
+- [@holtjs/stage — 2D/2.5D Worlds, UI, Saves & I18n](https://holt.js.org/_llms-txt/holtjsstage--2d25d-worlds-ui-saves--i18n.txt): 2D/2.5D rigs, rotatable projection, lighting, chunked tilemaps, inventories, ECS, UI, saves, and localization.
+- [@holtjs/craft & @holtjs/live](https://holt.js.org/_llms-txt/holtjscraft--holtjslive.txt): Offline 3D/pixel sprite atlas baker and real-time spatial voice & dictation SDK.
+
+## Notes
+
+- The complete documentation includes all content from the official documentation
+- The content is automatically generated from the same source as the official documentation
+
+## Optional
+
+- [Stage Engine Agent Skill (SKILL.md)](https://holt.js.org/stage/SKILL.md): Actionable recipes and invariants for building 2D, 2.5D & 3D games with @holtjs/stage.
+- [Stage Subpath API Reference (subpaths.md)](https://holt.js.org/stage/subpaths.md): Complete exported symbols across all @holtjs/stage subpaths.
+- [Stage Video Production Agent Skill (stage-video/SKILL.md)](https://holt.js.org/stage-video/SKILL.md): Four-gate programmatic 60 FPS video production SOP.
